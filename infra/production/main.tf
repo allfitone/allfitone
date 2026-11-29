@@ -382,7 +382,4 @@ module "design_system" {
   certificate_arn   = aws_acm_certificate_validation.this.certificate_arn
   oidc_provider_arn = module.github_oidc.provider_arn
   github_repository = "allfitone@163363230/allfitone-design-system@1309167856"
-  redirects = {
-    "/" = { location = "/ui-foundation", status = 307 }
-  }
 }
