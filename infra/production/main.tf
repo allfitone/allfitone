@@ -171,9 +171,9 @@ module "compute" {
   instance_count                  = var.instance_count
   on_demand_base_capacity         = var.on_demand_base_capacity
 
-  # Three types scored 1/10 for spot capacity in our zones; these five score 9.
-  # All Graviton with 2 vCPU and 4 GB or more, so capacity does not depend on the draw.
-  instance_types = ["t4g.medium", "t4g.large", "c6g.large", "c7g.large", "c8g.large"]
+  # These three score 9/10 for spot capacity in our zones, as the five did; c7g and c8g
+  # cost about twice a t4g.medium and price-capacity-optimized kept drawing c8g.
+  instance_types = ["t4g.medium", "t4g.large", "c6g.large"]
 }
 
 module "certificate" {
