@@ -86,7 +86,6 @@ export function HistoryRow({
   return (
     <ContentRow
       name={name}
-      nameStyle="poster"
       caption={detail}
       {...(below === undefined ? {} : { note: below, noteTone: records ? 'accent' : 'quiet' })}
       {...(tag === undefined ? {} : { tag: tag.label, tagTone: 'neutral' })}

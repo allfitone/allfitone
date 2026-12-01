@@ -108,7 +108,8 @@ export function historyDetail(
   words: HistoryWords,
 ): string {
   const parts = [
-    row.is_free ? words.freeSession : null,
+    // A free session already says so in its name; the line repeats it only under a title.
+    row.is_free && row.title !== null ? words.freeSession : null,
     `${String(Math.round(row.duration_seconds / 60))} min`,
     row.work_sets > 0 ? words.history.setsCount(row.work_sets) : null,
     row.total_volume_kg === null ? null : volumeLabel(row.total_volume_kg, unit, locale),
@@ -121,14 +122,14 @@ export function recordsLine(count: number, words: HistoryWords): string | null {
   return count === 0 ? null : words.history.newRecords(count)
 }
 
-/** «MIÉ» over «26». */
+/** «mié» over «26». */
 export function dayParts(
   iso: string,
   words: HistoryWords,
 ): { readonly weekday: string; readonly day: string } {
   const date = dayOf(iso)
   return {
-    weekday: (words.calendar.weekdays[date.getUTCDay()] ?? '').toUpperCase(),
+    weekday: words.calendar.weekdays[date.getUTCDay()] ?? '',
     day: String(date.getUTCDate()),
   }
 }
@@ -242,7 +243,7 @@ export function daysTrainedUnit(count: number, words: HistoryWords): string {
 export function dayLabel(iso: string, words: HistoryWords): string {
   const date = dayOf(iso)
   const { weekday } = dayParts(iso, words)
-  return words.history.day(weekday, date.getUTCDate(), shortMonth(date, words))
+  return words.history.day(weekday.toUpperCase(), date.getUTCDate(), shortMonth(date, words))
 }
 
 export interface MonthChoice {
