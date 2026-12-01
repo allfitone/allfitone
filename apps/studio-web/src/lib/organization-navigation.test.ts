@@ -129,17 +129,9 @@ describe('organization workspace navigation', () => {
     })
   })
 
-  test('resolves the governed role catalogue title without duplicating sidebar hierarchy', () => {
-    const rolesPath = `${basePath}/team/roles`
-    expect(resolveWorkspaceRoute(rolesPath, organizationId)).toEqual({
-      title: 'Roles y permisos',
-    })
-  })
-
-  test('resolves the invitation creation title', () => {
-    expect(resolveWorkspaceRoute(`${basePath}/team/invitations/new`, organizationId)).toEqual({
-      title: 'Nueva invitación',
-    })
+  test('titles the whole team after its sidebar entry, whichever section is open', () => {
+    const teamPath = `${basePath}/team`
+    expect(resolveWorkspaceRoute(teamPath, organizationId)).toEqual({ title: 'Equipo' })
   })
 
   /*
@@ -147,16 +139,11 @@ describe('organization workspace navigation', () => {
    * through to "Studio", and the screen ships with the product's name where its
    * own title belongs. That is exactly what happened to the client directory.
    */
+  // One title for the four sections, which are tabs of this one address.
   test('resolves the client directory title rather than falling through to the default', () => {
     expect(resolveWorkspaceRoute(`${basePath}/clients`, organizationId)).toEqual({
       title: 'Clientes',
     })
-  })
-
-  test('resolves the information categories title', () => {
-    expect(
-      resolveWorkspaceRoute(`${basePath}/clients/information-categories`, organizationId),
-    ).toEqual({ title: 'Categorías de información' })
   })
 
   /*

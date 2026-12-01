@@ -73,6 +73,7 @@ describe('each notice email speaks the language the database names', () => {
           }),
         },
         publicBaseUrl: 'http://localhost:3000/',
+        brandAssetUrl: 'http://localhost:3000/email/allfit-one.png',
         environment: {
           NODE_ENV: 'development',
           INVITATION_TOKEN_KEY_V1: Buffer.alloc(32, 7).toString('base64'),
