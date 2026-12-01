@@ -63,7 +63,6 @@
 [data-studio-stage],
 [data-organization-content],
 [data-profile-content],
-[data-team-section-content],
 [data-organization-shell],
 [data-organization-context-root],
 [data-profile-canvas],
@@ -140,9 +139,10 @@
 }
 
 /* A region of a workspace read screen, set apart by a hairline and space
-   rather than by a box: the page is a spread, not a stack of widgets. The two
-   cards the organization screen used to stack were the only page regions in
-   Studio drawn as boxes.
+   rather than by a box: the page is a spread, not a stack of widgets. The
+   organization screen's two cards were the first found; the client's link
+   screen stacked three more and its history a fourth, which is why this says
+   nothing about being the last.
 
    Not `data-studio-section`, which the public landing already owns with a
    168px marketing padding — this rule reached its sections too. */
@@ -152,11 +152,22 @@
   gap: var(--afo-space-5);
 }
 
+/* What a region holds under its heading, when it holds more than one thing.
+   The organization's regions each hold a single list and need none of this;
+   the client's link holds a name and a set of facts, and they stand closer to
+   each other than either stands to the heading. */
+[data-workspace-section-body] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
 /* The closure block is the organization page's third region, so it takes the
    rule above it. It is named here rather than given the attribute because it
    keeps a tighter rhythm of its own, and inheriting this one's grid would
    depend on which rule the file happens to declare last. */
 [data-workspace-section] + [data-workspace-section],
+[data-workspace-section] + [data-relationship-termination],
 [data-workspace-section] + [data-organization-closure] {
   padding-block-start: var(--afo-space-6);
   border-block-start: 1px solid var(--afo-color-border-subtle);
@@ -268,16 +279,15 @@
 [data-studio-form],
 [data-invitation-waiting],
 [data-team-page],
+[data-team-panel],
 [data-content-page],
 [data-content-panel],
 [data-client-page],
+[data-client-panel],
 [data-billing-page],
 [data-billing-panel],
-[data-authorized-scope-page],
-[data-correction-proposal-page],
 [data-client-prescription-screen],
 [data-client-invite-page],
-[data-team-section],
 [data-profile-section],
 [data-profile-state],
 [data-organization-state],
@@ -299,6 +309,7 @@
 [data-today-panel],
 [data-profile-presentation],
 [data-account-map],
+[data-relationship-screen],
 [data-relationship-state],
 [data-relationship-history],
 [data-client-card-screen],
@@ -590,7 +601,6 @@
 
 [data-team-role-badges],
 [data-ready-confirmations],
-[data-team-section-navigation],
 [data-today-row-marks],
 [data-membership-roles],
 [data-role-disclosure],
@@ -704,9 +714,12 @@
 /* The card is the table row stacked, so every value keeps the name its column
    had. The label track sizes to its widest word, which lines the values up
    down the card instead of leaving each one to start wherever its label ends. */
-/* CardContent pads sideways and nothing else, so the action sat against the
-   last fact. The gap belongs to Studio's own element, not to the component. */
-[data-team-member-card] [data-team-invitation-actions],
+/* CardContent pads sideways and nothing else, so the action sits against the
+   last fact. The gap belongs to Studio's own element, not to the component.
+   The selector used to name the card as well, which read as if the member card
+   were the one that needed it; moving that card's menu to its header took the
+   rule away from the invitation card, which was the one using it. */
+[data-team-invitation-actions],
 [data-historical-case-actions] {
   margin-block-start: var(--afo-space-4);
 }
@@ -759,9 +772,7 @@
 [data-today-rows],
 [data-organization-site-list],
 [data-team-directory-card-list],
-[data-client-directory-card-list],
 [data-billing-card-list],
-[data-authorized-scope-card-list],
 [data-relationship-substitution-list],
 [data-relationship-grant-cards],
 [data-relationship-history-list],
@@ -799,12 +810,13 @@
    `--studio-row-measure`. Capped on the row rather than on the list, because
    one of these is not in a list at all.
 
-   The organization's sites are deliberately not here any more: a register that
-   answers the canvas with columns and a heading row does not need the cap, and
-   the cap is what made that section stop 500px before the hairline above it.
-   These five still take it, and each becomes a candidate for the same
-   treatment when its screen is next worked on. */
-[data-relationship-substitution-list] > li,
+   The organization's sites left first, and the client's substitutions have now
+   left too: a register that answers the canvas with columns and a heading row
+   does not need the cap, and the cap is what made each of those sections stop
+   short of the hairline above it. A substitution's state badge sat at the end
+   of a 48rem row, which is the middle of the canvas, reading as a label
+   belonging to nothing. These three still take it, and each becomes a
+   candidate for the same treatment when its screen is next worked on. */
 [data-content-version-list] > li,
 [data-role-capability-list] > li,
 [data-historical-case-picker-results] > li,
@@ -812,6 +824,15 @@
   display: flex;
   min-width: 0;
   max-width: var(--studio-row-measure);
+  align-items: center;
+  gap: var(--afo-space-3);
+}
+
+/* The same row without the cap: the badge lands at the section's edge, under
+   the action in the heading above it, instead of halfway across. */
+[data-relationship-substitution-list] > li {
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--afo-space-3);
 }
@@ -1340,6 +1361,35 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Cards the reader asked for, on a display with room for several: as many
+   columns as fit, never one card stretched into a banner. `auto-fill` and not
+   `auto-fit`, so two results keep a card's width instead of spreading across
+   the canvas — the library settled this for its own grid. The minimum is wider
+   than the library's 17rem because these cards carry a label beside every
+   value, and a masked address is long. */
+[data-client-directory-card-list],
+[data-authorized-scope-card-list] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: var(--afo-space-3);
+  min-width: 0;
+}
+
+/* The row stretches the item, and the item hands its whole cell to the card —
+   see the same pairing under the team's list, and the library's own grid. */
+[data-client-directory-card-list] > li,
+[data-authorized-scope-card-list] > li {
+  display: grid;
+}
+
+/* The row stretches each item to its tallest, but the card inside one is not
+   the item: a pending invitation carries «Revocar» and a decided one does not,
+   so the card beside it stopped 44px short of its own cell and the pair read as
+   two sizes. A grid item with one child hands it the whole cell. */
+[data-team-directory-card-list] > li {
+  display: grid;
+}
+
 /* Grid, not the flex above: `minmax(0, 1fr)` is what lets the name track
    shrink below its content. As flex, a value with no break opportunity — a
    masked contact like `c***@correo-institucional-muy-largo.example.test` —
@@ -1374,6 +1424,22 @@
   max-width: var(--studio-measure);
 }
 
+/* On the invitation form this is a statement about the gym, not a note under
+   the control above it — and with nothing between them it read as one. The
+   form's own rhythm does not separate it, because it is the only child there
+   that belongs to no field. */
+[data-studio-form] > [data-guest-quota-summary] {
+  margin-block-start: var(--afo-space-4);
+}
+
+/* The permission's name and what it covers, as one run of text: the label it
+   sits in is a flex row, so without this the two would be columns and the name
+   would stack into a narrow one on a phone. */
+[data-client-invitation-scope-text] {
+  min-width: 0;
+  flex: 1;
+}
+
 /* ----------------------------------------------------------------- confirm */
 
 /* Two answers that say what each does are long: side by side they need more
@@ -1392,6 +1458,7 @@
    target to it. The page behind is inert meanwhile, so the control steps aside. */
 @media (max-width: 640px) {
   :root:has([data-library-create]) [data-analytics-controls][data-expanded='false'],
+  :root:has([data-team-invite]) [data-analytics-controls][data-expanded='false'],
   :root:has([data-plan-publish-dialog]) [data-analytics-controls][data-expanded='false'],
   :root:has([data-billing-confirm]) [data-analytics-controls][data-expanded='false'] {
     visibility: hidden;
@@ -2180,7 +2247,8 @@
    leave, and the view switch closes the row. It wraps when it does not fit,
    and the search then has a line of its own. */
 [data-library-toolbar],
-[data-billing-toolbar] {
+[data-billing-toolbar],
+[data-client-toolbar] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2193,15 +2261,24 @@
 /* A register needs 44rem to be a table. Under that the rows fall back to
    cards, so a switch there would offer a view it cannot give. */
 @container (max-width: 44rem) {
-  [data-library-view] {
+  [data-library-view],
+  [data-client-view] {
     display: none;
   }
+}
+
+/* Said under the box it is about, in the voice of the rest of the register's
+   small print. It appears only when the search is off or the term too long. */
+[data-client-search-note] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
 }
 
 /* A small basis, so the filters and the switch stay on its row on a laptop;
    it grows into whatever they leave. */
 [data-library-search],
-[data-billing-search] {
+[data-billing-search],
+[data-client-search] {
   flex: 1 1 12rem;
   max-width: 26rem;
 }
@@ -2212,8 +2289,19 @@
   flex: none;
 }
 
-[data-library-view] {
+[data-library-view],
+[data-client-view] {
   margin-inline-start: auto;
+}
+
+/* Pushed to the end only when there is something at the start to be pushed
+   away from. Alone in its row — the authorizations ask the reader nothing,
+   because their route takes no filter — it was a control stranded across a gap
+   from nothing at all. Written as `:only-child` rather than as a modifier on
+   the toolbar so the day that register gains a filter, the switch goes back to
+   the end on its own. */
+[data-client-view]:only-child {
+  margin-inline-start: 0;
 }
 
 /* `auto-fill` and not `auto-fit`: two results keep the width of a card, where
@@ -3016,6 +3104,38 @@
     width: 100%;
   }
 
+  /* An action that stands alone in a card or a section takes the full width,
+     the way the action rows above already do. These are not in an action row —
+     each is a direct child of the card's content or of its own small wrapper —
+     so a content-width pill ended up floating at the left of an empty line,
+     next to controls that did reach the edge. */
+  [data-client-correction-propose],
+  [data-client-observation-correct],
+  [data-client-prescription-adjust-open],
+  [data-client-program-prescription],
+  [data-client-nutrition-goal-propose],
+  [data-client-body-more] > *,
+  [data-client-executions-more] > *,
+  [data-client-health-more] > *,
+  [data-client-nutrition-more] > *,
+  [data-client-nutrition-goals-more] > *,
+  [data-client-programs-more] > *,
+  [data-client-program-cancel] > *,
+  [data-client-observation-actions] > *,
+  [data-client-nutrition-range-actions] > * {
+    width: 100%;
+  }
+
+  /* A choice inside a form takes the field's width, as its textarea does: left
+     at its content width it was the one control in the form stopping short. */
+  [data-client-observation-provenance-choice] {
+    width: 100%;
+  }
+
+  [data-client-observation-provenance-choice] > * {
+    flex: 1;
+  }
+
   /* The same rule, reached differently: these triggers are not in an action
      row, they are direct children of the collapsible, so they take the width
      themselves. */
@@ -3377,52 +3497,10 @@
   flex: none;
 }
 
-/* -------------------------------------------------------------- references */
-
-/* The client directory's two consultations, closing the section. A rule and
-   space set them apart from the list rather than a box: the page is a spread
-   and has borders enough already. The pair stacks when it does not fit,
-   instead of taking a third of the width each as it did in the action row. */
-[data-client-references] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--afo-space-1) var(--afo-space-5);
-  padding-block-start: var(--afo-space-3);
-  border-block-start: 1px solid var(--afo-color-border-default);
-}
-
 /*
- * A text link that announces itself without waiting for the cursor and without
- * asking for a button's weight: underlined at rest in the border grey, turning
- * the text's own colour when pointed at.
- *
- * The token carries its suffix on purpose. `--afo-color-border` does not exist
- * in the Design System — the names are `-default`, `-subtle`, `-strong` and
- * `-accent` — and an invalid custom property in `text-decoration-color` or in
- * `border-color` falls back to `currentcolor`, meaning full ink, which also
- * leaves `:hover` with nothing to change. Four more rules in this file still
- * carry the name that does not exist, `data-client-open` among them: the
- * pattern this one came from. They go in STUDIO-157, because fixing them
- * changes how other screens look.
- */
-[data-client-reference] {
-  color: inherit;
-  font-size: var(--afo-font-size-sm);
-  text-decoration: underline;
-  text-decoration-color: var(--afo-color-border-default);
-  text-underline-offset: 3px;
-}
-
-[data-client-reference]:hover {
-  text-decoration-color: currentcolor;
-}
-
-/*
- * The hour that opens a session, in her list. Same mechanism as
- * `data-client-reference` above and the same correct token — with no rule at
- * all it rendered as the browser's blue underlined link, which reads as a
- * reference to somewhere else rather than as the row opening.
+ * The hour that opens a session, in her list. With no rule at all it rendered
+ * as the browser's blue underlined link, which reads as a reference to
+ * somewhere else rather than as the row opening.
  *
  * It keeps the row's own size and weight, because the hour is the row's title:
  * what changes is that it is underlined, and the underline darkens when
@@ -3438,15 +3516,6 @@
 
 [data-client-execution-open]:hover {
   text-decoration-color: currentcolor;
-}
-
-/* One link per line: on a phone the two of them in a row left the second one
-   broken mid-word. */
-@media (max-width: 640px) {
-  [data-client-references] {
-    flex-direction: column;
-    gap: var(--afo-space-3);
-  }
 }
 
 /* ----------------------------------------------------------- relationship */
@@ -3708,8 +3777,10 @@
   overflow-wrap: anywhere;
 }
 
-/* The calendar stands off the facts above it. Same air the card's doors take
-   from the facts they follow. */
+/* Everything after the facts stands off them by the same 16px. `CardContent`
+   pads sideways and nothing else, so a child with no margin of its own sits
+   flush against the last fact — which is what the prescription button did. */
+[data-client-program-prescription],
 [data-client-program-calendar],
 [data-client-program-no-sessions] {
   margin-block-start: var(--afo-space-4);
@@ -3794,6 +3865,14 @@
   border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
+/* An action under a row's facts stands off them by 16px, the air every other
+   action in this block takes. Written as the difference, because the row's own
+   grid gap already pays part of it: 8px here, 12px on a prescription step. */
+[data-client-correction-proposal],
+[data-client-observation-correction] {
+  margin-block-start: var(--afo-space-2);
+}
+
 [data-client-execution-result-list] > li:first-child [data-client-execution-result],
 [data-client-execution-observation-list] > li:first-child [data-client-execution-observation] {
   padding-block-start: 0;
@@ -3873,6 +3952,48 @@
 /* The doors stand off the facts they follow, the way a footer would have. */
 [data-client-card-doors] {
   margin-block-start: var(--afo-space-4);
+}
+
+/* The strip of screens a relationship opens, under the page header on each of
+   them. It wraps rather than scrolling — a door out of sight is a screen the
+   reader never learns she shares, which is the Design System's own reason for
+   wrapping its tabs — and it can hold nine, so on a phone it takes two rows
+   and that is the honest shape.
+
+   Not drawn as tabs on purpose: these are ten addresses, and a control that
+   looks like a tab promises a panel swapping under it. */
+[data-client-screen-strip] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-1) var(--afo-space-4);
+  padding-block-end: var(--afo-space-3);
+  border-block-end: 1px solid var(--afo-color-border-subtle);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* 24px is the floor WCAG 2.2 AA sets for anything you press (2.5.8), and on a
+   phone the strip wraps, so its own rows are what sit closest to each door. */
+[data-client-screen-door] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--afo-color-text-muted);
+  text-decoration: none;
+}
+
+[data-client-screen-door]:hover {
+  color: var(--afo-color-text-primary);
+}
+
+/* Where she is, in full ink and weight: the strip is read at a glance, so the
+   door the reader stands in has to be the one that stands out. Both values of
+   `aria-current` match — on a session or a prescription the current door is a
+   link, because it is also the way back up to its list. */
+[data-client-screen-door][aria-current] {
+  color: var(--afo-color-text-primary);
+  font-weight: 700;
 }
 
 /* Drawn as the same label every other value on the product carries, so the
@@ -3979,26 +4100,27 @@
   gap: var(--afo-space-2);
 }
 
+/* What a region says under its heading, and what a closure says under its
+   own: the same quiet voice, so a reader meets one kind of explanation and
+   not two. */
+[data-workspace-section-lead],
 [data-relationship-termination-lead],
 [data-organization-closure-lead] {
   margin-block: 0;
   color: var(--afo-color-text-muted);
 }
 
-/* The closure is the one section of this page that is prose, and it takes the
+/* A closure is the one section of these pages that is prose, and it takes the
    canvas like every section above it. The reading measure was kept here first
-   and read as an unfinished section: the hairline, the headings and the sites
-   table all reached the edge and this stopped two thirds of the way, with no
-   reason a reader could see. The cost is a long line, and it is a real one —
-   this is a product decision taken knowing it.
+   and read as an unfinished section: the hairline, the headings and the table
+   all reached the edge and this stopped two thirds of the way, with no reason
+   a reader could see. The cost is a long line, and it is a real one — a
+   product decision taken knowing it.
 
-   The sibling on the client's screen keeps the measure until that screen is
-   looked at, rather than being changed from here on a judgement made about
-   this one. */
-[data-relationship-termination-lead] {
-  max-width: 62ch;
-}
-
+   The organization's closure was settled first and the client's was left at
+   the measure until this screen was looked at. It has been, and the decision
+   is the same one: a reader meeting both should not find them different. */
+[data-relationship-termination-lead],
 [data-organization-closure-lead] {
   justify-self: stretch;
 }
@@ -5372,6 +5494,12 @@
   border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
+/* Same 16px standoff as the correction actions — see that rule; the step's
+   grid gap is 12px, so this adds the remaining 4px. */
+[data-client-prescription-adjust] {
+  margin-block-start: var(--afo-space-1);
+}
+
 [data-client-prescription-step-list] > li:first-child [data-client-prescription-step] {
   padding-block-start: 0;
   border-block-start: none;
@@ -5425,7 +5553,6 @@
 }
 
 [data-client-prescription-adjust-open],
-[data-client-prescription-back],
 [data-client-program-prescription] {
   justify-self: start;
 }
