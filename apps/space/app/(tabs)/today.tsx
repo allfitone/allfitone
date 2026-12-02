@@ -44,7 +44,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { FoundationIcon, type IconName } from '@allfitone/react-native/icons'
+import { FoundationIcon } from '@allfitone/react-native/icons'
 import { semanticSpacing } from '@allfitone/react-native/tokens'
 
 import { ApiError } from '../../src/client'
@@ -873,18 +873,14 @@ function Week({
           miran de un vistazo, y en una fila de texto la unidad se lee como parte del
           número de al lado. */}
       <View style={styles.figures}>
-        <Figure icon="time" parts={trainedParts(week.trained_seconds)} unit={words.training} />
+        <Figure parts={trainedParts(week.trained_seconds)} unit={words.training} />
         {/* Las series de verdad en lugar de las calorías que el lienzo dibuja: no hay
             tablas de nutrición, así que aquello sólo podía ser un cero o una
             estimación, y esto es lo que la semana registró. */}
-        <Figure icon="checklist" parts={[{ value: String(sets) }]} unit={words.sets(sets)} />
+        <Figure parts={[{ value: String(sets) }]} unit={words.sets(sets)} />
         {/* El peso que levantaste, no el que pesas. Lo segundo es una medida del
             cuerpo y vive en tu progreso; esta fila resume lo que hiciste. */}
-        <Figure
-          icon="weight"
-          parts={liftedParts(week.tonnage_kg, mass, locale)}
-          unit={words.lifted}
-        />
+        <Figure parts={liftedParts(week.tonnage_kg, mass, locale)} unit={words.lifted} />
       </View>
     </View>
   )
@@ -904,15 +900,7 @@ function liftedParts(kilos: number | null, mass: MassUnit, locale: Locale): read
 }
 
 /** Una cifra de la semana: el glifo arriba, el número, y de qué es. */
-function Figure({
-  icon,
-  parts,
-  unit,
-}: {
-  readonly icon: IconName
-  readonly parts: readonly FigurePart[]
-  readonly unit: string
-}) {
+function Figure({ parts, unit }: { readonly parts: readonly FigurePart[]; readonly unit: string }) {
   const theme = useTheme()
 
   return (
@@ -925,7 +913,11 @@ function Figure({
         },
       ]}
     >
-      <FoundationIcon name={icon} size="sm" color={theme.color.icon.accent} decorative />
+      {/* What it is first, then the figure, and no glyph: the glyph only repeated the
+          word (option D, prototype 67, approved 1 Dec 2026). */}
+      <Text role="body" size="xs" color="muted" numberOfLines={1}>
+        {unit}
+      </Text>
       {/* The number in the straight data face, its unit small in the body face (prototype
           66, approved 1 Dec 2026); the italic poster crowded «0m», this face does not. */}
       <Text
@@ -945,9 +937,6 @@ function Figure({
             ) : null}
           </Fragment>
         ))}
-      </Text>
-      <Text role="body" size="xs" color="muted" numberOfLines={1}>
-        {unit}
       </Text>
     </View>
   )
@@ -998,6 +987,13 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 7, borderRadius: 3.5 },
   figures: { flexDirection: 'row', gap: 10 },
-  figure: { flex: 1, gap: 6, borderWidth: 1, borderRadius: 20, padding: 12 },
+  figure: {
+    flex: 1,
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+  },
   historyGroup: { gap: 10 },
 })
