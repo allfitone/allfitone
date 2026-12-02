@@ -109,7 +109,7 @@ describe('what a history row says', () => {
   })
 
   test('T-SPC-UNIT-180 the day on the right, short weekday over the number', () => {
-    expect(dayParts('2026-08-26', es)).toEqual({ weekday: 'mié', day: '26' })
+    expect(dayParts('2026-08-26', es)).toEqual({ weekday: 'Mié', day: '26' })
   })
 })
 

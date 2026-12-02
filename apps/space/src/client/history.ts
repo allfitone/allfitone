@@ -122,14 +122,17 @@ export function recordsLine(count: number, words: HistoryWords): string | null {
   return count === 0 ? null : words.history.newRecords(count)
 }
 
-/** «mié» over «26». */
+// A label starts with a capital, as every label in the app does.
+const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
+
+/** «Mié» over «26». */
 export function dayParts(
   iso: string,
   words: HistoryWords,
 ): { readonly weekday: string; readonly day: string } {
   const date = dayOf(iso)
   return {
-    weekday: words.calendar.weekdays[date.getUTCDay()] ?? '',
+    weekday: capitalized(words.calendar.weekdays[date.getUTCDay()] ?? ''),
     day: String(date.getUTCDate()),
   }
 }
