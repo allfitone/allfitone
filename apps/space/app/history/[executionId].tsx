@@ -591,8 +591,14 @@ function DeleteStep({
           <InlineAlert message={failure} />
         </Animated.View>
       ) : null}
-      <Button label={words.finished.delete} variant="danger" loading={busy} onPress={confirm} />
-      <Button label={text.common.cancel} variant="ghost" onPress={onCancel} disabled={busy} />
+      <Button
+        label={words.finished.delete}
+        variant="danger"
+        icon="remove"
+        loading={busy}
+        onPress={confirm}
+      />
+      <Button label={text.common.cancel} variant="secondary" onPress={onCancel} disabled={busy} />
     </View>
   )
 }

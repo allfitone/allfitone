@@ -450,6 +450,8 @@ export default function LogMealScreen() {
                     {items.length > 1 ? (
                       <IconButton
                         icon="remove"
+                        variant="plain"
+                        size="sm"
                         accessibilityLabel={text.log.removeFood}
                         onPress={() => removeItem(item.key)}
                       />
@@ -726,7 +728,7 @@ export default function LogMealScreen() {
                   .catch(() => setFailure(text.mealReadFailed))
             }}
           />
-          <Button label={text.log.discard} variant="ghost" onPress={() => router.back()} />
+          <Button label={text.log.discard} variant="quietDanger" onPress={() => router.back()} />
         </View>
       </Sheet>
     </Screen>

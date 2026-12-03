@@ -172,7 +172,7 @@ export default function SubscriptionsScreen() {
 
             <Button
               label={words.cancelThis}
-              variant="ghost"
+              variant="quietDanger"
               onPress={() => setCancelling(subscription)}
             />
           </View>
@@ -222,11 +222,12 @@ export default function SubscriptionsScreen() {
         title={cancelling ? words.cancelTitle(cancelling.organization_name) : ''}
       >
         <View style={styles.sheetBody}>
-          <Text role="body" size="sm" color="secondary">
+          <Text role="body" size="md" color="secondary">
             {cancelling ? cancellationExplanation(cancelling.organization_name, words) : ''}
           </Text>
           <Button
             label={words.confirmCancel}
+            variant="danger"
             loading={busy}
             onPress={() => {
               if (cancelling) void confirmCancellation(cancelling)
@@ -234,7 +235,7 @@ export default function SubscriptionsScreen() {
           />
           <Button
             label={words.leaveIt}
-            variant="ghost"
+            variant="secondary"
             onPress={() => {
               if (busy) return
               setCancelling(undefined)

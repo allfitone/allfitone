@@ -26,6 +26,7 @@ import type { MyRoutine } from '../client/content'
 import type { MyProgram } from '../client/programs'
 import { removalWarning, routinesNamed } from '../client/library'
 import { useText } from '../i18n/use-text'
+import { ActionRow } from './action-row'
 import { OfferRow } from './offer-row'
 
 /**
@@ -79,16 +80,32 @@ export function ProgramMenuBody({
   readonly onDuplicate: () => void
   readonly onRemove: () => void
 }) {
-  const words = useText().training.train
+  const words = useText().training.train.menu
   return (
     <View style={styles.actions}>
       {program.editable ? (
-        <Button label={words.edit} variant="secondary" icon="edit" onPress={onEdit} />
+        <ActionRow
+          icon="edit"
+          name={words.editProgram}
+          detail={words.editProgramDetail}
+          onPress={onEdit}
+        />
       ) : null}
       {/* Duplicar también el que no se puede editar: uno tomado de Allfit llega sin
           borrador, y la copia es la única manera de tener uno propio. */}
-      <Button label={words.duplicate} variant="secondary" icon="duplicate" onPress={onDuplicate} />
-      <Button label={words.remove} variant="ghost" icon="remove" onPress={onRemove} />
+      <ActionRow
+        icon="duplicate"
+        name={words.duplicateProgram}
+        detail={words.duplicateDetail}
+        onPress={onDuplicate}
+      />
+      <ActionRow
+        icon="remove"
+        name={words.removeProgram}
+        detail={words.removeProgramDetail}
+        danger
+        onPress={onRemove}
+      />
     </View>
   )
 }
@@ -113,10 +130,10 @@ export function ProgramRemovalBody({
       <Text role="body" size="md" color="muted">
         {removalWarning(program, routines, text.training.library)}
       </Text>
-      {/* Rojo, y es la primera vez que esta app lo usa en un botón: hasta ahora lo
-          destructivo se dibujaba como un fantasma y se leía igual que «cancelar». */}
+      {/* Rojo con el verbo exacto, y debajo «Cancelar» en gris: la hoja de confirmar
+          es la misma en toda la app. */}
       <Button
-        label={text.training.train.remove}
+        label={text.training.train.menu.removeProgram}
         variant="danger"
         icon="remove"
         loading={removing}

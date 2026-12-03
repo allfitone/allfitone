@@ -518,29 +518,23 @@ export default function MealDetailScreen() {
                   ) : null}
                 </View>
               ) : null}
-              <View style={styles.choices}>
-                <View style={styles.grow}>
-                  <Button
-                    label={common.cancel}
-                    variant="secondary"
-                    disabled={busy}
-                    onPress={() => {
-                      void Haptics.selectionAsync()
-                      setBack(true)
-                      setSheet('menu')
-                    }}
-                  />
-                </View>
-                <View style={styles.grow}>
-                  <Button
-                    label={text.meal.delete}
-                    icon="remove"
-                    variant="danger"
-                    loading={busy}
-                    onPress={remove}
-                  />
-                </View>
-              </View>
+              <Button
+                label={text.meal.deleteMeal}
+                icon="remove"
+                variant="danger"
+                loading={busy}
+                onPress={remove}
+              />
+              <Button
+                label={common.cancel}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  setBack(true)
+                  setSheet('menu')
+                }}
+              />
             </Animated.View>
           ) : (
             <Animated.View
@@ -582,7 +576,6 @@ export default function MealDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  choices: { flexDirection: 'row', gap: 12 },
   grow: { flex: 1, gap: 2 },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },

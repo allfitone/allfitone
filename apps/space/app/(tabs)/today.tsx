@@ -557,15 +557,22 @@ export default function Today() {
 
       <Sheet visible={discarding} onDismiss={() => setDiscarding(false)} title={words.discardTitle}>
         <View style={styles.decisions}>
+          <Text role="body" size="md" color="secondary">
+            {words.discardBody}
+          </Text>
           <Button
             label={words.discard}
-            variant="secondary"
+            variant="danger"
             loading={leaving}
             onPress={() => {
               if (bar) discard(bar.executionId)
             }}
           />
-          <Button label={words.keepTraining} variant="ghost" onPress={() => setDiscarding(false)} />
+          <Button
+            label={words.keepTraining}
+            variant="secondary"
+            onPress={() => setDiscarding(false)}
+          />
         </View>
       </Sheet>
     </Screen>
@@ -653,7 +660,7 @@ function InProgress({
         )}
         <FoundationIcon name="collapse" size="sm" color={theme.color.icon.primary} decorative />
       </Pressable>
-      <IconButton icon="close" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />
+      <IconButton icon="remove" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />
     </View>
   )
 }
