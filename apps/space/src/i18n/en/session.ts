@@ -88,7 +88,7 @@ export const session: Dictionary['session'] = {
     chain: 'Make a superset',
     chainNeedsAnother: 'You need another exercise in the session',
     chainDetail: 'Pair it with another exercise',
-    removeExercise: 'Delete exercise',
+    removeExercise: 'Remove exercise',
     removeExerciseDetail: 'Removed from this session with its sets',
     chainExplainer:
       "They're done back to back, with no rest in between. The one you pick goes next to this one.",

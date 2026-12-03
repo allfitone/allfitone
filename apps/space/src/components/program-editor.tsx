@@ -720,7 +720,7 @@ export function ProgramEditor({
       >
         {leaving ? (
           <View style={styles.sheetBody}>
-            <Text role="body" size="md" color="muted">
+            <Text role="body" size="md" color="secondary">
               {words.leaving}
             </Text>
             <Button
@@ -732,20 +732,18 @@ export function ProgramEditor({
             />
             <Button
               label={words.discardProgram}
-              variant="ghost"
-              icon="remove"
+              variant="quietDanger"
               onPress={() => void throwAway()}
             />
           </View>
         ) : discarding ? (
           <View style={styles.sheetBody}>
-            <Text role="body" size="md" color="muted">
+            <Text role="body" size="md" color="secondary">
               {words.discarding}
             </Text>
             <Button
               label={text.training.routine.discarding.discard}
-              variant="ghost"
-              icon="remove"
+              variant="danger"
               onPress={() => {
                 setDiscarding(false)
                 router.back()

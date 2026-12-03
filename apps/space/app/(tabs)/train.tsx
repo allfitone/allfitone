@@ -69,6 +69,7 @@ import {
   type RoutineCard,
 } from '../../src/client/week-plan'
 import { deviceTimezone } from '../../src/client/timezone'
+import { ActionRow } from '../../src/components/action-row'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
@@ -85,6 +86,7 @@ type Sheeted =
   | { kind: 'routine'; routine: MyRoutine }
   | { kind: 'program'; program: MyProgram }
   | { kind: 'removing'; program: MyProgram }
+  | { kind: 'removingRoutine'; routine: MyRoutine }
 
 type Segment = 'programs' | 'routines'
 
@@ -477,34 +479,53 @@ export default function Train() {
       >
         {sheet?.kind === 'routine' ? (
           <View style={styles.sheetActions}>
-            <Button
-              label={words.edit}
-              variant="secondary"
+            <ActionRow
               icon="edit"
+              name={words.menu.editRoutine}
+              detail={words.menu.editRoutineDetail}
               onPress={() => {
                 const chosen = sheet.routine
                 setSheet(undefined)
                 router.push(`/routines/${chosen.template_id}`)
               }}
             />
-            <Button
-              label={words.duplicate}
-              variant="secondary"
+            <ActionRow
               icon={opens(features, 'routine_duplication') ? 'duplicate' : 'locked'}
+              name={words.menu.duplicateRoutine}
+              detail={
+                opens(features, 'routine_duplication')
+                  ? words.menu.duplicateDetail
+                  : words.menu.duplicatePro
+              }
               onPress={() => duplicateRoutine(sheet.routine)}
             />
-            {/* Lo que se pierde, dicho antes de perderlo. Una rutina que está en un
-                programa se archiva igual, pero los programas que la usan se quedan con la
-                versión que congelaron, y eso hay que decirlo en vez de dejar que se
-                descubra. */}
-            <Text role="body" size="xs" color="muted">
+            <ActionRow
+              icon="remove"
+              name={words.menu.removeRoutine}
+              detail={words.menu.removeRoutineDetail}
+              danger
+              onPress={() => setSheet({ kind: 'removingRoutine', routine: sheet.routine })}
+            />
+          </View>
+        ) : null}
+
+        {sheet?.kind === 'removingRoutine' ? (
+          <View style={styles.sheetActions}>
+            {/* Lo que se pierde, dicho antes de perderlo: los programas que la usan se
+                quedan con la versión que congelaron. */}
+            <Text role="body" size="md" color="secondary">
               {discardWarning(sheet.routine, libraryWords)}
             </Text>
             <Button
-              label={words.discard}
-              variant="ghost"
+              label={words.menu.removeRoutine}
+              variant="danger"
               icon="remove"
               onPress={() => discard(sheet.routine)}
+            />
+            <Button
+              label={text.common.cancel}
+              variant="secondary"
+              onPress={() => setSheet({ kind: 'routine', routine: sheet.routine })}
             />
           </View>
         ) : null}
@@ -550,6 +571,7 @@ export default function Train() {
 function sheetTitle(sheet: Sheeted | undefined, words: Dictionary['training']['train']): string {
   if (sheet === undefined) return ''
   if (sheet.kind === 'removing') return words.removeTitle(sheet.program.title)
+  if (sheet.kind === 'removingRoutine') return words.removeTitle(sheet.routine.title)
   return sheet.kind === 'routine' ? sheet.routine.title : sheet.program.title
 }
 

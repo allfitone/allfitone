@@ -101,6 +101,6 @@ export const health: Dictionary['health'] = {
     askTitle: 'Delete this entry?',
     askBody:
       "It's deleted for good. All that remains is a record that you deleted a health detail, never what it said.",
-    confirm: 'Delete',
+    confirm: 'Delete record',
   },
 }
