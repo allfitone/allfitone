@@ -28,6 +28,7 @@ import { DisclosureButton } from '@allfitone/react-native/disclosure-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
+import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
 import { useTheme } from '@allfitone/react-native/theme'
@@ -227,6 +228,7 @@ export function PhoneEditScreen({ sources }: { readonly sources: IdentitySources
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [removing, setRemoving] = useState(false)
 
   useEffect(() => {
     if (!identity) return
@@ -310,14 +312,37 @@ export function PhoneEditScreen({ sources }: { readonly sources: IdentitySources
             <View style={styles.start}>
               <Button
                 label={t.phone.remove}
-                variant="ghost"
+                variant="quietDanger"
                 icon="remove"
-                onPress={() => void write(null)}
+                onPress={() => setRemoving(true)}
               />
             </View>
           ) : null}
         </>
       ) : null}
+
+      {/* Closed before writing, so a failure lands on the screen and not under the sheet. */}
+      <Sheet visible={removing} onDismiss={() => setRemoving(false)} title={t.phone.removeTitle}>
+        <View style={styles.sheet}>
+          <Text role="body" size="md" color="secondary">
+            {t.phone.removeBody}
+          </Text>
+          <Button
+            label={t.phone.removeConfirm}
+            variant="danger"
+            icon="remove"
+            onPress={() => {
+              setRemoving(false)
+              void write(null)
+            }}
+          />
+          <Button
+            label={text.common.cancel}
+            variant="secondary"
+            onPress={() => setRemoving(false)}
+          />
+        </View>
+      </Sheet>
     </EditScreen>
   )
 }
@@ -695,6 +720,7 @@ const styles = StyleSheet.create({
   phoneRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   code: { width: 118 },
   start: { alignSelf: 'flex-start' },
+  sheet: { gap: 12 },
   country: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
   divider: { paddingTop: 14, paddingBottom: 6 },
   empty: { paddingVertical: 16 },

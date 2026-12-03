@@ -158,13 +158,13 @@ export default function RelationshipHistory() {
             { paddingBottom: insets.bottom + 14, backgroundColor: theme.color.background.canvas },
           ]}
         >
-          <Button label={words.end} variant="danger" onPress={() => setAsking(true)} />
+          <Button label={words.end} variant="quietDanger" onPress={() => setAsking(true)} />
         </View>
       ) : null}
 
       <Sheet visible={asking} onDismiss={() => setAsking(false)} title={words.endWith(name)}>
         <View style={styles.sheet}>
-          <Text role="body" size="sm" color="secondary">
+          <Text role="body" size="md" color="secondary">
             {words.endBody}
           </Text>
           <Button label={words.end} variant="danger" loading={ending} onPress={() => void end()} />

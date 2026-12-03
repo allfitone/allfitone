@@ -636,16 +636,17 @@ export function HealthDetailScreen({
 
       <Sheet visible={asking} onDismiss={() => setAsking(false)} title={t.detail.askTitle}>
         <View style={styles.sheet}>
-          <Text role="body" size="sm" color="secondary" align="center">
+          <Text role="body" size="md" color="secondary">
             {t.detail.askBody}
           </Text>
           <Button
             label={t.detail.confirm}
             variant="danger"
+            icon="remove"
             loading={removing}
             onPress={() => void remove()}
           />
-          <Button label={text.common.cancel} variant="ghost" onPress={() => setAsking(false)} />
+          <Button label={text.common.cancel} variant="secondary" onPress={() => setAsking(false)} />
         </View>
       </Sheet>
     </Screen>
