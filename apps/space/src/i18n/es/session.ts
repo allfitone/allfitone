@@ -100,7 +100,7 @@ export const session = {
     chain: 'Hacer superserie',
     chainNeedsAnother: 'Necesitas otro ejercicio en la sesión',
     chainDetail: 'Encadenarlo con otro ejercicio',
-    removeExercise: 'Eliminar ejercicio',
+    removeExercise: 'Quitar ejercicio',
     removeExerciseDetail: 'Se quita de esta sesión con sus series',
     chainExplainer:
       'Se hacen seguidos, sin descanso entre medias. El que elijas queda al lado de este.',

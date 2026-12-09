@@ -31,9 +31,27 @@ export function weekFromToday(from: Date): readonly WeekDay[] {
   })
 }
 
+/** One number of a figure and the unit drawn small beside it («3,6» «t»). */
+export interface FigurePart {
+  readonly value: string
+  readonly unit?: string
+}
+
 /** "4h 30m", or "45m" while a week has not reached an hour. */
 export function trainedLabel(totalSeconds: number): string {
+  return trainedParts(totalSeconds)
+    .map((part) => `${part.value}${part.unit ?? ''}`)
+    .join(' ')
+}
+
+/** The same time as figure parts: each number with its own small unit. */
+export function trainedParts(totalSeconds: number): readonly FigurePart[] {
   const minutes = Math.round(Math.max(0, totalSeconds) / 60)
   const hours = Math.floor(minutes / 60)
-  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
+  return hours > 0
+    ? [
+        { value: String(hours), unit: 'h' },
+        { value: String(minutes % 60), unit: 'm' },
+      ]
+    : [{ value: String(minutes), unit: 'm' }]
 }

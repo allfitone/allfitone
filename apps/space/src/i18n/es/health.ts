@@ -101,6 +101,6 @@ export const health = {
     askTitle: '¿Eliminar este registro?',
     askBody:
       'Se borra para siempre. Solo queda constancia de que borraste un dato de salud, nunca de lo que decía.',
-    confirm: 'Eliminar',
+    confirm: 'Eliminar registro',
   },
 }

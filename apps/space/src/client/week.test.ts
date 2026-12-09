@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'bun:test'
 
-import { trainedLabel, weekFromToday } from './week'
+import { trainedLabel, trainedParts, weekFromToday } from './week'
 
 describe('weekFromToday', () => {
   it('starts today and runs six days on', () => {
@@ -44,5 +44,17 @@ describe('what a history row says', () => {
     expect(trainedLabel(16_200)).toBe('4h 30m')
     expect(trainedLabel(2_700)).toBe('45m')
     expect(trainedLabel(0)).toBe('0m')
+  })
+
+  test('T-SPC-UNIT-781 the same time as figure parts, each number with its small unit', () => {
+    expect(trainedParts(16_200)).toEqual([
+      { value: '4', unit: 'h' },
+      { value: '30', unit: 'm' },
+    ])
+    expect(trainedParts(43_500)).toEqual([
+      { value: '12', unit: 'h' },
+      { value: '5', unit: 'm' },
+    ])
+    expect(trainedParts(0)).toEqual([{ value: '0', unit: 'm' }])
   })
 })

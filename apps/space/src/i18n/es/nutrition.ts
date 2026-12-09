@@ -213,7 +213,6 @@ export const nutrition = {
     dayAfter: 'Tu día queda así',
     proteinAfter: (before: number, after: number) =>
       `Proteína ${String(before)} → ${String(after)} g`,
-    delete: 'Eliminar',
     correctDetail: 'Cambia los alimentos, sus valores o la nota',
     changePhotoDetail: 'Elige otra de tu galería',
     deleteMeal: 'Eliminar comida',
@@ -340,6 +339,7 @@ export const nutrition = {
     pro: (label: string) => `${label} · Pro`,
     discardTitle: '¿Descartar lo escaneado?',
     discard: 'Descartar y volver a la cámara',
+    discardBody: 'Lo que se reconoció en la foto no se guarda.',
     keepReviewing: 'Seguir revisando',
     recognising: 'Reconociendo alimentos…',
     adjust: (name: string, toReview: boolean) =>

@@ -64,6 +64,9 @@ export const identity: Dictionary['identity'] = {
     problem: 'Enter just the number, for example 310 555 0142.',
     note: 'Just the number, without the country code: you pick that on the left.',
     remove: 'Remove my phone',
+    removeTitle: 'Remove your phone?',
+    removeBody: "It's no longer on your profile. You can add it again whenever you like.",
+    removeConfirm: 'Remove phone',
   },
   country: {
     title: 'Country code',

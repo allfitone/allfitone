@@ -35,7 +35,7 @@ import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, {
   useAnimatedReaction,
@@ -44,7 +44,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { FoundationIcon, type IconName } from '@allfitone/react-native/icons'
+import { FoundationIcon } from '@allfitone/react-native/icons'
 import { semanticSpacing } from '@allfitone/react-native/tokens'
 
 import { ApiError } from '../../src/client'
@@ -59,7 +59,7 @@ import {
   type ProgramSummary,
   type TrainingProfile,
 } from '../../src/client/program-catalogue'
-import { trainedLabel } from '../../src/client/week'
+import { trainedParts, type FigurePart } from '../../src/client/week'
 import { weekGroups, type HistoryItem } from '../../src/client/history'
 import { deviceTimezone } from '../../src/client/timezone'
 import { openSessionBar } from '../../src/client/free-training'
@@ -557,15 +557,22 @@ export default function Today() {
 
       <Sheet visible={discarding} onDismiss={() => setDiscarding(false)} title={words.discardTitle}>
         <View style={styles.decisions}>
+          <Text role="body" size="md" color="secondary">
+            {words.discardBody}
+          </Text>
           <Button
             label={words.discard}
-            variant="secondary"
+            variant="danger"
             loading={leaving}
             onPress={() => {
               if (bar) discard(bar.executionId)
             }}
           />
-          <Button label={words.keepTraining} variant="ghost" onPress={() => setDiscarding(false)} />
+          <Button
+            label={words.keepTraining}
+            variant="secondary"
+            onPress={() => setDiscarding(false)}
+          />
         </View>
       </Sheet>
     </Screen>
@@ -653,7 +660,7 @@ function InProgress({
         )}
         <FoundationIcon name="collapse" size="sm" color={theme.color.icon.primary} decorative />
       </Pressable>
-      <IconButton icon="close" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />
+      <IconButton icon="remove" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />
     </View>
   )
 }
@@ -844,9 +851,9 @@ function Week({
           {words.thisWeek}
         </Text>
         <Text
-          role="control"
-          size="xs"
-          color={week.sessions_planned > 0 && done === planned ? 'success' : 'muted'}
+          role="body"
+          size="sm"
+          color={week.sessions_planned > 0 && done === planned ? 'success' : 'secondary'}
         >
           {words.of(week.sessions_completed, week.sessions_planned)}
         </Text>
@@ -873,18 +880,14 @@ function Week({
           miran de un vistazo, y en una fila de texto la unidad se lee como parte del
           número de al lado. */}
       <View style={styles.figures}>
-        <Figure icon="time" value={trainedLabel(week.trained_seconds)} unit={words.training} />
+        <Figure parts={trainedParts(week.trained_seconds)} unit={words.training} />
         {/* Las series de verdad en lugar de las calorías que el lienzo dibuja: no hay
             tablas de nutrición, así que aquello sólo podía ser un cero o una
             estimación, y esto es lo que la semana registró. */}
-        <Figure icon="checklist" value={String(sets)} unit={words.sets(sets)} />
+        <Figure parts={[{ value: String(sets) }]} unit={words.sets(sets)} />
         {/* El peso que levantaste, no el que pesas. Lo segundo es una medida del
             cuerpo y vive en tu progreso; esta fila resume lo que hiciste. */}
-        <Figure
-          icon="weight"
-          value={liftedLabel(week.tonnage_kg, mass, locale)}
-          unit={words.lifted}
-        />
+        <Figure parts={liftedParts(week.tonnage_kg, mass, locale)} unit={words.lifted} />
       </View>
     </View>
   )
@@ -897,22 +900,14 @@ function Week({
  * cifras que hay que leer despacio para saber si fue mucho. Nulo es que no se registró
  * carga, y eso es una raya y no un cero: cero diría que se entrenó sin mover nada.
  */
-function liftedLabel(kilos: number | null, mass: MassUnit, locale: Locale): string {
-  if (kilos === null || kilos <= 0) return '—'
+function liftedParts(kilos: number | null, mass: MassUnit, locale: Locale): readonly FigurePart[] {
+  if (kilos === null || kilos <= 0) return [{ value: '—' }]
   const tonnage = tonnageFigure(kilos, mass, locale)
-  return `${tonnage.value} ${tonnage.unit}`
+  return [{ value: tonnage.value, unit: tonnage.unit }]
 }
 
 /** Una cifra de la semana: el glifo arriba, el número, y de qué es. */
-function Figure({
-  icon,
-  value,
-  unit,
-}: {
-  readonly icon: IconName
-  readonly value: string
-  readonly unit: string
-}) {
+function Figure({ parts, unit }: { readonly parts: readonly FigurePart[]; readonly unit: string }) {
   const theme = useTheme()
 
   return (
@@ -925,15 +920,30 @@ function Figure({
         },
       ]}
     >
-      <FoundationIcon name={icon} size="sm" color={theme.color.icon.accent} decorative />
-      {/* En la cara de texto y no en la condensada: «0m» y «67 kg» en condensada salen
-          con las letras encima unas de otras, y una cifra que hay que descifrar no es
-          una cifra de un vistazo. */}
-      <Text role="control" size="xl" numberOfLines={1}>
-        {value}
-      </Text>
+      {/* What it is first, then the figure, and no glyph: the glyph only repeated the
+          word (option D, prototype 67, approved 1 Dec 2026). */}
       <Text role="body" size="xs" color="muted" numberOfLines={1}>
         {unit}
+      </Text>
+      {/* The number in the straight data face, its unit small in the body face (prototype
+          66, approved 1 Dec 2026); the italic poster crowded «0m», this face does not. */}
+      <Text
+        role="data"
+        size="3xl"
+        numberOfLines={1}
+        accessibilityLabel={parts.map((part) => `${part.value}${part.unit ?? ''}`).join(' ')}
+      >
+        {parts.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 ? ' ' : ''}
+            {part.value}
+            {part.unit ? (
+              <Text role="body" size="sm" color="secondary">
+                {`\u2009${part.unit}`}
+              </Text>
+            ) : null}
+          </Fragment>
+        ))}
       </Text>
     </View>
   )
@@ -984,6 +994,13 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 7, borderRadius: 3.5 },
   figures: { flexDirection: 'row', gap: 10 },
-  figure: { flex: 1, gap: 6, borderWidth: 1, borderRadius: 20, padding: 12 },
+  figure: {
+    flex: 1,
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+  },
   historyGroup: { gap: 10 },
 })

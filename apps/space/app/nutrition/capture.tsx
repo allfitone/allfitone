@@ -598,10 +598,13 @@ export default function CaptureScreen() {
         title={text.capture.discardTitle}
       >
         <View style={styles.decisions}>
-          <Button label={text.capture.discard} variant="secondary" onPress={backToCamera} />
+          <Text role="body" size="md" color="secondary">
+            {text.capture.discardBody}
+          </Text>
+          <Button label={text.capture.discard} variant="danger" onPress={backToCamera} />
           <Button
             label={text.capture.keepReviewing}
-            variant="ghost"
+            variant="secondary"
             onPress={() => setLeaving(false)}
           />
         </View>

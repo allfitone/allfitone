@@ -63,6 +63,9 @@ export const identity = {
     problem: 'Escribe solo el número, por ejemplo 310 555 0142.',
     note: 'Solo el número, sin el indicativo: lo eliges a la izquierda.',
     remove: 'Quitar mi teléfono',
+    removeTitle: '¿Quitar tu teléfono?',
+    removeBody: 'Deja de aparecer en tu perfil. Puedes volver a escribirlo cuando quieras.',
+    removeConfirm: 'Quitar teléfono',
   },
   country: {
     title: 'Indicativo del país',

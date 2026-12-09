@@ -906,13 +906,12 @@ export default function RoutineEditor() {
       >
         {sheet?.kind === 'discarding' ? (
           <View style={styles.sheet}>
-            <Text role="body" size="md" color="muted">
+            <Text role="body" size="md" color="secondary">
               {words.discarding.body}
             </Text>
             <Button
               label={words.discarding.discard}
-              variant="ghost"
-              icon="remove"
+              variant="danger"
               onPress={() => {
                 setSheet(undefined)
                 router.back()
@@ -928,7 +927,7 @@ export default function RoutineEditor() {
 
         {sheet?.kind === 'leaving' ? (
           <View style={styles.sheet}>
-            <Text role="body" size="md" color="muted">
+            <Text role="body" size="md" color="secondary">
               {words.leaving.body}
             </Text>
             <Button
@@ -940,8 +939,7 @@ export default function RoutineEditor() {
             />
             <Button
               label={words.leaving.discard}
-              variant="ghost"
-              icon="remove"
+              variant="quietDanger"
               onPress={() => {
                 setSheet(undefined)
                 void discard()
@@ -1204,7 +1202,7 @@ function SetTable({
             onChange={(load) => edit(order, withLoad(one, load))}
           />
           <IconButton
-            icon="close"
+            icon="remove"
             variant="plain"
             size="sm"
             accessibilityLabel={words.removeSet(order + 1)}

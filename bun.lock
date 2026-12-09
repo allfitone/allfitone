@@ -67,7 +67,7 @@
         "@allfitone/brand": "0.4.1",
         "@allfitone/contracts": "workspace:*",
         "@allfitone/icons": "0.6.0",
-        "@allfitone/react-native": "0.14.0",
+        "@allfitone/react-native": "0.15.0",
         "@allfitone/telemetry": "workspace:*",
         "@allfitone/tokens": "0.4.1",
         "expo": "57.0.11",
@@ -282,7 +282,7 @@
 
     "@allfitone/react": ["@allfitone/react@0.18.2", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.6.0", "@allfitone/tokens": "^0.4.1", "@base-ui/react": "^1.6.0", "@tanstack/react-table": "^8.21.3", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "cmdk": "^1.1.1", "date-fns": "^4.4.0", "motion": "^12.42.2", "react-day-picker": "^9.14.0", "react-is": "^19.3.1", "recharts": "^3.11.0", "sonner": "^2.0.7", "tailwind-merge": "^3.4.0" }, "peerDependencies": { "react": ">=19", "react-dom": ">=19" } }, "sha512-wbHepBX45sJBWT03BSpHRqD3xf+esiOMlZ9vuQmfC0o+yRgS6uTLm+GE7c6Ihe5WerEJL5Ix72dDfJx++qduJA=="],
 
-    "@allfitone/react-native": ["@allfitone/react-native@0.14.0", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.6.0", "@allfitone/tokens": "^0.4.1", "@expo-google-fonts/barlow-condensed": "^0.4.0", "@expo-google-fonts/manrope": "^0.4.0", "lucide-react-native": "^1.25.0" }, "peerDependencies": { "expo-blur": ">=57", "expo-font": ">=57", "expo-linear-gradient": ">=57", "react": ">=19", "react-native": ">=0.86", "react-native-reanimated": ">=4", "react-native-safe-area-context": ">=5", "react-native-svg": ">=15.15.5" } }, "sha512-CvnI9NoGAezQAPN1x9NLxxdG4nFf4NJoe9URmh399DFoThDeMdASUXSNvfG/otdw5jjUu/qN8kiPjxwBWehW+w=="],
+    "@allfitone/react-native": ["@allfitone/react-native@0.15.0", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.6.0", "@allfitone/tokens": "^0.4.1", "@expo-google-fonts/barlow-condensed": "^0.4.0", "@expo-google-fonts/manrope": "^0.4.0", "lucide-react-native": "^1.25.0" }, "peerDependencies": { "expo-blur": ">=57", "expo-font": ">=57", "expo-linear-gradient": ">=57", "react": ">=19", "react-native": ">=0.86", "react-native-reanimated": ">=4", "react-native-safe-area-context": ">=5", "react-native-svg": ">=15.15.5" } }, "sha512-JqCRbo+H7uNR+XcBbp5l1gyIYKgfyTtoP3UbLLSKxl5U7pzFdvkCeBWr2ZKNmwSPL9WJ7C0LiDpc0+eRtcsVDg=="],
 
     "@allfitone/space": ["@allfitone/space@workspace:apps/space"],
 

@@ -91,7 +91,15 @@ describe('what a history row says', () => {
         'kg',
         es,
       ),
-    ).toBe('Entreno libre · 35 min · 9 series')
+    ).toBe('35 min · 9 series')
+  })
+
+  test('T-SPC-UNIT-780 a free session names itself once; under a title the line says it is free', () => {
+    const free = { is_free: true, duration_seconds: 2100, work_sets: 9, total_volume_kg: null }
+    expect(historyDetail(item({ ...free, title: null }), 'es', 'kg', es)).toBe('35 min · 9 series')
+    expect(historyDetail(item({ ...free, title: 'Pierna' }), 'es', 'kg', es)).toBe(
+      'Entreno libre · 35 min · 9 series',
+    )
   })
 
   test('T-SPC-UNIT-179 records are news, so they say so', () => {
@@ -101,7 +109,7 @@ describe('what a history row says', () => {
   })
 
   test('T-SPC-UNIT-180 the day on the right, short weekday over the number', () => {
-    expect(dayParts('2026-08-26', es)).toEqual({ weekday: 'MIÉ', day: '26' })
+    expect(dayParts('2026-08-26', es)).toEqual({ weekday: 'Mié', day: '26' })
   })
 })
 
