@@ -281,6 +281,56 @@
   width: auto;
 }
 
+/* ------------------------------------------------------------ page header
+
+   The compact scale (prototype 99): the Design System's title is 24px of
+   display capitals, and «INICIO» outweighed the page it named. Body type,
+   sentence case, after the organization in muted text. */
+
+[data-organization-header] {
+  min-height: 3.25rem;
+}
+
+[data-organization-heading] {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--afo-space-2);
+}
+
+[data-organization-crumb] {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-organization-crumb]::after {
+  content: '/';
+  margin-inline-start: var(--afo-space-2);
+  color: var(--afo-color-border-default);
+}
+
+[data-organization-title] {
+  font-family: var(--afo-font-family-body);
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: var(--afo-line-height-tight);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* On a phone the page alone: there is no room for both. */
+@media (max-width: 40rem) {
+  [data-organization-crumb] {
+    display: none;
+  }
+}
+
 /* --------------------------------------------------------------- sequences */
 
 [data-studio-form],
@@ -905,7 +955,7 @@
 [data-today-panel='dashboard'] {
   display: grid;
   min-width: 0;
-  gap: var(--afo-space-8);
+  gap: var(--afo-space-5);
 }
 
 [data-today-top] {
@@ -925,18 +975,17 @@
 
 [data-today-day] {
   color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
+  font-size: var(--afo-font-size-xs);
   font-weight: var(--afo-font-weight-semibold);
 }
 
-/* The one display line of the page, in sentence case: the day sits over it in
-   body type, so nothing on the home shouts in capitals. */
+/* The page's lead line, in body type: at 36px of display it outweighed
+   everything under it. Only the figures keep the display face. */
 [data-today-hello] {
-  font-family: var(--afo-font-family-display);
-  font-size: var(--afo-font-size-4xl);
-  font-weight: var(--afo-font-weight-bold);
-  line-height: var(--afo-line-height-display-tight);
-  letter-spacing: var(--afo-letter-spacing-brand);
+  font-family: var(--afo-font-family-body);
+  font-size: var(--afo-font-size-2xl);
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: var(--afo-line-height-tight);
   text-wrap: balance;
 }
 
@@ -955,9 +1004,9 @@
   overflow: hidden;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: var(--afo-space-2) var(--afo-space-4);
-  padding: var(--afo-space-6);
-  border-radius: var(--afo-radius-panel);
+  gap: var(--afo-space-1) var(--afo-space-4);
+  padding: var(--afo-space-4);
+  border-radius: var(--afo-radius-lg);
   background: var(--afo-color-background-surface);
   box-shadow: var(--afo-shadow-sm);
   color: var(--afo-color-text-primary);
@@ -977,14 +1026,14 @@
 
 [data-today-metric-label] {
   color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
+  font-size: 0.8125rem;
   font-weight: var(--afo-font-weight-bold);
 }
 
 /* Tabular, so the figure keeps its width from one day to the next. */
 [data-today-metric-value] {
   font-family: var(--afo-font-family-display);
-  font-size: var(--afo-font-size-6xl);
+  font-size: var(--afo-font-size-4xl);
   font-weight: var(--afo-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: var(--afo-line-height-display);
@@ -996,7 +1045,7 @@
 
 [data-today-metric-bars] {
   display: flex;
-  block-size: 3.5rem;
+  block-size: 2.25rem;
   align-items: flex-end;
   gap: var(--afo-space-1);
 }
@@ -1064,7 +1113,7 @@
   align-items: center;
   gap: var(--afo-space-2);
   color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
+  font-size: var(--afo-font-size-xs);
 }
 
 [data-today-metric-delta] {
@@ -1103,7 +1152,7 @@
 }
 
 [data-today-inbox-title] {
-  font-size: var(--afo-font-size-lg);
+  font-size: var(--afo-font-size-md);
   font-weight: var(--afo-font-weight-extrabold);
 }
 
@@ -1122,7 +1171,8 @@
 /* Each notice is a card of its own, lifted by its shadow and not ruled: the
    border is painted in the surface so it disappears without being removed. */
 [data-today-notice] {
-  padding-block: var(--afo-space-4);
+  padding-block: var(--afo-space-3);
+  border-radius: var(--afo-radius-lg);
   border-color: var(--afo-color-background-surface);
   box-shadow: var(--afo-shadow-sm);
 }
@@ -1132,17 +1182,17 @@
   min-width: 0;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--afo-space-1) var(--afo-space-4);
+  gap: var(--afo-space-1) var(--afo-space-3);
 }
 
 [data-today-notice-icon],
 [data-today-calm-icon] {
   display: grid;
   flex: none;
-  block-size: 2.75rem;
-  inline-size: 2.75rem;
+  block-size: 2rem;
+  inline-size: 2rem;
   place-items: center;
-  border-radius: var(--afo-radius-lg);
+  border-radius: var(--afo-radius-md);
 }
 
 [data-today-notice-icon] {
@@ -1163,7 +1213,7 @@
 }
 
 [data-today-notice-title] {
-  font-size: var(--afo-font-size-md);
+  font-size: var(--afo-font-size-sm);
   font-weight: var(--afo-font-weight-bold);
   line-height: var(--afo-line-height-tight);
   text-wrap: pretty;
@@ -1173,9 +1223,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 13px, between the scale's 12 and 14: the reference's supporting line. */
 [data-today-notice-note] {
   color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
+  font-size: 0.8125rem;
   text-wrap: pretty;
 }
 
@@ -1185,7 +1236,7 @@
   align-items: center;
   gap: var(--afo-space-1);
   color: var(--afo-color-text-accent);
-  font-size: var(--afo-font-size-sm);
+  font-size: 0.8125rem;
   font-weight: var(--afo-font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
@@ -1225,7 +1276,7 @@
   border-radius: var(--afo-radius-pill);
   background: var(--afo-color-background-surface-subtle);
   color: inherit;
-  font-size: var(--afo-font-size-sm);
+  font-size: var(--afo-font-size-xs);
   text-decoration: none;
 }
 
@@ -3307,11 +3358,11 @@
   }
 
   [data-today-hello] {
-    font-size: var(--afo-font-size-3xl);
+    font-size: var(--afo-font-size-xl);
   }
 
   [data-today-metric-value] {
-    font-size: var(--afo-font-size-5xl);
+    font-size: var(--afo-font-size-3xl);
   }
 
   /* Same move, same reason, for a cover. Beside a badge reading "Esperando

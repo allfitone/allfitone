@@ -313,6 +313,50 @@ test('the page header ends in the way to her account, drawn as a circle', async 
   await expect(page).toHaveURL(/\/account$/)
 })
 
+test('the page header is quiet: a small title in sentence case after the organization', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  const header = page.locator('[data-organization-header]')
+  const title = header.getByRole('heading', { level: 1, name: 'Inicio' })
+  await expect(title).toBeVisible()
+  const set = await title.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      size: Number.parseFloat(style.fontSize),
+      transform: style.textTransform,
+      family: style.fontFamily,
+    }
+  })
+  // It was 24px of display capitals: «INICIO» shouted over the page it names.
+  expect(set.size).toBeLessThanOrEqual(16)
+  expect(set.transform).toBe('none')
+  expect(set.family).toContain('Manrope')
+
+  await expect(header.locator('[data-organization-crumb]')).toHaveText(
+    activeMembership.display_name,
+  )
+  expect((await header.boundingBox())?.height).toBeLessThanOrEqual(56)
+
+  const account = header.getByRole('link', { name: 'Mi cuenta' })
+  const box = await account.boundingBox()
+  expect(box?.width).toBe(44)
+  expect(box?.height).toBe(44)
+})
+
+test('on a phone the page header names the page alone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  const header = page.locator('[data-organization-header]')
+  await expect(header.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible()
+  await expect(header.locator('[data-organization-crumb]')).toBeHidden()
+})
+
 test('on a phone the foot of the menu ends above the privacy control', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))

@@ -213,3 +213,35 @@ test('a refusal still says so instead of drawing figures', async ({ page }) => {
   await expect(page.getByText('No puedes ver el estado de esta organización')).toBeVisible()
   await expect(page.locator('[data-today-metrics]')).toHaveCount(0)
 })
+
+/*
+ * The compact scale (prototype 99): body type carries the page, and only the
+ * figures keep the display face. Everything was a step or two too large.
+ */
+test('the home reads at the compact scale', async ({ page }) => {
+  await openHome(page)
+
+  const measure = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { size: Number.parseFloat(style.fontSize), family: style.fontFamily }
+      })
+
+  const hello = await measure('[data-today-hello]')
+  expect(hello.size).toBe(24)
+  expect(hello.family).toContain('Manrope')
+
+  expect((await measure('[data-today-metric-value]')).size).toBe(36)
+  expect((await measure('[data-today-notice-title]')).size).toBe(14)
+  expect((await measure('[data-today-notice-note]')).size).toBeLessThanOrEqual(13)
+
+  const icon = await page.locator('[data-today-notice-icon]').first().boundingBox()
+  expect(icon?.width).toBe(32)
+
+  // The text shrank; the targets did not.
+  const action = await page.locator('[data-today-notice-action]').first().boundingBox()
+  expect(action?.height ?? 0).toBeGreaterThanOrEqual(44)
+})

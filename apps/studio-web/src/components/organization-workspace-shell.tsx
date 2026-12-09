@@ -58,8 +58,10 @@ export function OrganizationWorkspaceShell({ children }: { children: ReactNode }
       <WorkspaceMain data-organization-main>
         <WorkspaceHeader data-organization-header>
           <SidebarTrigger aria-label="Abrir o cerrar navegación" />
-          <WorkspaceHeading>
-            <WorkspaceTitle>{route.title}</WorkspaceTitle>
+          {/* The organization before the page, quiet, for when the rail hides its name. */}
+          <WorkspaceHeading data-organization-heading>
+            <span data-organization-crumb>{current.display_name}</span>
+            <WorkspaceTitle data-organization-title>{route.title}</WorkspaceTitle>
           </WorkspaceHeading>
           <WorkspaceActions>
             {/* Her account is hers, not the organization's, so it is not an entry of its menu. */}
@@ -69,8 +71,8 @@ export function OrganizationWorkspaceShell({ children }: { children: ReactNode }
               title="Mi cuenta"
               data-organization-account
               data-slot="button"
-              data-variant="outline"
-              className={buttonVariants({ variant: 'outline', size: 'icon-lg' })}
+              data-variant="ghost"
+              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
             >
               <FoundationIcon name="person" decorative />
             </Link>
