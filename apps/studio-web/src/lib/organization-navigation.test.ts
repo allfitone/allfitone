@@ -12,6 +12,12 @@ describe('organization workspace navigation', () => {
     })
   })
 
+  test('resolves the dashboard of the organization', () => {
+    expect(resolveWorkspaceRoute(`${basePath}/dashboard`, organizationId)).toEqual({
+      title: 'Dashboard',
+    })
+  })
+
   test('resolves the content title', () => {
     expect(resolveWorkspaceRoute(`${basePath}/content`, organizationId)).toEqual({
       title: 'Biblioteca',

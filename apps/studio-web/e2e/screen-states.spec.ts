@@ -128,8 +128,11 @@ test('a day with nothing waiting says so, with the team still under it', async (
   await page.goto(`/organizations/${activeMembership.organization_id}`)
 
   await expect(page.getByText('Nada espera por ti ahora')).toBeVisible()
-  await expect(page.getByText('integrante con rol vigente')).toBeVisible()
   await expect(page.locator('[data-today-notice]')).toHaveCount(0)
+
+  // The team is a state, so it lives on the dashboard and is still there.
+  await page.goto(`/organizations/${activeMembership.organization_id}/dashboard`)
+  await expect(page.getByRole('region', { name: 'Tu equipo' })).toBeVisible()
 })
 
 /**

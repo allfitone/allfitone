@@ -204,6 +204,27 @@ test('no two entries of the menu are told apart by their label alone', async ({ 
   expect(new Set(icons).size).toBe(icons.length)
 })
 
+test('the menu leads to the dashboard, right under the home, and marks it as current', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  const menu = page.locator('[data-organization-sidebar] [data-slot="sidebar-content"]')
+  // Retrying assertions: a one-shot read of the texts raced the menu's first paint.
+  await expect(menu.getByRole('link').nth(0)).toHaveText('Inicio')
+  await expect(menu.getByRole('link').nth(1)).toHaveText('Dashboard')
+
+  await menu.getByRole('link', { name: 'Dashboard' }).click()
+  await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}/dashboard`)
+  await expect(menu.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(menu.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current')
+})
+
 test('the menu sets the name of the organization as a name', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))

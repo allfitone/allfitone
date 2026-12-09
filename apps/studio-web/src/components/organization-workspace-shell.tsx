@@ -90,6 +90,8 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
   // On the icon rail the wordmark does not fit. Swapping to the mark keeps the
   // brand legible instead of clipping the lockup mid-letter.
   const railed = state === 'collapsed' && !isMobile
+  const dashboardHref = `${basePath}/dashboard`
+  const dashboardActive = pathname === dashboardHref
   const organizationHref = `${basePath}/organization`
   const organizationActive = pathname.startsWith(organizationHref)
   const teamHref = `${basePath}/team`
@@ -203,6 +205,17 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
                 >
                   <FoundationIcon name="overview" decorative />
                   <span>Inicio</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {/* Under Inicio: it is the same audited read, laid out as figures. */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={<Link href={dashboardHref} onClick={closeMobileNavigation} />}
+                  isActive={dashboardActive}
+                  aria-current={dashboardActive ? 'page' : undefined}
+                >
+                  <FoundationIcon name="progress" decorative />
+                  <span>Dashboard</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
