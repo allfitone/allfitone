@@ -221,6 +221,7 @@ module "edge" {
   certificate_arn            = aws_acm_certificate_validation.this.certificate_arn
   origin_verify_secret       = var.origin_verify_secret
   backoffice_origin          = "https://${local.routes["backoffice-web"].hosts[0]}"
+  studio_origin              = "https://${local.routes["studio-web"].hosts[0]}"
   apps                       = local.routes
 }
 
