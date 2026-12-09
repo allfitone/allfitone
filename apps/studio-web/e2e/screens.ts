@@ -751,6 +751,17 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
   },
+  // The way in for a browser without a session, in both of the landing's languages.
+  {
+    stories: 'entry · sign-in screen',
+    path: '/es/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
+  {
+    stories: 'entry · sign-in screen in English',
+    path: '/en/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
   {
     stories: 'entry · personal activation',
     path: '/app',
