@@ -4785,6 +4785,16 @@ paths:
             minutes.
           schema:
             type: boolean
+        - name: method
+          in: query
+          required: false
+          description: >-
+            `google` skips the hosted screen and goes straight to Google. Any other
+            value is ignored, and so is this one on a step-up, which stays on the
+            hosted screen.
+          schema:
+            type: string
+            enum: [google]
       responses:
         '302':
           description: Redirect to the WorkOS hosted authentication flow
@@ -4797,6 +4807,189 @@ paths:
               $ref: '#/components/headers/SetCookie'
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/auth/sessions:
+    post:
+      tags: [Studio Identity]
+      operationId: signInStudioWithPassword
+      x-allfit-operation: OP-IDN-076
+      x-allfit-cache: no-store
+      summary: Sign in to Studio with email and password on Studio's own screen
+      description: >-
+        ADR-055. Authenticates against the Studio Application and opens the opaque session exactly as the callback does. A wrong password, an unknown address and an address not yet verified answer the same 401. Any Origin other than Studio's is refused before the provider is called.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+      responses:
+        '204':
+          description: Session opened; the opaque cookie is set and no body is returned
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/SetCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/auth/registrations:
+    post:
+      tags: [Studio Identity]
+      operationId: startStudioRegistration
+      x-allfit-operation: OP-IDN-077
+      x-allfit-cache: no-store
+      summary: Create a Studio account and send an email verification code
+      description: >-
+        ADR-055. Creates the credential for the person submitting her own address and password, and nothing else: no person, no access account. The answer never reveals whether the address already had an account; an unverified address gets its code again. Only a weak password is reported precisely. The password needs at least 8 characters with a lower-case letter, an upper-case letter and a digit.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+      responses:
+        '202':
+          description: Accepted. If the address can receive an account, a code has been sent. Deliberately not 201.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/auth/registrations/verification:
+    post:
+      tags: [Studio Identity]
+      operationId: verifyStudioRegistration
+      x-allfit-operation: OP-IDN-078
+      x-allfit-cache: no-store
+      summary: Verify the email code and open the first Studio session
+      description: >-
+        ADR-055. Marks the address verified, signs in and opens the opaque session, so the person is not asked again for the password she just typed. A wrong code, password or address answers one 401. Attempts are limited at the edge.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, code]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                code:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '204':
+          description: Session opened; the opaque cookie is set and no body is returned
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/SetCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/auth/password-resets:
+    post:
+      tags: [Studio Identity]
+      operationId: requestStudioPasswordReset
+      x-allfit-operation: OP-IDN-079
+      x-allfit-cache: no-store
+      summary: Ask WorkOS to send its password-recovery email from Studio's own screen
+      description: >-
+        ADR-055. WorkOS sends the link and hosts the page where the new password is set. The answer is the same whether or not the address exists and whatever the provider does.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        '202':
+          description: Uniform response regardless of account existence or provider outcome
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /studio/v1/auth/callback:
     get:

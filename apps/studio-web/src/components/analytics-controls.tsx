@@ -2,6 +2,7 @@
 
 import { Button } from '@allfitone/react/components/button'
 import { ANALYTICS_PRIVACY_NOTICE_URL } from '@allfitone/telemetry'
+import { usePathname } from 'next/navigation'
 import { useReportWebVitals } from 'next/web-vitals'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -14,7 +15,8 @@ import {
   studioTelemetrySnapshot,
   subscribeStudioTelemetry,
 } from '@/lib/telemetry'
-import type { Locale } from '@/lib/locale'
+import { LOCALES, passwordResetPath, signInPath, signUpPath, type Locale } from '@/lib/locale'
+import { rememberedStudioTheme, STUDIO_DEFAULT_THEME, subscribeToStudioTheme } from '@/lib/theme'
 
 /**
  * The panel opens on a visitor's first page, which may be the English landing,
@@ -65,6 +67,19 @@ export function AnalyticsControls({
   )
   const [expanded, setExpanded] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  // The way-in screens follow the remembered Studio theme; the bar takes the same one there.
+  const pathname = usePathname()
+  const onWayIn = LOCALES.some(
+    (entry) =>
+      pathname === signInPath(entry) ||
+      pathname === signUpPath(entry) ||
+      pathname === passwordResetPath(entry),
+  )
+  const wayInTheme = useSyncExternalStore(
+    subscribeToStudioTheme,
+    () => rememberedStudioTheme() ?? STUDIO_DEFAULT_THEME,
+    () => STUDIO_DEFAULT_THEME,
+  )
 
   useEffect(() => initializeStudioTelemetry(), [])
   useEffect(() => {
@@ -96,7 +111,12 @@ export function AnalyticsControls({
   }
 
   return (
-    <aside data-analytics-controls data-expanded={open ? 'true' : 'false'} aria-label={copy.label}>
+    <aside
+      data-analytics-controls
+      data-expanded={open ? 'true' : 'false'}
+      data-afo-theme={onWayIn ? wayInTheme : undefined}
+      aria-label={copy.label}
+    >
       {open ? (
         <div data-analytics-panel ref={panel} tabIndex={-1}>
           <strong data-analytics-title>{copy.title}</strong>

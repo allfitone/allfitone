@@ -79,6 +79,10 @@ function sessions(
   }
   return {
     completeCode: unused,
+    signInWithPassword: unused,
+    register: unused,
+    verifyRegistration: unused,
+    requestPasswordReset: unused,
     readSession: unused,
     resolveActor,
     resolveAccountIdentity: unused,

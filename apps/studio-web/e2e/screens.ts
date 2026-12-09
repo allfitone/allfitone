@@ -751,6 +751,17 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
   },
+  // The way in for a browser without a session, in both of the landing's languages.
+  {
+    stories: 'entry · sign-in screen',
+    path: '/es/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
+  {
+    stories: 'entry · sign-in screen in English',
+    path: '/en/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
   {
     stories: 'entry · personal activation',
     path: '/app',
@@ -2264,6 +2275,10 @@ export const SCREENS: Screen[] = [
     stories: 'HU-046 · lo que pasa al asignar',
     path: programsPath,
     fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    // Pinned before the start day the form fills, so the day is never in the past.
+    setup: async (page) => {
+      await page.clock.setFixedTime(new Date('2026-11-20T15:00:00.000Z'))
+    },
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()

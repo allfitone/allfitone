@@ -153,17 +153,27 @@ resource "aws_lb_listener_rule" "app" {
 
 locals {
   # A login is two requests (password, then the code), so twenty is ten sign-ins.
-  # Space is looser because a phone carrier puts many people behind one address.
+  # Space is looser because a phone carrier puts many people behind one address;
+  # Studio sits between, because several coaches of one gym share its network.
+  # `origin` is the web that reads a refusal; Space is a phone app and needs none.
   sign_in_limits = {
     backoffice-sign-in = {
       priority = 10
       limit    = 20
       path     = "^/backoffice/v1/auth/(password|totp/verification|password-resets)$"
+      origin   = var.backoffice_origin
     }
     space-sign-in = {
       priority = 20
       limit    = 100
       path     = "^/space/v1/auth/(sessions|registrations|registrations/verification|password-resets)$"
+      origin   = null
+    }
+    studio-sign-in = {
+      priority = 30
+      limit    = 50
+      path     = "^/studio/v1/auth/(sessions|registrations|registrations/verification|password-resets)$"
+      origin   = var.studio_origin
     }
   }
   sign_in_window_seconds = 300
@@ -205,18 +215,17 @@ resource "aws_wafv2_web_acl" "sign_in" {
               name  = "Cache-Control"
               value = "no-store"
             }
-            # The Backoffice calls from its own origin; without these it reads a network error.
-            response_header {
-              name  = "Access-Control-Allow-Origin"
-              value = var.backoffice_origin
-            }
-            response_header {
-              name  = "Access-Control-Allow-Credentials"
-              value = "true"
-            }
-            response_header {
-              name  = "Vary"
-              value = "Origin"
+            # A web calls from its own origin; without these it reads a network error.
+            dynamic "response_header" {
+              for_each = rule.value.origin == null ? tomap({}) : tomap({
+                "Access-Control-Allow-Origin"      = rule.value.origin
+                "Access-Control-Allow-Credentials" = "true"
+                "Vary"                             = "Origin"
+              })
+              content {
+                name  = response_header.key
+                value = response_header.value
+              }
             }
           }
         }

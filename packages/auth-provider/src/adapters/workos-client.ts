@@ -138,7 +138,7 @@ export interface WorkOSUserManagement {
   getAuthorizationUrl(options: {
     clientId: string
     redirectUri: string
-    provider: 'authkit'
+    provider: 'authkit' | 'GoogleOAuth'
     state?: string
     maxAge?: number
   }): string

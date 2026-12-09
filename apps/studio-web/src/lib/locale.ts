@@ -22,3 +22,34 @@ export function isLocale(value: string): value is Locale {
 export function isLandingPath(pathname: string): boolean {
   return LOCALES.some((locale) => pathname === `/${locale}`)
 }
+
+/** The sign-in screen in one language. Its segment is named in English, like every route. */
+export function signInPath(locale: Locale): string {
+  return `/${locale}/sign-in`
+}
+
+/** Creating a Studio account in one language (ADR-055). */
+export function signUpPath(locale: Locale): string {
+  return `/${locale}/sign-up`
+}
+
+/** Asking for a password-recovery link in one language (ADR-055). */
+export function passwordResetPath(locale: Locale): string {
+  return `/${locale}/password-reset`
+}
+
+/**
+ * Whether a path is public and paints before the session guard decides: the landing
+ * or one of the way-in screens.
+ */
+export function isPublicEntryPath(pathname: string): boolean {
+  return (
+    isLandingPath(pathname) ||
+    LOCALES.some(
+      (locale) =>
+        pathname === signInPath(locale) ||
+        pathname === signUpPath(locale) ||
+        pathname === passwordResetPath(locale),
+    )
+  )
+}

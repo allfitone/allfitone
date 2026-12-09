@@ -31,9 +31,8 @@ import type { Dictionary } from '@/content'
 import { useLandingMotion } from './landing-motion'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
 import { legalUrl, type LegalDocument } from '@/lib/legal'
-import { LOCALES, type Locale } from '@/lib/locale'
+import { DEFAULT_LOCALE, isLocale, LOCALES, signInPath, type Locale } from '@/lib/locale'
 import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/session-activity'
-import { studioApi } from '@/lib/studio-api'
 
 /**
  * What a signed-out visitor to studio.allfit.one sees first: what Studio is,
@@ -61,7 +60,6 @@ import { studioApi } from '@/lib/studio-api'
  * landing, so each opens in a new tab and says so in its accessible name.
  */
 
-const AUTH_START_URL = `${studioApi.apiUrl}/studio/v1/auth/start`
 const WORKSPACE_ENTRY = '/app'
 
 const NVIDIA_TRADEMARK =
@@ -236,7 +234,7 @@ function StepObject({ kind, copy }: { kind: (typeof STEPS)[number]; copy: Dictio
 
 /**
  * Where "Entrar" goes is decided on click, because only this browser knows
- * whether it holds a Studio session. Known absent: straight to the provider.
+ * whether it holds a Studio session. Known absent: the sign-in screen, in the page's language.
  * Anything else goes to the workspace entry, whose guard verifies before it
  * trusts — a session ended here may still be open at the API. The anchor keeps
  * that safe target until hydration, and the default action reads the href
@@ -247,7 +245,9 @@ function enterStudio(event: MouseEvent<HTMLAnchorElement>): void {
   const signedOut =
     stored === undefined || (stored.status === 'ended' && stored.confirmedAt !== undefined)
   if (signedOut) prepareStudioAuthentication()
-  event.currentTarget.href = signedOut ? AUTH_START_URL : WORKSPACE_ENTRY
+  const lang = document.documentElement.lang
+  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE
+  event.currentTarget.href = signedOut ? signInPath(locale) : WORKSPACE_ENTRY
 }
 
 const RETURN_REASONS = [
