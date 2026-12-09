@@ -2275,6 +2275,10 @@ export const SCREENS: Screen[] = [
     stories: 'HU-046 · lo que pasa al asignar',
     path: programsPath,
     fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    // Pinned before the start day the form fills, so the day is never in the past.
+    setup: async (page) => {
+      await page.clock.setFixedTime(new Date('2026-11-20T15:00:00.000Z'))
+    },
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()
