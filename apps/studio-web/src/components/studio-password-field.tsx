@@ -50,6 +50,7 @@ export function StudioPasswordField({
       </div>
       <div data-sign-in-password>
         <Input
+          data-sign-in-secret
           ref={inputRef}
           id={id}
           name="password"

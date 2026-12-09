@@ -5795,7 +5795,7 @@
   border: 1px solid color-mix(in srgb, var(--afo-color-neutral-mist) 20%, transparent);
   box-shadow: 0 50px 90px -30px color-mix(in srgb, var(--afo-color-ink-void) 85%, transparent);
   transform-origin: 0 0;
-  mask-image: linear-gradient(90deg, transparent 0, #000 22%);
+  mask-image: linear-gradient(90deg, transparent 0, var(--afo-color-background-inverse) 22%);
   pointer-events: none;
   user-select: none;
 }
@@ -6115,7 +6115,7 @@
   position: relative;
 }
 
-[data-sign-in-password] input {
+[data-sign-in-password] [data-sign-in-secret] {
   padding-right: 48px;
 }
 
@@ -6253,7 +6253,7 @@
 }
 
 /* Google fixes its G at 20 px on the web; the button would otherwise shrink it to 16. */
-a[data-sign-in-google] svg[data-slot='google-glyph'] {
+[data-sign-in-google] svg {
   width: 20px;
   height: 20px;
 }
