@@ -5681,6 +5681,7 @@
 [data-sign-in-panel] {
   position: relative;
   isolation: isolate;
+  color: var(--afo-color-text-primary);
   overflow: hidden;
   display: flex;
   flex-direction: column;
