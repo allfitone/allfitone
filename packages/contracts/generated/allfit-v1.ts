@@ -1922,6 +1922,86 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/auth/sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Sign in to Studio with email and password on Studio's own screen
+     * @description ADR-055. Authenticates against the Studio Application and opens the opaque session exactly as the callback does. A wrong password, an unknown address and an address not yet verified answer the same 401. Any Origin other than Studio's is refused before the provider is called.
+     */
+    post: operations['signInStudioWithPassword']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create a Studio account and send an email verification code
+     * @description ADR-055. Creates the credential for the person submitting her own address and password, and nothing else: no person, no access account. The answer never reveals whether the address already had an account; an unverified address gets its code again. Only a weak password is reported precisely. The password needs at least 8 characters with a lower-case letter, an upper-case letter and a digit.
+     */
+    post: operations['startStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations/verification': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Verify the email code and open the first Studio session
+     * @description ADR-055. Marks the address verified, signs in and opens the opaque session, so the person is not asked again for the password she just typed. A wrong code, password or address answers one 401. Attempts are limited at the edge.
+     */
+    post: operations['verifyStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/password-resets': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask WorkOS to send its password-recovery email from Studio's own screen
+     * @description ADR-055. WorkOS sends the link and hosts the page where the new password is set. The answer is the same whether or not the address exists and whatever the provider does.
+     */
+    post: operations['requestStudioPasswordReset']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/auth/callback': {
     parameters: {
       query?: never
@@ -17647,6 +17727,8 @@ export interface operations {
       query?: {
         /** @description `true` makes WorkOS ask for the credentials again, whatever session it already holds. The step-up screens use it when an operation answers `reauthentication-required`; the new sign-in counts as recent for ten minutes. */
         reauthenticate?: boolean
+        /** @description `google` skips the hosted screen and goes straight to Google. Any other value is ignored, and so is this one on a step-up, which stays on the hosted screen. */
+        method?: 'google'
       }
       header?: never
       path?: never
@@ -17665,6 +17747,142 @@ export interface operations {
         content?: never
       }
       503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  signInStudioWithPassword: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Accepted. If the address can receive an account, a code has been sent. Deliberately not 201. */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  verifyStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+          code: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestStudioPasswordReset: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+        }
+      }
+    }
+    responses: {
+      /** @description Uniform response regardless of account existence or provider outcome */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
     }
   }
   completeStudioAuthentication: {

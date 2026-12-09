@@ -71,6 +71,10 @@ const FORMER: ClientCard = {
 function sessions(personId: string | null = 'coach'): StudioSessionService {
   return {
     completeCode: async () => ({ opaqueToken: 'opaque' }),
+    signInWithPassword: async () => ({ opaqueToken: 'opaque' }),
+    register: async () => undefined,
+    verifyRegistration: async () => ({ opaqueToken: 'opaque' }),
+    requestPasswordReset: async () => undefined,
     readSession: async () => ({
       authenticated: true,
       registration_status: 'complete',
