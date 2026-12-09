@@ -6530,3 +6530,25 @@
 :root:has([data-studio-sign-in]):has([data-analytics-controls][data-expanded='true']) body {
   padding-block-end: 0;
 }
+
+/* The setup frame is at least as tall as the window as well, so the room goes
+   inside it: border-box, it grows the page only when the step does not fit. */
+:root:has([data-studio-canvas]):has([data-analytics-controls][data-expanded='true']) body {
+  padding-block-end: 0;
+}
+
+:root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+  padding-block-end: 17rem;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+    padding-block-end: 12rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+    padding-block-end: 8rem;
+  }
+}
