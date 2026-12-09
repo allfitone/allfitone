@@ -45,6 +45,13 @@
   --studio-floating-control-space: 76px;
 }
 
+/* The Design System lifts a hovered button in dark with a 42px cyan halo; cyan is
+   for action, focus and selection (DT-009), so dark takes light's soft shadow. */
+:root,
+[data-afo-theme='dark'] {
+  --afo-control-shadow-hover: var(--afo-shadow-sm);
+}
+
 /* ---------------------------------------------------------------- canvases */
 
 [data-organization-content] > *,
