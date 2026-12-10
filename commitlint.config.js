@@ -26,6 +26,7 @@ export default {
         'telemetry',
         'object-store',
         'store-billing',
+        'payment-gateway',
         'food-recognition',
         'ai-provider',
         // domains inside apps/api
