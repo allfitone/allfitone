@@ -96,6 +96,12 @@ function service(
       throw new Error('not part of the studio surface')
     },
     readMine: async () => [],
+    listMyPayments: async () => {
+      throw new Error('not part of the studio surface')
+    },
+    readMyCheckout: async () => {
+      throw new Error('not part of the studio surface')
+    },
     cancel: async () => {
       throw new Error('not part of the studio surface')
     },

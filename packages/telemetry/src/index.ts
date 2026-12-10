@@ -197,12 +197,15 @@ export type TelemetryEvent =
           | 'account_recovery_delivery'
           | 'backoffice_auth_cleanup'
           | 'correction_proposal_expiry'
+          | 'gateway_token_refresh'
           | 'invitation_delivery'
           | 'media_disposal'
           | 'outbox_batch'
+          | 'pending_subscription_expiry'
           | 'platform_duty_lapse'
           | 'privacy_disposition'
           | 'push_delivery'
+          | 'subscription_reconciliation'
         outcome: 'completed' | 'failed' | 'retrying'
         duration_ms: number
         item_count?: number
@@ -377,12 +380,15 @@ function validateSpecific(name: TelemetryEventName, properties: Record<string, u
             'account_recovery_delivery',
             'backoffice_auth_cleanup',
             'correction_proposal_expiry',
+            'gateway_token_refresh',
             'invitation_delivery',
             'media_disposal',
             'outbox_batch',
+            'pending_subscription_expiry',
             'platform_duty_lapse',
             'privacy_disposition',
             'push_delivery',
+            'subscription_reconciliation',
           ] as const,
           properties.job,
         ) &&

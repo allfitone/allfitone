@@ -106,6 +106,9 @@ const JOB_LABELS: Record<string, string> = {
   platform_duty_lapse: 'Vencimiento de deberes',
   privacy_disposition: 'Eliminaciones de privacidad',
   correction_proposal_expiry: 'Vencimiento de propuestas de corrección',
+  pending_subscription_expiry: 'Vencimiento de suscripciones pendientes de pago',
+  subscription_reconciliation: 'Conciliación diaria de suscripciones',
+  gateway_token_refresh: 'Renovación de credenciales de pago de los gimnasios',
   media_disposal: 'Borrado de fotos eliminadas',
 }
 
