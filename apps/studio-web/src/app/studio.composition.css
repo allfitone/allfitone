@@ -285,7 +285,7 @@
 
    The compact scale (prototype 99): the Design System's title is 24px of
    display capitals, and «INICIO» outweighed the page it named. Body type,
-   sentence case, after the organization in muted text. */
+   sentence case, after the organization. */
 
 [data-organization-header] {
   min-height: 3.25rem;
@@ -298,11 +298,13 @@
   gap: var(--afo-space-2);
 }
 
+/* Primary text, not muted: the glass header shows the page through it, and
+   muted text fell to 2.59:1 over a dark field. Size and weight carry the rank. */
 [data-organization-crumb] {
   flex: none;
   max-width: 40%;
   overflow: hidden;
-  color: var(--afo-color-text-muted);
+  color: var(--afo-color-text-primary);
   font-size: var(--afo-font-size-sm);
   font-weight: var(--afo-font-weight-medium);
   text-overflow: ellipsis;
