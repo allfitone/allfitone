@@ -301,7 +301,13 @@ export const plans = {
     readFailed: 'No pudimos cargar tus planes. Inténtalo otra vez.',
     perMonth: 'al mes',
     perYear: 'al año',
-    status: { active: 'Al día', suspended: 'En pausa', ended: 'Terminada' },
+    status: {
+      pending: 'Pendiente de pago',
+      active: 'Al día',
+      suspended: 'En pausa',
+      expired: 'Vencida',
+      ended: 'Terminada',
+    },
     paused: (gym: string) =>
       `${gym} pausó tu plan por un pago pendiente. Tus sesiones futuras con ellos quedan en pausa, pero no se borró nada: tu historial está completo y los permisos que diste siguen en pie. Cuando el pago se resuelva, todo vuelve sin que tengas que aceptar nada otra vez.`,
     cancellation: (gym: string) =>
@@ -317,35 +323,21 @@ export const plans = {
     cancelTitle: (gym: string) => `¿Cancelar tu plan con ${gym}?`,
     confirmCancel: 'Sí, cancelar el plan',
     leaveIt: 'Dejarlo como está',
-    refusal: {
-      notOffered:
-        'Este plan ya no está disponible. Vuelve a cargar los planes del gimnasio para ver los que sí.',
-      cannotCharge: (gym: string) =>
-        `${gym} todavía no tiene cómo recibir el pago, o ya tienes un plan con ellos. Habla con el gimnasio: no es algo que puedas resolver desde aquí.`,
-      alreadyPaying: (gym: string) => `Ya tienes un plan con ${gym}.`,
-      unavailable:
-        'No pudimos crear el plan. No se te cobró nada, así que puedes intentarlo otra vez.',
-    },
     cancelRefusal: {
       notFound: 'Este plan ya no está. Vuelve a cargar tus planes para ver cómo están ahora.',
       unavailable:
         'No pudimos cancelar el plan. No se cambió nada, así que puedes intentarlo otra vez.',
     },
-    offers: {
-      readFailed: 'No pudimos cargar los planes. Inténtalo otra vez.',
-      yourGym: 'tu gimnasio',
-      subscribe: 'Suscribirme',
-      noneTitle: 'Este gimnasio no tiene planes publicados',
-      noneBody: 'Puedes seguir entrenando igual. Si esperabas un plan, pregúntale al gimnasio.',
-      gatewayNote:
-        'El pago se hace en la pasarela del gimnasio. Allfit nunca ve ni guarda los datos de tu tarjeta.',
-      confirmTitle: (plan: string) => `¿Suscribirte al plan ${plan}?`,
-      confirmBody: (price: string, period: string, gym: string) =>
-        `Vas a pagarle ${price} ${period} a ${gym}. El precio queda fijo en el que ves ahora: si el gimnasio lo sube después, a ti no te cambia.`,
+    /** The gym's plans live on the Space web; the app only opens it (ADR-056). */
+    web: {
+      yourGym: 'Tu gimnasio',
+      heading: 'Los planes se gestionan en la web',
+      body: 'Los planes de tu gimnasio se consultan y se pagan en la web de Allfit Space, con la misma cuenta que usas en la app.',
+      card: 'El pago se hace en la pasarela del gimnasio. Allfit nunca ve ni guarda los datos de tu tarjeta.',
       notPermission:
-        'Suscribirte no le da acceso a ninguno de tus datos. Lo que el gimnasio puede ver se decide solo cuando aceptas una relación, y eso no cambia aquí.',
-      confirm: 'Sí, suscribirme',
-      back: 'Volver',
+        'Suscribirte no le da acceso a ninguno de tus datos. Lo que el gimnasio puede ver se decide solo cuando aceptas una relación.',
+      manage: 'Gestiona tu suscripción con el gimnasio',
+      openFailed: 'No pudimos abrir el navegador. Inténtalo otra vez.',
     },
   },
 }
