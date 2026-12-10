@@ -114,9 +114,10 @@ insert into payments.plan_versions (
   '019bd100-0000-7000-8000-000000000502', '019bd100-0000-7000-8000-000000000501',
   '019bd100-0000-7000-8000-000000000301', 1, 12000000, 'COP', 'month'
 );
-insert into payments.plan_subscriptions (id, person_id, organization_id, plan_version_id)
+-- Already paid: a pending subscription (ADR-056) has nothing to suspend.
+insert into payments.plan_subscriptions (id, person_id, organization_id, plan_version_id, status)
 values ('019bd100-0000-7000-8000-000000000503', '019bd100-0000-7000-8000-000000000008',
-  '019bd100-0000-7000-8000-000000000301', '019bd100-0000-7000-8000-000000000502');
+  '019bd100-0000-7000-8000-000000000301', '019bd100-0000-7000-8000-000000000502', 'active');
 
 -- The gym's program and her own, each with one routine.
 insert into planning.session_templates (

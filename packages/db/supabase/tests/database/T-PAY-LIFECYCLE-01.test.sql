@@ -67,9 +67,9 @@ values ('019c2000-0000-7000-8000-000000000301', '019c2000-0000-7000-8000-0000000
   'mercado_pago', 'active');
 
 insert into payments.gateway_credentials
-  (connection_id, organization_id, external_account_ref, credential_secret_ref)
+  (connection_id, organization_id, external_account_ref, sealed_tokens)
 values ('019c2000-0000-7000-8000-000000000301', '019c2000-0000-7000-8000-000000000101',
-  'mp_acct_uno', 'vault://gateway/uno');
+  'mp_acct_uno', 'v1.uno.sealed.tag');
 
 insert into payments.organization_plans (id, organization_id, name, status)
 values
@@ -331,6 +331,14 @@ select is(
   true,
   'the other client subscribes to the same version, which is a different bond'
 );
+
+-- ADR-056: the subscription waits until Mercado Pago authorizes it; the worker reports that.
+select set_config('app.actor_kind', 'worker', true),
+       set_config('app.actor_person_id', '', true);
+select payments.activate_subscription_from_gateway(id, current_date + 30)
+from payments.plan_subscriptions
+where person_id in ('019c2000-0000-7000-8000-000000000002', '019c2000-0000-7000-8000-000000000005') and status = 'pending';
+select set_config('app.actor_kind', 'person', true);
 
 -- ---------------------------------------------------------------------------
 -- Who may see the list — `OP-PAY-007`
@@ -679,6 +687,14 @@ select is(
   'coming back is a new subscription, which the ended one does not stand in the way of'
 );
 
+-- ADR-056: the subscription waits until Mercado Pago authorizes it; the worker reports that.
+select set_config('app.actor_kind', 'worker', true),
+       set_config('app.actor_person_id', '', true);
+select payments.activate_subscription_from_gateway(id, current_date + 30)
+from payments.plan_subscriptions
+where person_id in ('019c2000-0000-7000-8000-000000000002') and status = 'pending';
+select set_config('app.actor_kind', 'person', true);
+
 -- ---------------------------------------------------------------------------
 -- Ending while suspended closes its own cause
 -- ---------------------------------------------------------------------------
@@ -733,7 +749,7 @@ select is(
    from payments.subscription_events as event
    join payments.plan_subscriptions as subscription on subscription.id = event.subscription_id
    where subscription.person_id = '019c2000-0000-7000-8000-000000000002'),
-  'started, suspended, reactivated, ended, started, suspended, ended',
+  'started, activated, suspended, reactivated, ended, started, activated, suspended, ended',
   'the history reads as what happened, in order, twice over'
 );
 
@@ -741,9 +757,10 @@ select is(
   (select string_agg(distinct event.event_type, ', ' order by event.event_type)
    from system.outbox_events as event
    where event.aggregate_type = 'plan_subscription'),
-  'payments.subscription_ended.v1, payments.subscription_reactivated.v1, '
-    || 'payments.subscription_started.v1, payments.subscription_suspended.v1',
-  'and all four domain events left the transaction for somebody to deliver'
+  'payments.subscription_activated.v1, payments.subscription_ended.v1, '
+    || 'payments.subscription_reactivated.v1, payments.subscription_started.v1, '
+    || 'payments.subscription_suspended.v1',
+  'and all five domain events left the transaction for somebody to deliver'
 );
 
 select is(

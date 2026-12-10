@@ -97,10 +97,10 @@ values
    'mercado_pago', 'active');
 
 insert into payments.gateway_credentials
-  (connection_id, organization_id, external_account_ref, credential_secret_ref)
+  (connection_id, organization_id, external_account_ref, sealed_tokens)
 values
   ('019c1000-0000-7000-8000-000000000301', '019c1000-0000-7000-8000-000000000101',
-   'mp_acct_uno', 'vault://gateway/uno');
+   'mp_acct_uno', 'v1.uno.sealed.tag');
 
 select throws_ok(
   $$ insert into payments.gateway_connections (organization_id, provider, status)
@@ -135,16 +135,16 @@ values
 
 select throws_ok(
   $$ insert into payments.gateway_credentials
-       (connection_id, organization_id, external_account_ref, credential_secret_ref)
+       (connection_id, organization_id, external_account_ref, sealed_tokens)
      values ('019c1000-0000-7000-8000-000000000302',
              '019c1000-0000-7000-8000-000000000101', 'wompi_acct_dos',
-             'vault://gateway/dos') $$,
+             'v1.dos.sealed.tag') $$,
   '23503',
   null,
   'and a credential cannot be filed under an organization that is not its connection''s'
 );
 
--- The secret itself never lands here: the column holds a reference to a vault, and the
+-- The secret itself never lands here: the column holds only a sealed envelope, and the
 -- absence is worth asserting because the obvious shortcut is to paste the token in.
 select is(
   (select count(*)::integer from information_schema.columns
@@ -152,7 +152,7 @@ select is(
       and table_name in ('gateway_connections', 'gateway_credentials')
       and column_name in ('credential_secret', 'access_token', 'api_key', 'secret')),
   0,
-  'the connection stores a reference to a secret and never a secret'
+  'the connection stores sealed tokens and never a plain secret'
 );
 
 -- And the fact of being payable carries no account at all, which is what lets the person
@@ -160,7 +160,7 @@ select is(
 select is(
   (select count(*)::integer from information_schema.columns
     where table_schema = 'payments' and table_name = 'gateway_connections'
-      and column_name in ('external_account_ref', 'credential_secret_ref')),
+      and column_name in ('external_account_ref', 'sealed_tokens')),
   0,
   'nor anything identifying the account, which lives one table along'
 );
