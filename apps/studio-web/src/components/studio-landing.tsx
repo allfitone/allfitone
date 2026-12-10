@@ -253,6 +253,7 @@ function enterStudio(event: MouseEvent<HTMLAnchorElement>): void {
 const RETURN_REASONS = [
   { param: 'logout', value: 'partial' },
   { param: 'access', value: 'expired' },
+  { param: 'gateway', value: 'expired' },
 ] as const
 
 /**
@@ -298,6 +299,15 @@ function ReturnNotice({ copy }: { copy: Dictionary }) {
             {copy.expiredAccess.action}
           </a>
         </AlertAction>
+      </Alert>
+    )
+  }
+  // A Mercado Pago connection that outlived its state cookie lands here, not on Cobros.
+  if (reason?.param === 'gateway') {
+    return (
+      <Alert variant="warning" live="polite" data-gateway-notice="expired">
+        <AlertTitle>{copy.expiredGateway.title}</AlertTitle>
+        <AlertDescription>{copy.expiredGateway.description}</AlertDescription>
       </Alert>
     )
   }

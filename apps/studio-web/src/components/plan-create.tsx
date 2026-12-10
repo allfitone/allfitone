@@ -36,7 +36,7 @@ import {
   FieldLabel,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
@@ -62,7 +62,11 @@ import {
   type OrganizationPlan,
   type PlanVersionPublish,
 } from '@/lib/studio-api'
-import { isStudioQuerySessionCancelled, studioQueryKeys } from '@/lib/studio-query'
+import {
+  gatewayConnectionQueryOptions,
+  isStudioQuerySessionCancelled,
+  studioQueryKeys,
+} from '@/lib/studio-query'
 
 const NO_PRICE: PublishDraft = { amount: '', period: 'month', delivery: 'in_person' }
 
@@ -91,6 +95,7 @@ function PlanCreateForm() {
   const queryClient = useQueryClient()
   const { current } = useOrganizationContext()
   const organizationId = current.organization_id
+  const gateway = useQuery(gatewayConnectionQueryOptions(organizationId))
   const [name, setName] = useState('')
   const [price, setPrice] = useState<PublishDraft>(NO_PRICE)
   const [command, setCommand] = useState(newCommand)
@@ -225,7 +230,10 @@ function PlanCreateForm() {
       </FieldGroup>
 
       <div data-billing-consequences>
-        <PublishConsequences draft={price} lines={publishConsequences(NEW_PLAN, request)} />
+        <PublishConsequences
+          draft={price}
+          lines={publishConsequences(NEW_PLAN, request, gateway.data?.status === 'connected')}
+        />
         <p data-billing-dialog-note>
           Sin precio queda en borrador: nadie puede suscribirse hasta que publiques uno.
         </p>

@@ -172,3 +172,25 @@ test('a coach reads the prices without the way to publish one', async ({ page })
   await expect(page.locator('[data-plan-publish-action]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cambiar el precio' })).toHaveCount(0)
 })
+
+test('an in-person price warns about Mercado Pago while the gym is not connected', async ({
+  page,
+}) => {
+  const { dialog } = await openOwner(page, DRAFT_PATH, 'Publicar un precio')
+  await dialog.getByLabel(AMOUNT).fill('90000')
+
+  await expect(dialog).toContainText('cuenta de Mercado Pago en Cobros')
+})
+
+test('a connected gym is not warned about Mercado Pago when publishing', async ({ page }) => {
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  fixture.gatewayConnection = { status: 'connected', connected_at: '2026-12-01T15:00:00.000Z' }
+  await installStudioApiMock(page, fixture)
+  await page.goto(DRAFT_PATH)
+  await page.getByRole('button', { name: 'Publicar un precio' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Publicar un precio' })
+  await dialog.getByLabel(AMOUNT).fill('90000')
+
+  await expect(dialog).toContainText('Desde ese momento se ofrece en Allfit Space')
+  await expect(dialog).not.toContainText('Mercado Pago')
+})

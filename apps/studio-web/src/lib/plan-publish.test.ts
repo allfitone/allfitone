@@ -136,14 +136,14 @@ describe('publishConsequences', () => {
   const newPrice = publishRequest({ amount: '130000', period: 'month', delivery: 'in_person' })
 
   test('replacing a price says the old one is retired and nobody subscribed pays more', () => {
-    const lines = publishConsequences(plan(), newPrice).join(' ')
+    const lines = publishConsequences(plan(), newPrice, false).join(' ')
     expect(lines).toMatch(/Se retira el precio que está a la venta ahora: .*120\.000/)
     expect(lines).toContain('Quien ya está suscrito conserva el precio que aceptó')
     expect(lines).toContain('no se edita nunca')
   })
 
   test('a first price says people can subscribe in Space from then on', () => {
-    const lines = publishConsequences(draft, newPrice).join(' ')
+    const lines = publishConsequences(draft, newPrice, false).join(' ')
     expect(lines).toContain('Desde ese momento se ofrece en Allfit Space')
     expect(lines).not.toContain('Se retira')
     expect(lines).not.toContain('Quien ya está suscrito')
@@ -151,10 +151,27 @@ describe('publishConsequences', () => {
 
   test('a remote price says it is not offered in Space and cannot be charged yet', () => {
     const remote = { ...newPrice, delivery_mode: 'remote' as const }
-    const lines = publishConsequences(draft, remote).join(' ')
+    const lines = publishConsequences(draft, remote, false).join(' ')
     expect(lines).toContain('no se ofrece en Allfit Space')
     expect(lines).toContain('todavía no está disponible')
     expect(lines).not.toContain('Desde ese momento se ofrece')
+  })
+
+  test('an in-person price warns that it is paid only through a connected Mercado Pago account', () => {
+    const lines = publishConsequences(draft, newPrice, false).join(' ')
+    expect(lines).toContain('cuenta de Mercado Pago en Cobros')
+    expect(lines).toContain('nadie podrá suscribirse')
+  })
+
+  test('a gym already connected is not warned about Mercado Pago', () => {
+    const lines = publishConsequences(draft, newPrice, true).join(' ')
+    expect(lines).not.toContain('Mercado Pago')
+    expect(lines).toContain('Desde ese momento se ofrece en Allfit Space')
+  })
+
+  test('a remote price does not repeat the Mercado Pago warning', () => {
+    const remote = { ...newPrice, delivery_mode: 'remote' as const }
+    expect(publishConsequences(draft, remote, false).join(' ')).not.toContain('Mercado Pago')
   })
 })
 

@@ -32,6 +32,11 @@ export const en: Dictionary = {
       'For security, each sign-in attempt expires after 10 minutes. If you already created your account, it is still there: sign in again to continue.',
     action: 'Sign in again',
   },
+  expiredGateway: {
+    title: 'Connecting Mercado Pago took too long',
+    description:
+      'For security, each attempt to connect the payment account expires after 10 minutes. Nothing was saved: open Billing and connect it again.',
+  },
   hero: {
     title: ['Your clients', 'train.', 'You see every', 'session.'],
     lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',

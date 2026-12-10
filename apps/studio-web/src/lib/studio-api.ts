@@ -178,6 +178,7 @@ export type OrganizationPlan = AllfitV1Schemas['StudioOrganizationPlan']
 export type OrganizationPlanPage = AllfitV1Schemas['StudioOrganizationPlanPage']
 export type PlanVersion = AllfitV1Schemas['StudioPlanVersion']
 export type PlanVersionPublish = AllfitV1Schemas['StudioPlanVersionPublish']
+export type GatewayConnectionStatus = AllfitV1Schemas['StudioGatewayConnectionStatus']
 export type PlanDeliveryMode = AllfitV1Schemas['PlanDeliveryMode']
 export type SubscriptionTransition = AllfitV1Schemas['SubscriptionTransition']
 export type HistoricalAccessPurpose = AllfitV1Schemas['HistoricalAccessPurpose']
@@ -994,6 +995,20 @@ export const studioApi = {
         ...(signal ? { signal } : {}),
       },
     ),
+
+  /** OP-PAY-001. Whether the gym collects through its own account; never the account or a token. */
+  gatewayConnection: (organizationId: string, signal?: AbortSignal) =>
+    request<GatewayConnectionStatus>(`/studio/v1/organizations/${organizationId}/payment-gateway`, {
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+    }),
+
+  /** OP-PAY-001. Owner only, no body; disconnecting what is already off answers `204` alike. */
+  disconnectGateway: (organizationId: string, signal?: AbortSignal) =>
+    requestNoContent(`/studio/v1/organizations/${organizationId}/payment-gateway`, {
+      method: 'DELETE',
+      ...(signal ? { signal } : {}),
+    }),
 
   /*
    * The three transitions carry no body: the subscription is in the path and there is
@@ -2089,6 +2104,12 @@ async function request<T>(
   const response = await fetchApi(path, init, telemetry)
   if (!response.ok) throw await responseError(response)
   return (await response.json()) as T
+}
+
+/** A `204` has no body to parse: success is the status alone. */
+async function requestNoContent(path: string, init: RequestInit): Promise<void> {
+  const response = await fetchApi(path, init)
+  if (!response.ok) throw await responseError(response)
 }
 
 async function fetchApi(
