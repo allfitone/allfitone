@@ -61,7 +61,7 @@ async function openWorkspace(
 ): Promise<StudioApiFixture> {
   const fixture = await signIn(page, preferences, overrides)
   await page.goto(workspace)
-  await expect(page.locator('[data-today-scoreboard]')).toBeVisible()
+  await expect(page.locator('[data-today-metrics]')).toBeVisible()
   return fixture
 }
 

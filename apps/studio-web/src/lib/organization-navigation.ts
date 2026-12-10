@@ -12,6 +12,9 @@ export function resolveWorkspaceRoute(
   if (pathname === basePath) {
     return { title: 'Inicio' }
   }
+  if (pathname === `${basePath}/dashboard`) {
+    return { title: 'Dashboard' }
+  }
   if (pathname === `${basePath}/content`) {
     return { title: 'Biblioteca' }
   }

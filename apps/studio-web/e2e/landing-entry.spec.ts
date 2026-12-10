@@ -8,7 +8,7 @@
  * somebody asks to enter.
  *
  * "Entrar" decides on click, because only the browser knows whether it holds a
- * Studio session. None, and it goes straight to the provider. Possibly one,
+ * Studio session. None, and it goes to the sign-in screen. Possibly one,
  * and it goes through `/app`, whose guard verifies before it trusts. Until the
  * page hydrates the anchor points at `/app`, so an early click is a safe one.
  *
@@ -20,7 +20,6 @@ import { expect, test } from '@playwright/test'
 import { activeMembership, createStudioApiFixture, installStudioApiMock } from './studio-api-mock'
 
 const SESSION_KEY = 'allfit-studio-session:v1'
-const AUTH_START = 'http://127.0.0.1:8080/studio/v1/auth/start'
 
 test('an anonymous visit reads nothing from the API', async ({ page }) => {
   const fixture = createStudioApiFixture({ signedOut: true })
@@ -34,21 +33,17 @@ test('an anonymous visit reads nothing from the API', async ({ page }) => {
   expect(fixture.requests.map((request) => `${request.method} ${request.path}`)).toEqual([])
 })
 
-test('a browser without a Studio session goes straight to the provider', async ({ page }) => {
-  const fixture = createStudioApiFixture({
-    signedOut: true,
-    intercept: (request) =>
-      request.method === 'GET' && request.path === '/studio/v1/auth/start'
-        ? { status: 200, body: { hosted: 'sign-in' } }
-        : undefined,
-  })
+// It used to go straight to the provider; the sign-in screen now chooses how
+// the hosted flow opens, and `sign-in.spec.ts` follows it from there.
+test('a browser without a Studio session goes to the sign-in screen', async ({ page }) => {
+  const fixture = createStudioApiFixture({ signedOut: true })
   await installStudioApiMock(page, fixture)
-  await page.goto('/es')
+  await page.goto('/en')
 
-  await page.getByRole('link', { name: 'Empezar con Studio' }).first().click()
+  await page.getByRole('link', { name: 'Start with Studio' }).first().click()
 
-  await expect(page).toHaveURL(AUTH_START)
-  expect(fixture.requests.map((request) => request.path)).toEqual(['/studio/v1/auth/start'])
+  await expect(page).toHaveURL('/en/sign-in')
+  expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
 })
 
 test('a signed-in browser enters its workspace without the provider', async ({ page }) => {
@@ -271,14 +266,9 @@ test.describe('languages', () => {
   })
 
   // A sign-up that waited on its email past the ten-minute state comes back here.
+  // A fresh start now opens the sign-in screen rather than the provider itself.
   test('an expired sign-in explains itself and starts a fresh one', async ({ page }) => {
-    const fixture = createStudioApiFixture({
-      signedOut: true,
-      intercept: (request) =>
-        request.method === 'GET' && request.path === '/studio/v1/auth/start'
-          ? { status: 200, body: { hosted: 'sign-in' } }
-          : undefined,
-    })
+    const fixture = createStudioApiFixture({ signedOut: true })
     await installStudioApiMock(page, fixture)
 
     await page.goto('/?access=expired')
@@ -289,8 +279,8 @@ test.describe('languages', () => {
 
     await notice.getByRole('link', { name: 'Entrar de nuevo' }).click()
 
-    await expect(page).toHaveURL(AUTH_START)
-    expect(fixture.requests.map((request) => request.path)).toEqual(['/studio/v1/auth/start'])
+    await expect(page).toHaveURL('/es/sign-in')
+    expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
   })
 
   test('the workspace has no language prefix', async ({ page }) => {

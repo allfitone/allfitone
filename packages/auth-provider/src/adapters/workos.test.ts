@@ -746,6 +746,24 @@ describe('getAuthorizationUrl', () => {
 
     expect(calls[0]?.args).toMatchObject({ maxAge: 300 })
   })
+
+  test('sends Google sign-in straight to Google, without the hosted screen', () => {
+    const { provider, calls } = providerWith()
+
+    provider.getAuthorizationUrl({
+      surface: 'studio',
+      redirectUri: 'http://localhost:8080/studio/v1/auth/callback',
+      state: 's',
+      method: 'google',
+    })
+
+    expect(calls[0]?.args).toEqual({
+      clientId: CLIENT_IDS.studio,
+      redirectUri: 'http://localhost:8080/studio/v1/auth/callback',
+      provider: 'GoogleOAuth',
+      state: 's',
+    })
+  })
 })
 
 describe('getLogoutUrl', () => {

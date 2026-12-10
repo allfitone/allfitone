@@ -31,6 +31,8 @@ async function open(page: Page, overrides: Record<string, unknown> = {}) {
     page,
     createStudioApiFixture({ memberships: [holderMembership], ...overrides }),
   )
+  // Pinned before 2026-12-01, the start day these tests fill, so it stays a future day.
+  await page.clock.setFixedTime(new Date('2026-11-20T15:00:00.000Z'))
   await page.goto(PROGRAMS)
   await expect(page.locator('[data-client-program-assignment]')).toBeVisible()
 }

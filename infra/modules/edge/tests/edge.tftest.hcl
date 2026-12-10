@@ -8,6 +8,7 @@ variables {
   certificate_arn            = "arn:aws:acm:us-east-1:000000000000:certificate/test"
   origin_verify_secret       = "only-for-the-test"
   backoffice_origin          = "https://backoffice.allfit.one"
+  studio_origin              = "https://studio.allfit.one"
   apps = {
     api = {
       hosts        = ["api.allfit.one"]
@@ -138,8 +139,8 @@ run "one_address_cannot_keep_guessing_sign_ins" {
   }
 
   assert {
-    condition     = toset([for r in aws_wafv2_web_acl.sign_in.rule : r.name]) == toset(["backoffice-sign-in", "space-sign-in"])
-    error_message = "Backoffice and Space sign-ins each have their own limit."
+    condition     = toset([for r in aws_wafv2_web_acl.sign_in.rule : r.name]) == toset(["backoffice-sign-in", "space-sign-in", "studio-sign-in"])
+    error_message = "Backoffice, Space and Studio sign-ins each have their own limit."
   }
 
   assert {
@@ -154,8 +155,8 @@ run "one_address_cannot_keep_guessing_sign_ins" {
   assert {
     condition = {
       for r in aws_wafv2_web_acl.sign_in.rule : r.name => r.statement[0].rate_based_statement[0].limit
-    } == { "backoffice-sign-in" = 20, "space-sign-in" = 100 }
-    error_message = "Twenty Backoffice sign-in requests or a hundred Space ones per address, then a pause."
+    } == { "backoffice-sign-in" = 20, "space-sign-in" = 100, "studio-sign-in" = 50 }
+    error_message = "Twenty Backoffice, a hundred Space or fifty Studio sign-in requests per address, then a pause."
   }
 
   assert {
@@ -176,6 +177,25 @@ run "one_address_cannot_keep_guessing_sign_ins" {
       )
     ])
     error_message = "The Backoffice reads the refusal; without CORS it would see a network error."
+  }
+
+  assert {
+    condition = anytrue([
+      for r in aws_wafv2_web_acl.sign_in.rule :
+      r.name == "studio-sign-in" && contains(
+        [for h in r.action[0].block[0].custom_response[0].response_header : "${h.name}=${h.value}"],
+        "Access-Control-Allow-Origin=https://studio.allfit.one"
+      )
+    ])
+    error_message = "Studio reads its own refusal, with its own origin."
+  }
+
+  assert {
+    condition = anytrue([
+      for r in aws_wafv2_web_acl.sign_in.rule :
+      r.name == "studio-sign-in" && can(regex(r.statement[0].rate_based_statement[0].scope_down_statement[0].and_statement[0].statement[1].regex_match_statement[0].regex_string, "/studio/v1/auth/registrations/verification"))
+    ])
+    error_message = "Guessing the six-digit Studio code counts against the limit."
   }
 }
 

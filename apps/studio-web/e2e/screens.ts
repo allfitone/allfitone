@@ -154,18 +154,24 @@ function newMovementForm(page: Page) {
  * swept against its own failure state for exactly this reason: it had a
  * heading.
  *
- * Six cards and not seven: the team is a state, drawn as a flat panel under
- * the board and never as a notice.
- *
- * The indicators arrive after the panel, in a download of their own, and a plot
- * draws only once it knows its width. A sweep that ran before either would audit
- * a placeholder.
+ * Six notices and not seven: the team is a state, drawn on the dashboard and
+ * never as a notice. The charts live there too, so the home has none.
  */
 async function settledByToday(page: Page): Promise<void> {
   await settledByHeading(page)
-  await expect(page.getByRole('heading', { name: /Personas sin profesional/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /personas sin profesional/i })).toBeVisible()
   await expect(page.locator('[data-today-notice]')).toHaveCount(6)
-  await settledByIndicators(page, 3)
+  await expect(page.locator('[data-today-metrics]')).toBeVisible()
+}
+
+/*
+ * The dashboard's indicators arrive in a download of their own, and a plot
+ * draws only once it knows its width. A sweep before either audits a placeholder.
+ */
+async function settledByDashboard(page: Page, panels: number): Promise<void> {
+  await settledByHeading(page)
+  await expect(page.locator('[data-today-panel="dashboard"]')).toBeVisible()
+  await settledByIndicators(page, panels)
 }
 
 async function settledByIndicators(page: Page, panels: number): Promise<void> {
@@ -751,6 +757,17 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
   },
+  // The way in for a browser without a session, in both of the landing's languages.
+  {
+    stories: 'entry · sign-in screen',
+    path: '/es/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
+  {
+    stories: 'entry · sign-in screen in English',
+    path: '/en/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
   {
     stories: 'entry · personal activation',
     path: '/app',
@@ -1062,9 +1079,8 @@ export const SCREENS: Screen[] = [
       }),
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByRole('heading', { name: /Tus clientes esta semana/ })).toBeVisible()
+      await expect(page.getByRole('heading', { name: /por revisar esta semana/ })).toBeVisible()
       await expect(page.locator('[data-today-notice]')).toHaveCount(1)
-      await settledByIndicators(page, 1)
     },
   },
   {
@@ -1081,7 +1097,6 @@ export const SCREENS: Screen[] = [
     settled: async (page) => {
       await settledByHeading(page)
       await expect(page.getByText('Nada espera por ti ahora')).toBeVisible()
-      await settledByIndicators(page, 2)
     },
   },
   {
@@ -1113,6 +1128,31 @@ export const SCREENS: Screen[] = [
       await settledByHeading(page)
       await expect(page.getByText('No pudimos cargar lo que necesita tu atención')).toBeVisible()
     },
+  },
+  // --- `/organizations/[id]/dashboard` · HU-081 how the organization is doing ---
+  {
+    stories: 'HU-081 · the dashboard with every indicator and the team',
+    path: `${workspace}/dashboard`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: async (page) => settledByDashboard(page, 3),
+  },
+  {
+    stories: 'HU-081 · the dashboard on a phone',
+    path: `${workspace}/dashboard`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    settled: async (page) => settledByDashboard(page, 3),
+  },
+  {
+    // Panels with nothing to plot say so in words, beside the team.
+    stories: 'HU-081 · the dashboard of an organization with nobody yet',
+    path: `${workspace}/dashboard`,
+    fixture: () =>
+      createStudioApiFixture({
+        memberships: [activeMembership],
+        today: { ...studioTodayEmpty, organization_id: activeMembership.organization_id },
+      }),
+    settled: async (page) => settledByDashboard(page, 2),
   },
   // --- `/organizations/[id]/clients` · HU-024 ---
   {
@@ -2264,6 +2304,10 @@ export const SCREENS: Screen[] = [
     stories: 'HU-046 · lo que pasa al asignar',
     path: programsPath,
     fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    // Pinned before the start day the form fills, so the day is never in the past.
+    setup: async (page) => {
+      await page.clock.setFixedTime(new Date('2026-11-20T15:00:00.000Z'))
+    },
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()

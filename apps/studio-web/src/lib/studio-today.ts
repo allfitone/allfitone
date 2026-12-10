@@ -487,3 +487,74 @@ export function professionalLoadRows(
     value: item.clients,
   }))
 }
+
+/**
+ * The live clients of the organization: what every coach holds plus the links
+ * nobody holds yet.
+ *
+ * `null` when the load did not arrive, and when the list left a coach out: the
+ * contract lists twelve at most, and a sum over part of them would be a wrong
+ * number said with confidence.
+ */
+export function activeClients(load: TodayProfessionalLoad | undefined): number | null {
+  if (!load || load.items.length < load.count) return null
+  return load.items.reduce((sum, item) => sum + item.clients, load.unassigned)
+}
+
+/** The last month the server sent: begun, ended and the difference. */
+export function monthChange(
+  changes: TodayRelationshipChanges | undefined,
+): { readonly started: number; readonly ended: number; readonly net: number } | null {
+  const last = changes?.months.at(-1)
+  if (!last) return null
+  return { started: last.started, ended: last.ended, net: last.started - last.ended }
+}
+
+/**
+ * The rate of the last closed week and how far it moved from the one before.
+ * A week with nothing due has no rate, so no change is measured from or to it.
+ */
+export function latestAdherence(
+  adherence: TodayTrainingAdherence | undefined,
+): { readonly rate: number | null; readonly change: number | null } | null {
+  if (!adherence) return null
+  const weeks = adherenceWeeks(adherence)
+  const rate = weeks.at(-1)?.rate ?? null
+  const previous = weeks.at(-2)?.rate ?? null
+  return { rate, change: rate !== null && previous !== null ? rate - previous : null }
+}
+
+export type TodayNotice = Exclude<TodayNoticeKind, 'team'>
+
+/** The two notices where a person already waits on the organization. */
+const WAITING: ReadonlySet<TodayNotice> = new Set([
+  'unassigned_relationships',
+  'termination_requests',
+])
+
+/**
+ * The notices as the home lists them, each group in the order of debt: what
+ * somebody waits on, what keeps the work going, and what arrived empty.
+ *
+ * Only what arrived is sorted. An absent notice is not "clear": it was never
+ * the caller's to resolve, so it is in none of the three.
+ */
+export function noticeGroups(notices: StudioToday['notices']): {
+  readonly waiting: readonly TodayNotice[]
+  readonly next: readonly TodayNotice[]
+  readonly clear: readonly TodayNotice[]
+} {
+  const waiting: TodayNotice[] = []
+  const next: TodayNotice[] = []
+  const clear: TodayNotice[] = []
+
+  for (const kind of noticesInReadingOrder(notices)) {
+    if (kind === 'team') continue
+    const count = notices[kind]?.count ?? 0
+    if (count === 0) clear.push(kind)
+    else if (WAITING.has(kind)) waiting.push(kind)
+    else next.push(kind)
+  }
+
+  return { waiting, next, clear }
+}
