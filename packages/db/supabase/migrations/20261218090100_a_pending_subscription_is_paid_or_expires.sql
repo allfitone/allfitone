@@ -10,6 +10,9 @@
  * - A pending subscription has nothing to suspend: nobody paid for the service yet.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 -- ---------------------------------------------------------------------------
 -- The row
 -- ---------------------------------------------------------------------------

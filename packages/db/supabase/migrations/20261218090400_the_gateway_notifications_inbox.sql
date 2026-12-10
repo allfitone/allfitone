@@ -19,6 +19,9 @@
  *   statement-level: with forced RLS and no delete policy a row trigger would never fire.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 create table payments.gateway_notifications (
   id uuid not null default extensions.uuid_generate_v7(),
   provider text not null,

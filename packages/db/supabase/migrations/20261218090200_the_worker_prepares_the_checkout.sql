@@ -15,6 +15,9 @@
  * still readable only by the gym's owner, never by the person or the API at large.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 -- The worker has no person and no organization in its context, so no existing policy
 -- shows it a connection. It reads them only through its closed functions.
 create policy gateway_connections_select_worker on payments.gateway_connections

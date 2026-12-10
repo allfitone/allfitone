@@ -18,6 +18,9 @@
  * - No card data, ever: only the gateway's opaque payment reference.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 create table payments.payment_records (
   id uuid not null default extensions.uuid_generate_v7(),
   subscription_id uuid not null,

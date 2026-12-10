@@ -10,5 +10,8 @@
  *   worker, never live, and never `ended`: nothing automatic ends a subscription.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 alter type payments.subscription_status add value if not exists 'pending' before 'active';
 alter type payments.subscription_status add value if not exists 'expired' after 'suspended';

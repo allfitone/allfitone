@@ -11,6 +11,9 @@
  * subscription; an unknown ref resolves to nothing, not to an error.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 create function payments.read_gateway_notification(p_gateway_notification_id uuid)
 returns table (
   gateway_notification_id uuid,

@@ -17,6 +17,9 @@
  * charge it. Nothing here ends a subscription; `ck_plan_subscriptions_ended_actor` forbids it.
  */
 
+set lock_timeout = '5s';
+set statement_timeout = '60s';
+
 -- The worker has no person or organization in context, so no existing policy shows it a block.
 create policy service_access_blocks_select_worker on planning.service_access_blocks
   for select to allfit_owner
