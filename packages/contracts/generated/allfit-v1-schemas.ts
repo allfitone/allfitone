@@ -19249,6 +19249,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioGatewayConnectionStatus: {
+    description:
+      "Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'connected_at'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['none', 'connected', 'revoked'],
+      },
+      connected_at: {
+        description: 'When the live connection was made; null unless connected.',
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   StudioGuestQuota: {
     type: 'object',
     additionalProperties: false,
@@ -20277,6 +20295,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'currency_code',
       'billing_period',
       'provider',
+      'status',
+      'checkout_url',
     ],
     properties: {
       subscription_id: {
@@ -20306,6 +20326,32 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       provider: {
         $ref: '#/components/schemas/GatewayProvider',
+      },
+      status: {
+        $ref: '#/components/schemas/SubscriptionStatus',
+      },
+      checkout_url: {
+        description:
+          "The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.",
+        type: ['string', 'null'],
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
+      },
+    },
+  },
+  SubscriptionCheckoutLink: {
+    description:
+      "The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['checkout_url'],
+    properties: {
+      checkout_url: {
+        type: 'string',
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
       },
     },
   },
@@ -20337,11 +20383,73 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SubscriptionPayment: {
+    description:
+      "One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through.",
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'payment_id',
+      'subscription_id',
+      'amount_minor',
+      'currency_code',
+      'result',
+      'failure_code',
+      'occurred_at',
+    ],
+    properties: {
+      payment_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      subscription_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      amount_minor: {
+        type: 'integer',
+        minimum: 0,
+      },
+      currency_code: {
+        type: 'string',
+        pattern: '^[A-Z]{3}$',
+      },
+      result: {
+        type: 'string',
+        enum: ['succeeded', 'failed'],
+      },
+      failure_code: {
+        description: "The gateway's reason, only when the charge failed.",
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 200,
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SubscriptionPaymentPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/SubscriptionPayment',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   SubscriptionStatus: {
     description:
-      '`active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.',
+      '`pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).',
     type: 'string',
-    enum: ['active', 'suspended', 'ended'],
+    enum: ['pending', 'active', 'suspended', 'expired', 'ended'],
   },
   SubscriptionTransition: {
     description:

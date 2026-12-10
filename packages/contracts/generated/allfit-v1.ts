@@ -5948,11 +5948,57 @@ export interface paths {
      *
      *     **Subscribing grants no access to data.** Permissions are decided only when accepting a relationship, and it does not create the relationship either. The two are separate bonds on purpose.
      *
-     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The response carries the price and the provider so the app can open the right checkout; `current_period_end` stays null until the provider reports a charge.
+     *     The subscription is created `pending` (ADR-056). Nothing is created at the gateway inside this request: the worker creates the agreement with the gym's own account afterwards, and `checkout_url` stays null until it has. The Space web polls this subscription until the page is ready and sends the person there; the app never opens a checkout.
+     *
+     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The subscription becomes `active` only when the gateway authorizes the agreement, and expires unpaid after 24 hours; `current_period_end` stays null until then.
      *
      *     Never confirmed from cache.
      */
     post: operations['createSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The charges of one of my subscriptions
+     * @description What the gym's gateway reported it charged, newest first. Rejected charges are listed too, with the gateway's reason, so a suspension can be understood. Allfit holds no card data and returns none; not even the gateway's payment reference travels.
+     *
+     *     Only the holder reads it. Somebody else's subscription answers `404`, exactly as one that does not exist.
+     */
+    get: operations['listSpaceSubscriptionPayments']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/checkout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The payment page of my own pending subscription
+     * @description Lets the Space web resume a checkout from any browser. Replaying `OP-PAY-012` needs the idempotency key of the first request, which only one browser remembers; with a new key the live subscription answers `409`. This read needs no key.
+     *
+     *     It reads the page the worker stored (ADR-056) and never calls the gateway. Only the holder reads it: somebody else's subscription answers `404`, exactly as one that does not exist. Her own subscription that is no longer `pending` answers `409 conflict`, because there is nothing left to pay. While the worker has not prepared the page yet the answer is `503 upstream-unavailable` with `Retry-After`, the same wait the gateway's own preparation takes; asking again shortly finds it.
+     */
+    get: operations['getSpaceSubscriptionCheckout']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -5977,6 +6023,54 @@ export interface paths {
      *     Converges: cancelling an already ended subscription answers `200` with no further effect. Subscribing again later creates a new subscription rather than reviving this one, so the record of what was charged stays intact.
      */
     post: operations['cancelSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/payment-gateway': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Whether the gym's own Mercado Pago account is connected
+     * @description Read by whoever manages billing (`manage_billing`: owner and admin), so Cobros can show the connected state and warn before an in-person price is published that nobody could pay. Only the fact: `none`, `connected` or `revoked`, with `connected_at` while connected. Never the gateway account and never a token. Anybody else is forbidden.
+     */
+    get: operations['readStudioGatewayConnection']
+    put?: never
+    /**
+     * Send the owner to Mercado Pago to connect the gym's own account
+     * @description A form POST from the Studio billing page. Only the owner of the gym (`connect_billing_account`) is sent on; anybody else is forbidden before any state is created. The state and the PKCE verifier stay in an HttpOnly cookie that lasts ten minutes and travels only to the callback; only the S256 challenge reaches Mercado Pago. An environment with no Mercado Pago application answers `503`.
+     */
+    post: operations['startStudioGatewayConnection']
+    /**
+     * Disconnect the gym's own Mercado Pago account
+     * @description Only the owner of the gym (`connect_billing_account`, the capability that connects). The live connection becomes `revoked`; nothing is written at Mercado Pago. It converges: with nothing connected, or repeated, it answers the same `204` and changes nothing. The connection and its sealed tokens stay as history, and the worker reads tokens only of a live connection, so they are never used again. No request body.
+     */
+    delete: operations['disconnectStudioGatewayConnection']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/payment-gateway/callback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Complete the connection when the owner comes back from Mercado Pago
+     * @description Reached by navigation, so every outcome is a 303 back to Studio. The code is never used without the flow's state cookie, and the cookie is spent on the first answer. The API exchanges the code, which only reads at Mercado Pago, seals the tokens for the connection (ADR-056) and records it. The billing page receives `gateway` as `connected`, `cancelled`, `forbidden`, `conflict`, `failed` or `unavailable`; a missing or expired cookie lands on the Studio landing with `gateway=expired`.
+     */
+    get: operations['completeStudioGatewayConnection']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -13557,10 +13651,10 @@ export interface components {
       completed_repetitions: number | null
     }
     /**
-     * @description `active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.
+     * @description `pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).
      * @enum {string}
      */
-    SubscriptionStatus: 'active' | 'suspended' | 'ended'
+    SubscriptionStatus: 'pending' | 'active' | 'suspended' | 'expired' | 'ended'
     /** @enum {string} */
     BillingPeriod: 'month' | 'year'
     /**
@@ -13568,6 +13662,16 @@ export interface components {
      * @enum {string}
      */
     GatewayProvider: 'mercado_pago' | 'wompi'
+    /** @description Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token. */
+    StudioGatewayConnectionStatus: {
+      /** @enum {string} */
+      status: 'none' | 'connected' | 'revoked'
+      /**
+       * Format: date-time
+       * @description When the live connection was made; null unless connected.
+       */
+      connected_at: string | null
+    }
     /** @description One published plan version, which is what a subscription freezes. The price lives on the version and never on the plan, so a plan can be repriced without moving anybody already paying. */
     OrganizationPlanOffer: {
       plan_id: components['schemas']['UuidV7']
@@ -13599,6 +13703,17 @@ export interface components {
       currency_code: string
       billing_period: components['schemas']['BillingPeriod']
       provider: components['schemas']['GatewayProvider']
+      status: components['schemas']['SubscriptionStatus']
+      /**
+       * Format: uri
+       * @description The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.
+       */
+      checkout_url: string | null
+    }
+    /** @description The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential. */
+    SubscriptionCheckoutLink: {
+      /** Format: uri */
+      checkout_url: string
     }
     /** @description Where the subscription stands after the command. Every one of these operations converges, so the same answer comes back whether the transition happened now or had already happened. */
     SubscriptionTransition: {
@@ -13631,6 +13746,23 @@ export interface components {
     SubscriptionList: {
       /** @description Not paginated. A person pays a handful of gyms at most, and a cursor over three rows is a contract nobody can remove later. */
       data: components['schemas']['Subscription'][]
+    }
+    /** @description One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through. */
+    SubscriptionPayment: {
+      payment_id: components['schemas']['UuidV7']
+      subscription_id: components['schemas']['UuidV7']
+      amount_minor: number
+      currency_code: string
+      /** @enum {string} */
+      result: 'succeeded' | 'failed'
+      /** @description The gateway's reason, only when the charge failed. */
+      failure_code: string | null
+      /** Format: date-time */
+      occurred_at: string
+    }
+    SubscriptionPaymentPage: {
+      data: components['schemas']['SubscriptionPayment'][]
+      page: components['schemas']['Page']
     }
     /** @description One person's paying bond with the organization. Identity and payment state, and no fitness data of any kind. */
     OrganizationSubscription: {
@@ -25355,6 +25487,77 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listSpaceSubscriptionPayments: {
+    parameters: {
+      query?: {
+        limit?: number
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of the subscription's charges */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionPaymentPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getSpaceSubscriptionCheckout: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The gateway's page where she pays */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionCheckoutLink']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      /** @description The page is not prepared yet, or a dependency did not answer. Retryable. */
+      503: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Retry-After': components['headers']['RetryAfter']
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['Problem']
+        }
+      }
+    }
+  }
   cancelSpaceSubscription: {
     parameters: {
       query?: never
@@ -25387,6 +25590,115 @@ export interface operations {
       404: components['responses']['NotFound']
       422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The connection status of the gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioGatewayConnectionStatus']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect to the Mercado Pago authorization page */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  disconnectStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No connection is live, whether it was revoked now or before */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  completeStudioGatewayConnection: {
+    parameters: {
+      query: {
+        state: string
+        /** @description Absent when the owner declined at Mercado Pago. */
+        code?: string
+        error?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect back to Studio with the outcome, never with a credential */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
     }
   }
   listStudioOrganizationPlans: {
