@@ -12,6 +12,7 @@ import { serializeStructuredData, structuredData } from '@/lib/structured-data'
 import '@allfitone/react/tokens.css'
 import '@allfitone/react/styles.css'
 import '../space.css'
+import '../space-account.css'
 
 const display = Barlow_Condensed({
   subsets: ['latin'],

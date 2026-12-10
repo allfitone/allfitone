@@ -6,6 +6,8 @@
  * test also rejects empty strings.
  */
 
+import { accountEs } from './account-es'
+
 export const es = {
   meta: {
     title: 'Allfit Space | App de entrenamiento y nutrición',
@@ -355,6 +357,8 @@ export const es = {
         'Si {email} está en la lista, te llega un correo con un enlace nuevo en unos minutos.',
     },
   },
+  // The account web where a person pays a gym's plan (ADR-056). Private: never indexed.
+  account: accountEs,
   nvidia: {
     member: 'Allfit One es miembro de NVIDIA Inception.',
     trademark:

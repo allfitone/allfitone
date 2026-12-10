@@ -1,5 +1,6 @@
 /** English copy. Its shape is the Spanish dictionary's, enforced by the type. */
 
+import { accountEn } from './account-en'
 import type { Dictionary } from './es'
 
 export const en: Dictionary = {
@@ -342,6 +343,7 @@ export const en: Dictionary = {
       sentBody: 'If {email} is on the list, an email with a new link reaches you within minutes.',
     },
   },
+  account: accountEn,
   nvidia: {
     member: 'Allfit One is a member of NVIDIA Inception.',
     trademark:

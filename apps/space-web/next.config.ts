@@ -27,18 +27,20 @@ const nextConfig: NextConfig = {
       ]),
     ]
   },
-  // The pages the waitlist emails open hold a person's token: out of search, and no
-  // `Referer` for any link they lead to. Their metadata says the same in the HTML.
+  // The pages the waitlist emails open hold a person's token, and the account pages are one
+  // person's: out of search, and no `Referer` for any link they lead to. Metadata says the same.
   async headers() {
-    return [
-      {
-        source: '/:locale(es|en)/waitlist/:page(confirm|referrals|leave)',
-        headers: [
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-        ],
-      },
+    const headers = [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
     ]
+    return [
+      '/:locale(es|en)/waitlist/:page(confirm|referrals|leave)',
+      '/:locale(es|en)/sign-in',
+      '/:locale(es|en)/gyms/:path*',
+      '/:locale(es|en)/subscriptions',
+      '/:locale(es|en)/subscriptions/:path*',
+    ].map((source) => ({ source, headers }))
   },
   images: {
     formats: ['image/avif', 'image/webp'],
