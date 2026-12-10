@@ -12,6 +12,9 @@ import type { PrivacyDispositionResult } from './privacy-dispositions.js'
 import type { CorrectionProposalExpiryResult } from './correction-proposal-expiry.js'
 import type { MediaDisposalResult } from './media-disposals.js'
 import type { PushDeliveryResult } from './push-deliveries.js'
+import type { PendingSubscriptionExpiryResult } from './pending-subscription-expiry.js'
+import type { SubscriptionReconciliationResult } from './subscription-reconciliation.js'
+import type { GatewayTokenRefreshResult } from './gateway-token-refresh.js'
 import type { JobRun, WorkerJobProcessors } from './index.js'
 
 type WorkerEvent = TelemetryEventFor<'worker.job.completed.v1'>
@@ -55,10 +58,13 @@ test('runs the batch after authenticating the scheduler', async () => {
     platformDuties: lapseResult(),
     privacyDispositions: dispositionResult(),
     correctionProposals: expiryResult(),
+    pendingSubscriptions: pendingExpiryResult(),
+    reconciledSubscriptions: reconciliationResult(),
+    refreshedGatewayTokens: tokenRefreshResult(),
     pushDeliveries: pushResult(),
     mediaDisposals: mediaResult(),
   })
-  expect(captured).toHaveLength(9)
+  expect(captured).toHaveLength(12)
   for (const job of [
     'invitation_delivery',
     'backoffice_auth_cleanup',
@@ -66,6 +72,9 @@ test('runs the batch after authenticating the scheduler', async () => {
     'platform_duty_lapse',
     'privacy_disposition',
     'correction_proposal_expiry',
+    'pending_subscription_expiry',
+    'subscription_reconciliation',
+    'gateway_token_refresh',
     'push_delivery',
     'media_disposal',
   ]) {
@@ -76,7 +85,7 @@ test('runs the batch after authenticating the scheduler', async () => {
       }),
     )
   }
-  expect(captured[8]).toMatchObject({
+  expect(captured[11]).toMatchObject({
     event: 'worker.job.completed.v1',
     properties: { job: 'outbox_batch', outcome: 'completed', item_count: 0 },
   })
@@ -109,6 +118,103 @@ test('expires the correction proposals past their thirty days every minute, and 
         job: 'correction_proposal_expiry',
         outcome: 'completed',
         item_count: 4,
+      }),
+    }),
+  )
+})
+
+test('expires the pending subscriptions left unpaid for 24 hours, and counts them', async () => {
+  // ADR-056 choice 4: no command happens when a checkout is never paid.
+  const captured: WorkerEvent[] = []
+  const telemetry: ServerTelemetryAdapter = {
+    capture: (event) => {
+      if (event.event === 'worker.job.completed.v1') captured.push(event)
+    },
+    shutdown: async () => undefined,
+  }
+  const processors = successfulProcessors()
+  processors.pendingSubscriptionExpiry = async () => pendingExpiryResult({ claimed: 3, expired: 2 })
+
+  const response = await createWorkerApp(processors, telemetry, operationalLogs()).request(
+    '/cron/outbox',
+    { headers: { authorization: 'Bearer cron-test-secret' } },
+  )
+
+  expect(response.status).toBe(200)
+  await expect(response.json()).resolves.toMatchObject({
+    pendingSubscriptions: { claimed: 3, deadOrDelayed: 0, expired: 2 },
+  })
+  expect(captured).toContainEqual(
+    expect.objectContaining({
+      properties: expect.objectContaining({
+        job: 'pending_subscription_expiry',
+        outcome: 'completed',
+        item_count: 3,
+      }),
+    }),
+  )
+})
+
+test('reads back the live agreements not reconciled in a day, and counts them', async () => {
+  // ADR-056 plan block 5: a lost webhook must not leave a subscription out of step.
+  const captured: WorkerEvent[] = []
+  const telemetry: ServerTelemetryAdapter = {
+    capture: (event) => {
+      if (event.event === 'worker.job.completed.v1') captured.push(event)
+    },
+    shutdown: async () => undefined,
+  }
+  const processors = successfulProcessors()
+  processors.subscriptionReconciliation = async () =>
+    reconciliationResult({ claimed: 5, reconciled: 5 })
+
+  const response = await createWorkerApp(processors, telemetry, operationalLogs()).request(
+    '/cron/outbox',
+    { headers: { authorization: 'Bearer cron-test-secret' } },
+  )
+
+  expect(response.status).toBe(200)
+  await expect(response.json()).resolves.toMatchObject({
+    reconciledSubscriptions: { claimed: 5, deadOrDelayed: 0, reconciled: 5 },
+  })
+  expect(captured).toContainEqual(
+    expect.objectContaining({
+      properties: expect.objectContaining({
+        job: 'subscription_reconciliation',
+        outcome: 'completed',
+        item_count: 5,
+      }),
+    }),
+  )
+})
+
+test('renews the gateway tokens about to expire, and counts them', async () => {
+  // ADR-056 plan block 5: a gym whose tokens expired can no longer be charged through.
+  const captured: WorkerEvent[] = []
+  const telemetry: ServerTelemetryAdapter = {
+    capture: (event) => {
+      if (event.event === 'worker.job.completed.v1') captured.push(event)
+    },
+    shutdown: async () => undefined,
+  }
+  const processors = successfulProcessors()
+  processors.gatewayTokenRefresh = async () => tokenRefreshResult({ claimed: 2, refreshed: 2 })
+
+  const response = await createWorkerApp(processors, telemetry, operationalLogs()).request(
+    '/cron/outbox',
+    { headers: { authorization: 'Bearer cron-test-secret' } },
+  )
+
+  expect(response.status).toBe(200)
+  await expect(response.json()).resolves.toMatchObject({
+    refreshedGatewayTokens: { claimed: 2, deadOrDelayed: 0, refreshed: 2, revoked: 0 },
+  })
+  expect(captured).toContainEqual(
+    expect.objectContaining({
+      properties: expect.objectContaining({
+        job: 'gateway_token_refresh',
+        outcome: 'completed',
+        item_count: 2,
       }),
     }),
   )
@@ -201,6 +307,9 @@ test('a sweep that cannot reach the store fails last, after every other job ran'
     ['platform_duty_lapse', 'succeeded'],
     ['privacy_disposition', 'succeeded'],
     ['correction_proposal_expiry', 'succeeded'],
+    ['pending_subscription_expiry', 'succeeded'],
+    ['subscription_reconciliation', 'succeeded'],
+    ['gateway_token_refresh', 'succeeded'],
     ['push_delivery', 'succeeded'],
     ['media_disposal', 'failed'],
   ])
@@ -262,11 +371,14 @@ test('marks individual and aggregate jobs as retrying when work was delayed', as
     ['platform_duty_lapse', 'completed'],
     ['privacy_disposition', 'completed'],
     ['correction_proposal_expiry', 'completed'],
+    ['pending_subscription_expiry', 'completed'],
+    ['subscription_reconciliation', 'completed'],
+    ['gateway_token_refresh', 'completed'],
     ['push_delivery', 'completed'],
     ['media_disposal', 'completed'],
     ['outbox_batch', 'retrying'],
   ])
-  expect(captured[8]?.properties.item_count).toBe(2)
+  expect(captured[11]?.properties.item_count).toBe(2)
 })
 
 test('emits failed job and aggregate events without unreliable item counts', async () => {
@@ -343,6 +455,9 @@ function successfulProcessors(): WorkerJobProcessors {
     platformDutyLapse: async () => lapseResult(),
     privacyDisposition: async () => dispositionResult(),
     correctionProposalExpiry: async () => expiryResult(),
+    pendingSubscriptionExpiry: async () => pendingExpiryResult(),
+    subscriptionReconciliation: async () => reconciliationResult(),
+    gatewayTokenRefresh: async () => tokenRefreshResult(),
     pushDelivery: async () => pushResult(),
     mediaDisposal: async () => mediaResult(),
     recordJobRun: async () => undefined,
@@ -399,6 +514,24 @@ function expiryResult(
   overrides: Partial<CorrectionProposalExpiryResult> = {},
 ): CorrectionProposalExpiryResult {
   return { claimed: 0, deadOrDelayed: 0, expired: 0, ...overrides }
+}
+
+function pendingExpiryResult(
+  overrides: Partial<PendingSubscriptionExpiryResult> = {},
+): PendingSubscriptionExpiryResult {
+  return { claimed: 0, deadOrDelayed: 0, expired: 0, ...overrides }
+}
+
+function reconciliationResult(
+  overrides: Partial<SubscriptionReconciliationResult> = {},
+): SubscriptionReconciliationResult {
+  return { claimed: 0, deadOrDelayed: 0, reconciled: 0, ...overrides }
+}
+
+function tokenRefreshResult(
+  overrides: Partial<GatewayTokenRefreshResult> = {},
+): GatewayTokenRefreshResult {
+  return { claimed: 0, deadOrDelayed: 0, refreshed: 0, revoked: 0, ...overrides }
 }
 
 function dispositionResult(

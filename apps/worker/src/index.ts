@@ -10,6 +10,12 @@ import {
   createBackofficeAuthMaintenanceFromEnv,
 } from '@allfitone/auth-provider'
 import { createObjectStoreFromEnv, type ObjectStore } from '@allfitone/object-store'
+import {
+  PaymentGatewayError,
+  createPaymentGatewayFromEnv,
+  createSealedVaultFromEnv,
+  type CredentialVault,
+} from '@allfitone/payment-gateway'
 import { createPostgresQueue } from '@allfitone/queue'
 import type { TelemetryEventFor } from '@allfitone/telemetry'
 import { telemetryEnvironmentFromRuntime } from '@allfitone/telemetry/node'
@@ -30,6 +36,29 @@ import {
 import { createResignationBatchProcessor } from './membership-resignations.js'
 import { createReassignmentBatchProcessor } from './professional-reassignments.js'
 import { createSubscriptionNoticeBatchProcessor } from './subscription-notices.js'
+import {
+  createCheckoutPreparationDatabase,
+  createCheckoutPreparationProcessor,
+} from './checkout-preparation.js'
+import {
+  createGatewayNotificationDatabase,
+  createGatewayNotificationProcessor,
+} from './gateway-notifications.js'
+import {
+  createPendingSubscriptionExpiryDatabase,
+  createPendingSubscriptionExpiryProcessor,
+  type PendingSubscriptionExpiryResult,
+} from './pending-subscription-expiry.js'
+import {
+  createSubscriptionReconciliationDatabase,
+  createSubscriptionReconciliationProcessor,
+  type SubscriptionReconciliationResult,
+} from './subscription-reconciliation.js'
+import {
+  createGatewayTokenRefreshDatabase,
+  createGatewayTokenRefreshProcessor,
+  type GatewayTokenRefreshResult,
+} from './gateway-token-refresh.js'
 import { createSubstitutionBatchProcessor } from './substitution-proposals.js'
 import { createCorrectionProposalBatchProcessor } from './correction-proposals.js'
 import {
@@ -105,6 +134,9 @@ export interface WorkerJobProcessors {
   platformDutyLapse(): Promise<PlatformDutyLapseResult>
   privacyDisposition(): Promise<PrivacyDispositionResult>
   correctionProposalExpiry(): Promise<CorrectionProposalExpiryResult>
+  pendingSubscriptionExpiry(): Promise<PendingSubscriptionExpiryResult>
+  subscriptionReconciliation(): Promise<SubscriptionReconciliationResult>
+  gatewayTokenRefresh(): Promise<GatewayTokenRefreshResult>
   pushDelivery(): Promise<PushDeliveryResult>
   mediaDisposal(): Promise<MediaDisposalResult>
   /** Leaves the run behind for the Backoffice diagnosis (HU-BO-031 c2). */
@@ -118,6 +150,9 @@ export interface WorkerBatchResult {
   platformDuties: PlatformDutyLapseResult
   privacyDispositions: PrivacyDispositionResult
   correctionProposals: CorrectionProposalExpiryResult
+  pendingSubscriptions: PendingSubscriptionExpiryResult
+  reconciledSubscriptions: SubscriptionReconciliationResult
+  refreshedGatewayTokens: GatewayTokenRefreshResult
   pushDeliveries: PushDeliveryResult
   mediaDisposals: MediaDisposalResult
 }
@@ -126,12 +161,15 @@ type WorkerJob =
   | 'account_recovery_delivery'
   | 'backoffice_auth_cleanup'
   | 'correction_proposal_expiry'
+  | 'gateway_token_refresh'
   | 'invitation_delivery'
   | 'media_disposal'
   | 'outbox_batch'
+  | 'pending_subscription_expiry'
   | 'platform_duty_lapse'
   | 'privacy_disposition'
   | 'push_delivery'
+  | 'subscription_reconciliation'
 
 let cachedProcessors: WorkerJobProcessors | undefined
 
@@ -195,6 +233,27 @@ export function createWorkerApp(
         'correction_proposal_expiry',
         processors.correctionProposalExpiry,
       )
+      const pendingSubscriptions = await runJob(
+        telemetry,
+        logs,
+        record,
+        'pending_subscription_expiry',
+        processors.pendingSubscriptionExpiry,
+      )
+      const reconciledSubscriptions = await runJob(
+        telemetry,
+        logs,
+        record,
+        'subscription_reconciliation',
+        processors.subscriptionReconciliation,
+      )
+      const refreshedGatewayTokens = await runJob(
+        telemetry,
+        logs,
+        record,
+        'gateway_token_refresh',
+        processors.gatewayTokenRefresh,
+      )
       const pushDeliveries = await runJob(
         telemetry,
         logs,
@@ -218,6 +277,9 @@ export function createWorkerApp(
         platformDuties,
         privacyDispositions,
         correctionProposals,
+        pendingSubscriptions,
+        reconciledSubscriptions,
+        refreshedGatewayTokens,
         pushDeliveries,
         mediaDisposals,
       }
@@ -228,6 +290,9 @@ export function createWorkerApp(
         platformDuties,
         privacyDispositions,
         correctionProposals,
+        pendingSubscriptions,
+        reconciledSubscriptions,
+        refreshedGatewayTokens,
         pushDeliveries,
         mediaDisposals,
       ]
@@ -476,6 +541,71 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     emailAllowed,
     emailLocale,
   })
+  /*
+   * Off until the environment has a Mercado Pago application and a vault (TECH-307): pending
+   * subscriptions wait unclaimed. Turned on, a missing GATEWAY_CREDENTIALS_KEY stops startup.
+   */
+  const checkoutPreparationEnabled = process.env.CHECKOUT_PREPARATION_ENABLED === 'true'
+  const noVault: CredentialVault = {
+    seal: () => {
+      throw new PaymentGatewayError('not-configured')
+    },
+    open: () => {
+      throw new PaymentGatewayError('not-configured')
+    },
+  }
+  const credentialVault = checkoutPreparationEnabled
+    ? createSealedVaultFromEnv(process.env)
+    : noVault
+  const paymentGateway = checkoutPreparationEnabled
+    ? createPaymentGatewayFromEnv(process.env)
+    : undefined
+  const checkoutPreparations = paymentGateway
+    ? createCheckoutPreparationProcessor({
+        queue,
+        database: createCheckoutPreparationDatabase(sql),
+        gateway: paymentGateway,
+        vault: credentialVault,
+        returnUrl: (subscriptionId) =>
+          new URL(
+            `es/subscriptions/${subscriptionId}/return`,
+            required('SPACE_WEB_PUBLIC_BASE_URL'),
+          ).toString(),
+      })
+    : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
+  // OP-PAY-016 rides the same switch: without the gateway and the vault, notifications wait.
+  const gatewayNotifications = paymentGateway
+    ? createGatewayNotificationProcessor({
+        queue,
+        database: createGatewayNotificationDatabase(sql),
+        gateway: paymentGateway,
+        vault: credentialVault,
+      })
+    : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
+  // Same switch: without the gateway nothing can be cancelled, so nothing pending expires.
+  const pendingSubscriptionExpiry = paymentGateway
+    ? createPendingSubscriptionExpiryProcessor({
+        database: createPendingSubscriptionExpiryDatabase(sql),
+        gateway: paymentGateway,
+        vault: credentialVault,
+      })
+    : async () => ({ claimed: 0, deadOrDelayed: 0, expired: 0 })
+  // Same switch. Runs every minute, but PostgreSQL hands over each agreement once a day.
+  const subscriptionReconciliation = paymentGateway
+    ? createSubscriptionReconciliationProcessor({
+        database: createSubscriptionReconciliationDatabase(sql),
+        gateway: paymentGateway,
+        vault: credentialVault,
+      })
+    : async () => ({ claimed: 0, deadOrDelayed: 0, reconciled: 0 })
+  // Same switch. Runs every minute, but PostgreSQL hands over a connection only when due.
+  const gatewayTokenRefresh = paymentGateway
+    ? createGatewayTokenRefreshProcessor({
+        database: createGatewayTokenRefreshDatabase(sql),
+        gateway: paymentGateway,
+        vault: credentialVault,
+      })
+    : async () => ({ claimed: 0, deadOrDelayed: 0, refreshed: 0, revoked: 0 })
   // Off until space-web serves the pages these emails link to (TECH-296). Until then the
   // events wait unclaimed, and the waitlist routes are closed anyway without their secret.
   const waitlistEmailsEnabled =
@@ -544,6 +674,8 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await substitutions(),
         await correctionProposals(),
         await subscriptionNotices(),
+        await checkoutPreparations(),
+        await gatewayNotifications(),
         await emailChanges(),
         await passwordChanges(),
         // First: a link may confirm a sign-up, and the emails below then go out now.
@@ -570,6 +702,9 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     platformDutyLapse: createPlatformDutyLapseProcessor(sql),
     privacyDisposition: createPrivacyDispositionProcessor(sql),
     correctionProposalExpiry: createCorrectionProposalExpiryProcessor(sql),
+    pendingSubscriptionExpiry,
+    subscriptionReconciliation,
+    gatewayTokenRefresh,
     pushDelivery,
     mediaDisposal,
     recordJobRun: createJobRunRecorder(sql),
