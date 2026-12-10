@@ -22,10 +22,16 @@ import {
   trustedStudioWebUrl,
 } from '../../identity/index.js'
 import { fail } from '../../../platform/http/index.js'
-import { organizationPlanService, subscriptionService } from '../dependencies.js'
+import {
+  gatewayConnectionService,
+  organizationPlanService,
+  subscriptionService,
+} from '../dependencies.js'
+import type { GatewayConnectionService } from '../application/gateway-connections.js'
 import type { OrganizationPlanService } from '../application/organization-plans.js'
 import type { SubscriptionService } from '../application/subscriptions.js'
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscriptions.js'
+import { registerStudioGatewayRoutes } from './studio-gateway.js'
 import { registerStudioPlanRoutes } from './studio-plans.js'
 import {
   UUID,
@@ -42,10 +48,12 @@ export interface StudioPaymentDependencies {
   readonly subscriptions?: SubscriptionService
   readonly plans?: OrganizationPlanService
   readonly sessions?: StudioSessionService
+  readonly gatewayConnections?: GatewayConnectionService
 }
 
 export function studioPaymentRoutes(injected: StudioPaymentDependencies = {}): Hono {
-  const studioOrigin = new URL(trustedStudioWebUrl()).origin
+  const studioWebUrl = trustedStudioWebUrl()
+  const studioOrigin = new URL(studioWebUrl).origin
   const subscriptions = () => injected.subscriptions ?? subscriptionService()
   const sessions = () => injected.sessions ?? studioSessionService()
   const routes = new Hono()
@@ -56,7 +64,7 @@ export function studioPaymentRoutes(injected: StudioPaymentDependencies = {}): H
     cors({
       origin: studioOrigin,
       credentials: true,
-      allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Idempotency-Key', 'Command-Id'],
       maxAge: 600,
     }),
@@ -65,6 +73,13 @@ export function studioPaymentRoutes(injected: StudioPaymentDependencies = {}): H
   registerStudioPlanRoutes(routes, {
     studioOrigin,
     plans: () => injected.plans ?? organizationPlanService(),
+    sessions,
+  })
+
+  registerStudioGatewayRoutes(routes, {
+    studioOrigin,
+    studioWebUrl,
+    connections: () => injected.gatewayConnections ?? gatewayConnectionService(),
     sessions,
   })
 

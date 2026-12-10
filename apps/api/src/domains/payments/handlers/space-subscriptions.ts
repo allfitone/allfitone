@@ -36,6 +36,7 @@ import { PLAN_PAGE_LIMIT } from '../domain/subscriptions.js'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/
 
 export type TokenVerifier = (token: string) => Promise<VerifiedToken>
 
@@ -111,6 +112,70 @@ export function spacePaymentRoutes(
     try {
       const data = await subscriptions().readMine(personId, { requestId: requestId(c) })
       return c.json({ data })
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
+  /* OP-PAY-014. Her charges, newest first; somebody else's subscription is a 404. */
+  routes.get('/subscriptions/:subscriptionId/payments', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const subscriptionId = c.req.param('subscriptionId')
+    if (!UUID.test(subscriptionId)) return fail(c, 'invalid-request')
+
+    const limit = parseLimit(c.req.query('limit'))
+    if (!limit) return fail(c, 'validation-failed')
+    const cursor = parsePaymentCursor(c.req.query('cursor'))
+    if (cursor === null) return fail(c, 'validation-failed')
+
+    const personId = await person(c)
+    if (personId instanceof Response) return personId
+
+    try {
+      const page = await subscriptions().listMyPayments(personId, {
+        subscriptionId,
+        limit,
+        requestId: requestId(c),
+        ...(cursor ?? {}),
+      })
+      const last = page.items.at(-1)
+      return c.json({
+        data: page.items,
+        page: {
+          has_more: page.hasMore,
+          next_cursor:
+            page.hasMore && last ? encodeCursor([last.occurred_at, last.payment_id]) : null,
+        },
+      })
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
+  /*
+   * OP-PAY-027. Resumes her own pending checkout from any browser, with no idempotency key.
+   * Reads what the worker stored and never calls the gateway.
+   */
+  routes.get('/subscriptions/:subscriptionId/checkout', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const subscriptionId = c.req.param('subscriptionId')
+    if (!UUID.test(subscriptionId)) return fail(c, 'invalid-request')
+
+    const personId = await person(c)
+    if (personId instanceof Response) return personId
+
+    try {
+      const checkout = await subscriptions().readMyCheckout(personId, {
+        subscriptionId,
+        requestId: requestId(c),
+      })
+      if (checkout.status !== 'pending') return fail(c, 'conflict')
+      if (!checkout.checkout_url) {
+        // The worker has not prepared the page yet; asking again shortly finds it.
+        c.header('Retry-After', '2')
+        return fail(c, 'upstream-unavailable')
+      }
+      return c.json({ checkout_url: checkout.checkout_url })
     } catch (cause) {
       return failure(c, cause)
     }
@@ -253,6 +318,18 @@ function parsePlanCursor(
   if (!amount || !/^[1-9][0-9]{0,17}$/.test(amount)) return null
   if (!versionId || !UUID.test(versionId)) return null
   return { cursorAmountMinor: Number(amount), cursorVersionId: versionId }
+}
+
+function parsePaymentCursor(
+  value: string | undefined,
+): { cursorOccurredAt: string; cursorPaymentId: string } | null | undefined {
+  if (value === undefined) return undefined
+  const parts = decodeCursor(value)
+  if (!parts || parts.length !== 2) return null
+  const [occurredAt, paymentId] = parts
+  if (!occurredAt || !TIMESTAMP.test(occurredAt)) return null
+  if (!paymentId || !UUID.test(paymentId)) return null
+  return { cursorOccurredAt: occurredAt, cursorPaymentId: paymentId }
 }
 
 /*

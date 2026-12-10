@@ -536,9 +536,9 @@ values ('019ad000-0000-7000-8000-000000000531', '019ad000-0000-7000-8000-0000000
   'mercado_pago', 'active');
 
 insert into payments.gateway_credentials
-  (connection_id, organization_id, external_account_ref, credential_secret_ref)
+  (connection_id, organization_id, external_account_ref, sealed_tokens)
 values ('019ad000-0000-7000-8000-000000000531', '019ad000-0000-7000-8000-000000000301',
-  'mp_acct_norte', 'vault://gateway/norte');
+  'mp_acct_norte', 'v1.norte.sealed.tag');
 
 -- Pro exists as a published plan of Allfit, which is one of the two conditions
 -- criterion 6 depends on. The other is the gym being active.
@@ -597,11 +597,11 @@ select ok(
   'and that the gym can be paid, naming the provider and nothing else'
 );
 
--- Criterion 5, the half that matters: the account reference and the vault key are not
+-- Criterion 5, the half that matters: the account reference and the sealed tokens are not
 -- in the file, and not for lack of selecting them.
 select ok(
   (select position('mp_acct_norte' in file::text) = 0
-     and position('vault://' in file::text) = 0
+     and position('sealed.tag' in file::text) = 0
      and position('credential' in file::text) = 0
    from billing_file),
   'no credential and no account reference travels in the file'

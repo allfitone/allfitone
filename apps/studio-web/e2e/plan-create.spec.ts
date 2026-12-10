@@ -253,3 +253,29 @@ test('a plan that is not this organization’s reads as not found', async ({ pag
 
   await expect(page.getByText('No encontramos este plan')).toBeVisible()
 })
+
+test('creating with a price warns about Mercado Pago only while the gym is not connected', async ({
+  page,
+}) => {
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  await installStudioApiMock(page, fixture)
+  await page.goto(PLANS_TAB)
+  await page.getByRole('button', { name: 'Nuevo plan' }).click()
+  const dialog = createDialog(page)
+  await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('70000')
+  await expect(dialog).toContainText('cuenta de Mercado Pago en Cobros')
+})
+
+test('creating with a price says nothing of Mercado Pago once the gym is connected', async ({
+  page,
+}) => {
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  fixture.gatewayConnection = { status: 'connected', connected_at: '2026-12-01T15:00:00.000Z' }
+  await installStudioApiMock(page, fixture)
+  await page.goto(PLANS_TAB)
+  await page.getByRole('button', { name: 'Nuevo plan' }).click()
+  const dialog = createDialog(page)
+  await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('70000')
+  await expect(dialog).toContainText('Desde ese momento se ofrece en Allfit Space')
+  await expect(dialog).not.toContainText('Mercado Pago')
+})

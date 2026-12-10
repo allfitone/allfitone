@@ -226,6 +226,10 @@ export interface StudioApiFixture {
   organizationSubscriptions: unknown[]
   /** What `GET /plans` answers: published plans first, then drafts, each by name. */
   organizationPlans: unknown[]
+  /** What `GET /payment-gateway` answers (`OP-PAY-001`); `DELETE` moves `connected` to `revoked`. */
+  gatewayConnection: { status: 'none' | 'connected' | 'revoked'; connected_at: string | null }
+  /** `disconnected` revokes in the fixture, the way the command does; the others are refusals. */
+  gatewayDisconnectOutcome: 'disconnected' | 'forbidden' | 'unavailable'
   /**
    * `applied` moves the row in the fixture, the way the real command does; the other two
    * are the refusals the screen has wording for. `no-cause` is `409` on a reactivation
@@ -3620,6 +3624,8 @@ export function createStudioApiFixture(
     organizationSubscriptions: [structuredClone(activeSubscription)],
     // Copies: plans are written now, and a write must not reach the next test.
     organizationPlans: structuredClone([planOnSale, planOffSale, draftPlan]),
+    gatewayConnection: { status: 'none', connected_at: null },
+    gatewayDisconnectOutcome: 'disconnected',
     subscriptionOutcome: 'applied',
     roleGrantOutcome: 'granted',
     roleRevokeOutcome: 'revoked',
@@ -4631,6 +4637,28 @@ function defaultResponse(
         )
       : fixture.organizationSubscriptions
     return { status: 200, body: { data, page: { has_more: false, next_cursor: null } } }
+  }
+  if (
+    request.method === 'GET' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/payment-gateway$/.test(request.path)
+  ) {
+    return { status: 200, body: structuredClone(fixture.gatewayConnection) }
+  }
+  if (
+    request.method === 'DELETE' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/payment-gateway$/.test(request.path)
+  ) {
+    if (fixture.gatewayDisconnectOutcome === 'forbidden') {
+      return { status: 403, body: error('forbidden') }
+    }
+    if (fixture.gatewayDisconnectOutcome === 'unavailable') {
+      return { status: 503, body: error('unavailable') }
+    }
+    // Idempotent: only a live connection is revoked, and the answer is `204` alike.
+    if (fixture.gatewayConnection.status === 'connected') {
+      fixture.gatewayConnection = { status: 'revoked', connected_at: null }
+    }
+    return { status: 204 }
   }
   if (
     request.method === 'GET' &&

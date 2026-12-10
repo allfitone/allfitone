@@ -25,7 +25,7 @@ import {
 import { FieldError, FieldGroup } from '@allfitone/react/components/field'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
 import { PlanPriceFields, PublishConsequences } from './billing-views'
@@ -49,7 +49,11 @@ import {
   type OrganizationPlan,
   type PlanVersionPublish,
 } from '@/lib/studio-api'
-import { isStudioQuerySessionCancelled, studioQueryKeys } from '@/lib/studio-query'
+import {
+  gatewayConnectionQueryOptions,
+  isStudioQuerySessionCancelled,
+  studioQueryKeys,
+} from '@/lib/studio-query'
 
 /** What the button that opens the dialog says, and the dialog's own title. */
 export function publishActionLabel(plan: OrganizationPlan): string {
@@ -104,6 +108,7 @@ function PlanPublishForm({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
+  const gateway = useQuery(gatewayConnectionQueryOptions(organizationId))
   const [draft, setDraft] = useState<PublishDraft>(() => initialPublishDraft(plan))
   const [intents] = useState(() => createCommandIntentManager(newCommand))
   const [submitted, setSubmitted] = useState(false)
@@ -171,7 +176,10 @@ function PlanPublishForm({
 
       {/* Criteria 2, 3 and 4, before the click. */}
       <div data-billing-consequences>
-        <PublishConsequences draft={draft} lines={publishConsequences(plan, request)} />
+        <PublishConsequences
+          draft={draft}
+          lines={publishConsequences(plan, request, gateway.data?.status === 'connected')}
+        />
       </div>
 
       {unchanged ? (

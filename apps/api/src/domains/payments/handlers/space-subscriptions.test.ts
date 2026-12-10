@@ -96,6 +96,8 @@ function service(
           currency_code: 'COP',
           billing_period: 'month',
           provider: 'mercado_pago',
+          status: 'pending',
+          checkout_url: null,
         },
         replayed: false,
       }
@@ -104,6 +106,8 @@ function service(
       record(input)
       return [mine()]
     },
+    listMyPayments: async () => ({ items: [], hasMore: false }),
+    readMyCheckout: async () => ({ status: 'pending', checkout_url: null }),
     cancel: async (_personId, input) => {
       record(input)
       return { resource: { subscription_id: SUBSCRIPTION, status: 'ended' }, replayed: false }
@@ -197,7 +201,7 @@ describe('the plans a gym offers', () => {
 })
 
 describe('subscribing', () => {
-  test('answers 201 with the price and the provider, and nothing else', async () => {
+  test('answers 201 with the price, the provider and the pending checkout, and nothing else', async () => {
     const response = await app(service()).request('/space/v1/subscriptions', {
       method: 'POST',
       headers: COMMAND,
@@ -217,6 +221,8 @@ describe('subscribing', () => {
       currency_code: 'COP',
       billing_period: 'month',
       provider: 'mercado_pago',
+      status: 'pending',
+      checkout_url: null,
     })
   })
 
@@ -232,6 +238,8 @@ describe('subscribing', () => {
           currency_code: 'COP',
           billing_period: 'month',
           provider: 'mercado_pago',
+          status: 'pending',
+          checkout_url: 'https://checkout.example.test/carla',
         },
         replayed: true,
       }),

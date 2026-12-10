@@ -277,7 +277,13 @@ export const plans: Dictionary['plans'] = {
     readFailed: "We couldn't load your plans. Please try again.",
     perMonth: 'per month',
     perYear: 'per year',
-    status: { active: 'Up to date', suspended: 'Paused', ended: 'Ended' },
+    status: {
+      pending: 'Payment pending',
+      active: 'Up to date',
+      suspended: 'Paused',
+      expired: 'Expired',
+      ended: 'Ended',
+    },
     paused: (gym) =>
       `${gym} paused your plan over a pending payment. Your future sessions with them are paused, but nothing was deleted: your history is complete and the permissions you gave still stand. Once the payment is settled, everything comes back without you having to accept anything again.`,
     cancellation: (gym) =>
@@ -293,33 +299,19 @@ export const plans: Dictionary['plans'] = {
     cancelTitle: (gym) => `Cancel your plan with ${gym}?`,
     confirmCancel: 'Yes, cancel the plan',
     leaveIt: 'Leave it as is',
-    refusal: {
-      notOffered:
-        "This plan is no longer available. Reload the gym's plans to see the ones that are.",
-      cannotCharge: (gym) =>
-        `${gym} can't receive payments yet, or you already have a plan with them. Talk to the gym: it isn't something you can fix from here.`,
-      alreadyPaying: (gym) => `You already have a plan with ${gym}.`,
-      unavailable: "We couldn't create the plan. You weren't charged, so you can try again.",
-    },
     cancelRefusal: {
       notFound: 'This plan is gone. Reload your plans to see where they stand now.',
       unavailable: "We couldn't cancel the plan. Nothing changed, so you can try again.",
     },
-    offers: {
-      readFailed: "We couldn't load the plans. Please try again.",
-      yourGym: 'your gym',
-      subscribe: 'Subscribe',
-      noneTitle: "This gym hasn't published any plans",
-      noneBody: 'You can keep training all the same. If you expected a plan, ask the gym.',
-      gatewayNote:
-        "Payment happens on the gym's payment gateway. Allfit never sees or stores your card details.",
-      confirmTitle: (plan) => `Subscribe to the ${plan} plan?`,
-      confirmBody: (price, period, gym) =>
-        `You'll pay ${gym} ${price} ${period}. The price stays fixed at what you see now: if the gym raises it later, yours doesn't change.`,
+    web: {
+      yourGym: 'Your gym',
+      heading: 'Plans are managed on the web',
+      body: "Your gym's plans are viewed and paid on the Allfit Space website, with the same account you use in the app.",
+      card: "Payment happens on the gym's payment gateway. Allfit never sees or stores your card details.",
       notPermission:
-        "Subscribing doesn't give access to any of your data. What the gym can see is decided only when you accept a relationship, and that doesn't change here.",
-      confirm: 'Yes, subscribe',
-      back: 'Back',
+        "Subscribing doesn't give access to any of your data. What the gym can see is decided only when you accept a relationship.",
+      manage: 'Manage your subscription with the gym',
+      openFailed: "We couldn't open the browser. Please try again.",
     },
   },
 }

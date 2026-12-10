@@ -39,6 +39,11 @@ export const es = {
       'Por seguridad, cada intento de entrar vence a los 10 minutos. Si ya creaste tu cuenta, sigue creada: entra de nuevo para continuar.',
     action: 'Entrar de nuevo',
   },
+  expiredGateway: {
+    title: 'La conexión con Mercado Pago tardó demasiado',
+    description:
+      'Por seguridad, cada intento de conectar la cuenta de cobro vence a los 10 minutos. No se guardó nada: entra a Cobros y vuelve a conectarla.',
+  },
   hero: {
     title: ['Tus clientes', 'entrenan.', 'Tú ves cada', 'sesión.'],
     lead: 'Allfit Studio reúne a tus clientes, sus programas y lo que registran en cada sesión. Comparas el plan con lo que pasó y ajustas sin perder el hilo.',

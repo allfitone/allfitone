@@ -294,3 +294,14 @@ test.describe('languages', () => {
     ).toBeVisible()
   })
 })
+
+// A Mercado Pago connection that outlived its state cookie lands here, not on Cobros.
+test('an expired Mercado Pago connection explains itself on the landing', async ({ page }) => {
+  await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+
+  await page.goto('/?gateway=expired')
+
+  const notice = page.locator('[data-gateway-notice="expired"]')
+  await expect(notice).toContainText('La conexión con Mercado Pago tardó demasiado')
+  await expect(page).not.toHaveURL(/gateway=/)
+})

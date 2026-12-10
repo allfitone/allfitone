@@ -160,6 +160,8 @@ export const studioQueryKeys = {
     [...ROOT_KEY, 'organization', organizationId, 'plans'] as const,
   organizationPlans: (organizationId: string, limit: number) =>
     [...ROOT_KEY, 'organization', organizationId, 'plans', { limit }] as const,
+  gatewayConnection: (organizationId: string) =>
+    [...ROOT_KEY, 'organization', organizationId, 'payment-gateway'] as const,
   clientCard: (organizationId: string, personId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'client-card', personId] as const,
   /*
@@ -867,6 +869,15 @@ export function organizationRolesQueryOptions(organizationId: string) {
     queryKey: studioQueryKeys.organizationRoles(organizationId),
     queryFn: ({ signal }) => studioApi.organizationRoles(organizationId, signal),
     staleTime: STUDIO_ROLE_STALE_TIME_MS,
+  })
+}
+
+/** OP-PAY-001: `manage_billing` only, so it is asked only where Cobros is the reader's. */
+export function gatewayConnectionQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.gatewayConnection(organizationId),
+    queryFn: ({ signal }) => studioApi.gatewayConnection(organizationId, signal),
+    staleTime: STUDIO_TEAM_STALE_TIME_MS,
   })
 }
 

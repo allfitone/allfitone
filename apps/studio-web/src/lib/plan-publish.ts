@@ -106,6 +106,7 @@ export const NEW_PLAN: Pick<OrganizationPlan, 'current_version' | 'versions'> = 
 export function publishConsequences(
   plan: Pick<OrganizationPlan, 'current_version' | 'versions'>,
   request: PlanVersionPublish,
+  gatewayConnected: boolean,
 ): string[] {
   const lines: string[] = []
   const current = plan.current_version
@@ -119,6 +120,12 @@ export function publishConsequences(
       ? 'Es remoto, así que no se ofrece en Allfit Space: se cobra solo con el link de pago que se manda a cada persona. Ese link todavía no está disponible, y hasta entonces nadie podrá pagarlo.'
       : 'Desde ese momento se ofrece en Allfit Space y la gente puede suscribirse.',
   )
+  // Said unless the connection is known to be live: an unread status is not a connection.
+  if (request.delivery_mode === 'in_person' && !gatewayConnected) {
+    lines.push(
+      'Solo se puede pagar si la organización tiene conectada su cuenta de Mercado Pago en Cobros: sin ella, nadie podrá suscribirse.',
+    )
+  }
   if (plan.versions.length > 0) {
     lines.push('Quien ya está suscrito conserva el precio que aceptó: a nadie se le sube.')
   }

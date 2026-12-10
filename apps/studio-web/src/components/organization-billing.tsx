@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { GatewayConnectionCard, GatewayReturnNotice } from './gateway-connection'
 import { LibrarySkeleton, LibraryToaster } from './library-views'
 import { useOrganizationContext } from './organization-context'
 import { OrganizationSubscriptions } from './organization-subscriptions'
@@ -31,6 +32,7 @@ import { PlanCreateDialog } from './plan-create'
 import { PlanRegister } from './plan-register'
 import { WorkspacePageHeader } from './workspace-page-header'
 import { billingPath, billingTabFromQuery, type BillingTab } from '@/lib/billing-navigation'
+import { canConnectGateway } from '@/lib/gateway-connection'
 import { canManageBilling } from '@/lib/organization-billing'
 import { organizationRolesQueryOptions } from '@/lib/studio-query'
 
@@ -39,6 +41,7 @@ export function OrganizationBilling({ initialCreate = false }: { initialCreate?:
   const organizationId = current.organization_id
   const rolesQuery = useQuery(organizationRolesQueryOptions(organizationId))
   const canManage = canManageBilling(current.roles, rolesQuery.data?.items)
+  const canConnect = canConnectGateway(current.roles, rolesQuery.data?.items)
   // The address is the only place the tab lives, so going back restores it.
   const tab = billingTabFromQuery(useSearchParams().get('tab') ?? undefined)
   const [creating, setCreating] = useState(initialCreate)
@@ -106,6 +109,12 @@ export function OrganizationBilling({ initialCreate = false }: { initialCreate?:
             </Button>
           ) : undefined
         }
+      />
+      <GatewayReturnNotice organizationName={current.display_name} />
+      <GatewayConnectionCard
+        organizationId={organizationId}
+        organizationName={current.display_name}
+        canConnect={canConnect}
       />
       <Tabs
         value={tab}

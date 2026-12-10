@@ -1671,6 +1671,22 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/space/v1/subscriptions/{subscriptionId}/checkout',
+      operationId: 'getSpaceSubscriptionCheckout',
+      allfitOperation: 'OP-PAY-027',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/subscriptions/{subscriptionId}/payments',
+      operationId: 'listSpaceSubscriptionPayments',
+      allfitOperation: 'OP-PAY-014',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
       path: '/space/v1/telemetry-config',
       operationId: 'getSpaceTelemetryConfig',
       allfitOperation: 'OP-SYS-011',
@@ -2350,6 +2366,30 @@ export const allfitV1ContractManifest = {
       security: ['cookieAuth'],
     },
     {
+      method: 'DELETE',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'disconnectStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['204', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'readStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'startStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['303', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
       method: 'PATCH',
       path: '/studio/v1/organizations/{organizationId}/planned-sessions/{plannedSessionId}',
       operationId: 'reschedulePlannedSession',
@@ -2695,6 +2735,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/studio/v1/payment-gateway/callback',
+      operationId: 'completeStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['303'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
       path: '/studio/v1/professional-credential-types',
       operationId: 'listStudioProfessionalCredentialTypes',
       allfitOperation: 'OP-CAT-014',
@@ -2752,6 +2800,15 @@ export const allfitV1ContractManifest = {
       lifecycle: 'permanent',
       reason:
         'Google Play notifications pushed by Pub/Sub with an OIDC token (OP-PAY-023); it is not a client API.',
+    },
+    {
+      method: 'POST',
+      path: '/webhooks/mercado-pago',
+      classification: 'operational',
+      owner: 'payments',
+      lifecycle: 'permanent',
+      reason:
+        'Mercado Pago notifications signed with x-signature (ADR-056, OP-PAY-016); they are only written to the inbox, and it is not a client API.',
     },
     {
       method: 'POST',
