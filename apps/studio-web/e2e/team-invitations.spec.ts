@@ -10,9 +10,9 @@ import {
 test('owner proposes a staff invitation without exposing contact in the URL', async ({ page }) => {
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
-  // Issuing an invitation starts from the team directory. The workspace home
-  // reports the organization's state and links to the section that acts.
-  await page.goto(`/organizations/${activeMembership.organization_id}`)
+  // Issuing an invitation starts from the team directory. The dashboard's team
+  // section links to it; the home is now an inbox and no longer does.
+  await page.goto(`/organizations/${activeMembership.organization_id}/dashboard`)
   await page.getByRole('link', { name: 'Ver equipo', exact: true }).click()
   await expect(page).toHaveURL(/\/team$/)
 
