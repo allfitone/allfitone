@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  activeClients,
   adherenceHasSessions,
+  latestAdherence,
+  monthChange,
+  noticeGroups,
   adherenceWeekName,
   adherenceWeekValue,
   adherenceWeeks,
@@ -540,5 +544,130 @@ describe('the clients each professional holds', () => {
         items: Array.from({ length: 12 }, () => ({})),
       }),
     ).toBe(3)
+  })
+})
+
+/*
+ * The two figures at the head of the home: live clients and last week's
+ * adherence. Both are arithmetic over indicators the server already sent.
+ */
+describe('the live clients of the organization', () => {
+  const coach = (id: string, clients: number) => ({
+    membership_id: id,
+    display_name: `Coach ${id}`,
+    clients,
+  })
+
+  test('adds what every coach holds to the links nobody holds', () => {
+    expect(activeClients({ count: 2, unassigned: 2, items: [coach('a', 14), coach('b', 0)] })).toBe(
+      16,
+    )
+  })
+
+  test('is zero for an organization with no coach and nobody waiting', () => {
+    expect(activeClients({ count: 0, unassigned: 0, items: [] })).toBe(0)
+  })
+
+  // Past twelve coaches the list is cut, and a sum of part of it would be a wrong number.
+  test('has no figure when the list left a coach out', () => {
+    const items = Array.from({ length: 12 }, (_, index) => coach(String(index), 3))
+    expect(activeClients({ count: 13, unassigned: 0, items })).toBeNull()
+  })
+
+  test('has no figure when the caller’s roles do not open the load', () => {
+    expect(activeClients(undefined)).toBeNull()
+  })
+})
+
+describe('what changed this month', () => {
+  test('reads the last month the server sent: begun, ended and the difference', () => {
+    expect(
+      monthChange({
+        months: [
+          { month: '2026-10', started: 5, ended: 2 },
+          { month: '2026-11', started: 2, ended: 3 },
+        ],
+      }),
+    ).toEqual({ started: 2, ended: 3, net: -1 })
+  })
+
+  test('has nothing to say without the indicator or without months', () => {
+    expect(monthChange(undefined)).toBeNull()
+    expect(monthChange({ months: [] })).toBeNull()
+  })
+})
+
+describe('adherence of the last closed week', () => {
+  const week = (week_starts_on: string, planned: number, logged: number) => ({
+    week_starts_on,
+    planned,
+    logged,
+  })
+
+  test('gives the last rate and how far it moved from the week before', () => {
+    expect(
+      latestAdherence({
+        clients: 6,
+        weeks: [week('2026-10-26', 56, 44), week('2026-11-02', 56, 48)],
+      }),
+    ).toEqual({ rate: 86, change: 7 })
+  })
+
+  // Nothing due is not zero: there is no rate, and no change measured against it.
+  test('has no rate for a last week with nothing due, and no change from one', () => {
+    expect(
+      latestAdherence({ clients: 2, weeks: [week('2026-10-26', 4, 2), week('2026-11-02', 0, 0)] }),
+    ).toEqual({ rate: null, change: null })
+    expect(
+      latestAdherence({ clients: 2, weeks: [week('2026-10-26', 0, 0), week('2026-11-02', 4, 2)] }),
+    ).toEqual({ rate: 50, change: null })
+  })
+
+  test('has nothing to say when the caller’s roles do not open it', () => {
+    expect(latestAdherence(undefined)).toBeNull()
+  })
+})
+
+/*
+ * The notices as the home lists them: who waits on a decision first, then what
+ * keeps the work going, and a line for what arrived with nothing in it. `team`
+ * is a state and belongs to none of the three.
+ */
+describe('the notices by urgency', () => {
+  test('splits what somebody waits on from the rest, in the order of debt', () => {
+    expect(
+      noticeGroups({
+        team: { count: 4, by_role: [], link: link('listStudioOrganizationMemberships') },
+        new_relationships: relationships(3),
+        training: { count: 1, items: [trainingItem()], link: link('getStudioClientCard') },
+        client_invitations: invitations(2, 0),
+        termination_requests: { count: 1, items: [], link: link('terminateRelationship') },
+        unassigned_relationships: relationships(2),
+        team_invitations: invitations(0, 0),
+      }),
+    ).toEqual({
+      waiting: ['unassigned_relationships', 'termination_requests'],
+      next: ['client_invitations', 'training', 'new_relationships'],
+      clear: ['team_invitations'],
+    })
+  })
+
+  test('puts every notice that arrived empty on the clear line', () => {
+    expect(
+      noticeGroups({
+        unassigned_relationships: { ...relationships(0), items: [] },
+        client_invitations: invitations(0, 0),
+        team: { count: 1, by_role: [], link: link('listStudioOrganizationMemberships') },
+      }),
+    ).toEqual({
+      waiting: [],
+      next: [],
+      clear: ['unassigned_relationships', 'client_invitations'],
+    })
+  })
+
+  // An absent notice is the answer: it is not "clear", it was never the caller's.
+  test('says nothing of a notice that never arrived', () => {
+    expect(noticeGroups({})).toEqual({ waiting: [], next: [], clear: [] })
   })
 })

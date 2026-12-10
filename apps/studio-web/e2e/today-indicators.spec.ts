@@ -39,8 +39,8 @@ async function open(
 ): Promise<StudioApiFixture> {
   const fixture = createStudioApiFixture({ memberships: [activeMembership], today })
   await installStudioApiMock(page, fixture)
-  await page.goto(workspace)
-  await expect(page.locator('[data-today-scoreboard]')).toBeVisible()
+  await page.goto(`${workspace}/dashboard`)
+  await expect(page.locator('[data-today-panel="dashboard"]')).toBeVisible()
   await drawn(page, panels)
   return fixture
 }
@@ -61,7 +61,7 @@ async function tableRows(page: Page, slot: string): Promise<string[][]> {
     )
 }
 
-test('an owner who coaches reads all three, between the board and the team', async ({ page }) => {
+test('an owner who coaches reads all three, between the figures and the team', async ({ page }) => {
   await open(page, 3)
 
   const panels = page.locator('[data-today-indicator]')
@@ -72,21 +72,21 @@ test('an owner who coaches reads all three, between the board and the team', asy
     'Clientes por profesional',
   ])
 
-  // States, so they follow what waits on somebody and sit with the team.
+  // Under the two figures, and over the team.
   const tops = await page.evaluate(() => {
     const top = (selector: string) =>
       Math.round(document.querySelector(selector)?.getBoundingClientRect().top ?? -1)
     return {
-      board: top('[data-today-board]'),
+      metrics: top('[data-today-metrics]'),
       indicators: top('[data-today-indicators]'),
       team: top('[data-today-state]'),
     }
   })
-  expect(tops.indicators).toBeGreaterThan(tops.board)
+  expect(tops.indicators).toBeGreaterThan(tops.metrics)
   expect(tops.team).toBeGreaterThan(tops.indicators)
 
-  // Nothing here waits on anybody, so the board still counts its six notices.
-  await expect(page.locator('[data-today-notice]')).toHaveCount(6)
+  // The notices stay on the home: nothing here waits on anybody.
+  await expect(page.locator('[data-today-notice]')).toHaveCount(0)
 })
 
 test('adherence says each week as a rate and as the sessions behind it', async ({ page }) => {
@@ -194,7 +194,7 @@ test('a coach reads adherence and nothing about the organization', async ({ page
       today: { ...studioTodayCoach, organization_id: secondActiveMembership.organization_id },
     }),
   )
-  await page.goto(`/organizations/${secondActiveMembership.organization_id}`)
+  await page.goto(`/organizations/${secondActiveMembership.organization_id}/dashboard`)
 
   await drawn(page, 1)
   await expect(page.locator('[data-today-indicator="adherence"]')).toBeVisible()
@@ -210,8 +210,8 @@ test('a panel with nothing to plot says so instead of drawing empty axes', async
   await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
   await expect(page.locator('[data-slot="bar-list"]')).toHaveCount(0)
 
-  // Still a day with nothing waiting: a state never makes it otherwise.
-  await expect(page.locator('[data-today-status]')).toHaveText('Nada espera por ti ahora')
+  // The team is still said beside them: it is a state, never a notice.
+  await expect(page.getByRole('region', { name: 'Tu equipo' })).toBeVisible()
 })
 
 test('eight weeks that asked for nothing are said, not plotted', async ({ page }) => {
@@ -237,7 +237,7 @@ test('an answer without indicators draws the panel as it was', async ({ page }) 
   const { indicators: _absent, ...before } = studioToday
   await open(page, 0, before)
 
-  await expect(page.locator('[data-today-notice]')).toHaveCount(6)
+  await expect(page.locator('[data-today-metrics]')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Tu equipo' })).toBeVisible()
   await expect(page.locator('[data-today-indicators]')).toHaveCount(0)
   await expect(page.locator('[data-today-indicators-placeholder]')).toHaveCount(0)
