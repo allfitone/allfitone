@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   aboveDock,
+  bottomClearance,
   dockBottom,
+  floatingLift,
   dropMaterial,
   dropOffset,
   nearestTab,
@@ -13,14 +15,23 @@ import {
 } from './dock'
 
 describe('what floats above the tab bar', () => {
-  test('T-SPC-UNIT-248 the bar sits on the safe area, never closer than 12 to the edge', () => {
-    expect(dockBottom(34)).toBe(34)
-    expect(dockBottom(0)).toBe(12)
+  test('T-SPC-UNIT-248 the bar stands above the safe area, never closer than 12 to the edge', () => {
+    // On iPhone the inset only holds the home indicator, so the bar stands on it.
+    expect(dockBottom(34, 'ios')).toBe(34)
+    expect(dockBottom(0, 'ios')).toBe(12)
+    // On Android the inset is the navigation bar itself, so the bar keeps 12 above it.
+    expect(dockBottom(48, 'android')).toBe(48 + 12)
+    expect(dockBottom(0, 'android')).toBe(12)
+    // Every other bar or card anchored at the bottom follows the same rule.
+    expect(bottomClearance(48, 'android')).toBe(dockBottom(48, 'android'))
+    expect(floatingLift('android')).toBe(12)
+    expect(floatingLift('ios')).toBe(0)
   })
 
   test('T-SPC-UNIT-249 a toast clears the bar wherever the bar is', () => {
-    expect(aboveDock(34)).toBe(34 + 70 + 12)
-    expect(aboveDock(0)).toBe(12 + 70 + 12)
+    expect(aboveDock(34, 'ios')).toBe(34 + 70 + 12)
+    expect(aboveDock(0, 'ios')).toBe(12 + 70 + 12)
+    expect(aboveDock(48, 'android')).toBe(48 + 12 + 70 + 12)
   })
 
   test('T-SPC-UNIT-250 the drop is liquid glass where the phone has it, else a tint', () => {

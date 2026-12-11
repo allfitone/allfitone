@@ -58,6 +58,10 @@ function messageFor(cause: unknown, text: Dictionary['access']): string {
   }
 }
 
+// The bottom inset is the whole navigation bar on Android, so the link row needs air
+// of its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
+
 export default function CreateAccount() {
   const router = useRouter()
   const text = useText()
@@ -224,6 +228,7 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: 44,
+    marginBottom: FOOTER_LIFT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

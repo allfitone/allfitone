@@ -130,6 +130,7 @@ export const nutrition: Nutrition = {
   photoNotUploaded: "The photo couldn't be uploaded",
   food: {
     readFailed: "We couldn't load your day. Please try again.",
+    loading: 'Loading your day…',
     streak: (days) => `${String(days)}-day streak`,
     history: 'Meal history',
     myGoal: 'My goal',
