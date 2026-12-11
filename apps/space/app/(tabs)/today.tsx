@@ -36,7 +36,14 @@ import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import Animated, {
   useAnimatedReaction,
   useAnimatedScrollHandler,
@@ -90,6 +97,7 @@ import { HomeCard } from '../../src/components/home-card'
 import { NoticesBell } from '../../src/components/notices-ui'
 import { OfferRow } from '../../src/components/offer-row'
 import { PHOTO_COVER } from '../../src/client/routine-cover'
+import { aboveDock } from '../../src/client/dock'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { ProgramPoster } from '../../src/components/program-poster'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
@@ -546,7 +554,7 @@ export default function Today() {
           executionId={bar.executionId}
           // A free session has no title of its own; a planned one carries its routine's.
           title={inProgress ? bar.title : words.free}
-          bottom={Math.max(insets.bottom, 12) + DOCK_HEIGHT + 10}
+          bottom={aboveDock(insets.bottom, Platform.OS, 10)}
           read={training.readExecution}
           onResume={() =>
             inProgress ? start(inProgress) : router.push(`/session/${bar.executionId}`)

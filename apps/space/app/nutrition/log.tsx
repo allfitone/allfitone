@@ -58,6 +58,7 @@ import {
 } from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { deviceTimezone } from '../../src/client/timezone'
+import { bottomClearance } from '../../src/client/dock'
 import { FIGURE_TRACKING, macroColor, MacroDots } from '../../src/components/nutrition-ui'
 import { SheetChoice } from '../../src/components/sheet-choice'
 import { ClockWheels } from '../../src/components/time-wheels'
@@ -594,7 +595,7 @@ export default function LogMealScreen() {
             style={[
               styles.foot,
               {
-                paddingBottom: Math.max(insets.bottom, 12),
+                paddingBottom: bottomClearance(insets.bottom, Platform.OS),
                 backgroundColor: theme.color.background.canvas,
               },
             ]}
