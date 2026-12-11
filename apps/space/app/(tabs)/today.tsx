@@ -70,6 +70,7 @@ import { trainedParts, type FigurePart } from '../../src/client/week'
 import { weekGroups, type HistoryItem } from '../../src/client/history'
 import { deviceTimezone } from '../../src/client/timezone'
 import { openSessionBar } from '../../src/client/free-training'
+import { createStartedSessions } from '../../src/client/started-sessions'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
 import type { MyRoutine } from '../../src/client/content'
@@ -143,6 +144,7 @@ export default function Today() {
   const content = useMemo(() => createSpaceContentFlow(), [])
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
+  const started = useMemo(() => createStartedSessions(), [])
 
   const [today, setToday] = useState<TodayPayload | undefined>(undefined)
   /** The latest finished sessions for the history section; undefined until read. */
@@ -188,6 +190,7 @@ export default function Today() {
       function read() {
         // Asked alongside today and not after it: most people have a programme, and
         // waiting for today to say so cost a round trip. Without one, they go unused.
+        const weekAskedAt = Date.now()
         const withProgramme = Promise.all([
           programs.readWeekPlan(timezone),
           content.readMyRoutines(),
@@ -209,6 +212,7 @@ export default function Today() {
               .then(([week, mine, read]) => {
                 if (!active) return
                 setPlan((held) => keepIfSame(held, week))
+                started.settle(weekAskedAt)
                 setRoutines((held) => keepIfSame(held, mine))
                 setLibrary(read)
               })
@@ -237,7 +241,7 @@ export default function Today() {
         active = false
         clearTimeout(timer)
       }
-    }, [content, programs, training, timezone]),
+    }, [content, programs, started, training, timezone]),
   )
 
   const profile: TrainingProfile = today?.profile ??
@@ -302,20 +306,29 @@ export default function Today() {
   /** Empezar la rutina de una tarjeta, o volver a la que quedó abierta. */
   const start = useCallback(
     (card: RoutineCard) => {
-      if (!startable(card.state)) return
+      if (!startable(card.state) || starting) return
       const open = card.routine.open_execution_id
       if (open) {
         router.push(`/session/${open}`)
         return
       }
-      setStarting(card.routine.planned_session_id)
-      training
-        .start(card.routine.planned_session_id, timezone)
+      const planned = card.routine.planned_session_id
+      setStarting(planned)
+      started
+        .open(planned, (id) => training.readExecution(id).then((one) => one.execution_status))
+        .then(
+          (again) =>
+            again ??
+            training.start(planned, timezone).then((id) => {
+              started.remember(planned, id)
+              return id
+            }),
+        )
         .then((id) => router.push(`/session/${id}`))
         .catch(() => setFailure('start'))
         .finally(() => setStarting(undefined))
     },
-    [router, training, timezone],
+    [router, started, starting, training, timezone],
   )
   /** Training off the plan: back to the free session left open, or a new empty one. */
   const trainFree = useCallback(() => {
