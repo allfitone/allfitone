@@ -59,6 +59,9 @@ export const access = {
     notArrived: '¿No te llegó?',
     resend: 'Reenviar',
     resendLabel: '¿No te llegó? Reenviar el código',
+    /** Said to everyone: whether this address has an account is never revealed. */
+    hasAccount:
+      '¿Ya usas Allfit, por ejemplo en Studio? Entonces no te llega ningún código: entra con esa cuenta.',
   },
   analytics: {
     title: 'Analítica opcional',

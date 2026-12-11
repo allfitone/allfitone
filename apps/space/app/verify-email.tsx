@@ -148,6 +148,21 @@ export default function VerifyEmail() {
             }}
             style={styles.submit}
           />
+
+          {/* For someone who already has an account and will never get a code (TECH-381).
+              Shown to everyone, so the screen never says whether the address is taken. */}
+          <View style={styles.hint}>
+            <Text role="body" size="sm" color="secondary">
+              {words.hasAccount}
+            </Text>
+            <Button
+              label={text.access.signIn}
+              variant="ghost"
+              size="sm"
+              onPress={() => router.replace('/sign-in')}
+              style={styles.hintAction}
+            />
+          </View>
         </View>
       </ScrollView>
 
@@ -192,6 +207,8 @@ const styles = StyleSheet.create({
   submit: {
     marginTop: 6,
   },
+  hint: { gap: 4, marginTop: 8 },
+  hintAction: { alignSelf: 'flex-start' },
   link: {
     minHeight: 44,
     marginBottom: FOOTER_LIFT,

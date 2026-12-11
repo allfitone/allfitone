@@ -58,6 +58,8 @@ export const access: Dictionary['access'] = {
     notArrived: "Didn't get it?",
     resend: 'Resend',
     resendLabel: "Didn't get it? Resend the code",
+    hasAccount:
+      'Already on Allfit, in Studio for example? Then no code is coming: sign in with that account.',
   },
   analytics: {
     title: 'Optional analytics',
