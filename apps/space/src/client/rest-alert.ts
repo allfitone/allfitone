@@ -1,6 +1,11 @@
 /**
  * The notice that a rest is over, for when the session is not on screen (ADR-035).
  *
+ * **It never asks for permission.** It used to, on the first set of the first session:
+ * the system's question appeared mid-workout with no word of why, the worst moment to
+ * be answered yes, and Android stops asking after two refusals (TECH-380). Perfil →
+ * Avisos asks, with its reasons; until then, or if refused, the notice is simply lost.
+ *
  * The only file that touches `expo-notifications`. It schedules a **local** notification
  * on the phone itself: no push, no server, no APNs entitlement. That last part matters
  * beyond tidiness — the library's config plugin would add the push entitlement, and the
@@ -44,12 +49,15 @@ function ready(channel: string): Promise<NotificationsModule | undefined> {
         importance: Notifications.AndroidImportance.HIGH,
       })
     }
-    const current = await Notifications.getPermissionsAsync()
-    if (current.granted) return Notifications
-    if (!current.canAskAgain) return undefined
-    return (await Notifications.requestPermissionsAsync()).granted ? Notifications : undefined
+    return Notifications
   })().catch(() => undefined)
   return prepared
+}
+
+/** Asked on every rest, not once: a permission given in Avisos counts from the next one. */
+async function permitted(Notifications: NotificationsModule): Promise<boolean> {
+  const current = await Notifications.getPermissionsAsync().catch(() => undefined)
+  return current?.granted === true
 }
 
 /** Replaces whatever was scheduled with a notice when this rest ends, in the words given. */
@@ -62,7 +70,7 @@ export async function announceRestEnd(
   const seconds = Math.round((endsAt - Date.now()) / 1000)
   if (seconds < 1) return
   const Notifications = await ready(words.channel)
-  if (!Notifications) return
+  if (!Notifications || !(await permitted(Notifications))) return
   try {
     scheduled = await Notifications.scheduleNotificationAsync({
       content: { ...restEndNotice(movement, endsAt / 1000, words), sound: true },
