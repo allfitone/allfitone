@@ -33,6 +33,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { posterCaption, programCaption, type ProgramSummary } from '../client/program-catalogue'
 import { CARD_TALL } from './home-card'
+import { captionOverPhoto } from './over-photo'
 import { useText } from '../i18n/use-text'
 import { zoneLabel } from './program-card'
 
@@ -126,16 +127,17 @@ export function ProgramPoster({
           {zones.map((zone) => (
             <Badge key={zone} label={zoneLabel(zone, text)} variant="quiet" />
           ))}
-          {rest > 0 ? (
-            <Text role="control" size="2xs" color="muted">
-              {`+${String(rest)}`}
-            </Text>
-          ) : null}
+          {/* A pill like the zones: bare, the count was grey on the photograph. */}
+          {rest > 0 ? <Badge label={`+${String(rest)}`} variant="quiet" /> : null}
         </View>
         <Text role="display" size="3xl" uppercase numberOfLines={1}>
           {program.title}
         </Text>
-        <Text role="body" size="sm" color="secondary">
+        <Text
+          role="body"
+          size="sm"
+          color={program.cover_url === null ? 'secondary' : captionOverPhoto(theme)}
+        >
           {posterCaption(program, words)}
         </Text>
       </View>
