@@ -140,6 +140,9 @@ export const training = {
     adoptNote: 'Reemplaza tu meta actual; la anterior queda en el historial',
     take: 'Tomar este programa',
     takeNote: 'Se añade a tu agenda y lo empiezas desde Hoy.',
+    /** The programme already in force: nothing to take, only to follow. */
+    goToday: 'Ir a Hoy',
+    takenNote: 'Ya estás en este programa. Lo sigues desde Hoy.',
   },
   programs: {
     title: 'Programas de Allfit',

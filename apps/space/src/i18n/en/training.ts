@@ -127,6 +127,8 @@ export const training: Dictionary['training'] = {
     adoptNote: 'Replaces your current goal; the previous one stays in your history',
     take: 'Take this program',
     takeNote: 'It goes on your schedule and you start it from Today.',
+    goToday: 'Go to Today',
+    takenNote: "You're already on this program. You follow it from Today.",
   },
   programs: {
     title: 'Allfit programs',

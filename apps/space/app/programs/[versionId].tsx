@@ -95,6 +95,12 @@ export default function ProgramVersion() {
   const [choosing, setChoosing] = useState(false)
   const [adoptNutrition, setAdoptNutrition] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  /**
+   * The version of the programme in force, `null` with none, `undefined` until read. The
+   * same comparison Entrenamiento makes; a detail of the programme already running used
+   * to offer taking it again (TECH-382).
+   */
+  const [inForce, setInForce] = useState<string | null | undefined>(undefined)
   const [failure, setFailure] = useState<'expired' | 'read' | 'gone' | 'choose' | undefined>(
     undefined,
   )
@@ -111,6 +117,12 @@ export default function ProgramVersion() {
         setPreviews(new Map(library.movements.map((one) => [one.id, one.demo_url])))
       })
       .catch(() => undefined)
+
+    // With no programme the plan answers 404, which reads here as «none in force».
+    flow
+      .readWeekPlan(deviceTimezone())
+      .then((plan) => active && setInForce(plan.program_version_id))
+      .catch(() => active && setInForce(null))
 
     flow
       .readDetail(versionId)
@@ -164,13 +176,16 @@ export default function ProgramVersion() {
     : null
   const days = detail?.days ?? []
   const shown = days[Math.min(openDay, Math.max(0, days.length - 1))]
+  const taken = detail !== undefined && inForce === detail.program_version_id
+  // Nothing to adopt in a programme already taken, so no switch in its footer.
+  const adopting = nutrition !== null && !taken
 
   return (
     <Screen edges={[]} style={styles.bare}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + (nutrition ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
+          { paddingBottom: insets.bottom + (adopting ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -348,7 +363,7 @@ export default function ProgramVersion() {
           <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
           {/* Encendido por defecto: quien elige un programa suele querer comer para él, y
               apagarlo es un toque. Adoptar reemplaza la meta; la anterior queda en el historial. */}
-          {nutrition ? (
+          {adopting ? (
             <View
               style={[
                 styles.adopt,
@@ -364,15 +379,20 @@ export default function ProgramVersion() {
               </Text>
             </View>
           ) : null}
-          <Button
-            label={words.take}
-            icon="check"
-            loading={choosing}
-            disabled={sessionExpired}
-            onPress={() => void take()}
-          />
+          {taken ? (
+            <Button label={words.goToday} icon="home" onPress={() => router.replace('/today')} />
+          ) : (
+            <Button
+              label={words.take}
+              icon="check"
+              loading={choosing}
+              // Until the plan is read it is not known whether this is the one running.
+              disabled={sessionExpired || inForce === undefined}
+              onPress={() => void take()}
+            />
+          )}
           <Text role="body" size="sm" color="muted" align="center">
-            {words.takeNote}
+            {taken ? words.takenNote : words.takeNote}
           </Text>
         </View>
       ) : null}
