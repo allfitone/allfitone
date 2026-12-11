@@ -21,7 +21,7 @@ export const profile: Dictionary['profile'] = {
     identity: { title: 'Identity and access', caption: 'Fitness ID, email, phone and password' },
     notifications: { title: 'Notifications', caption: 'What we tell you about and where' },
     preferences: { title: 'Preferences', caption: 'Kilos, kilometers and language' },
-    appleHealth: { title: 'Apple Health', caption: 'Publish your workouts' },
+    healthApp: { caption: 'Publish your workouts' },
     gym: { caption: 'Includes Allfit Pro for you' },
     noGym: { title: 'No gym', caption: 'If a gym invites you, it shows up here' },
     pastRelationships: { title: 'Past relationships', caption: 'The ones that have ended' },
