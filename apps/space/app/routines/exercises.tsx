@@ -91,6 +91,7 @@ import {
 } from '../../src/client/exercise-pick'
 import { ScreenHeader } from '../../src/components/screen-header'
 import { useText } from '../../src/i18n/use-text'
+import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
 
 export default function ExercisePicker() {
   const router = useRouter()
@@ -337,6 +338,7 @@ export default function ExercisePicker() {
             <Text role="body" size="sm" color="muted">
               {words.onlyGlobal}
             </Text>
+            <KeyboardSpacer />
           </View>
         }
       />
