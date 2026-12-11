@@ -33,7 +33,7 @@ import { withAlpha } from '@allfitone/react-native/tokens'
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
@@ -328,7 +328,10 @@ export function TabBar({ children, active, count, onSelect }: TabBarProps) {
   })
 
   return (
-    <View style={[styles.dock, { bottom: dockBottom(insets.bottom) }]} pointerEvents="box-none">
+    <View
+      style={[styles.dock, { bottom: dockBottom(insets.bottom, Platform.OS) }]}
+      pointerEvents="box-none"
+    >
       <GestureDetector gesture={gesture}>
         <View
           collapsable={false}

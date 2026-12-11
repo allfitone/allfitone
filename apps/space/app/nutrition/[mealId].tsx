@@ -24,7 +24,7 @@ import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   FadeIn,
@@ -50,6 +50,7 @@ import {
 } from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { deviceTimezone } from '../../src/client/timezone'
+import { bottomClearance } from '../../src/client/dock'
 import { ActionRow } from '../../src/components/action-row'
 import { NutritionFacts } from '../../src/components/nutrition-facts'
 import {
@@ -408,7 +409,7 @@ export default function MealDetailScreen() {
         style={[
           styles.foot,
           {
-            paddingBottom: Math.max(insets.bottom, 12),
+            paddingBottom: bottomClearance(insets.bottom, Platform.OS),
             backgroundColor: theme.color.background.canvas,
           },
         ]}

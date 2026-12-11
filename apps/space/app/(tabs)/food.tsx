@@ -25,7 +25,14 @@ import { withAlpha } from '@allfitone/react-native/tokens'
 import * as Haptics from 'expo-haptics'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import Animated, {
   FadeInDown,
   FadeOut,
@@ -482,7 +489,10 @@ export default function FoodScreen() {
           style={[
             styles.saved,
             // Above the bar, never behind it: the bar stands on the safe area, so must this.
-            { bottom: aboveDock(insets.bottom), backgroundColor: theme.color.status.success },
+            {
+              bottom: aboveDock(insets.bottom, Platform.OS),
+              backgroundColor: theme.color.status.success,
+            },
           ]}
           accessibilityLiveRegion="polite"
         >
