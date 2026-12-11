@@ -71,6 +71,7 @@ import { weekGroups, type HistoryItem } from '../../src/client/history'
 import { deviceTimezone } from '../../src/client/timezone'
 import { openSessionBar } from '../../src/client/free-training'
 import { createStartedSessions } from '../../src/client/started-sessions'
+import { programmeOf } from '../../src/client/today-programme'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
 import type { MyRoutine } from '../../src/client/content'
@@ -218,9 +219,10 @@ export default function Today() {
               })
               .catch(() => undefined)
             // Apart from the rest: a history that fails to load must not take the week with it.
+            // Nor read as empty: what is drawn stays, and with nothing drawn the section waits.
             void history
               .then((page) => active && setRecent((held) => keepIfSame(held, page.data)))
-              .catch(() => active && setRecent([]))
+              .catch(() => undefined)
             return undefined
           })
           .then((available) => {
@@ -262,6 +264,8 @@ export default function Today() {
     return words.date(now.getDay(), now.getDate(), now.getMonth())
   }, [words])
   const assigned = today?.current_assignment ?? null
+  // Only a read answer can say there is no programme; while it is on its way, there may be.
+  const unassigned = programmeOf(today) === 'none'
   /**
    * Las tarjetas del carrusel: la semana, cada una con la rutina que es.
    *
@@ -350,7 +354,10 @@ export default function Today() {
   )
 
   return (
-    <Screen edges={assigned ? [] : ['top', 'bottom']} style={assigned ? styles.bare : undefined}>
+    <Screen
+      edges={unassigned ? ['top', 'bottom'] : []}
+      style={unassigned ? undefined : styles.bare}
+    >
       {/* Sin la fotografía de fondo que llevaba antes. `FIN-2b` no la tiene, y con el
           carrusel ya no hace falta: la imagen de esta pantalla es la portada de cada
           rutina, que sí dice cuál es. Una encima de otra eran dos fotografías peleando
@@ -363,9 +370,9 @@ export default function Today() {
       <View
         style={[
           styles.header,
-          assigned
-            ? { paddingHorizontal: 24, paddingTop: insets.top + semanticSpacing.screenTop }
-            : null,
+          unassigned
+            ? null
+            : { paddingHorizontal: 24, paddingTop: insets.top + semanticSpacing.screenTop },
         ]}
       >
         <View style={styles.greeting}>
@@ -377,13 +384,13 @@ export default function Today() {
           {/* La fecha cuando hay algo que hacer hoy, y qué toca hacer cuando no lo hay:
               el primer día la fecha no dice nada y la frase sí. Y a un cuerpo mayor,
               porque una fecha se comprueba de reojo y una instrucción se lee. */}
-          {assigned ? (
-            <Text role="body" size="sm" color="muted">
-              {date}
-            </Text>
-          ) : (
+          {unassigned ? (
             <Text role="body" size="md" color="secondary">
               {words.choosePlan}
+            </Text>
+          ) : (
+            <Text role="body" size="sm" color="muted">
+              {date}
             </Text>
           )}
         </View>
@@ -393,14 +400,14 @@ export default function Today() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          assigned ? { paddingHorizontal: 24, paddingTop: 20 } : null,
+          unassigned ? null : { paddingHorizontal: 24, paddingTop: 20 },
           bar ? styles.underInProgress : null,
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Above everything: only she can answer it, and it expires. */}
         {/* Without a programme the list starts flush under the greeting, so it gets air. */}
-        <PendingInvitationCard style={assigned ? null : styles.invitation} />
+        <PendingInvitationCard style={unassigned ? styles.invitation : null} />
 
         {/* `FIN-2b`. El carrusel es la semana: una tarjeta por sesión, con la portada
             que su programa le puso, y la de hoy marcada. Sustituye al titular único de
@@ -430,7 +437,7 @@ export default function Today() {
 
         {/* El rótulo y «Ver todos» en la misma línea, que es lo que dice que la lista
             de abajo es lo que se extiende: no hay otra pantalla detrás del enlace. */}
-        {!assigned && catalogue ? (
+        {unassigned && catalogue ? (
           <View style={styles.heading}>
             <View style={styles.sectionHead}>
               <Text role="display" size="3xl" uppercase accessibilityRole="header">
@@ -458,7 +465,7 @@ export default function Today() {
           />
         ) : null}
 
-        {!assigned && offered.cards.length > 0 ? (
+        {unassigned && offered.cards.length > 0 ? (
           <View style={styles.posters}>
             {offered.cards.map((card) => (
               <ProgramPoster
@@ -489,7 +496,7 @@ export default function Today() {
             lleva la misma forma que «Entrenamiento libre» en la pantalla con programa:
             las dos son lo mismo —algo que se puede hacer ahora, con sitio para decir
             qué pasa si se hace— y dos formas distintas serían dos promesas distintas. */}
-        {!assigned ? (
+        {unassigned ? (
           <OfferRow
             icon="create"
             label={text.training.programs.createMine}
@@ -504,14 +511,18 @@ export default function Today() {
             y no una pestaña, así que se queda, con su sitio propio encima del
             historial. Sin programa también: no tener plan no impide entrenar
             (`HU-SP-089` criterio 4). */}
-        <OfferRow
-          icon="freestyle"
-          label={words.free}
-          caption={openFree ? words.freeWaiting : words.freeOffer}
-          captionColor={openFree ? 'accent' : 'muted'}
-          tone="quiet"
-          onPress={trainFree}
-        />
+        {/* Not before today answers: it is what says whether a free session is already
+            open, and without it a tap would start a second one. */}
+        {today ? (
+          <OfferRow
+            icon="freestyle"
+            label={words.free}
+            caption={openFree ? words.freeWaiting : words.freeOffer}
+            captionColor={openFree ? 'accent' : 'muted'}
+            tone="quiet"
+            onPress={trainFree}
+          />
+        ) : null}
 
         {assigned && today && recent ? (
           <View style={styles.section}>

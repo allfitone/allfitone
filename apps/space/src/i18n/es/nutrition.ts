@@ -175,6 +175,7 @@ export const nutrition = {
   photoNotUploaded: 'La foto no se pudo subir',
   food: {
     readFailed: 'No pudimos cargar tu día. Inténtalo otra vez.',
+    loading: 'Cargando tu día…',
     streak: (days: number) => `Racha de ${String(days)} días`,
     history: 'Historial de comidas',
     myGoal: 'Mi meta',
