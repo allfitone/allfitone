@@ -163,8 +163,10 @@ export default function OnboardingContinues() {
     activateFailed: words.continues.activateFailed,
   }
 
+  // No grid and no ambient wash, as on the welcome: the veil closes in solid canvas, so
+  // a grid starting below it drew a seam under the photograph (TECH-376).
   return (
-    <Screen edges={['bottom']} dots padded={false}>
+    <Screen edges={['bottom']} ambient={false} padded={false}>
       <Image
         source={welcomeVariant(sex) === 'female' ? welcomeFemale : welcomeMale}
         style={[styles.photo, { height: height * PHOTO_SHARE }]}

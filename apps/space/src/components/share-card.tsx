@@ -32,7 +32,16 @@ import { color } from '@allfitone/react-native/tokens'
 import { Image } from 'expo-image'
 import { useMemo, type ReactNode } from 'react'
 import { StyleSheet, Text, View, type TextStyle } from 'react-native'
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg'
+import Svg, {
+  Defs,
+  G,
+  LinearGradient,
+  Mask,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg'
 
 import type { Movement, MuscleTerm } from '../client/content'
 import { litSlugsFor } from '../client/exercise-catalogue'
@@ -168,6 +177,29 @@ export function Scaled({
 
 // ———————————————————————————————————————————— shared pieces
 
+/** How tall the photograph is on a card that carries one. */
+const PHOTO_HEIGHT = 330
+
+/**
+ * The card's ground as a gradient, in card coordinates: the same colours land on the
+ * same pixels whichever drawing uses it, which is what lets the photograph close on it.
+ */
+function Ground({ id }: { readonly id: string }) {
+  return (
+    <LinearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={CARD_WIDTH * 0.6}
+      y1={0}
+      x2={CARD_WIDTH * 0.4}
+      y2={CARD_HEIGHT}
+    >
+      <Stop offset="0" stopColor={INK.glow} />
+      <Stop offset="0.7" stopColor={INK.ink} />
+    </LinearGradient>
+  )
+}
+
 /** The ground every card shares: a dark gradient, and the photograph when there is one. */
 export function Frame({
   children,
@@ -180,27 +212,39 @@ export function Frame({
     <View style={styles.frame}>
       <Svg width={CARD_WIDTH} height={CARD_HEIGHT} style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="ground" x1="0.6" y1="0" x2="0.4" y2="1">
-            <Stop offset="0" stopColor={INK.glow} />
-            <Stop offset="0.7" stopColor={INK.ink} />
-          </LinearGradient>
+          <Ground id="ground" />
         </Defs>
         <Rect width={CARD_WIDTH} height={CARD_HEIGHT} fill="url(#ground)" />
       </Svg>
       {photo ? (
         <View style={styles.photo}>
           <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
-          {/* Darkened at the top for the header and to ink at the foot, where the band starts. */}
-          <Svg width={CARD_WIDTH} height={330} style={StyleSheet.absoluteFill}>
+          {/* Darkened at the top for the header, then dissolved into the card's own ground:
+              ending on flat ink drew a line across the figures, because the ground there
+              is not flat ink yet (TECH-376). */}
+          <Svg width={CARD_WIDTH} height={PHOTO_HEIGHT} style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={INK.ink} stopOpacity={0.67} />
                 <Stop offset="0.25" stopColor={INK.ink} stopOpacity={0} />
                 <Stop offset="0.6" stopColor={INK.ink} stopOpacity={0.5} />
-                <Stop offset="1" stopColor={INK.ink} stopOpacity={1} />
               </LinearGradient>
+              <Ground id="veilGround" />
+              <LinearGradient id="veilFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0.6" stopColor="#FFFFFF" stopOpacity={0} />
+                <Stop offset="1" stopColor="#FFFFFF" stopOpacity={1} />
+              </LinearGradient>
+              <Mask id="veilClose">
+                <Rect width={CARD_WIDTH} height={PHOTO_HEIGHT} fill="url(#veilFade)" />
+              </Mask>
             </Defs>
-            <Rect width={CARD_WIDTH} height={330} fill="url(#veil)" />
+            <Rect width={CARD_WIDTH} height={PHOTO_HEIGHT} fill="url(#veil)" />
+            <Rect
+              width={CARD_WIDTH}
+              height={PHOTO_HEIGHT}
+              fill="url(#veilGround)"
+              mask="url(#veilClose)"
+            />
           </Svg>
         </View>
       ) : null}
@@ -1370,7 +1414,7 @@ const styles = StyleSheet.create({
   // and the carousel cut the bottom edge.
   rim: { borderRadius: 24, borderWidth: 1, borderColor: INK.rim },
   frame: { width: CARD_WIDTH, height: CARD_HEIGHT, backgroundColor: INK.ink },
-  photo: { position: 'absolute', left: 0, top: 0, width: CARD_WIDTH, height: 330 },
+  photo: { position: 'absolute', left: 0, top: 0, width: CARD_WIDTH, height: PHOTO_HEIGHT },
   at: { position: 'absolute' },
   wide: { left: 0, width: CARD_WIDTH, textAlign: 'center' },
   grow: { flex: 1 },
