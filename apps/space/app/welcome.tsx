@@ -55,6 +55,9 @@ const HERO_ASPECT = 1050 / 1546
 // leave a visible seam.
 const SCRIM_OVERHANG = 1.06
 const SCRIM_COVERAGE = 0.78
+// The bottom inset is the whole navigation bar on Android, so the panel needs air of
+// its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
 
 export default function Welcome() {
   const theme = useTheme()
@@ -82,7 +85,7 @@ export default function Welcome() {
           styles.content,
           {
             paddingTop: insets.top + theme.semanticSpacing.screenTop,
-            paddingBottom: insets.bottom,
+            paddingBottom: insets.bottom + FOOTER_LIFT,
             paddingHorizontal: theme.semanticSpacing.panelInset,
           },
         ]}

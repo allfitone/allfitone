@@ -5,6 +5,8 @@
  * Names of programmes, routines, exercises and muscles are data and never appear here.
  */
 
+import { plural } from '../plural'
+
 export const training = {
   expired: 'Tu sesión venció. Vuelve a entrar para continuar.',
   tabs: { today: 'Hoy', train: 'Entrenamiento', food: 'Comida', profile: 'Perfil' },
@@ -47,8 +49,8 @@ export const training = {
     yours: 'Tuyo',
     allfits: 'De Allfit',
     noEnd: 'sin fecha de fin',
-    weeks: (count: number) => `${String(count)} semanas`,
-    dayCount: (count: number) => `${String(count)} días`,
+    weeks: (count: number) => plural(count, 'semana', 'semanas'),
+    dayCount: (count: number) => plural(count, 'día', 'días'),
     week: (week: number) => `semana ${String(week)}`,
     weekOf: (week: number, weeks: number) => `semana ${String(week)} de ${String(weeks)}`,
     noProgram: 'Sin programa',
@@ -85,12 +87,12 @@ export const training = {
       some_practice: 'con práctica',
       experienced: 'con experiencia',
     },
-    days: (count: number) => `${String(count)} días`,
-    weeks: (count: number) => `${String(count)} semanas`,
+    days: (count: number) => plural(count, 'día', 'días'),
+    weeks: (count: number) => plural(count, 'semana', 'semanas'),
     weeksShort: (count: number) => `${String(count)} sem`,
     endless: 'Sin fin',
     noEndDate: 'Sin fecha de fin',
-    sets: (count: number) => `${String(count)} series`,
+    sets: (count: number) => plural(count, 'serie', 'series'),
     reps: (count: number) => `${String(count)} rep`,
     /** «5 ej», what a day card writes before its minutes. */
     exercisesShort: (count: number) => `${String(count)} ej`,
@@ -128,7 +130,7 @@ export const training = {
     daysPerWeek: 'Días por semana',
     minutesPerSession: 'Min por sesión',
     days: 'LOS DÍAS',
-    exercisesTotal: (count: number) => `${String(count)} ejercicios en total`,
+    exercisesTotal: (count: number) => `${plural(count, 'ejercicio', 'ejercicios')} en total`,
     exercisesCaps: (count: number) =>
       `${String(count)} ${count === 1 ? 'EJERCICIO' : 'EJERCICIOS'}`,
     setsByReps: 'SERIES × REPS',
@@ -289,8 +291,8 @@ export const training = {
       drop: 'Bajas peso y sigues sin descansar',
     },
     none: 'Sin series',
-    toFailure: (count: number) => `${String(count)} series · al fallo`,
-    varies: (count: number) => `${String(count)} series · varía`,
+    toFailure: (count: number) => `${plural(count, 'serie', 'series')} · al fallo`,
+    varies: (count: number) => `${plural(count, 'serie', 'series')} · varía`,
     restUnset: 'Sin descanso definido',
     noRest: 'Sin descanso',
     /** A chip's «none», which is a choice, unlike «not set». */
@@ -464,7 +466,7 @@ export const training = {
     },
     search: 'Buscar rutina',
     figures: (exercises: number, sets: number) =>
-      `${String(exercises)} ejercicios · ${String(sets)} series`,
+      `${plural(exercises, 'ejercicio', 'ejercicios')} · ${plural(sets, 'serie', 'series')}`,
     noMatch: 'Ninguna de tus rutinas se llama así.',
     /** `day` as a sentence writes it: «lunes». */
     leaveFree: (day: string | undefined) =>

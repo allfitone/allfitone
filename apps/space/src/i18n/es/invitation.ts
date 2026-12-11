@@ -1,3 +1,5 @@
+import { plural } from '../plural'
+
 /**
  * A gym's invitation: «Tu invitación» (INV-4) and when it is gone (INV-7), «Decide qué
  * pueden ver» (N-8a), the screen after onboarding (INV-3) and «Ya entrenas con…» (INV-5).
@@ -71,7 +73,7 @@ export const invitation = {
     pro: 'Allfit Pro activo',
     includedBy: (gym: string) => `Incluido por ${gym}`,
     shared: (shared: number, asked: number) =>
-      `Compartes ${String(shared)} de ${String(asked)} categorías`,
+      `Compartes ${String(shared)} de ${plural(asked, 'categoría', 'categorías')}`,
     changeLater: 'Las cambias cuando quieras en Perfil',
     today: 'Ir a Hoy',
   },

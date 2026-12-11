@@ -130,7 +130,7 @@ export function ProPlans({
     : gym
       ? words.whileWithGym
       : words.renewsUntil(
-          period ? (words.renews[period] ?? '') : '',
+          period ? words.renews[period] : undefined,
           words.store[deviceStore] ?? words.theStore,
         )
 

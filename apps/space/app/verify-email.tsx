@@ -41,6 +41,9 @@ import { routeAfterAuthentication } from '../src/client/resume-route'
 import { useText } from '../src/i18n/use-text'
 
 const CODE_LENGTH = 6
+// The bottom inset is the whole navigation bar on Android, so the link row needs air
+// of its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
 
 export default function VerifyEmail() {
   const router = useRouter()
@@ -191,6 +194,7 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: 44,
+    marginBottom: FOOTER_LIFT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

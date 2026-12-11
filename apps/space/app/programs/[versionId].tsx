@@ -67,6 +67,13 @@ import { useUnits } from '../../src/units/use-units'
 
 /** Lo que ocupa la fotografía del programa. La del lienzo, sobre un alto de 844. */
 const HERO = 252
+// The anchored footer stands on the safe area: on Android that is the whole navigation
+// bar, and a fixed padding left the caption underneath it. The same lift as other footers.
+const FOOTER_LIFT = 14
+// How far the list ends above the safe area, so its last day is not left under the footer.
+const FOOTER_CLEARANCE = 176
+// The footer grows by the nutrition switch; the list ends above it, not under it.
+const ADOPT_CLEARANCE = 256
 
 export default function ProgramVersion() {
   const locale = useLocale()
@@ -161,7 +168,10 @@ export default function ProgramVersion() {
   return (
     <Screen edges={[]} style={styles.bare}>
       <ScrollView
-        contentContainerStyle={[styles.content, nutrition ? styles.contentWithAdopt : null]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + (nutrition ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* La fotografía llega hasta el borde superior, así que la pantalla no reserva
@@ -326,7 +336,15 @@ export default function ProgramVersion() {
       />
 
       {detail ? (
-        <View style={[styles.footer, { backgroundColor: theme.color.background.canvas }]}>
+        <View
+          style={[
+            styles.footer,
+            {
+              paddingBottom: insets.bottom + FOOTER_LIFT,
+              backgroundColor: theme.color.background.canvas,
+            },
+          ]}
+        >
           <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
           {/* Encendido por defecto: quien elige un programa suele querer comer para él, y
               apagarlo es un toque. Adoptar reemplaza la meta; la anterior queda en el historial. */}
@@ -370,7 +388,7 @@ const styles = StyleSheet.create({
   bare: { paddingHorizontal: 0 },
   // La barra de acción flota encima, y debajo de la tira de ejercicios va su
   // nombre: con ciento cincuenta, el nombre quedaba detrás del botón.
-  content: { gap: 14, paddingBottom: 190 },
+  content: { gap: 14 },
   gutter: { marginHorizontal: GUTTER },
   hero: { justifyContent: 'flex-end', overflow: 'hidden' },
   // Redondo, que es como vuelve atrás el resto de la aplicación. El lienzo lo dibuja
@@ -397,7 +415,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: GUTTER,
     paddingTop: 14,
-    paddingBottom: 28,
     gap: 10,
   },
   adopt: {
@@ -407,6 +424,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  // The footer grows by the switch; the list ends above it, not under it.
-  contentWithAdopt: { paddingBottom: 270 },
 })

@@ -4,17 +4,38 @@
  * One place for both, so a toast cannot drift behind the bar again: it was placed from the
  * screen's edge while the bar stood on the safe area, and on a phone with a home indicator
  * the two met.
+ *
+ * The same rule places every other bar or card anchored at the bottom, because the bottom
+ * inset means two things: on iPhone a strip holding the home indicator, on Android the
+ * navigation bar itself. Standing on the inset looked right on the first and stuck to the
+ * buttons on the second (TECH-368).
  */
+
+import type { PlatformOSType } from 'react-native'
 
 /** The bar's height. */
 export const DOCK_HEIGHT = 70
 
-/** The bar's distance from the bottom edge: the safe area, never closer than 12. */
-export const dockBottom = (insetBottom: number): number => Math.max(insetBottom, 12)
+/** The least room between something floating at the bottom and what lies under it. */
+const FLOAT_GAP = 12
+
+/**
+ * What a card floating at the bottom keeps above the safe area. On iPhone the inset holds
+ * only the home indicator, so the card may stand on it; on Android it is the navigation
+ * bar itself, and a card standing on it reads as stuck to it.
+ */
+export const floatingLift = (os: PlatformOSType): number => (os === 'android' ? FLOAT_GAP : 0)
+
+/** Where something anchored at the bottom stands: above the safe area, never closer than 12. */
+export const bottomClearance = (insetBottom: number, os: PlatformOSType): number =>
+  Math.max(insetBottom + floatingLift(os), FLOAT_GAP)
+
+/** The bar's distance from the bottom edge. */
+export const dockBottom = bottomClearance
 
 /** The bottom of something that floats above the bar, with a gap between them. */
-export const aboveDock = (insetBottom: number, gap = 12): number =>
-  dockBottom(insetBottom) + DOCK_HEIGHT + gap
+export const aboveDock = (insetBottom: number, os: PlatformOSType, gap = FLOAT_GAP): number =>
+  dockBottom(insetBottom, os) + DOCK_HEIGHT + gap
 
 /** The bar's inner padding, either side of the four columns. */
 export const BAR_PADDING = 2
