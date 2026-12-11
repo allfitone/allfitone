@@ -257,6 +257,8 @@ export default function Session() {
   const [free, setFree] = useState(false)
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // Until the session is read its list is not empty, it is unknown: no «0 / 0», no «Añadir».
+  const [loaded, setLoaded] = useState(false)
   const [closing, setClosing] = useState(false)
   const [deciding, setDeciding] = useState(false)
   /** What the one sheet on screen is about: a set's kind or effort, or an exercise. */
@@ -323,6 +325,7 @@ export default function Session() {
         } else setStartedAt(Date.parse(current.started_at))
         setExercises(opened)
         setOpenKey(opened[0] ? keyOf(opened[0]) : undefined)
+        setLoaded(true)
       })
       .catch(() => {
         if (active) setFailure(opening.current.readFailed)
@@ -780,14 +783,14 @@ export default function Session() {
             </View>
           ) : null}
         </View>
-      ) : (
+      ) : loaded ? (
         <SessionScoreboard
           startedAt={startedAt}
           volumeKg={volume}
           done={progress.done}
           planned={progress.planned}
         />
-      )}
+      ) : null}
 
       {failure ? <InlineAlert message={failure} /> : null}
 
@@ -854,7 +857,12 @@ export default function Session() {
 
         {/* The routine editor's own picker. What it adds is not written to the plan:
             a set recorded against a movement the plan never had is simply unplanned. */}
-        {exercises.length === 0 && !editing && startedAt !== undefined ? (
+        {!loaded && !failure ? (
+          <Text role="body" size="sm" color="muted">
+            {said.loading}
+          </Text>
+        ) : null}
+        {!loaded ? null : exercises.length === 0 && !editing && startedAt !== undefined ? (
           <FirstExercise free={free} onAdd={addExercise} />
         ) : (
           <View style={styles.addExercise}>
