@@ -13,7 +13,7 @@ import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
 import { GlassPanel } from '@allfitone/react-native/glass'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
+import { ThemeProvider, useTheme } from '@allfitone/react-native/theme'
 import { transparent, withAlpha } from '@allfitone/react-native/tokens'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Image } from 'expo-image'
@@ -95,16 +95,25 @@ export function ProfileRow({
   )
 }
 
-/** The plan at the top of the profile, the one row drawn as a card. */
-export function PlanCard({
-  pro,
-  caption,
-  onPress,
-}: {
+interface PlanCardProps {
   readonly pro: boolean
   readonly caption: string
   readonly onPress: () => void
-}) {
+}
+
+/**
+ * The plan at the top of the profile, the one row drawn as a card. Its gradient is dark
+ * in either theme, so what sits on it reads the dark theme (TECH-373).
+ */
+export function PlanCard(props: PlanCardProps) {
+  return (
+    <ThemeProvider theme="dark">
+      <PlanCardOnDark {...props} />
+    </ThemeProvider>
+  )
+}
+
+function PlanCardOnDark({ pro, caption, onPress }: PlanCardProps) {
   const theme = useTheme()
   const text = useText()
   const title = pro ? 'Allfit Pro' : text.profile.planCard.free
@@ -212,9 +221,18 @@ const SHINE_EVERY_MS = 4200
 /**
  * On a free plan, under the plan card: the one door to what Pro opens. A photograph and
  * a soft light that crosses it now and then, so it is noticed; no colour fill, no badge
- * shouting, so it is not an advert. Still when the phone asks for reduced motion.
+ * shouting, so it is not an advert. Still when the phone asks for reduced motion. The
+ * photograph and its veil are dark in either theme, so it reads the dark theme.
  */
 export function ProTeaser({ onPress }: { readonly onPress: () => void }) {
+  return (
+    <ThemeProvider theme="dark">
+      <ProTeaserOnDark onPress={onPress} />
+    </ThemeProvider>
+  )
+}
+
+function ProTeaserOnDark({ onPress }: { readonly onPress: () => void }) {
   const theme = useTheme()
   const teaser = useText().profile.teaser
   const reduced = useReducedMotion()
