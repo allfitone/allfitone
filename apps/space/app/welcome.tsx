@@ -44,6 +44,7 @@ import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import welcomeHero from '../assets/images/welcome-backlit.webp'
+import { useStatusBarOverPhoto } from '../src/components/over-photo'
 import { useText } from '../src/i18n/use-text'
 
 // The asset's own ratio, so the rendered box always matches the file.
@@ -64,6 +65,7 @@ export default function Welcome() {
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const text = useText().access
+  useStatusBarOverPhoto()
 
   const heroHeight = width / HERO_ASPECT
   const scrimHeight = heroHeight * SCRIM_OVERHANG
