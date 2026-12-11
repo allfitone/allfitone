@@ -1,3 +1,5 @@
+import { plural } from '../plural'
+
 /** «Identidad y acceso» (`PF-2f`) and the screens that edit it: name, username, email, phone. */
 export const identity = {
   title: 'Identidad y acceso',
@@ -125,7 +127,7 @@ export const identity = {
     resent: 'Te enviamos un código nuevo.',
     applying: (address: string) => `Estamos cambiando tu correo a ${address}. Toma unos segundos.`,
     sent: (address: string, minutes: number) =>
-      `Te enviamos un código de 6 dígitos a ${address}. Vence en ${String(minutes)} minutos.`,
+      `Te enviamos un código de 6 dígitos a ${address}. Vence en ${plural(minutes, 'minuto', 'minutos')}.`,
     nothingPending: 'No hay un cambio de correo esperando su código.',
     whenDone: 'Cuando termine, entras con el correo nuevo y cerramos tus otras sesiones.',
     onConfirm:

@@ -302,6 +302,7 @@ export default function FoodScreen() {
         <EnergyCard
           goal={energy}
           eaten={eatenEnergy}
+          onToday={day === today}
           onSetGoal={() => router.push('/nutrition/goal')}
         />
 
@@ -494,10 +495,13 @@ const proposerOf = (author: Goals['proposals'][number]['author'], fallback: stri
 function EnergyCard({
   goal,
   eaten,
+  onToday,
   onSetGoal,
 }: {
   readonly goal: GoalTarget | undefined
   readonly eaten: number
+  /** Another day reads «Consumido», never «Consumido hoy». */
+  readonly onToday: boolean
   readonly onSetGoal: () => void
 }) {
   const locale = useLocale()
@@ -524,7 +528,13 @@ function EnergyCard({
           </Text>
         </View>
         <Text role="body" size="md">
-          {remaining ? text.leftToday : text.eatenToday}
+          {remaining
+            ? onToday
+              ? text.leftToday
+              : text.left
+            : onToday
+              ? text.eatenToday
+              : text.eaten}
         </Text>
         {goal ? (
           <Text role="body" size="sm" color="muted">

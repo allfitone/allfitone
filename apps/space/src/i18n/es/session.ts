@@ -7,9 +7,7 @@
  */
 
 import type { MassUnit } from '../../units/units'
-
-const count = (value: number, one: string, many: string) =>
-  `${String(value)} ${value === 1 ? one : many}`
+import { plural } from '../plural'
 
 export const session = {
   freeSession: 'Entreno libre',
@@ -82,7 +80,7 @@ export const session = {
     addExercise: 'Añadir ejercicio',
     noChanges: 'Sin cambios todavía',
     changes: (value: number) =>
-      `${count(value, 'cambio', 'cambios')} · tus récords se recalculan al guardar`,
+      `${plural(value, 'cambio', 'cambios')} · tus récords se recalculan al guardar`,
     discard: 'Descartar',
     saveChanges: 'Guardar cambios',
     timeSheet: 'Horario del entreno',
@@ -133,7 +131,7 @@ export const session = {
 
   scoreboard: {
     summary: (clock: string, volume: string, done: number, planned: number) =>
-      `Sesión en curso, ${clock}. ${volume}. ${String(done)} de ${String(planned)} series`,
+      `Sesión en curso, ${clock}. ${volume}. ${String(done)} de ${plural(planned, 'serie', 'series')}`,
     /** What the screen reader says for the volume: «3840 kilos». */
     volume: (amount: number, unit: MassUnit) =>
       `${String(amount)} ${unit === 'kg' ? 'kilos' : 'libras'}`,
@@ -148,7 +146,8 @@ export const session = {
     rest: 'DESCANSO',
     now: (next: string) => `Ahora: ${next}`,
     next: (next: string) => `Sigue con ${next}`,
-    left: (seconds: number) => `Quedan ${String(seconds)} segundos de descanso`,
+    left: (seconds: number) =>
+      `${seconds === 1 ? 'Queda' : 'Quedan'} ${plural(seconds, 'segundo', 'segundos')} de descanso`,
     less: 'Quitar 15 segundos',
     more: 'Sumar 15 segundos',
     skipRest: 'Saltar el descanso',
@@ -314,10 +313,10 @@ export const session = {
     bestEver: 'Mejor de siempre',
     /** «70 kg × 8»; the load already carries its unit. */
     loadTimes: (load: string, reps: number) => `${load} × ${String(reps)}`,
-    reps: (reps: number) => `${String(reps)} reps`,
+    reps: (reps: number) => plural(reps, 'rep', 'reps'),
     bestSet: (set: string) => `Mejor serie ${set}`,
     exercisesLine: (exercises: number, sets: number) =>
-      `${count(exercises, 'ejercicio', 'ejercicios')} · ${count(sets, 'serie', 'series')}`,
+      `${plural(exercises, 'ejercicio', 'ejercicios')} · ${plural(sets, 'serie', 'series')}`,
     /** «17 sep», a day of the month and the month's short name. */
     dayMonth: (day: number, month: string) => `${String(day)} ${month}`,
     sameLoad: (when: string) => `La misma carga que el ${when}`,
@@ -331,9 +330,9 @@ export const session = {
       `${name} del ${weekday} ${String(day)} sale de tu historial y no se puede recuperar.`,
     loseRecord: 'Se pierde su récord',
     loseRecords: (records: number) => `Se pierden sus ${String(records)} récords`,
-    loseStreak: (weeks: number) => `Tu racha de ${count(weeks, 'semana', 'semanas')} se pierde`,
+    loseStreak: (weeks: number) => `Tu racha de ${plural(weeks, 'semana', 'semanas')} se pierde`,
     streakDrops: (from: number, to: number) =>
-      `Tu racha baja de ${String(from)} a ${count(to, 'semana', 'semanas')}`,
+      `Tu racha baja de ${String(from)} a ${plural(to, 'semana', 'semanas')}`,
     totalsRecalculate: 'Tus totales se recalculan',
   },
 
@@ -361,7 +360,7 @@ export const session = {
     wholeMonth: 'Ver todo el mes',
     workouts: (value: number): string => (value === 1 ? 'Entreno' : 'Entrenos'),
     daysTrained: (value: number): string => (value === 1 ? 'Día entrenado' : 'Días entrenados'),
-    longestStreak: (days: number) => `Racha más larga · ${String(days)} días`,
+    longestStreak: (days: number) => `Racha más larga · ${plural(days, 'día', 'días')}`,
     withRecordDay: ', con récord',
     session: 'Sesión',
     thisWeek: 'ESTA SEMANA',
@@ -374,9 +373,9 @@ export const session = {
       `${String(from)} ${fromMonth} – ${String(to)} ${toMonth}`,
     /** «MIÉ 30 SEP». */
     day: (weekday: string, day: number, month: string) => `${weekday} ${String(day)} ${month}`,
-    setsCount: (value: number) => count(value, 'serie', 'series'),
-    newRecords: (value: number): string => count(value, 'récord nuevo', 'récords nuevos'),
-    workoutsCount: (value: number) => count(value, 'entreno', 'entrenos'),
+    setsCount: (value: number) => plural(value, 'serie', 'series'),
+    newRecords: (value: number): string => plural(value, 'récord nuevo', 'récords nuevos'),
+    workoutsCount: (value: number) => plural(value, 'entreno', 'entrenos'),
     planned: (fulfilled: number, planned: number) => `${String(fulfilled)} de ${String(planned)}`,
     extra: (done: string, extra: number) => `${done} · +${String(extra)} extra`,
   },
@@ -425,10 +424,10 @@ export const session = {
       `${weekday} ${day} · sesión ${String(number)}`,
     minutes: (value: number) => `EN ${String(value)} ${value === 1 ? 'MINUTO' : 'MINUTOS'}`,
     hours: (hours: number, minutes: string) => `EN ${String(hours)} H ${minutes}`,
-    setsAlone: (sets: number) => `${String(sets)} series`,
+    setsAlone: (sets: number) => plural(sets, 'serie', 'series'),
     /** «Dorsal y bíceps»: the two main groups. */
     and: ' y ',
-    exercises: (value: number) => count(value, 'ejercicio', 'ejercicios'),
+    exercises: (value: number) => plural(value, 'ejercicio', 'ejercicios'),
     meaning: {
       heaviest: 'MÁS PESO QUE NUNCA',
       e1rm: 'TU MEJOR 1RM ESTIMADO',
@@ -491,12 +490,13 @@ export const session = {
     mainMuscle: 'MÚSCULO PRINCIPAL',
     wholeBody: 'Cuerpo completo',
     andUpper: ' Y ',
-    muscleSets: (value: number) => `${String(value)} SERIES`,
+    muscleSets: (value: number) => plural(value, 'SERIE', 'SERIES'),
     helping: 'DE APOYO',
     mottoMuscles: 'tu cuerpo también progresa',
     workoutNumber: 'ESTE FUE TU ENTRENO NÚMERO',
     mottoNumber: 'mismo yo, mejor versión',
-    setsAndExercises: (sets: number, exercises: string) => `${String(sets)} SERIES · ${exercises}`,
+    setsAndExercises: (sets: number, exercises: string) =>
+      `${plural(sets, 'SERIE', 'SERIES')} · ${exercises}`,
     training: 'ENTRENANDO',
     newRecords: (value: number): string => (value === 1 ? 'RÉCORD NUEVO' : 'RÉCORDS NUEVOS'),
     setsWord: (value: number): string => (value === 1 ? 'SERIE' : 'SERIES'),
