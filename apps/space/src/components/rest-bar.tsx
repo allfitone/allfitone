@@ -26,7 +26,7 @@ import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { useEffect } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   FadeInDown,
@@ -44,6 +44,7 @@ import Svg, { Circle } from 'react-native-svg'
 
 import { restLine, type RestLine } from '../client/rest-lines'
 import { countdownLabel, remaining, type Rest } from '../client/rest-timer'
+import { floatingLift } from '../client/dock'
 
 import { useNow } from './use-now'
 import { useText } from '../i18n/use-text'
@@ -142,6 +143,7 @@ export function RestBar({
       style={[
         styles.bar,
         {
+          marginBottom: floatingLift(Platform.OS),
           backgroundColor: theme.color.background.surface,
           borderColor: theme.color.border.subtle,
         },

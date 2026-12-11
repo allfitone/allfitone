@@ -30,7 +30,7 @@ import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   FadeIn,
@@ -66,6 +66,7 @@ import { INERT_SLUGS } from '../../src/client/focus-form'
 import type { ShareCatalogue } from '../../src/components/share-card'
 import { PendingCorrections } from '../../src/components/corrections-ui'
 import { volumeFigure } from '../../src/client/history'
+import { bottomClearance } from '../../src/client/dock'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -232,7 +233,7 @@ export default function FinishedSessionScreen() {
             {
               borderTopColor: theme.color.border.subtle,
               backgroundColor: theme.color.background.canvas,
-              paddingBottom: Math.max(insets.bottom, 12),
+              paddingBottom: bottomClearance(insets.bottom, Platform.OS),
             },
           ]}
         >
