@@ -1,3 +1,5 @@
+import { plural } from '../plural'
+
 /** «Lo que compartes» (N-8b) and taking one category back (N-8c). */
 export const sharing = {
   title: 'Lo que compartes',
@@ -21,7 +23,7 @@ export const sharing = {
   caption: {
     ended: (date: string) => `Terminó el ${date} · ya no ven nada nuevo`,
     active: (date: string, shared: number, total: number) =>
-      `Activa desde el ${date} · ${String(shared)} de ${String(total)} categorías`,
+      `Activa desde el ${date} · ${String(shared)} de ${plural(total, 'categoría', 'categorías')}`,
   },
   revoke: {
     title: (what: string, gym: string) => `¿Dejar de compartir ${what} con ${gym}?`,

@@ -120,7 +120,7 @@ export const session: Dictionary['session'] = {
 
   scoreboard: {
     summary: (clock, volume, done, planned) =>
-      `Session in progress, ${clock}. ${volume}. ${String(done)} of ${String(planned)} sets`,
+      `Session in progress, ${clock}. ${volume}. ${String(done)} of ${count(planned, 'set', 'sets')}`,
     volume: (amount, unit) => `${String(amount)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`,
     live: 'IN PROGRESS',
     volumeLabel: 'VOLUME',

@@ -1,3 +1,5 @@
+import { plural } from '../plural'
+
 /**
  * Allfit Pro and gym plans: «Tu plan», «Tus pagos», the comparison, the sheet that offers
  * Pro at a limit, and the plans a gym sells. Who pays, in one line, lives in `pro`.
@@ -83,7 +85,7 @@ export const plans = {
     own_routines: {
       title: 'Rutinas sin límite',
       body: (count: number) =>
-        `Con Gratis guardas hasta ${String(count)} rutinas propias. Con Pro, las que quieras: las que ya tienes se quedan.`,
+        `Con Gratis guardas hasta ${plural(count, 'rutina propia', 'rutinas propias')}. Con Pro, las que quieras: las que ya tienes se quedan.`,
     },
     routine_duplication: {
       title: 'Duplica tus rutinas',
@@ -160,8 +162,9 @@ export const plans = {
     eachPlan: 'Qué incluye cada plan',
     sideBySide: 'Gratis y Pro, lado a lado',
     payments: 'Tus pagos',
-    charges: (count: number) => `${String(count)} cobros`,
-    chargesLast: (count: number, date: string) => `${String(count)} cobros · el último el ${date}`,
+    charges: (count: number) => plural(count, 'cobro', 'cobros'),
+    chargesLast: (count: number, date: string) =>
+      `${plural(count, 'cobro', 'cobros')} · el último el ${date}`,
     manageIn: (store: string) => `Gestionar en ${store}`,
     changeOrCancel: 'Cambiar o cancelar la suscripción',
     whileAtGym: (gym: string) =>
@@ -216,8 +219,8 @@ export const plans = {
     renewsAlone: 'Tu plan se renueva solo. Lo cancelas cuando quieras desde la tienda.',
     whileWithGym:
       'Mientras sigas con ellos no pagas nada más. Si terminas con el gimnasio, aquí podrás suscribirte.',
-    renewsUntil: (every: string, store: string) =>
-      `Se renueva ${every} hasta que lo canceles en ${store}.`,
+    renewsUntil: (every: string | undefined, store: string) =>
+      `Se renueva ${every ? `${every} ` : ''}hasta que lo canceles en ${store}.`,
     seal: 'Gratis y Pro',
     headline: 'Tu progreso, sin techo',
     headlineLines: ['TU PROGRESO,', 'SIN', 'TECHO.'],

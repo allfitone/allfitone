@@ -109,4 +109,66 @@ describe('the dictionaries', () => {
     expect(es.pro.includedBy('Bodytech Chicó')).toBe('Incluido por Bodytech Chicó')
     expect(en.pro.includedBy('Bodytech Chicó')).toBe('Included by Bodytech Chicó')
   })
+
+  test('T-SPC-UNIT-787 a count of one reads in the singular, in both languages (TECH-377)', () => {
+    const one: readonly (readonly [string, string])[] = [
+      [es.nutrition.food.workoutLine('1m', 1), '1m · 1 serie'],
+      [es.progress.screen.setsAmount(1, '+'), '+1 serie'],
+      [es.progress.screen.muscleSets('Pecho', 1), 'Pecho: 1 serie'],
+      [es.progress.screen.plannedOf(1), 'De 1 planeada'],
+      [es.progress.poster.setsCount(1), '1 SERIE'],
+      [es.progress.photo.timer(1), 'Temporizador de 1 segundo'],
+      [
+        es.session.scoreboard.summary('2:00', '0 kilos', 1, 1),
+        'Sesión en curso, 2:00. 0 kilos. 1 de 1 serie',
+      ],
+      [
+        en.session.scoreboard.summary('2:00', '0 kilograms', 1, 1),
+        'Session in progress, 2:00. 0 kilograms. 1 of 1 set',
+      ],
+      [es.session.rest.left(1), 'Queda 1 segundo de descanso'],
+      [es.session.finished.reps(1), '1 rep'],
+      [es.session.history.longestStreak(1), 'Racha más larga · 1 día'],
+      [es.session.cards.setsAlone(1), '1 serie'],
+      [es.session.cards.muscleSets(1), '1 SERIE'],
+      [es.session.cards.setsAndExercises(1, '1 ejercicio'), '1 SERIE · 1 ejercicio'],
+      [es.training.library.weeks(1), '1 semana'],
+      [es.training.library.dayCount(1), '1 día'],
+      [es.training.catalogue.days(1), '1 día'],
+      [es.training.catalogue.weeks(1), '1 semana'],
+      [es.training.catalogue.sets(1), '1 serie'],
+      [es.training.program.exercisesTotal(1), '1 ejercicio en total'],
+      [es.training.sets.toFailure(1), '1 serie · al fallo'],
+      [es.training.sets.varies(1), '1 serie · varía'],
+      [es.training.sheets.figures(1, 1), '1 ejercicio · 1 serie'],
+      [es.nutrition.food.streak(1), 'Racha de 1 día'],
+      [es.plans.plan.charges(1), '1 cobro'],
+      [
+        es.plans.upgrade.own_routines.body(1),
+        'Con Gratis guardas hasta 1 rutina propia. Con Pro, las que quieras: las que ya tienes se quedan.',
+      ],
+      [es.plans.plan.chargesLast(1, '3 dic'), '1 cobro · el último el 3 dic'],
+      [es.invitation.done.shared(1, 1), 'Compartes 1 de 1 categoría'],
+      [es.sharing.caption.active('3 dic', 1, 1), 'Activa desde el 3 dic · 1 de 1 categoría'],
+      [
+        es.identity.code.sent('a@b.co', 1),
+        'Te enviamos un código de 6 dígitos a a@b.co. Vence en 1 minuto.',
+      ],
+    ]
+    for (const [said, meant] of one) expect(said).toBe(meant)
+    // Many stays plural: the singular is a branch, not a new spelling for every count.
+    expect(es.training.sheets.figures(2, 3)).toBe('2 ejercicios · 3 series')
+  })
+
+  test('T-SPC-UNIT-788 the renewal line reads whole without a period (TECH-377)', () => {
+    expect(es.plans.compare.renewsUntil('cada mes', 'Google Play')).toBe(
+      'Se renueva cada mes hasta que lo canceles en Google Play.',
+    )
+    expect(es.plans.compare.renewsUntil(undefined, 'Google Play')).toBe(
+      'Se renueva hasta que lo canceles en Google Play.',
+    )
+    expect(en.plans.compare.renewsUntil(undefined, 'Google Play')).toBe(
+      'Renews until you cancel it in Google Play.',
+    )
+  })
 })

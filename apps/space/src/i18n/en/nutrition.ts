@@ -144,6 +144,7 @@ export const nutrition: Nutrition = {
     logMeal: 'Log a meal',
     undo: 'Undo',
     leftToday: 'Left for today',
+    left: 'Left',
     eatenToday: 'Eaten today',
     eatenAndGoal: (eaten, goal) => `Eaten ${eaten} · Goal ${goal}`,
     setGoal: 'Set your goal',

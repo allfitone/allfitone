@@ -8,6 +8,7 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import type { FormMode } from '../../client/nutrition'
+import { plural } from '../plural'
 
 type NutrientCode = AllfitV1Schemas['NutrientCode']
 type MealType = AllfitV1Schemas['MealType']
@@ -176,19 +177,22 @@ export const nutrition = {
   food: {
     readFailed: 'No pudimos cargar tu día. Inténtalo otra vez.',
     loading: 'Cargando tu día…',
-    streak: (days: number) => `Racha de ${String(days)} días`,
+    streak: (days: number) => `Racha de ${plural(days, 'día', 'días')}`,
     history: 'Historial de comidas',
     myGoal: 'Mi meta',
     proposes: (name: string) => `${name} te propone una meta`,
     yourProfessional: 'Tu profesional',
     foods: (count: number) => `${String(count)} ${count === 1 ? 'Alimento' : 'Alimentos'}`,
     freeWorkout: 'Entreno libre',
-    workoutLine: (trained: string, sets: number) => `${trained} · ${String(sets)} series`,
+    workoutLine: (trained: string, sets: number) =>
+      `${trained} · ${plural(sets, 'serie', 'series')}`,
     workout: 'Entreno',
     add: 'Añadir',
     logMeal: 'Registrar una comida',
     undo: 'Deshacer',
     leftToday: 'Restante para hoy',
+    /** The same figures on a day that is not today. */
+    left: 'Restante',
     eatenToday: 'Consumido hoy',
     eatenAndGoal: (eaten: string, goal: string) => `Consumido ${eaten} · Meta ${goal}`,
     setGoal: 'Fija tu meta',

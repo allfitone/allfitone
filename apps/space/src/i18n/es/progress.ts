@@ -1,3 +1,5 @@
+import { plural } from '../plural'
+
 /**
  * «Progreso» and «Cuerpo»: the period comparison, its share cards and stickers, and the
  * weight, measures and photos. The cards shout in capitals because they are posters.
@@ -56,13 +58,14 @@ export const progress = {
     chooseTitle: 'Ver el progreso de',
     doneOf: (done: number, planned: number) => `${String(done)} de ${String(planned)}`,
     sessions: 'Sesiones',
-    plannedOf: (planned: number) => `De ${String(planned)} planeadas`,
+    plannedOf: (planned: number) =>
+      `De ${String(planned)} ${planned === 1 ? 'planeada' : 'planeadas'}`,
     noPlan: 'Sin plan',
     minutes: 'Minutos',
     sets: 'Series',
     /** `sign` is «+», «−» or nothing; `count` is never negative. */
     minutesAmount: (count: number, sign: string) => `${sign}${String(count)} min`,
-    setsAmount: (count: number, sign: string) => `${sign}${String(count)} series`,
+    setsAmount: (count: number, sign: string) => `${sign}${plural(count, 'serie', 'series')}`,
     same: 'Igual que antes',
     muscles: { week: 'Músculos de la semana', month: 'Músculos del mes' },
     loadsUp: 'Cargas que subieron',
@@ -75,7 +78,7 @@ export const progress = {
       month: (percent: string) => `${percent} % frente al mes pasado`,
     },
     noMuscles: 'Cuando registres series con carga, aquí verás qué músculos trabajaste.',
-    muscleSets: (name: string, sets: number) => `${name}: ${String(sets)} series`,
+    muscleSets: (name: string, sets: number) => `${name}: ${plural(sets, 'serie', 'series')}`,
     untrained: (names: string) => `Sin trabajar: ${names}`,
     veil: {
       title: 'Mira cuánto\nhas avanzado',
@@ -169,7 +172,7 @@ export const progress = {
     planned: 'SESIONES',
     sessionsShort: 'SES',
     volumeShort: 'VOL',
-    setsCount: (count: number) => `${String(count)} SERIES`,
+    setsCount: (count: number) => plural(count, 'SERIE', 'SERIES'),
   },
   body: {
     title: 'Cuerpo',
@@ -299,7 +302,7 @@ export const progress = {
     closeUnsaved: 'Cerrar sin guardar',
     title: 'Foto de progreso',
     seconds: (seconds: number) => `${String(seconds)} s`,
-    timer: (seconds: number) => `Temporizador de ${String(seconds)} segundos`,
+    timer: (seconds: number) => `Temporizador de ${plural(seconds, 'segundo', 'segundos')}`,
     alignWith: (day: string) => `Alinea con tu foto del ${day}`,
     guideOff: 'Guía apagada',
     showLast: (day: string) => `Mostrar tu foto del ${day} para alinearte`,
