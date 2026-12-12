@@ -36,6 +36,7 @@ import { LEGAL_URLS } from '../src/client/legal'
 import { isSignUpPassword, signUpRequirements } from '../src/client/password-form'
 import type { Dictionary } from '../src/i18n'
 import { useText } from '../src/i18n/use-text'
+import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
 /**
  * Only the password case is described precisely. The others are deliberately
@@ -183,6 +184,7 @@ export default function CreateAccount() {
             {words.legal.after}
           </Text>
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={styles.link}>

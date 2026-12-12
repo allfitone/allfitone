@@ -42,8 +42,8 @@ export const preferences: Dictionary['preferences'] = {
   },
   health: {
     label: 'Health apps · coming soon',
-    appleHealth: 'Publish to Apple Health',
-    caption: 'Your workouts go out to Apple Health. Nothing comes in.',
+    publishTo: (store) => `Publish to ${store}`,
+    caption: (store) => `Your workouts go out to ${store}. Nothing comes in.`,
   },
   elsewhere: {
     label: 'Also in your profile',
