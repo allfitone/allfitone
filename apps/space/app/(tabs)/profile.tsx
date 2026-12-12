@@ -31,8 +31,9 @@ import { useTheme } from '@allfitone/react-native/theme'
 import Constants from 'expo-constants'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
+import { healthStoreName } from '../../src/client/health-store'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
@@ -269,8 +270,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
           />
           <ProfileRow
             icon="activity"
-            title={t.rows.appleHealth.title}
-            caption={t.rows.appleHealth.caption}
+            title={healthStoreName(Platform.OS)}
+            caption={t.rows.healthApp.caption}
             end="soon"
           />
         </ProfileGroup>

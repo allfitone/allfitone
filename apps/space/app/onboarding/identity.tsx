@@ -53,6 +53,7 @@ import { canSubmitIdentity, isUsernameWellFormed } from '../../src/client/identi
 import { createSpaceOnboardingFlow } from '../../src/client/onboarding-transport'
 import { readSession } from '../../src/client/session'
 import { guardStep, nextRouteAfter } from '../../src/client/onboarding-steps'
+import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
 
 const NAME_MAX_LENGTH = 120
 const USERNAME_MAX_LENGTH = 30
@@ -239,6 +240,7 @@ export default function OnboardingIdentity() {
             </Text>
           </View>
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       {/* Outside the scroll so the button sits in the same place on every step of

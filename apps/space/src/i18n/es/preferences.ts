@@ -47,8 +47,9 @@ export const preferences = {
   },
   health: {
     label: 'Apps de salud · pronto',
-    appleHealth: 'Publicar en Apple Health',
-    caption: 'Tus entrenos salen hacia Apple Health. Nada entra.',
+    /** `store` is the phone's own health app (`healthStoreName`). */
+    publishTo: (store: string) => `Publicar en ${store}`,
+    caption: (store: string) => `Tus entrenos salen hacia ${store}. Nada entra.`,
   },
   elsewhere: {
     label: 'También está en perfil',
