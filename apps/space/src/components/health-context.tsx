@@ -386,6 +386,9 @@ export function HealthFormScreen({
           value={shown.description}
           onChangeText={(typed) => update({ description: typed })}
           multiline
+          // A few words, not a letter: the return key closes the keyboard (TECH-371).
+          returnKeyType="done"
+          submitBehavior="blurAndSubmit"
           maxLength={MAX_DESCRIPTION}
           placeholder={t.form.wordsPlaceholder}
         />
