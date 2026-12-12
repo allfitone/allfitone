@@ -196,7 +196,8 @@ export const plans: Dictionary['plans'] = {
     renewsAlone: 'Your plan renews automatically. Cancel it anytime from the store.',
     whileWithGym:
       "While you stay with them you pay nothing more. If you leave the gym, you'll be able to subscribe here.",
-    renewsUntil: (every, store) => `Renews ${every} until you cancel it in ${store}.`,
+    renewsUntil: (every, store) =>
+      `Renews ${every ? `${every} ` : ''}until you cancel it in ${store}.`,
     seal: 'Free and Pro',
     headline: 'Your progress, no ceiling',
     headlineLines: ['YOUR PROGRESS,', 'NO', 'CEILING.'],

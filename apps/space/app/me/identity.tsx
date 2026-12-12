@@ -21,7 +21,7 @@ import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
+import { ThemeProvider, useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
 import type { IconName } from '@allfitone/icons'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -53,7 +53,6 @@ export default function IdentityRoute() {
 /** The screen given where its data comes from; the route passes the real sources. */
 export function IdentityScreen({ sources }: { readonly sources: IdentitySources }) {
   const router = useRouter()
-  const theme = useTheme()
   const text = useText()
   const t = text.identity
   const [identity, setIdentity] = useState<SpaceIdentity | undefined>(undefined)
@@ -118,70 +117,7 @@ export function IdentityScreen({ sources }: { readonly sources: IdentitySources 
 
         {identity && email ? (
           <>
-            <LinearGradient
-              colors={CARD}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.card, { borderColor: theme.color.accent.tonalBorder }]}
-            >
-              <View style={styles.cardTop}>
-                <Text role="label" size="xs" color="accent">
-                  FITNESS ID
-                </Text>
-                <View
-                  style={[
-                    styles.active,
-                    { backgroundColor: withAlpha(theme.color.status.success, 0.14) },
-                  ]}
-                >
-                  <View style={[styles.dot, { backgroundColor: theme.color.status.success }]} />
-                  <Text role="control" size="xs" color="success">
-                    {t.card.active}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.who}>
-                <View style={[styles.avatar, { borderColor: theme.color.icon.accent }]}>
-                  <Text role="display" size="3xl">
-                    {identityInitials(identity.given_name, identity.family_name)}
-                  </Text>
-                </View>
-                <View style={styles.grow}>
-                  <Text role="display" size="3xl" uppercase>
-                    {fullName}
-                  </Text>
-                  {identity.username ? (
-                    <Text role="control" size="md" color="accent">
-                      {`@${identity.username}`}
-                    </Text>
-                  ) : null}
-                  {founding ? (
-                    <View style={styles.founding}>
-                      <Badge label={founding} tone="accent" />
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-              <View style={[styles.rule, { backgroundColor: theme.color.border.subtle }]} />
-              <View style={styles.facts}>
-                <View style={styles.grow}>
-                  <Text role="label" size="2xs" color="muted" uppercase>
-                    {t.card.since}
-                  </Text>
-                  <Text role="control" size="sm">
-                    {activeSince(identity.active_since, text.common)}
-                  </Text>
-                </View>
-                <View style={styles.grow}>
-                  <Text role="label" size="2xs" color="muted" uppercase>
-                    {t.card.yours}
-                  </Text>
-                  <Text role="control" size="sm">
-                    {t.card.noGymOwnsIt}
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
+            <FitnessIdCard identity={identity} fullName={fullName} founding={founding} />
 
             <View style={styles.group}>
               <SectionLabel>{t.sections.name}</SectionLabel>
@@ -241,6 +177,100 @@ export function IdentityScreen({ sources }: { readonly sources: IdentitySources 
         ) : null}
       </ScrollView>
     </Screen>
+  )
+}
+
+/**
+ * The Fitness ID as a card. Its gradient is dark in either theme, so everything on it
+ * reads the dark theme; in the light theme the name and the facts went dark on dark
+ * (TECH-373).
+ */
+function FitnessIdCard(props: {
+  readonly identity: SpaceIdentity
+  readonly fullName: string
+  readonly founding: string | undefined
+}) {
+  return (
+    <ThemeProvider theme="dark">
+      <FitnessIdCardOnDark {...props} />
+    </ThemeProvider>
+  )
+}
+
+function FitnessIdCardOnDark({
+  identity,
+  fullName,
+  founding,
+}: {
+  readonly identity: SpaceIdentity
+  readonly fullName: string
+  readonly founding: string | undefined
+}) {
+  const theme = useTheme()
+  const text = useText()
+  const t = text.identity
+  return (
+    <LinearGradient
+      colors={CARD}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.card, { borderColor: theme.color.accent.tonalBorder }]}
+    >
+      <View style={styles.cardTop}>
+        <Text role="label" size="xs" color="accent">
+          FITNESS ID
+        </Text>
+        <View
+          style={[styles.active, { backgroundColor: withAlpha(theme.color.status.success, 0.14) }]}
+        >
+          <View style={[styles.dot, { backgroundColor: theme.color.status.success }]} />
+          <Text role="control" size="xs" color="success">
+            {t.card.active}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.who}>
+        <View style={[styles.avatar, { borderColor: theme.color.icon.accent }]}>
+          <Text role="display" size="3xl">
+            {identityInitials(identity.given_name, identity.family_name)}
+          </Text>
+        </View>
+        <View style={styles.grow}>
+          <Text role="display" size="3xl" uppercase>
+            {fullName}
+          </Text>
+          {identity.username ? (
+            <Text role="control" size="md" color="accent">
+              {`@${identity.username}`}
+            </Text>
+          ) : null}
+          {founding ? (
+            <View style={styles.founding}>
+              <Badge label={founding} tone="accent" />
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <View style={[styles.rule, { backgroundColor: theme.color.border.subtle }]} />
+      <View style={styles.facts}>
+        <View style={styles.grow}>
+          <Text role="label" size="2xs" color="muted" uppercase>
+            {t.card.since}
+          </Text>
+          <Text role="control" size="sm">
+            {activeSince(identity.active_since, text.common)}
+          </Text>
+        </View>
+        <View style={styles.grow}>
+          <Text role="label" size="2xs" color="muted" uppercase>
+            {t.card.yours}
+          </Text>
+          <Text role="control" size="sm">
+            {t.card.noGymOwnsIt}
+          </Text>
+        </View>
+      </View>
+    </LinearGradient>
   )
 }
 

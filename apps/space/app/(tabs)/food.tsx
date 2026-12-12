@@ -124,6 +124,8 @@ export default function FoodScreen() {
   const [workouts, setWorkouts] = useState<readonly HistoryItem[]>([])
   const [goals, setGoals] = useState<Goals>({ active: null, proposals: [] })
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  /** The day whose answer is drawn. Any other day is still on its way, not empty. */
+  const [drawn, setDrawn] = useState<string | undefined>(undefined)
   // R-F5 / R-A5: the meal just saved, offered back for a few seconds.
   const [saved, setSaved] = useState<SavedMeal | null>(null)
   const [version, setVersion] = useState(0)
@@ -155,6 +157,7 @@ export default function FoodScreen() {
           setMeals((held) => keepIfSame(held, page.data))
           setGoals((held) => keepIfSame(held, goalsRead))
           setWorkouts((held) => keepIfSame(held, history?.data ?? []))
+          setDrawn(day)
           setFailure(undefined)
         })
         .catch(() => active && setFailure(text.nutrition.food.readFailed))
@@ -209,7 +212,14 @@ export default function FoodScreen() {
   return (
     <Screen edges={['top']} padded={false}>
       <View style={styles.header}>
-        <View style={[styles.streak, { backgroundColor: theme.color.background.surfaceMuted }]}>
+        {/* Kept in place but unseen until read: «0» would be an answer nobody gave yet. */}
+        <View
+          style={[
+            styles.streak,
+            { backgroundColor: theme.color.background.surfaceMuted },
+            drawn === undefined ? styles.unread : null,
+          ]}
+        >
           <FoundationIcon name="burn" size="xs" color={theme.color.icon.accent} decorative />
           <Text
             role="control"
@@ -306,161 +316,172 @@ export default function FoodScreen() {
           </Pressable>
         ) : null}
 
-        <EnergyCard
-          goal={energy}
-          eaten={eatenEnergy}
-          onSetGoal={() => router.push('/nutrition/goal')}
-        />
+        {drawn === day ? (
+          <>
+            <EnergyCard
+              goal={energy}
+              eaten={eatenEnergy}
+              onToday={day === today}
+              onSetGoal={() => router.push('/nutrition/goal')}
+            />
 
-        <MacroCards summary={summary} target={target} />
+            <MacroCards summary={summary} target={target} />
 
-        <View style={styles.line}>
-          {line.map((entry) =>
-            entry.kind === 'meal' ? (
-              <LineRow key={entry.meal.id} time={clock(entry.at, timeZone)}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/nutrition/[mealId]',
-                      params: { mealId: entry.meal.id },
-                    })
-                  }
-                  style={[
-                    styles.mealCard,
-                    {
-                      backgroundColor: theme.color.background.surface,
-                      borderColor: theme.color.border.subtle,
-                    },
-                  ]}
-                >
-                  <MealThumb meal={entry.meal} size={64} />
-                  <View style={styles.grow}>
-                    <View style={styles.mealHead}>
-                      <Text role="control" size="lg">
-                        {text.nutrition.meals[entry.meal.meal_type]}
-                      </Text>
-                      {mealTotals(entry.meal.items).energy !== undefined ? (
-                        <Text role="poster" tracking={FIGURE_TRACKING} size="lg">
-                          {kcal(mealTotals(entry.meal.items).energy ?? 0, locale)}
-                          <Text role="body" size="xs" color="muted">
-                            {' kcal'}
+            <View style={styles.line}>
+              {line.map((entry) =>
+                entry.kind === 'meal' ? (
+                  <LineRow key={entry.meal.id} time={clock(entry.at, timeZone)}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/nutrition/[mealId]',
+                          params: { mealId: entry.meal.id },
+                        })
+                      }
+                      style={[
+                        styles.mealCard,
+                        {
+                          backgroundColor: theme.color.background.surface,
+                          borderColor: theme.color.border.subtle,
+                        },
+                      ]}
+                    >
+                      <MealThumb meal={entry.meal} size={64} />
+                      <View style={styles.grow}>
+                        <View style={styles.mealHead}>
+                          <Text role="control" size="lg">
+                            {text.nutrition.meals[entry.meal.meal_type]}
                           </Text>
+                          {mealTotals(entry.meal.items).energy !== undefined ? (
+                            <Text role="poster" tracking={FIGURE_TRACKING} size="lg">
+                              {kcal(mealTotals(entry.meal.items).energy ?? 0, locale)}
+                              <Text role="body" size="xs" color="muted">
+                                {' kcal'}
+                              </Text>
+                            </Text>
+                          ) : null}
+                        </View>
+                        <MacroDots totals={mealTotals(entry.meal.items)} />
+                        <Text role="body" size="xs" color="muted">
+                          {text.nutrition.food.foods(entry.meal.items.length)}
                         </Text>
-                      ) : null}
-                    </View>
-                    <MacroDots totals={mealTotals(entry.meal.items)} />
-                    <Text role="body" size="xs" color="muted">
-                      {text.nutrition.food.foods(entry.meal.items.length)}
-                    </Text>
-                    <PhotoRetry mealId={entry.meal.id} />
-                  </View>
-                </Pressable>
-              </LineRow>
-            ) : (
+                        <PhotoRetry mealId={entry.meal.id} />
+                      </View>
+                    </Pressable>
+                  </LineRow>
+                ) : (
+                  <LineRow
+                    key={entry.workout.executed_session_id}
+                    time={clock(entry.at, timeZone)}
+                    accent
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/history/[executionId]',
+                          params: { executionId: entry.workout.executed_session_id },
+                        })
+                      }
+                      style={[
+                        styles.workout,
+                        {
+                          backgroundColor: withAlpha(theme.color.icon.accent, 0.08),
+                          borderColor: withAlpha(theme.color.icon.accent, 0.25),
+                        },
+                      ]}
+                    >
+                      <View style={styles.grow}>
+                        <Text role="control" size="md">
+                          {entry.workout.title ?? text.nutrition.food.freeWorkout}
+                        </Text>
+                        <Text role="body" size="sm" color="accent">
+                          {text.nutrition.food.workoutLine(
+                            trainedLabel(entry.workout.duration_seconds),
+                            entry.workout.work_sets,
+                          )}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.workoutTag,
+                          { borderColor: withAlpha(theme.color.icon.accent, 1 / 3) },
+                        ]}
+                      >
+                        <FoundationIcon
+                          name="training"
+                          size="xs"
+                          color={theme.color.icon.accent}
+                          decorative
+                        />
+                        <Text role="control" size="xs" color="accent">
+                          {text.nutrition.food.workout}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </LineRow>
+                ),
+              )}
+
               <LineRow
-                key={entry.workout.executed_session_id}
-                time={clock(entry.at, timeZone)}
-                accent
+                time={
+                  day === today
+                    ? clock(new Date().toISOString(), timeZone)
+                    : text.nutrition.food.add
+                }
+                accent={day === today}
               >
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/history/[executionId]',
-                      params: { executionId: entry.workout.executed_session_id },
-                    })
-                  }
+                  onPress={() => log(day === today ? prompt.type : undefined)}
                   style={[
-                    styles.workout,
+                    styles.prompt,
+                    // Lighter than a logged meal: a card still waiting to be filled (R-0).
                     {
-                      backgroundColor: withAlpha(theme.color.icon.accent, 0.08),
-                      borderColor: withAlpha(theme.color.icon.accent, 0.25),
+                      backgroundColor: withAlpha(theme.color.text.primary, 0.03),
+                      borderColor: withAlpha(theme.color.text.primary, 0.18),
                     },
                   ]}
                 >
                   <View style={styles.grow}>
                     <Text role="control" size="md">
-                      {entry.workout.title ?? text.nutrition.food.freeWorkout}
+                      {day === today ? prompt.title : text.nutrition.food.logMeal}
                     </Text>
-                    <Text role="body" size="sm" color="accent">
-                      {text.nutrition.food.workoutLine(
-                        trainedLabel(entry.workout.duration_seconds),
-                        entry.workout.work_sets,
-                      )}
-                    </Text>
+                    {day === today && prompt.detail ? (
+                      <Text role="body" size="sm" color="secondary">
+                        {prompt.detail}
+                      </Text>
+                    ) : null}
                   </View>
-                  <View
-                    style={[
-                      styles.workoutTag,
-                      { borderColor: withAlpha(theme.color.icon.accent, 1 / 3) },
-                    ]}
-                  >
-                    <FoundationIcon
-                      name="training"
-                      size="xs"
-                      color={theme.color.icon.accent}
-                      decorative
-                    />
-                    <Text role="control" size="xs" color="accent">
-                      {text.nutrition.food.workout}
-                    </Text>
-                  </View>
+                  {day === today ? (
+                    <PulsingPlus>
+                      <FoundationIcon
+                        name="add"
+                        size="md"
+                        color={theme.color.text.inverse}
+                        decorative
+                      />
+                    </PulsingPlus>
+                  ) : (
+                    <View style={[styles.plus, { backgroundColor: theme.color.icon.accent }]}>
+                      <FoundationIcon
+                        name="add"
+                        size="md"
+                        color={theme.color.text.inverse}
+                        decorative
+                      />
+                    </View>
+                  )}
                 </Pressable>
               </LineRow>
-            ),
-          )}
-
-          <LineRow
-            time={
-              day === today ? clock(new Date().toISOString(), timeZone) : text.nutrition.food.add
-            }
-            accent={day === today}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => log(day === today ? prompt.type : undefined)}
-              style={[
-                styles.prompt,
-                // Lighter than a logged meal: a card still waiting to be filled (R-0).
-                {
-                  backgroundColor: withAlpha(theme.color.text.primary, 0.03),
-                  borderColor: withAlpha(theme.color.text.primary, 0.18),
-                },
-              ]}
-            >
-              <View style={styles.grow}>
-                <Text role="control" size="md">
-                  {day === today ? prompt.title : text.nutrition.food.logMeal}
-                </Text>
-                {day === today && prompt.detail ? (
-                  <Text role="body" size="sm" color="secondary">
-                    {prompt.detail}
-                  </Text>
-                ) : null}
-              </View>
-              {day === today ? (
-                <PulsingPlus>
-                  <FoundationIcon
-                    name="add"
-                    size="md"
-                    color={theme.color.text.inverse}
-                    decorative
-                  />
-                </PulsingPlus>
-              ) : (
-                <View style={[styles.plus, { backgroundColor: theme.color.icon.accent }]}>
-                  <FoundationIcon
-                    name="add"
-                    size="md"
-                    color={theme.color.text.inverse}
-                    decorative
-                  />
-                </View>
-              )}
-            </Pressable>
-          </LineRow>
-        </View>
+            </View>
+          </>
+        ) : failure ? null : (
+          <Text role="body" size="sm" color="muted">
+            {text.nutrition.food.loading}
+          </Text>
+        )}
       </ScrollView>
       {saved ? (
         <Animated.View
@@ -504,10 +525,13 @@ const proposerOf = (author: Goals['proposals'][number]['author'], fallback: stri
 function EnergyCard({
   goal,
   eaten,
+  onToday,
   onSetGoal,
 }: {
   readonly goal: GoalTarget | undefined
   readonly eaten: number
+  /** Another day reads «Consumido», never «Consumido hoy». */
+  readonly onToday: boolean
   readonly onSetGoal: () => void
 }) {
   const locale = useLocale()
@@ -534,7 +558,13 @@ function EnergyCard({
           </Text>
         </View>
         <Text role="body" size="md">
-          {remaining ? text.leftToday : text.eatenToday}
+          {remaining
+            ? onToday
+              ? text.leftToday
+              : text.left
+            : onToday
+              ? text.eatenToday
+              : text.eaten}
         </Text>
         {goal ? (
           <Text role="body" size="sm" color="muted">
@@ -756,6 +786,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  unread: { opacity: 0 },
   week: {
     flexDirection: 'row',
     justifyContent: 'space-between',

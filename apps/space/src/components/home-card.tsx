@@ -42,7 +42,7 @@ import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { Scrim, SignalBlock } from '@allfitone/react-native/gradient'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { Monogram } from '@allfitone/react-native/monogram'
-import { Text } from '@allfitone/react-native/text'
+import { Text, type TextColorName } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
 import * as Haptics from 'expo-haptics'
@@ -70,6 +70,7 @@ import { drawsSomething, type RoutineCover } from '../client/routine-cover'
 import type { LastTimeShown } from '../client/week-plan'
 import { useText } from '../i18n/use-text'
 import { BodyFigure, faceShowing } from './body-figure'
+import { captionOverPhoto } from './over-photo'
 import { coverArt } from './routine-cover-art'
 
 /**
@@ -363,6 +364,7 @@ function Photographed({
   readonly coverUrl: string | number
   readonly actions: CardActions | undefined
 }) {
+  const theme = useTheme()
   return (
     <>
       {/* **Anclada arriba, como la banda de Entrenar.** La tarjeta no tiene una sola
@@ -388,7 +390,7 @@ function Photographed({
         <Badge label={chip} tone="accent" variant="quiet" />
       </View>
       <View style={styles.naming}>
-        <Naming name={name} figures={figures} />
+        <Naming name={name} figures={figures} figuresColor={captionOverPhoto(theme)} />
       </View>
       <View style={styles.actions}>
         <Actions actions={actions} />
@@ -694,13 +696,21 @@ function Figure({
   )
 }
 
-function Naming({ name, figures }: { readonly name: string; readonly figures: string }) {
+function Naming({
+  name,
+  figures,
+  figuresColor = 'secondary',
+}: {
+  readonly name: string
+  readonly figures: string
+  readonly figuresColor?: TextColorName
+}) {
   return (
     <>
       <Text role="display" size="3xl" uppercase numberOfLines={1}>
         {name}
       </Text>
-      <Text role="body" size="sm" color="secondary">
+      <Text role="body" size="sm" color={figuresColor}>
         {figures}
       </Text>
     </>

@@ -21,6 +21,7 @@ import { Scrim, Veil } from '@allfitone/react-native/gradient'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
+import { ThemeProvider } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { Image, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
@@ -47,6 +48,7 @@ import {
 import { LEGAL_URLS } from '../../src/client/legal'
 import { deviceStore, loadOffer, type StoreOffer } from '../../src/client/pro-store'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
+import { useStatusBarOverPhoto } from '../../src/components/over-photo'
 import { ComparisonTable, UnlockCarousel } from '../../src/components/plan-comparison'
 import { useProPurchase } from '../../src/components/use-pro-purchase'
 import { useText } from '../../src/i18n/use-text'
@@ -57,7 +59,14 @@ const COVERS = [cover0, cover1, cover2, cover3]
 
 export default function ProPlansRoute() {
   const flow = useMemo(() => createSpaceProFlow(), [])
-  return <ProPlans flow={flow} offerFor={loadOffer} />
+  useStatusBarOverPhoto()
+  // Dark in either theme: the page is built on dark photographs, and in the light theme
+  // its title went dark over them (TECH-373).
+  return (
+    <ThemeProvider theme="dark">
+      <ProPlans flow={flow} offerFor={loadOffer} />
+    </ThemeProvider>
+  )
 }
 
 /** The screen itself, given its flow and how the store describes a product. */
@@ -121,7 +130,7 @@ export function ProPlans({
     : gym
       ? words.whileWithGym
       : words.renewsUntil(
-          period ? (words.renews[period] ?? '') : '',
+          period ? words.renews[period] : undefined,
           words.store[deviceStore] ?? words.theStore,
         )
 
