@@ -24,6 +24,7 @@ import { keepItem, openedItem, settleItem } from '../../src/client/item-handover
 import type { CaptureItem } from '../../src/client/capture'
 import { ItemEditor } from '../../src/components/capture-sheets'
 import { useText } from '../../src/i18n/use-text'
+import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
 
 export default function ItemScreen() {
   const router = useRouter()
@@ -89,6 +90,7 @@ export default function ItemScreen() {
             {text.item.openFoodFacts}
           </Text>
         ) : null}
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={styles.foot}>
