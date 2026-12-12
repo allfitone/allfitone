@@ -265,7 +265,9 @@ export function remainingFor(
   target: GoalTarget,
   eaten: number,
 ): { readonly left: number; readonly share: number } {
-  const value = goalValue(target)
+  // A range is reached at its minimum, which is what the energy card counts down to;
+  // counting to its maximum put two different «what is left» on Comida (TECH-379).
+  const value = target.mode === 'range' ? (target.minimum ?? 0) : goalValue(target)
   if (value <= 0) return { left: 0, share: 1 }
   return {
     left: Math.max(0, Math.round(value - eaten)),

@@ -137,6 +137,13 @@ describe('the day against the goal (N-1e)', () => {
     expect(eatenFor(day('2026-09-29', null), 'energy')).toBe(0)
   })
 
+  test('T-SPC-UNIT-793 a range is counted to its minimum, as the energy card counts it (TECH-379)', () => {
+    const range = { ...energy, mode: 'range' as const, exact: null, minimum: 2600, maximum: 2900 }
+    // «Te faltan 2.392 para tu mínimo» above, and the same 2.392 on «¿Comiste algo más?».
+    expect(remainingFor(range, 208)).toEqual({ left: 2392, share: 0.08 })
+    expect(remainingFor(range, 2700)).toEqual({ left: 0, share: 1 })
+  })
+
   test('T-SPC-UNIT-207 the next meal is asked for by the hour, with what is left', () => {
     expect(
       mealPrompt('2026-09-30T13:30:00.000Z', ZONE, { energy: 880, protein: 54 }, [], 'es'),
