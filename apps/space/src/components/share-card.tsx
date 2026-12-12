@@ -218,7 +218,9 @@ export function Frame({
       </Svg>
       {photo ? (
         <View style={styles.photo}>
-          <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
+          {/* One point short of the veil: the photo's last row of pixels showed under the
+              veil's antialiased edge as a hairline across the figures. */}
+          <Image source={photo} style={styles.photoImage} contentFit="cover" />
           {/* Darkened at the top for the header, then dissolved into the card's own ground:
               ending on flat ink drew a line across the figures, because the ground there
               is not flat ink yet (TECH-376). */}
@@ -1415,6 +1417,7 @@ const styles = StyleSheet.create({
   rim: { borderRadius: 24, borderWidth: 1, borderColor: INK.rim },
   frame: { width: CARD_WIDTH, height: CARD_HEIGHT, backgroundColor: INK.ink },
   photo: { position: 'absolute', left: 0, top: 0, width: CARD_WIDTH, height: PHOTO_HEIGHT },
+  photoImage: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 1 },
   at: { position: 'absolute' },
   wide: { left: 0, width: CARD_WIDTH, textAlign: 'center' },
   grow: { flex: 1 },
