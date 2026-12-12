@@ -47,6 +47,13 @@ import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
@@ -67,6 +74,8 @@ import { useUnits } from '../../src/units/use-units'
 
 /** Lo que ocupa la fotografía del programa. La del lienzo, sobre un alto de 844. */
 const HERO = 252
+/** The cap is whole this far before the photograph's foot reaches the clock. */
+const CAP_LEAD = 40
 // The anchored footer stands on the safe area: on Android that is the whole navigation
 // bar, and a fixed padding left the caption underneath it. The same lift as other footers.
 const FOOTER_LIFT = 14
@@ -165,9 +174,24 @@ export default function ProgramVersion() {
   const days = detail?.days ?? []
   const shown = days[Math.min(openDay, Math.max(0, days.length - 1))]
 
+  const scrolled = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrolled.set(event.contentOffset.y)
+  })
+  const capStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrolled.get(),
+      [HERO / 2 - insets.top, HERO - insets.top - CAP_LEAD],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }))
+
   return (
     <Screen edges={[]} style={styles.bare}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + (nutrition ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
@@ -323,7 +347,18 @@ export default function ProgramVersion() {
             {words.loading}
           </Text>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Under the clock once the photograph has scrolled away: the copy passed behind the
+          time and the battery (TECH-376). Clear while the photograph is still there. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.cap,
+          { height: insets.top, backgroundColor: theme.color.background.canvas },
+          capStyle,
+        ]}
+      />
 
       {/* **Fuera del desplazamiento.** Dentro del héroe se iba con la fotografía, y en
           un programa de doce semanas salir exigía subir hasta arriba del todo. Va
@@ -394,6 +429,7 @@ const styles = StyleSheet.create({
   // Redondo, que es como vuelve atrás el resto de la aplicación. El lienzo lo dibuja
   // con esquina blanda, pero dos formas para el mismo gesto son dos gestos.
   back: { position: 'absolute', left: GUTTER },
+  cap: { position: 'absolute', top: 0, left: 0, right: 0 },
   heading: { gap: 4, paddingHorizontal: GUTTER, paddingBottom: 18 },
   figures: { flexDirection: 'row', gap: 22 },
   zones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
