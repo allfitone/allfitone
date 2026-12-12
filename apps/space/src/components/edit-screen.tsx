@@ -19,6 +19,7 @@ import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native'
 
 import { useText } from '../i18n/use-text'
+import { KeyboardSpacer } from './keyboard-spacer'
 
 export function EditHeader({ title }: { readonly title: string }) {
   const router = useRouter()
@@ -82,6 +83,7 @@ export function EditScreen({
             />
           </View>
         ) : null}
+        <KeyboardSpacer />
       </KeyboardAvoidingView>
     </Screen>
   )

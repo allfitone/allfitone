@@ -56,6 +56,7 @@ import { GoalValueField } from '../../src/components/goal-value-field'
 import { CardGlow, FIGURE_TRACKING, foodIcon } from '../../src/components/nutrition-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { intlLocale, type Locale } from '../../src/i18n'
+import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
 
 const MODES: readonly FormMode[] = ['minimum', 'exact', 'range', 'maximum', 'none']
 /** The colour each nutrient wears, as the design system's tones. */
@@ -364,6 +365,7 @@ export default function GoalScreen() {
         </View>
 
         {failure ? <InlineAlert message={failure} /> : null}
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={styles.foot}>

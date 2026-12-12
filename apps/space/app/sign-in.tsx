@@ -38,6 +38,7 @@ import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { routeAfterAuthentication } from '../src/client/resume-route'
 import { PasswordResetSheet } from '../src/components/password-reset-sheet'
 import { useText } from '../src/i18n/use-text'
+import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
 // The bottom inset is the whole navigation bar on Android, so the link row needs air
 // of its own; on iPhone the inset only holds the home indicator and hid the missing lift.
@@ -151,6 +152,7 @@ export default function SignIn() {
             />
           </View>
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       {/* Anchored to the bottom rather than trailing the form. Inside the

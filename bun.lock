@@ -68,7 +68,7 @@
         "@allfitone/brand": "0.4.1",
         "@allfitone/contracts": "workspace:*",
         "@allfitone/icons": "0.6.0",
-        "@allfitone/react-native": "0.15.0",
+        "@allfitone/react-native": "0.15.2",
         "@allfitone/telemetry": "workspace:*",
         "@allfitone/tokens": "0.4.1",
         "expo": "57.0.11",
@@ -290,7 +290,7 @@
 
     "@allfitone/react": ["@allfitone/react@0.18.2", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.6.0", "@allfitone/tokens": "^0.4.1", "@base-ui/react": "^1.6.0", "@tanstack/react-table": "^8.21.3", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "cmdk": "^1.1.1", "date-fns": "^4.4.0", "motion": "^12.42.2", "react-day-picker": "^9.14.0", "react-is": "^19.3.1", "recharts": "^3.11.0", "sonner": "^2.0.7", "tailwind-merge": "^3.4.0" }, "peerDependencies": { "react": ">=19", "react-dom": ">=19" } }, "sha512-wbHepBX45sJBWT03BSpHRqD3xf+esiOMlZ9vuQmfC0o+yRgS6uTLm+GE7c6Ihe5WerEJL5Ix72dDfJx++qduJA=="],
 
-    "@allfitone/react-native": ["@allfitone/react-native@0.15.0", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.6.0", "@allfitone/tokens": "^0.4.1", "@expo-google-fonts/barlow-condensed": "^0.4.0", "@expo-google-fonts/manrope": "^0.4.0", "lucide-react-native": "^1.25.0" }, "peerDependencies": { "expo-blur": ">=57", "expo-font": ">=57", "expo-linear-gradient": ">=57", "react": ">=19", "react-native": ">=0.86", "react-native-reanimated": ">=4", "react-native-safe-area-context": ">=5", "react-native-svg": ">=15.15.5" } }, "sha512-JqCRbo+H7uNR+XcBbp5l1gyIYKgfyTtoP3UbLLSKxl5U7pzFdvkCeBWr2ZKNmwSPL9WJ7C0LiDpc0+eRtcsVDg=="],
+    "@allfitone/react-native": ["@allfitone/react-native@0.15.2", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.7.0", "@allfitone/tokens": "^0.4.1", "@expo-google-fonts/barlow-condensed": "^0.4.0", "@expo-google-fonts/manrope": "^0.4.0", "lucide-react-native": "^1.25.0" }, "peerDependencies": { "expo-blur": ">=57", "expo-font": ">=57", "expo-linear-gradient": ">=57", "react": ">=19", "react-native": ">=0.86", "react-native-reanimated": ">=4", "react-native-safe-area-context": ">=5", "react-native-svg": ">=15.15.5" } }, "sha512-6oTBjNBazHHOZK+abM5Sg7PZVdZx1HRFBFSEaksg3AcoUlG1KzIPunHSnMtJ4zX6KasxzoNldfnOF1Q0Lu1Qyg=="],
 
     "@allfitone/space": ["@allfitone/space@workspace:apps/space"],
 
@@ -2239,6 +2239,8 @@
     "zod": ["zod@4.6.5", "", {}, "sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q=="],
 
     "zxing-wasm": ["zxing-wasm@3.1.3", "", { "dependencies": { "@types/emscripten": "^1.41.5", "type-fest": "^5.8.0" } }, "sha512-3lC9BJk4fR5ZJxcGjb0hVnDFOW7KpLXHIebiBmVd4FDRQZVeObztoTKxRUPxlWwSgxrMRONK0u50hBD1aTYEKg=="],
+
+    "@allfitone/react-native/@allfitone/icons": ["@allfitone/icons@0.7.0", "", { "dependencies": { "lucide-react": "^1.25.0" }, "peerDependencies": { "react": ">=19" } }, "sha512-uBv6elvr+3ey5ff9mfDuW42fJ9AHzRDVYOZA9ZVJFpInfwyRvNY80O2NkPFU2feMFeduR+lw2BZx/dKhUvY1hg=="],
 
     "@allfitone/studio-web/@allfitone/react": ["@allfitone/react@0.20.0", "", { "dependencies": { "@allfitone/brand": "^0.4.1", "@allfitone/icons": "^0.7.0", "@allfitone/tokens": "^0.4.1", "@base-ui/react": "^1.6.0", "@tanstack/react-table": "^8.21.3", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "cmdk": "^1.1.1", "date-fns": "^4.4.0", "motion": "^12.42.2", "react-day-picker": "^9.14.0", "react-is": "^19.3.1", "recharts": "^3.11.0", "sonner": "^2.0.7", "tailwind-merge": "^3.4.0" }, "peerDependencies": { "react": ">=19", "react-dom": ">=19" } }, "sha512-ewjLRElB8mAXsXiyoeh3X6OWK1iuesqNugqSBLwLLZIG7w90zJbnawgW/OU0oEdws8nMy0TR0oWav+y1xBYYbg=="],
 

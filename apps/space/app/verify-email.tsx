@@ -39,6 +39,7 @@ import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { routeAfterAuthentication } from '../src/client/resume-route'
 import { useText } from '../src/i18n/use-text'
+import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
 const CODE_LENGTH = 6
 // The bottom inset is the whole navigation bar on Android, so the link row needs air
@@ -149,6 +150,7 @@ export default function VerifyEmail() {
             style={styles.submit}
           />
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={styles.link}>
