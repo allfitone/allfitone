@@ -157,7 +157,10 @@ export default function ProgramVersion() {
       router.replace('/today')
     } catch (cause: unknown) {
       if (upgrade.handled(cause)) return
-      if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+      // Taken meanwhile, from another screen: the footer says so instead of an error.
+      if (cause instanceof ApiError && cause.failure === 'conflict') {
+        setDetail({ ...detail, in_force: true })
+      } else if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
         setSessionExpired(true)
         setFailure('expired')
       } else {
@@ -173,6 +176,9 @@ export default function ProgramVersion() {
     : null
   const days = detail?.days ?? []
   const shown = days[Math.min(openDay, Math.max(0, days.length - 1))]
+  // A programme the person is already on has nothing to take or adopt (TECH-382).
+  const taken = detail?.in_force === true
+  const adopting = nutrition !== null && !taken
 
   const scrolled = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -194,7 +200,7 @@ export default function ProgramVersion() {
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + (nutrition ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
+          { paddingBottom: insets.bottom + (adopting ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -383,7 +389,7 @@ export default function ProgramVersion() {
           <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
           {/* Encendido por defecto: quien elige un programa suele querer comer para él, y
               apagarlo es un toque. Adoptar reemplaza la meta; la anterior queda en el historial. */}
-          {nutrition ? (
+          {adopting ? (
             <View
               style={[
                 styles.adopt,
@@ -399,15 +405,23 @@ export default function ProgramVersion() {
               </Text>
             </View>
           ) : null}
-          <Button
-            label={words.take}
-            icon="check"
-            loading={choosing}
-            disabled={sessionExpired}
-            onPress={() => void take()}
-          />
+          {taken ? (
+            <Button
+              label={words.goTrain}
+              icon="training"
+              onPress={() => router.replace('/train')}
+            />
+          ) : (
+            <Button
+              label={words.take}
+              icon="check"
+              loading={choosing}
+              disabled={sessionExpired}
+              onPress={() => void take()}
+            />
+          )}
           <Text role="body" size="sm" color="muted" align="center">
-            {words.takeNote}
+            {taken ? words.takenNote : words.takeNote}
           </Text>
         </View>
       ) : null}

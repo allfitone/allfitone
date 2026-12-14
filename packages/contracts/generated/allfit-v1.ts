@@ -3776,6 +3776,8 @@ export interface paths {
      *     **Only the timezone travels, never the start date.** It is always today in the person's own zone, and taking the date from a client would let a plan be backdated into a history that never happened.
      *
      *     A personal assignment has no manager. `OP-PLN-011` says so in as many words — no origin relationship, no management period — and no organization sees it unless a grant names it explicitly.
+     *
+     *     **A programme already in force is refused with 409**, rather than given a second copy and a second calendar of the same sessions. The detail says so beforehand with `in_force`.
      */
     post: operations['selfAssignSpaceProgram']
     delete?: never
@@ -8707,6 +8709,8 @@ export interface components {
     SpaceProgramDetail: {
       program_version_id: components['schemas']['UuidV7']
       title: string
+      /** @description Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409. */
+      in_force: boolean
       /** @description The nutrition goal an Allfit programme brings, sized to the person's latest weight. Null for a programme the person owns, with no weight recorded, or with no reference for its goal. */
       nutrition: components['schemas']['SpaceProgramNutrition'] | null
       /** @description What the program is, in the words somebody deciding needs. */
