@@ -586,9 +586,10 @@ export default tseslint.config(
 
   // Build tooling configuration: CommonJS, runs in Node, not part of the app
   // graph. `**/` is required — a bare `*.config.js` matches only the root, so
-  // metro.config.js inside an app would go unchecked and then fail in CI.
+  // metro.config.js inside an app would go unchecked and then fail in CI. Expo
+  // config plugins are the same kind of file: prebuild loads them with `require`.
   {
-    files: ['**/*.config.js', '**/*.config.mjs', 'scripts/**/*.mjs'],
+    files: ['**/*.config.js', '**/*.config.mjs', 'scripts/**/*.mjs', 'apps/*/plugins/**/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {
