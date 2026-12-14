@@ -55,6 +55,7 @@ const assignment: ProgramAssignment = {
 const detail: ProgramDetail = {
   program_version_id: VERSION_ID,
   title: 'Empuje · tirón · pierna',
+  in_force: false,
   notes: 'Un reparto clásico de empuje, tirón y pierna.',
   weeks: 12,
   days_per_week: 5,
@@ -960,6 +961,24 @@ describe('POST /space/v1/assignments', () => {
     })
 
     expect(response.status).toBe(400)
+  })
+
+  test('T-PLN-API-189 answers conflict for a programme already in force', async () => {
+    // TECH-382: the database refuses a second copy instead of planning the sessions twice.
+    const taken = harness({
+      service: {
+        chooseProgram: async () => {
+          throw Object.assign(new Error('program already in force'), { code: '23505' })
+        },
+      },
+    })
+    const response = await taken.request('/space/v1/assignments', {
+      method: 'POST',
+      headers: commanded,
+      body: JSON.stringify({ program_version_id: VERSION_ID, timezone: 'America/Bogota' }),
+    })
+
+    expect(response.status).toBe(409)
   })
 
   test("T-PLN-API-171 passes the choice to adopt the programme's goal, false by default", async () => {

@@ -17195,6 +17195,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'days',
       'cover_url',
       'nutrition',
+      'in_force',
     ],
     properties: {
       program_version_id: {
@@ -17202,6 +17203,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       title: {
         type: 'string',
+      },
+      in_force: {
+        type: 'boolean',
+        description:
+          "Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409.",
       },
       nutrition: {
         oneOf: [
