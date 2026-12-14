@@ -6,10 +6,10 @@
  */
 
 import type { TextColorName } from '@allfitone/react-native/text'
-import { useTheme, type Theme } from '@allfitone/react-native/theme'
+import type { Theme } from '@allfitone/react-native/theme'
 import { useFocusEffect } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 
 /**
  * The caption under a title on a photograph faded into the canvas. The fade reaches the
@@ -20,13 +20,20 @@ export function captionOverPhoto(theme: Pick<Theme, 'name'>): TextColorName {
   return theme.name === 'light' ? 'primary' : 'secondary'
 }
 
-/** A light status bar while this screen is focused; the theme's own once it is not. */
-export function useStatusBarOverPhoto(): void {
-  const { name } = useTheme()
+/**
+ * A light status bar while this screen is focused; the theme's own once it is not.
+ *
+ * A status bar of its own and not a one-off call: the root's follows the theme, and a
+ * theme change while the screen was open let it paint dark icons over the photograph
+ * again. Status bars stack, and the one mounted last wins whatever the root does.
+ */
+export function StatusBarOverPhoto() {
+  const [focused, setFocused] = useState(false)
   useFocusEffect(
     useCallback(() => {
-      StatusBar.setStyle('light', true)
-      return () => StatusBar.setStyle(name === 'light' ? 'dark' : 'light', true)
-    }, [name]),
+      setFocused(true)
+      return () => setFocused(false)
+    }, []),
   )
+  return focused ? <StatusBar style="light" /> : null
 }

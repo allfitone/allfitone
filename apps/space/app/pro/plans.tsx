@@ -48,7 +48,7 @@ import {
 import { LEGAL_URLS } from '../../src/client/legal'
 import { deviceStore, loadOffer, type StoreOffer } from '../../src/client/pro-store'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
-import { useStatusBarOverPhoto } from '../../src/components/over-photo'
+import { StatusBarOverPhoto } from '../../src/components/over-photo'
 import { ComparisonTable, UnlockCarousel } from '../../src/components/plan-comparison'
 import { useProPurchase } from '../../src/components/use-pro-purchase'
 import { useText } from '../../src/i18n/use-text'
@@ -59,11 +59,11 @@ const COVERS = [cover0, cover1, cover2, cover3]
 
 export default function ProPlansRoute() {
   const flow = useMemo(() => createSpaceProFlow(), [])
-  useStatusBarOverPhoto()
   // Dark in either theme: the page is built on dark photographs, and in the light theme
   // its title went dark over them (TECH-373).
   return (
     <ThemeProvider theme="dark">
+      <StatusBarOverPhoto />
       <ProPlans flow={flow} offerFor={loadOffer} />
     </ThemeProvider>
   )
