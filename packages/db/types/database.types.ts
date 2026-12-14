@@ -6755,6 +6755,10 @@ export type Database = {
         Returns: string
       }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
+      is_program_in_force: {
+        Args: { p_person_id: string; p_program_version_id: string }
+        Returns: boolean
+      }
       list_programs: {
         Args: {
           p_cursor_id: string
