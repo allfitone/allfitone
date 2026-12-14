@@ -54,7 +54,8 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      "./plugins/android-navigation-bar"
     ],
     "experiments": {
       "typedRoutes": true
