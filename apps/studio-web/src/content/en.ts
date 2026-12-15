@@ -119,7 +119,7 @@ export const en: Dictionary = {
       },
       history: {
         title: 'Their history is theirs',
-        text: 'If the relationship ends, your organization stops seeing it and the person keeps everything they trained.',
+        text: 'If the relationship ends, your organization stops seeing them and receives nothing new. What they shared up to that day is frozen: it opens only through an audited case, for a reason such as a dispute or a legal obligation, and they can withdraw it whenever they like.',
       },
     },
   },

@@ -126,7 +126,7 @@ export const es = {
       },
       history: {
         title: 'Su historial es suyo',
-        text: 'Si la relación termina, tu organización deja de verlo y la persona se lleva todo lo que entrenó.',
+        text: 'Si la relación termina, tu organización deja de verla y no recibe nada nuevo. Lo que compartió hasta ese día queda congelado: solo se abre con un caso auditado, por un motivo como una disputa o una obligación legal, y ella puede retirarlo cuando quiera.',
       },
     },
   },
