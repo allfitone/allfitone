@@ -82,7 +82,7 @@ export const es = {
       },
       {
         title: 'Lo cortas cuando quieras',
-        text: 'Tocas «Quitar» y dejan de verlo al instante. Si terminas con un gimnasio, conserva solo lo que le compartiste hasta ese día, y también se lo puedes quitar.',
+        text: 'Tocas «Quitar» y dejan de verlo al instante. Si terminas con un gimnasio, deja de verte desde ese día. Lo que le compartiste hasta entonces queda congelado: solo se abre con un caso auditado, por un motivo como una disputa o una obligación legal, y también se lo puedes quitar.',
       },
       {
         title: 'Te vas con todo',

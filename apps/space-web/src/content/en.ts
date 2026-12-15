@@ -76,7 +76,7 @@ export const en: Dictionary = {
       },
       {
         title: 'Cut it off whenever you want',
-        text: 'Tap “Remove” and they stop seeing it at once. If you end things with a gym, it keeps only what you shared up to that day, and you can take that back too.',
+        text: 'Tap “Remove” and they stop seeing it at once. If you end things with a gym, it stops seeing you that day. What you shared until then is frozen: it opens only through an audited case, for a reason such as a dispute or a legal obligation, and you can take that back too.',
       },
       {
         title: 'You leave with everything',
