@@ -39,30 +39,19 @@ export const en: Dictionary = {
       'For security, each attempt to connect the payment account expires after 10 minutes. Nothing was saved: open Billing and connect it again.',
   },
   hero: {
-    title: ['Your clients', 'train.', 'You see every', 'session.'],
-    lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',
+    title: ['Your clients,', 'your team,', 'one workspace.'],
+    lead: 'Allfit Studio is the workspace for coaches, studios and gyms. Invite your clients, assign their program and follow what they log in Allfit Space, their app: only what each person chooses to share with you.',
     cta: 'Start with Studio',
     account: 'Already have an account?',
     signIn: 'Sign in',
+    workspaceAlt:
+      'The Allfit Studio home screen: 55 active clients, 86% adherence last week and the day’s pending items, such as clients with no professional assigned and unanswered invitations.',
   },
   people: {
     title: 'People',
     laura: 'Session logged',
     camilo: 'Accepted your invitation',
     valentina: 'Program assigned',
-  },
-  sheet: {
-    program: 'Strength · Program v3 · Week 4',
-    shared: 'Shares their training and progress with you',
-    columns: { exercise: 'Exercise', planned: 'Plan', logged: 'Logged' },
-    exercises: {
-      squat: 'Back squat',
-      bench: 'Bench press',
-      row: 'Barbell row',
-      deadlift: 'Romanian deadlift',
-    },
-    changes: { bench: 'One set fewer', row: 'Two more reps' },
-    footer: 'Logged today, 07:42',
   },
   sharing: {
     yours: 'What they share with you',

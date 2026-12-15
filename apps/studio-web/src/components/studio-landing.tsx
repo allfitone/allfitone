@@ -22,7 +22,7 @@ import {
   SiteLanguageSwitch,
 } from '@allfitone/react/components/site-shell'
 import { ExternalIcon, ForwardIcon, FoundationIcon, type IconName } from '@allfitone/react/icons'
-import Image from 'next/image'
+import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
@@ -111,13 +111,50 @@ function Title({
   )
 }
 
-/** Illustrative only: one client's session, planned against logged. */
-const SHEET_ROWS = [
-  { exercise: 'squat', planned: '4 × 6', logged: '4 × 6' },
-  { exercise: 'bench', planned: '4 × 8', logged: '3 × 8', direction: 'below' },
-  { exercise: 'row', planned: '3 × 10', logged: '3 × 12', direction: 'above' },
-  { exercise: 'deadlift', planned: '3 × 8', logged: '3 × 8' },
-] as const
+/**
+ * Real captures of the workspace, never drawings, taken by
+ * `e2e/landing-captures.capture.ts`. A capture that changes takes a new name:
+ * Next caches optimized images for hours.
+ */
+const CAPTURES = {
+  workspace: '/images/landing/studio-inicio-v1.jpg',
+  workspaceOnPhone: '/images/landing/studio-inicio-mobile-v1.jpg',
+} as const
+
+// Below this the desk-wide capture is too small to read, and the phone one takes its place.
+const WIDE_CAPTURE_MEDIA = '(min-width: 48rem)'
+
+/**
+ * The workspace as a desk shows it, or as a phone does on narrow screens. Each
+ * width may make a different image the largest paint, so the picture loads
+ * early rather than being preloaded, as the Next image guide advises.
+ */
+function WorkspaceCapture({ alt }: { alt: string }) {
+  const {
+    props: { srcSet: wide },
+  } = getImageProps({
+    alt,
+    src: CAPTURES.workspace,
+    width: 2880,
+    height: 1800,
+    sizes: '(max-width: 81rem) 100vw, 81rem',
+  })
+  const {
+    props: { srcSet: narrow, ...image },
+  } = getImageProps({
+    alt,
+    src: CAPTURES.workspaceOnPhone,
+    width: 780,
+    height: 1688,
+    sizes: '50vw',
+  })
+  return (
+    <picture>
+      <source media={WIDE_CAPTURE_MEDIA} srcSet={wide} sizes="(max-width: 81rem) 100vw, 81rem" />
+      <img {...image} srcSet={narrow} alt={alt} loading="eager" fetchPriority="high" />
+    </picture>
+  )
+}
 
 const ROSTER = [
   { key: 'laura', initials: 'LM', name: 'Laura Méndez' },
@@ -374,14 +411,14 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
   }, [router])
 
   return (
-    <div data-studio-site ref={site}>
+    <div data-studio-site data-afo-theme="dark" ref={site}>
       <a data-studio-skip href="#content">
         {copy.nav.skip}
       </a>
       <SiteHeader data-studio-header>
         {/* Not a link: this page is home. */}
         <SiteHeaderHome render={<div />}>
-          <ProductLockup product="studio" surface="light" title="Allfit Studio" />
+          <ProductLockup product="studio" surface="dark" title="Allfit Studio" />
         </SiteHeaderHome>
         <SiteHeaderNav aria-label={copy.nav.label}>
           <SiteHeaderLink href="#how-it-works">{copy.nav.how}</SiteHeaderLink>
@@ -418,8 +455,10 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 as="h1"
                 id="studio-landing-title"
                 lines={copy.hero.title}
-                tones={['solid', 'solid', 'accent', 'accent']}
+                tones={['solid', 'ghost', 'accent']}
               />
+            </div>
+            <div data-studio-hero-aside>
               <p data-studio-lead>{copy.hero.lead}</p>
               <div data-studio-actions>
                 <a
@@ -441,48 +480,19 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 </p>
               </div>
             </div>
+          </SiteContainer>
 
-            {/* The client's session, drawn on Space's night, arriving in the white workspace. */}
-            <figure data-studio-hero-stage aria-hidden="true">
-              <div data-studio-sheet data-afo-theme="dark">
-                <div data-studio-sheet-head>
-                  <span data-studio-avatar>LM</span>
-                  <span>
-                    <strong>Laura Méndez</strong>
-                    <small>{copy.sheet.program}</small>
-                  </span>
-                </div>
-                <p data-studio-sheet-shared>
-                  <FoundationIcon name="permissions" decorative />
-                  {copy.sheet.shared}
-                </p>
-                <div data-studio-sheet-grid>
-                  <span data-studio-sheet-column>{copy.sheet.columns.exercise}</span>
-                  <span data-studio-sheet-column>{copy.sheet.columns.planned}</span>
-                  <span data-studio-sheet-column>{copy.sheet.columns.logged}</span>
-                  {SHEET_ROWS.map((row, index) => (
-                    <div key={row.exercise} data-studio-sheet-row data-row={index}>
-                      <span data-studio-sheet-exercise>
-                        {copy.sheet.exercises[row.exercise]}
-                        {'direction' in row ? (
-                          <span data-studio-sheet-change data-direction={row.direction}>
-                            {copy.sheet.changes[row.exercise]}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span data-studio-sheet-value>{row.planned}</span>
-                      <span
-                        data-studio-sheet-value
-                        data-studio-sheet-logged
-                        data-direction={'direction' in row ? row.direction : undefined}
-                      >
-                        {row.logged}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p data-studio-sheet-foot>{copy.sheet.footer}</p>
+          {/* Studio alone: a coach's own screen, with nothing of the client's app
+              to make her wonder which of the two the page is selling. */}
+          <SiteContainer data-studio-hero-stage>
+            <figure data-studio-window>
+              <div data-studio-window-bar aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span data-studio-window-address>studio.allfit.one</span>
               </div>
+              <WorkspaceCapture alt={copy.hero.workspaceAlt} />
             </figure>
           </SiteContainer>
         </section>

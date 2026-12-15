@@ -46,30 +46,19 @@ export const es = {
       'Por seguridad, cada intento de conectar la cuenta de cobro vence a los 10 minutos. No se guardó nada: entra a Cobros y vuelve a conectarla.',
   },
   hero: {
-    title: ['Tus clientes', 'entrenan.', 'Tú ves cada', 'sesión.'],
-    lead: 'Allfit Studio reúne a tus clientes, sus programas y lo que registran en cada sesión. Comparas el plan con lo que pasó y ajustas sin perder el hilo.',
+    title: ['Tus clientes,', 'tu equipo,', 'un solo panel.'],
+    lead: 'Allfit Studio es el espacio de trabajo de entrenadores, estudios y gimnasios. Invitas a tus clientes, les asignas su programa y sigues lo que registran en Allfit Space, su app: solo lo que cada persona decide compartirte.',
     cta: 'Empezar con Studio',
     account: '¿Ya tienes cuenta?',
     signIn: 'Entra',
+    workspaceAlt:
+      'Inicio de Allfit Studio: 55 clientes activos, 86 % de adherencia en la última semana y los pendientes del día, como clientes sin profesional asignado e invitaciones sin respuesta.',
   },
   people: {
     title: 'Personas',
     laura: 'Sesión registrada',
     camilo: 'Aceptó tu invitación',
     valentina: 'Programa asignado',
-  },
-  sheet: {
-    program: 'Fuerza · Programa v3 · Semana 4',
-    shared: 'Comparte contigo su entrenamiento y su progreso',
-    columns: { exercise: 'Ejercicio', planned: 'Plan', logged: 'Registró' },
-    exercises: {
-      squat: 'Sentadilla trasera',
-      bench: 'Press de banca',
-      row: 'Remo con barra',
-      deadlift: 'Peso muerto rumano',
-    },
-    changes: { bench: 'Una serie menos', row: 'Dos repeticiones más' },
-    footer: 'Registrada hoy, 07:42',
   },
   sharing: {
     yours: 'Lo que te comparte',
