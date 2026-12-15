@@ -740,12 +740,14 @@ export const SCREENS: Screen[] = [
   {
     // Every other screen renders the collapsed privacy control because the mock
     // seeds a denied decision. The open panel is what a first-time visitor
-    // actually meets, and until now nothing had measured it.
+    // actually meets, and until now nothing had measured it. On the landing it
+    // asks after the first scroll.
     stories: 'privacy · the consent panel on a first visit',
     path: '/es',
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Analítica opcional')).toBeVisible()
     },
   },
@@ -762,6 +764,7 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
   },

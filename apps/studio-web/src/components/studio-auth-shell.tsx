@@ -4,6 +4,7 @@ import { ProductLockup } from '@allfitone/react/brand'
 import { buttonVariants } from '@allfitone/react/components/button'
 import { CheckIcon } from '@allfitone/react/icons'
 import { GoogleGlyph } from '@allfitone/react/third-party'
+import Link from 'next/link'
 import { useSyncExternalStore, type ReactNode } from 'react'
 
 import type { Dictionary } from '@/content'
@@ -81,7 +82,10 @@ export function StudioAuthShell({
             <StudioWindow kind="home" />
             <StudioWindow kind="client" />
             <div data-sign-in-rise="0">
-              <ProductLockup product="studio" surface="dark" title="Allfit Studio" height={26} />
+              {/* The way back to the landing, where the logo leads on every other site. */}
+              <Link href={`/${locale}`} aria-label={text.home} data-sign-in-home>
+                <ProductLockup product="studio" surface="dark" height={26} />
+              </Link>
             </div>
             <p data-sign-in-pill data-sign-in-rise="100">
               {text.panel.pill}

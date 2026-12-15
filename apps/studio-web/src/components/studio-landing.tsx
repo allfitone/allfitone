@@ -2,7 +2,7 @@
 
 import { ProductLockup } from '@allfitone/react/brand'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
-import { buttonVariants } from '@allfitone/react/components/button'
+import { Button, buttonVariants } from '@allfitone/react/components/button'
 import {
   SiteContainer,
   SiteFooter,
@@ -28,10 +28,18 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 
 import type { Dictionary } from '@/content'
+import { openAnalyticsPreferences } from './analytics-controls'
 import { useLandingMotion } from './landing-motion'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
 import { legalUrl, type LegalDocument } from '@/lib/legal'
-import { DEFAULT_LOCALE, isLocale, LOCALES, signInPath, type Locale } from '@/lib/locale'
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  LOCALES,
+  signInPath,
+  signUpPath,
+  type Locale,
+} from '@/lib/locale'
 import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/session-activity'
 
 /**
@@ -45,8 +53,8 @@ import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/se
  * white workspace, so the hero sheet, the sharing card and the session cards all
  * say the same thing without a caption.
  *
- * Every product object is illustrative, never live data. Signing in and creating
- * an account are one hosted flow: there is a single `auth/start`.
+ * Every product object is illustrative, never live data. The main action starts
+ * an account and «Entra» signs one in; both reach the same workspace.
  *
  * The page is public and asks the API nothing, so it paints from the server.
  * Who is here is only asked once somebody asks to enter — see `enterStudio`.
@@ -57,7 +65,9 @@ import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/se
  * The footer matches the Space landing's: Allfit One and Allfit Space as two
  * buttons, the company's filled and the sibling product's outlined, then the
  * three legal documents on www.allfit.one. Every one of those leaves the
- * landing, so each opens in a new tab and says so in its accessible name.
+ * landing, so each opens in a new tab and says so in its accessible name. One
+ * more entry stays here: it reopens the analytics question, which the landing
+ * keeps nothing floating for, so an answer can be changed as easily as given.
  */
 
 const WORKSPACE_ENTRY = '/app'
@@ -233,21 +243,53 @@ function StepObject({ kind, copy }: { kind: (typeof STEPS)[number]; copy: Dictio
 }
 
 /**
- * Where "Entrar" goes is decided on click, because only this browser knows
- * whether it holds a Studio session. Known absent: the sign-in screen, in the page's language.
- * Anything else goes to the workspace entry, whose guard verifies before it
- * trusts — a session ended here may still be open at the API. The anchor keeps
- * that safe target until hydration, and the default action reads the href
- * after this handler, so new tabs and modifier keys still behave as links do.
+ * Where a way in goes is decided on click, because only this browser knows
+ * whether it holds a Studio session. Known absent: the screen the link names,
+ * in the page's language. Anything else goes to the workspace entry, whose
+ * guard verifies before it trusts — a session ended here may still be open at
+ * the API. The anchor keeps that safe target until hydration, and the default
+ * action reads the href after this handler, so new tabs and modifier keys
+ * still behave as links do.
  */
-function enterStudio(event: MouseEvent<HTMLAnchorElement>): void {
-  const stored = readStudioSessionActivity()
-  const signedOut =
-    stored === undefined || (stored.status === 'ended' && stored.confirmedAt !== undefined)
-  if (signedOut) prepareStudioAuthentication()
-  const lang = document.documentElement.lang
-  const locale = isLocale(lang) ? lang : DEFAULT_LOCALE
-  event.currentTarget.href = signedOut ? signInPath(locale) : WORKSPACE_ENTRY
+function wayIn(screen: (locale: Locale) => string) {
+  return (event: MouseEvent<HTMLAnchorElement>): void => {
+    const stored = readStudioSessionActivity()
+    const signedOut =
+      stored === undefined || (stored.status === 'ended' && stored.confirmedAt !== undefined)
+    if (signedOut) prepareStudioAuthentication()
+    const lang = document.documentElement.lang
+    const locale = isLocale(lang) ? lang : DEFAULT_LOCALE
+    event.currentTarget.href = signedOut ? screen(locale) : WORKSPACE_ENTRY
+  }
+}
+
+const enterStudio = wayIn(signInPath)
+const startStudio = wayIn(signUpPath)
+
+function LanguageSwitch({
+  locale,
+  label,
+  placement,
+}: {
+  locale: Locale
+  label: string
+  placement: 'header' | 'footer'
+}) {
+  return (
+    <SiteLanguageSwitch aria-label={label} data-studio-language={placement}>
+      {LOCALES.map((option) => (
+        <SiteLanguageLink
+          key={option}
+          render={<Link href={`/${option}`} />}
+          hrefLang={option}
+          lang={option}
+          current={option === locale}
+        >
+          {option.toUpperCase()}
+        </SiteLanguageLink>
+      ))}
+    </SiteLanguageSwitch>
+  )
 }
 
 const RETURN_REASONS = [
@@ -333,6 +375,9 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
 
   return (
     <div data-studio-site ref={site}>
+      <a data-studio-skip href="#content">
+        {copy.nav.skip}
+      </a>
       <SiteHeader data-studio-header>
         {/* Not a link: this page is home. */}
         <SiteHeaderHome render={<div />}>
@@ -344,21 +389,10 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
           <SiteHeaderLink href="#modules">{copy.nav.modules}</SiteHeaderLink>
         </SiteHeaderNav>
         <SiteHeaderActions>
-          <SiteLanguageSwitch aria-label={copy.nav.language}>
-            {LOCALES.map((option) => (
-              <SiteLanguageLink
-                key={option}
-                render={<Link href={`/${option}`} />}
-                hrefLang={option}
-                lang={option}
-                current={option === locale}
-              >
-                {option.toUpperCase()}
-              </SiteLanguageLink>
-            ))}
-          </SiteLanguageSwitch>
-          {/* It steps aside with the section links below 60rem, where the hero's
-              own way in is on screen and the consent panel needs the room. */}
+          {/* Below 390px it moves to the footer, so that «Entrar» keeps its place here. */}
+          <LanguageSwitch locale={locale} label={copy.nav.language} placement="header" />
+          {/* It stays at every width: the header follows the scroll, and whoever
+              comes back every day is looking for this, not for the hero. */}
           <a
             data-studio-header-action
             data-slot="button"
@@ -394,12 +428,17 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                   data-studio-action
                   className={buttonVariants({ size: 'lg' })}
                   href={WORKSPACE_ENTRY}
-                  onClick={enterStudio}
+                  onClick={startStudio}
                 >
                   {copy.hero.cta}
                   <ForwardIcon data-icon="inline-end" decorative />
                 </a>
-                <p data-studio-note>{copy.hero.note}</p>
+                <p data-studio-note>
+                  {copy.hero.account}{' '}
+                  <a data-studio-sign-in-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
+                    {copy.hero.signIn}
+                  </a>
+                </p>
               </div>
             </div>
 
@@ -583,7 +622,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 data-studio-action
                 className={buttonVariants({ size: 'lg' })}
                 href={WORKSPACE_ENTRY}
-                onClick={enterStudio}
+                onClick={startStudio}
               >
                 {copy.closing.cta}
                 <ForwardIcon data-icon="inline-end" decorative />
@@ -638,7 +677,16 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 {copy.footer[document]}
               </SiteFooterLink>
             ))}
+            <SiteFooterLink
+              render={
+                <Button type="button" variant="link" size="sm" onClick={openAnalyticsPreferences} />
+              }
+              data-studio-analytics-preferences
+            >
+              {copy.footer.analyticsPreferences}
+            </SiteFooterLink>
           </SiteFooterLinks>
+          <LanguageSwitch locale={locale} label={copy.nav.language} placement="footer" />
         </SiteFooterBar>
         <SiteFooterMeta>{copy.footer.rights}</SiteFooterMeta>
       </SiteFooter>

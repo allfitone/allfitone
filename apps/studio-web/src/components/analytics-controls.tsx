@@ -15,7 +15,14 @@ import {
   studioTelemetrySnapshot,
   subscribeStudioTelemetry,
 } from '@/lib/telemetry'
-import { LOCALES, passwordResetPath, signInPath, signUpPath, type Locale } from '@/lib/locale'
+import {
+  isLandingPath,
+  LOCALES,
+  passwordResetPath,
+  signInPath,
+  signUpPath,
+  type Locale,
+} from '@/lib/locale'
 import { rememberedStudioTheme, STUDIO_DEFAULT_THEME, subscribeToStudioTheme } from '@/lib/theme'
 
 /**
@@ -23,12 +30,48 @@ import { rememberedStudioTheme, STUDIO_DEFAULT_THEME, subscribeToStudioTheme } f
  * so it speaks the page's language. The workspace always passes Spanish.
  *
  * Open, it is a compact bar along the bottom edge, on the landing and in the
- * workspace alike, so it never covers a page's heading or its first content.
+ * workspace alike. Its two answers carry the same weight: a bright «Permitir»
+ * beside a quiet «No permitir» leans on the answer it should only ask for.
+ *
+ * On the landing it waits for the first scroll. On a phone the hero fills the
+ * first screen, so a bar on arrival covered the way in itself. Waiting asks
+ * nothing later than it must: no event leaves before a «Permitir», and anyone
+ * who goes in without scrolling meets the bar on the way-in screen.
  *
  * Once a visitor has decided, the workspace keeps a floating control to reopen
- * the panel. The landing keeps nothing over the page (`floating={false}`): there
- * the bar only appears until the visitor answers.
+ * the panel. The landing keeps nothing over the page (`floating={false}`) and
+ * reopens it from its footer, through `openAnalyticsPreferences`.
  */
+
+const PREFERENCES_EVENT = 'allfit-studio:analytics-preferences'
+
+/** Reopens the panel from a control that lives outside it, such as a footer link. */
+export function openAnalyticsPreferences(): void {
+  window.dispatchEvent(new Event(PREFERENCES_EVENT))
+}
+
+// Past a bounce of the phone's address bar, but well short of a screen.
+const FIRST_SCROLL_PX = 24
+
+/** Whether the visitor has scrolled yet. A page that does not wait counts as scrolled. */
+function useFirstScroll(waits: boolean): boolean {
+  // A reload halfway down the page has already scrolled. Nothing renders from
+  // this until the stored decision is read, so the server never needs it.
+  const [scrolled, setScrolled] = useState(
+    () => typeof window !== 'undefined' && window.scrollY > FIRST_SCROLL_PX,
+  )
+
+  useEffect(() => {
+    if (!waits || scrolled) return
+    const check = () => {
+      if (window.scrollY > FIRST_SCROLL_PX) setScrolled(true)
+    }
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [waits, scrolled])
+
+  return !waits || scrolled
+}
 const COPY = {
   es: {
     label: 'Preferencias de analítica',
@@ -81,10 +124,17 @@ export function AnalyticsControls({
     () => STUDIO_DEFAULT_THEME,
   )
 
+  const asked = useFirstScroll(isLandingPath(pathname))
+
   useEffect(() => initializeStudioTelemetry(), [])
   useEffect(() => {
     if (expanded) panel.current?.focus()
   }, [expanded])
+  useEffect(() => {
+    const reopen = () => setExpanded(true)
+    window.addEventListener(PREFERENCES_EVENT, reopen)
+    return () => window.removeEventListener(PREFERENCES_EVENT, reopen)
+  }, [])
 
   useReportWebVitals((metric) => {
     if (!['CLS', 'FCP', 'INP', 'LCP', 'TTFB'].includes(metric.name)) return
@@ -102,7 +152,7 @@ export function AnalyticsControls({
   // Until the stored decision has been read, the collapsed control is the
   // honest thing to show: it is the steady state of almost every load, and
   // opening the panel first would ask again of everyone who already answered.
-  const open = telemetry.resolved && (telemetry.decision === 'undecided' || expanded)
+  const open = telemetry.resolved && ((telemetry.decision === 'undecided' && asked) || expanded)
   if (!open && !floating) return null
 
   const decide = (decision: 'denied' | 'granted') => {
@@ -133,7 +183,7 @@ export function AnalyticsControls({
             <p data-analytics-signal>{copy.privacySignal}</p>
           ) : (
             <div data-analytics-actions>
-              <Button type="button" size="sm" data-studio-action onClick={() => decide('granted')}>
+              <Button type="button" size="sm" variant="outline" onClick={() => decide('granted')}>
                 {copy.allow}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => decide('denied')}>

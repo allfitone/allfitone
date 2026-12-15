@@ -37,7 +37,8 @@ test('a browser without a session goes from the landing to the sign-in screen', 
   await installStudioApiMock(page, fixture)
   await page.goto('/es')
 
-  await page.getByRole('link', { name: 'Empezar con Studio' }).first().click()
+  // The main action creates an account; signing in is the header's «Entrar».
+  await page.getByRole('banner').getByRole('link', { name: 'Entrar', exact: true }).click()
 
   await expect(page).toHaveURL('/es/sign-in')
   await expect(page.getByRole('heading', { level: 1, name: 'Entra a Studio' })).toBeVisible()
