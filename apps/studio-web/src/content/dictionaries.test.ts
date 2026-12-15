@@ -53,13 +53,13 @@ describe('landing dictionaries', () => {
     }
   })
 
-  // A forgotten translation reads as Spanish on the English page. These three
-  // are the same word in both languages.
+  // A forgotten translation reads as Spanish on the English page. This one is
+  // the same in both languages.
   test('English translates everything else', () => {
     const spanish = new Map(leaves(es))
     const same = leaves(en)
       .filter(([path, value]) => spanish.get(path) === value)
       .map(([path]) => path)
-    expect(same).toEqual(['sheet.columns.planned', 'footer.rights'])
+    expect(same).toEqual(['footer.rights'])
   })
 })

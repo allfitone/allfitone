@@ -4,6 +4,11 @@ import { ProductLockup } from '@allfitone/react/brand'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@allfitone/react/components/collapsible'
+import {
   SiteContainer,
   SiteFooter,
   SiteFooterBar,
@@ -21,7 +26,7 @@ import {
   SiteLanguageLink,
   SiteLanguageSwitch,
 } from '@allfitone/react/components/site-shell'
-import { ExternalIcon, ForwardIcon, FoundationIcon, type IconName } from '@allfitone/react/icons'
+import { ExternalIcon, ForwardIcon, FoundationIcon } from '@allfitone/react/icons'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -41,20 +46,24 @@ import {
   type Locale,
 } from '@/lib/locale'
 import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/session-activity'
+import { CONTACT_EMAIL } from '@/lib/site'
 
 /**
  * What a signed-out visitor to studio.allfit.one sees first: what Studio is,
- * then the way in. It belongs to the same family as the Allfit Space landing —
- * the shared site header and footer, its condensed display titles and tall
- * product cards — on a white canvas instead of Space's night.
+ * for whom, then the way in. It belongs to the same family as the Allfit Space
+ * landing and allfit.one — the shared site header and footer, condensed display
+ * titles, the night canvas — and speaks to coaches and to gyms alike.
  *
- * One idea carries the page: what a client logs in Space arrives in Studio. The
- * client's data is always drawn on a dark surface (Space's world) set inside the
- * white workspace, so the hero sheet, the sharing card and the session cards all
- * say the same thing without a caption.
+ * It shows Studio and nothing else: real captures of the workspace, never
+ * drawings, and never the client's app, which made visitors wonder which of the
+ * two the page was selling. Each capture comes at a desk's width and at a
+ * phone's, and the page shows the one that can be read. What the page claims
+ * is what the product does; a feature it does not have is not promised here.
  *
- * Every product object is illustrative, never live data. The main action starts
- * an account and «Entra» signs one in; both reach the same workspace.
+ * Nothing about prices or billing appears, by the team's decision (2026-12-15).
+ *
+ * The main action starts an account and «Entra» signs one in; both reach the
+ * same workspace.
  *
  * The page is public and asks the API nothing, so it paints from the server.
  * Who is here is only asked once somebody asks to enter — see `enterStudio`.
@@ -113,80 +122,106 @@ function Title({
 
 /**
  * Real captures of the workspace, never drawings, taken by
- * `e2e/landing-captures.capture.ts`. A capture that changes takes a new name:
- * Next caches optimized images for hours.
+ * `e2e/landing-captures.capture.ts` at a desk's width and at a phone's. A
+ * capture that changes takes a new name: Next caches optimized images for hours.
  */
+interface Capture {
+  readonly src: string
+  readonly width: number
+  readonly height: number
+}
+
+interface CapturePair {
+  readonly wide: Capture
+  readonly narrow: Capture
+}
+
+function capturePair(
+  name: string,
+  wide: readonly [number, number],
+  narrow: readonly [number, number],
+): CapturePair {
+  return {
+    wide: { src: `/images/landing/${name}-v1.jpg`, width: wide[0], height: wide[1] },
+    narrow: { src: `/images/landing/${name}-mobile-v1.jpg`, width: narrow[0], height: narrow[1] },
+  }
+}
+
 const CAPTURES = {
-  workspace: '/images/landing/studio-inicio-v1.jpg',
-  workspaceOnPhone: '/images/landing/studio-inicio-mobile-v1.jpg',
+  inicio: capturePair('studio-inicio', [2880, 1800], [780, 1688]),
+  invitar: capturePair('studio-invitar', [1784, 1184], [780, 1240]),
+  programas: capturePair('studio-programas', [1784, 1184], [780, 1240]),
+  progreso: capturePair('studio-progreso', [1784, 1184], [780, 1240]),
+  dashboard: capturePair('studio-dashboard', [2304, 1962], [780, 1800]),
 } as const
 
-// Below this the desk-wide capture is too small to read, and the phone one takes its place.
+// Beside the privacy words the column is a phone's width at most, so this one
+// capture, taken at a phone's width, is the one drawn there on every screen.
+const AUTHORIZED_CAPTURE: Capture = {
+  src: '/images/landing/studio-autorizo-mobile-v1.jpg',
+  width: 780,
+  height: 1280,
+}
+
+// The captures are screens of text: at Next's default 75 their letters smear.
+const CAPTURE_QUALITY = 90
+
+// Below this a desk-wide capture is too small to read, and the phone one takes its place.
 const WIDE_CAPTURE_MEDIA = '(min-width: 48rem)'
 
 /**
- * The workspace as a desk shows it, or as a phone does on narrow screens. Each
- * width may make a different image the largest paint, so the picture loads
- * early rather than being preloaded, as the Next image guide advises.
+ * A screen as a desk shows it, or as a phone does on narrow screens. Each width
+ * may make a different image the largest paint, so the hero's loads early
+ * rather than being preloaded, as the Next image guide advises.
  */
-function WorkspaceCapture({ alt }: { alt: string }) {
+function CapturePicture({
+  pair,
+  alt,
+  sizes,
+  loading = 'lazy',
+}: {
+  pair: CapturePair
+  alt: string
+  /** How wide the desk-wide capture is drawn; the phone one fills the column. */
+  sizes: string
+  loading?: 'eager' | 'lazy'
+}) {
   const {
     props: { srcSet: wide },
-  } = getImageProps({
-    alt,
-    src: CAPTURES.workspace,
-    width: 2880,
-    height: 1800,
-    sizes: '(max-width: 81rem) 100vw, 81rem',
-  })
+  } = getImageProps({ alt, ...pair.wide, sizes, quality: CAPTURE_QUALITY })
   const {
     props: { srcSet: narrow, ...image },
-  } = getImageProps({
-    alt,
-    src: CAPTURES.workspaceOnPhone,
-    width: 780,
-    height: 1688,
-    sizes: '50vw',
-  })
+  } = getImageProps({ alt, ...pair.narrow, sizes: '100vw', quality: CAPTURE_QUALITY })
   return (
     <picture>
-      <source media={WIDE_CAPTURE_MEDIA} srcSet={wide} sizes="(max-width: 81rem) 100vw, 81rem" />
-      <img {...image} srcSet={narrow} alt={alt} loading="eager" fetchPriority="high" />
+      <source media={WIDE_CAPTURE_MEDIA} srcSet={wide} sizes={sizes} />
+      <img
+        {...image}
+        srcSet={narrow}
+        alt={alt}
+        loading={loading}
+        fetchPriority={loading === 'eager' ? 'high' : 'auto'}
+      />
     </picture>
   )
 }
 
-const ROSTER = [
-  { key: 'laura', initials: 'LM', name: 'Laura Méndez' },
-  { key: 'camilo', initials: 'CR', name: 'Camilo Rojas' },
-  { key: 'valentina', initials: 'VP', name: 'Valentina Pardo' },
-] as const
+const STEPS = [
+  { key: 'invite', capture: CAPTURES.invitar },
+  { key: 'assign', capture: CAPTURES.programas },
+  { key: 'follow', capture: CAPTURES.progreso },
+] as const satisfies readonly { key: keyof Dictionary['how']['steps']; capture: CapturePair }[]
 
-const STEPS = ['invite', 'versions', 'week'] as const
+const AUDIENCES = ['solo', 'team'] as const
 
-const LEGAL: readonly LegalDocument[] = ['terms', 'privacy', 'analytics']
-
-const VERSIONS = [
-  { label: 'v3', current: true },
-  { label: 'v2', current: false },
-  { label: 'v1', current: false },
-] as const
-
-const WEEK = [
-  { day: 'mon', done: 4, planned: 4 },
-  { day: 'tue', done: 0, planned: 0 },
-  { day: 'wed', done: 5, planned: 5 },
-  { day: 'thu', done: 0, planned: 0 },
-  { day: 'fri', done: 3, planned: 4 },
-  { day: 'sat', done: 0, planned: 3 },
-] as const
-
-const SHARING = [
-  { category: 'training', shared: true },
-  { category: 'progress', shared: true },
-  { category: 'nutrition', shared: false },
-  { category: 'health', shared: false },
-] as const
+const FAQ: readonly { key: keyof Dictionary['faq']['items']; withEmail?: true }[] = [
+  { key: 'clients' },
+  { key: 'visibility' },
+  { key: 'team' },
+  { key: 'solo' },
+  { key: 'language' },
+  { key: 'contact', withEmail: true },
+]
 
 const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
   'consent',
@@ -194,90 +229,7 @@ const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
   'history',
 ]
 
-const MODULES: readonly { key: keyof Dictionary['modules']['items']; icon: IconName }[] = [
-  { key: 'people', icon: 'people' },
-  { key: 'training', icon: 'training' },
-  { key: 'progress', icon: 'progress' },
-  { key: 'team', icon: 'team' },
-  { key: 'plans', icon: 'business' },
-]
-
-function SharingList({ copy }: { copy: Dictionary['sharing'] }) {
-  return (
-    <ul data-studio-object-list>
-      {SHARING.map((item) => (
-        <li key={item.category} data-shared={item.shared ? 'true' : 'false'}>
-          <span>{copy.categories[item.category]}</span>
-          <span data-studio-object-state>{item.shared ? copy.shared : copy.notShared}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function StepObject({ kind, copy }: { kind: (typeof STEPS)[number]; copy: Dictionary }) {
-  if (kind === 'invite') {
-    return (
-      <div data-studio-object="invite" data-afo-theme="dark">
-        <div data-studio-object-person>
-          <span data-studio-avatar>CR</span>
-          <span>
-            <strong>Camilo Rojas</strong>
-            <small>{copy.people.camilo}</small>
-          </span>
-        </div>
-        <SharingList copy={copy.sharing} />
-      </div>
-    )
-  }
-
-  if (kind === 'versions') {
-    return (
-      <div data-studio-object="versions">
-        <p data-studio-object-heading>
-          <strong>{copy.how.versions.template}</strong>
-          <small>Laura Méndez</small>
-        </p>
-        <ol data-studio-versions>
-          {VERSIONS.map((version) => (
-            <li key={version.label} data-current={version.current ? 'true' : undefined}>
-              <span data-studio-version-label>{version.label}</span>
-              <span>{copy.how.versions.notes[version.label]}</span>
-              {version.current ? (
-                <span data-studio-version-current>{copy.how.versions.current}</span>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      </div>
-    )
-  }
-
-  return (
-    <div data-studio-object="week" data-afo-theme="dark">
-      <p data-studio-object-heading>
-        <strong>{copy.how.week.title}</strong>
-        <small>{copy.how.week.count}</small>
-      </p>
-      <ol data-studio-week>
-        {WEEK.map((day) => (
-          <li
-            key={day.day}
-            data-rest={day.planned === 0 ? 'true' : undefined}
-            data-planned={day.planned}
-            data-done={day.done}
-          >
-            <span data-studio-week-bar>
-              <span data-studio-week-fill />
-            </span>
-            <span data-studio-week-day>{copy.how.week.days[day.day]}</span>
-          </li>
-        ))}
-      </ol>
-      <p data-studio-object-note>{copy.how.week.note}</p>
-    </div>
-  )
-}
+const LEGAL: readonly LegalDocument[] = ['terms', 'privacy', 'analytics']
 
 /**
  * Where a way in goes is decided on click, because only this browser knows
@@ -422,8 +374,9 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
         </SiteHeaderHome>
         <SiteHeaderNav aria-label={copy.nav.label}>
           <SiteHeaderLink href="#how-it-works">{copy.nav.how}</SiteHeaderLink>
+          <SiteHeaderLink href="#for-whom">{copy.nav.audiences}</SiteHeaderLink>
           <SiteHeaderLink href="#privacy">{copy.nav.privacy}</SiteHeaderLink>
-          <SiteHeaderLink href="#modules">{copy.nav.modules}</SiteHeaderLink>
+          <SiteHeaderLink href="#faq">{copy.nav.faq}</SiteHeaderLink>
         </SiteHeaderNav>
         <SiteHeaderActions>
           {/* Below 390px it moves to the footer, so that «Entrar» keeps its place here. */}
@@ -474,7 +427,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 </a>
                 <p data-studio-note>
                   {copy.hero.account}{' '}
-                  <a data-studio-sign-in-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
+                  <a data-studio-inline-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
                     {copy.hero.signIn}
                   </a>
                 </p>
@@ -492,7 +445,12 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 <span />
                 <span data-studio-window-address>studio.allfit.one</span>
               </div>
-              <WorkspaceCapture alt={copy.hero.workspaceAlt} />
+              <CapturePicture
+                pair={CAPTURES.inicio}
+                alt={copy.hero.workspaceAlt}
+                sizes="(max-width: 81rem) 100vw, 81rem"
+                loading="eager"
+              />
             </figure>
           </SiteContainer>
         </section>
@@ -502,45 +460,77 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             <div data-studio-section-head>
               <Title id="studio-landing-how" lines={copy.how.title} />
             </div>
-            <ul data-studio-steps data-reveal="card">
-              {STEPS.map((step) => (
-                <li key={step} data-studio-step>
-                  <h3>{copy.how.steps[step].title}</h3>
-                  <p>{copy.how.steps[step].text}</p>
-                  <div data-studio-step-stage aria-hidden="true">
-                    <StepObject kind={step} copy={copy} />
+            <ol data-studio-steps>
+              {STEPS.map((step, index) => (
+                <li key={step.key} data-studio-step>
+                  <div data-studio-step-copy>
+                    <span data-studio-step-number aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <h3>{copy.how.steps[step.key].title}</h3>
+                    <p>{copy.how.steps[step.key].text}</p>
                   </div>
+                  <figure data-studio-shot data-reveal="card">
+                    <CapturePicture
+                      pair={step.capture}
+                      alt={copy.how.steps[step.key].alt}
+                      sizes="(max-width: 81rem) 60vw, 55rem"
+                    />
+                  </figure>
                 </li>
               ))}
-            </ul>
+            </ol>
           </SiteContainer>
         </section>
 
         <section
-          id="privacy"
+          id="for-whom"
           data-studio-section
           data-studio-band
-          data-afo-theme="dark"
-          aria-labelledby="studio-landing-privacy"
+          aria-labelledby="studio-landing-audiences"
         >
+          <SiteContainer>
+            <div data-studio-section-head data-split="true">
+              <Title id="studio-landing-audiences" lines={copy.audiences.title} />
+              <p data-studio-lead>{copy.audiences.lead}</p>
+            </div>
+            <div data-studio-audiences>
+              {AUDIENCES.map((audience) => (
+                <div key={audience} data-studio-audience>
+                  <h3>{copy.audiences[audience].title}</h3>
+                  <ul>
+                    {copy.audiences[audience].items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <figure data-studio-shot data-reveal="card">
+              <CapturePicture
+                pair={CAPTURES.dashboard}
+                alt={copy.audiences.dashboardAlt}
+                sizes="(max-width: 81rem) 100vw, 81rem"
+              />
+            </figure>
+          </SiteContainer>
+        </section>
+
+        <section id="privacy" data-studio-section aria-labelledby="studio-landing-privacy">
           <SiteContainer>
             <div data-studio-privacy>
               <div data-studio-privacy-copy>
                 <Title id="studio-landing-privacy" lines={copy.privacy.title} />
                 <p data-studio-lead>{copy.privacy.lead}</p>
               </div>
-              <div data-studio-privacy-stage aria-hidden="true" data-reveal>
-                <div data-studio-object="invite">
-                  <div data-studio-object-person>
-                    <span data-studio-avatar>LM</span>
-                    <span>
-                      <strong>Laura Méndez</strong>
-                      <small>{copy.sharing.yours}</small>
-                    </span>
-                  </div>
-                  <SharingList copy={copy.sharing} />
-                </div>
-              </div>
+              <figure data-studio-shot data-studio-shot-phone data-reveal="card">
+                <Image
+                  {...AUTHORIZED_CAPTURE}
+                  alt={copy.privacy.alt}
+                  sizes="(max-width: 26rem) 100vw, 24rem"
+                  quality={CAPTURE_QUALITY}
+                />
+              </figure>
             </div>
             <ul data-studio-pillars>
               {PILLARS.map((pillar) => (
@@ -553,72 +543,37 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
           </SiteContainer>
         </section>
 
-        <section id="modules" data-studio-section aria-labelledby="studio-landing-modules">
-          <SiteContainer>
-            <div data-studio-section-head data-split="true">
-              <Title id="studio-landing-modules" lines={copy.modules.title} />
-              <p data-studio-lead>{copy.modules.lead}</p>
-            </div>
-            <div data-studio-modules-grid>
-              <ol data-studio-modules>
-                {MODULES.map((module) => (
-                  <li key={module.key} data-studio-module>
-                    <h3>{copy.modules.items[module.key].name}</h3>
-                    <p>{copy.modules.items[module.key].description}</p>
-                  </li>
-                ))}
-              </ol>
-
-              {/* The workspace itself: the sidebar these five become, open on Personas. */}
-              <div data-studio-workspace aria-hidden="true" data-reveal="card">
-                <div data-studio-workspace-nav data-afo-theme="dark">
-                  <ProductLockup product="studio" surface="dark" />
-                  <ul>
-                    {MODULES.map((module) => (
-                      <li key={module.key}>
-                        <FoundationIcon name={module.icon} decorative />
-                        <span>{copy.modules.items[module.key].name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div data-studio-workspace-main>
-                  <p data-studio-workspace-title>{copy.people.title}</p>
-                  <ul data-studio-workspace-list>
-                    {ROSTER.map((person) => (
-                      <li key={person.key}>
-                        <span data-studio-avatar>{person.initials}</span>
-                        <span>
-                          <strong>{person.name}</strong>
-                          <small>{copy.people[person.key]}</small>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            {/* Space's night, because this is the one thing here that is Space. */}
-            <div data-studio-space data-afo-theme="dark">
-              <ProductLockup product="space" surface="dark" aria-hidden="true" />
-              <div>
-                <h3>{copy.modules.space.title}</h3>
-                <p>{copy.modules.space.text}</p>
-              </div>
-              <a
-                data-slot="button"
-                data-variant="secondary"
-                className={buttonVariants({ variant: 'secondary', size: 'lg' })}
-                href={spaceSiteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${copy.modules.space.cta} ${copy.links.newTab}`}
-              >
-                {copy.modules.space.cta}
-                <ExternalIcon data-icon="inline-end" decorative />
-              </a>
-            </div>
+        <section id="faq" data-studio-section data-studio-band aria-labelledby="studio-landing-faq">
+          <SiteContainer data-studio-faq-grid>
+            <Title id="studio-landing-faq" lines={copy.faq.title} />
+            <ul data-studio-faq>
+              {FAQ.map(({ key, withEmail }) => (
+                <li key={key}>
+                  <Collapsible>
+                    <h3>
+                      <CollapsibleTrigger data-studio-faq-question>
+                        {copy.faq.items[key].question}
+                        <FoundationIcon name="expand" decorative />
+                      </CollapsibleTrigger>
+                    </h3>
+                    <CollapsibleContent>
+                      <p data-studio-faq-answer>
+                        {copy.faq.items[key].answer}
+                        {withEmail ? (
+                          <>
+                            {' '}
+                            <a data-studio-inline-link href={`mailto:${CONTACT_EMAIL}`}>
+                              {CONTACT_EMAIL}
+                            </a>
+                            .
+                          </>
+                        ) : null}
+                      </p>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </li>
+              ))}
+            </ul>
           </SiteContainer>
         </section>
 
@@ -637,7 +592,12 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                 {copy.closing.cta}
                 <ForwardIcon data-icon="inline-end" decorative />
               </a>
-              <p data-studio-note>{copy.closing.note}</p>
+              <p data-studio-note>
+                {copy.closing.note}{' '}
+                <a data-studio-inline-link href={`mailto:${CONTACT_EMAIL}`}>
+                  {CONTACT_EMAIL}
+                </a>
+              </p>
             </div>
           </SiteContainer>
         </section>
@@ -676,6 +636,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             ))}
           </div>
           <SiteFooterLinks>
+            <SiteFooterLink href={`mailto:${CONTACT_EMAIL}`}>{copy.footer.contact}</SiteFooterLink>
             {LEGAL.map((document) => (
               <SiteFooterLink
                 key={document}

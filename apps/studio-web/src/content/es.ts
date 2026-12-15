@@ -15,13 +15,14 @@ export const es = {
     description:
       'Reúne a tus clientes, sus programas de entrenamiento y cada sesión que registran en un solo panel. Para entrenadores personales, estudios y gimnasios.',
     shareImageAlt:
-      'Allfit Studio, software para entrenadores y gimnasios: la ficha de una persona compara lo planeado con lo que registró, entre las sesiones de la semana y lo que un cliente comparte.',
+      'Allfit Studio, software para entrenadores y gimnasios: el panel de inicio de un estudio, con sus clientes activos, la adherencia de la semana y lo que tiene pendiente.',
   },
   nav: {
     label: 'Principal',
     how: 'Cómo funciona',
+    audiences: 'Para quién',
     privacy: 'Privacidad',
-    modules: 'Módulos',
+    faq: 'Preguntas',
     language: 'Idioma',
     enter: 'Entrar',
     skip: 'Saltar al contenido',
@@ -54,58 +55,52 @@ export const es = {
     workspaceAlt:
       'Inicio de Allfit Studio: 55 clientes activos, 86 % de adherencia en la última semana y los pendientes del día, como clientes sin profesional asignado e invitaciones sin respuesta.',
   },
-  people: {
-    title: 'Personas',
-    laura: 'Sesión registrada',
-    camilo: 'Aceptó tu invitación',
-    valentina: 'Programa asignado',
-  },
-  sharing: {
-    yours: 'Lo que te comparte',
-    shared: 'Compartido',
-    notShared: 'No compartido',
-    categories: {
-      training: 'Entrenamiento',
-      progress: 'Progreso',
-      nutrition: 'Nutrición',
-      health: 'Contexto de salud',
-    },
-  },
   how: {
-    title: ['Del plan', 'a lo que pasó.'],
+    title: ['De la invitación', 'al seguimiento.'],
     steps: {
       invite: {
-        title: 'Invita a tus clientes',
-        text: 'La relación empieza cuando la persona acepta tu invitación en Allfit Space. Ella elige qué te comparte.',
+        title: 'Invitas a tus clientes',
+        text: 'Les escribes desde Studio y eliges qué te gustaría poder ver. Cada persona acepta en su app, Allfit Space, y decide qué te comparte, categoría por categoría.',
+        alt: 'El formulario para invitar a un cliente en Studio: su correo y las categorías que quieres poder ver, como el entrenamiento contigo, el progreso corporal y el contexto de salud.',
       },
-      versions: {
-        title: 'Asigna su programa',
-        text: 'Arma plantillas, asígnalas y ajústalas sin perder lo anterior: cada versión queda guardada.',
+      assign: {
+        title: 'Les asignas su programa',
+        text: 'Armas plantillas y programas en tu Biblioteca y se los asignas a cada cliente. Cada versión queda guardada, así que ajustar no borra lo anterior.',
+        alt: 'Un programa asignado a una clienta en Studio: su versión, las sesiones hechas, la agenda y los ajustes, con cada sesión del calendario y su estado.',
       },
-      week: {
-        title: 'Compara y ajusta',
-        text: 'Cada sesión registrada aparece junto a lo que planeaste. Ves la semana completa y dónde ajustar.',
-      },
-    },
-    versions: {
-      template: 'Torso y pierna',
-      current: 'Actual',
-      notes: {
-        v3: 'Asignada el 14 de octubre',
-        v2: 'Más volumen en tirón',
-        v1: 'Punto de partida',
+      follow: {
+        title: 'Sigues su progreso',
+        text: 'En la ficha de cada cliente ves las sesiones que registra, cómo cambia semana a semana y lo que está levantando.',
+        alt: 'El progreso de una clienta en Studio, semana a semana: sesiones, tiempo, series de trabajo, volumen y los músculos donde cayeron.',
       },
     },
-    week: {
-      title: 'Esta semana',
-      count: '3 de 4 sesiones',
-      days: { mon: 'Lun', tue: 'Mar', wed: 'Mié', thu: 'Jue', fri: 'Vie', sat: 'Sáb' },
-      note: 'Sábado sin registrar · revisa la carga de la próxima semana',
+  },
+  audiences: {
+    title: ['Trabajes solo', 'o con un equipo.'],
+    lead: 'Al crear tu espacio eliges cómo trabajas, y puedes ampliarlo después.',
+    solo: {
+      title: 'Si trabajas por tu cuenta',
+      items: [
+        'Tu Biblioteca de plantillas y programas, con sus versiones.',
+        'La ficha de cada cliente, con lo que te comparte.',
+        'Inicio, con lo que tienes pendiente cada día.',
+      ],
     },
+    team: {
+      title: 'Si tienes un estudio o un gimnasio',
+      items: [
+        'Tu equipo con roles: propietario, administración, coaches y staff.',
+        'Cada coach ve a los clientes que tiene asignados.',
+        'Un dashboard con la adherencia, las altas y bajas y los clientes de cada profesional.',
+      ],
+    },
+    dashboardAlt:
+      'El dashboard de Studio: la adherencia de los clientes en las últimas ocho semanas, las altas y bajas de cada mes y los clientes que tiene cada profesional.',
   },
   privacy: {
     title: ['Solo ves lo que', 'te comparten.'],
     lead: 'Cada persona decide qué categorías ve tu organización y puede retirarlas cuando quiera. Studio lo respeta en cada pantalla.',
+    alt: 'La ficha de una clienta en Studio: lo que te autorizó, categoría por categoría, con lo que puedes hacer y desde cuándo.',
     pillars: {
       consent: {
         title: 'Cada persona decide',
@@ -121,39 +116,43 @@ export const es = {
       },
     },
   },
-  modules: {
-    title: ['Lo que gestionas', 'desde Studio.'],
-    lead: 'Lo que hoy llevas en hojas de cálculo y chats, en un solo lugar.',
+  faq: {
+    title: ['Preguntas', 'frecuentes.'],
     items: {
-      people: {
-        name: 'Personas',
-        description: 'Invitaciones, relaciones y seguimiento de clientes',
+      clients: {
+        question: '¿Qué necesitan mis clientes?',
+        answer:
+          'La app Allfit Space y una cuenta. Les llega tu invitación por correo y la aceptan desde la app.',
       },
-      training: {
-        name: 'Entrenamiento',
-        description: 'Plantillas, programas, asignaciones e historial de versiones',
+      visibility: {
+        question: '¿Qué veo de cada cliente?',
+        answer:
+          'Solo lo que cada persona te autoriza, categoría por categoría: su entrenamiento contigo, sus medidas, su contexto de salud o lo que come. Lo que no te comparte no aparece.',
       },
-      progress: {
-        name: 'Progreso',
-        description: 'Sesiones registradas, adherencia y resultados compartidos',
+      team: {
+        question: '¿Sirve para un gimnasio con varios coaches?',
+        answer:
+          'Sí. Invitas a tu equipo, le das un rol a cada persona y asignas a cada cliente su profesional. Cada coach ve a los clientes que tiene a cargo.',
       },
-      team: { name: 'Equipo', description: 'Miembros, roles y permisos' },
-      plans: {
-        name: 'Planes',
-        description:
-          'Planes que vendes y suscripciones activas. Cada pago pasa por tu propia pasarela.',
+      solo: {
+        question: '¿Y si trabajo solo?',
+        answer:
+          'También. Al crear tu espacio eliges «Trabajo por mi cuenta» y quedas como responsable. Puedes ampliarlo después.',
       },
-    },
-    space: {
-      title: 'Tus clientes entrenan en Allfit Space',
-      text: 'Ahí siguen el programa que les asignas, registran cada serie y deciden qué te comparten.',
-      cta: 'Conocer Allfit Space',
+      language: {
+        question: '¿En qué idioma está Studio?',
+        answer: 'En español.',
+      },
+      contact: {
+        question: '¿Cómo hablo con ustedes?',
+        answer: 'Escríbenos a',
+      },
     },
   },
   closing: {
     title: ['Tu próximo cliente', 'empieza con una invitación.'],
     cta: 'Empezar con Studio',
-    note: 'Tu cuenta de Allfit One sirve para Studio y para Space.',
+    note: '¿Tienes preguntas? Escríbenos a',
   },
   signIn: {
     metaTitle: 'Allfit Studio | Entrar',
@@ -234,6 +233,7 @@ export const es = {
     privacy: 'Privacidad',
     analytics: 'Analítica',
     analyticsPreferences: 'Preferencias de analítica',
+    contact: 'Contacto',
     rights: '© 2026 Allfit One',
   },
 }
