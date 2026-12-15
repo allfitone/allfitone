@@ -55,11 +55,7 @@ const FIRST_SCROLL_PX = 24
 
 /** Whether the visitor has scrolled yet. A page that does not wait counts as scrolled. */
 function useFirstScroll(waits: boolean): boolean {
-  // A reload halfway down the page has already scrolled. Nothing renders from
-  // this until the stored decision is read, so the server never needs it.
-  const [scrolled, setScrolled] = useState(
-    () => typeof window !== 'undefined' && window.scrollY > FIRST_SCROLL_PX,
-  )
+  const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
     if (!waits || scrolled) return
@@ -67,7 +63,13 @@ function useFirstScroll(waits: boolean): boolean {
       if (window.scrollY > FIRST_SCROLL_PX) setScrolled(true)
     }
     window.addEventListener('scroll', check, { passive: true })
-    return () => window.removeEventListener('scroll', check)
+    // A scroll before this listener existed — during hydration, or a reload
+    // halfway down the page — fired no event this could hear, so look once.
+    const frame = requestAnimationFrame(check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      cancelAnimationFrame(frame)
+    }
   }, [waits, scrolled])
 
   return !waits || scrolled

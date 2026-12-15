@@ -194,12 +194,27 @@ test.describe('privacy', () => {
     await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
   })
 
+  // A link to a section, or a reload halfway down, scrolls before any listener
+  // exists and sends no scroll event afterwards.
+  test('a visitor who arrives already scrolled is asked too', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
+      consent: 'undecided',
+    })
+
+    await page.goto('/es#privacy')
+
+    await expect(
+      page.locator('[data-analytics-panel]').getByText('Analítica opcional'),
+    ).toBeVisible()
+  })
+
   // A «Permitir» that outshines «No permitir» leans on the answer it only asks for.
   test('both answers carry the same weight', async ({ page }) => {
     await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
       consent: 'undecided',
     })
     await page.goto('/es')
+    await page.waitForLoadState('networkidle')
     await page.mouse.wheel(0, 400)
     const panel = page.locator('[data-analytics-panel]')
     await expect(panel).toBeVisible()
