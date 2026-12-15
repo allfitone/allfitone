@@ -58,6 +58,8 @@ test('an undecided visitor still gets the consent panel once it is known', async
     consent: 'undecided',
   })
   await page.goto('/es')
+  // The landing asks once the visitor scrolls; `landing-entry.spec.ts` holds why.
+  await page.mouse.wheel(0, 400)
 
   await expect(page.getByText('Analítica opcional')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Permitir analítica' })).toBeVisible()

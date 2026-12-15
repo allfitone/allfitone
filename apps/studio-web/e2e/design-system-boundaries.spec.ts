@@ -107,9 +107,15 @@ test('the floating privacy control carries its own surface', async ({ page }) =>
  * Analytics is optional, so the bar asking about it may never stand between a
  * person and the page. It used to open at the top, over the landing's heading
  * and the client's sheet, and on a phone it was the first screen; a box in the
- * corner covered the way in. It now runs along the bottom edge, and this holds
- * it below the heading, the wordmark and the way in at every width, and below
- * the sheet wherever the sheet shares the first screen.
+ * corner covered the way in. Along the bottom edge it still covered the way in
+ * on most real phones, whose first screen the hero fills, so the landing now
+ * asks after the first scroll.
+ *
+ * This holds the heading, the wordmark and the way in clear on arrival at every
+ * width, the sheet too wherever it shares the first screen, and the bar along
+ * the bottom edge once it asks. The phone and laptop heights are the visible
+ * part of the window with the browser's own bars, where the bar was measured
+ * covering the way in.
  *
  * The check is what the browser would actually dispatch a click to, not a box
  * intersection, so a bar that overlaps harmlessly still passes.
@@ -117,8 +123,12 @@ test('the floating privacy control carries its own surface', async ({ page }) =>
 const CONSENT_VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, sheetOnScreen: true },
   { name: 'laptop', width: 1280, height: 720, sheetOnScreen: true },
+  { name: 'small laptop', width: 1366, height: 657, sheetOnScreen: true },
   { name: 'tablet', width: 768, height: 1024, sheetOnScreen: false },
   { name: 'mobile', width: 390, height: 844, sheetOnScreen: false },
+  { name: 'mobile in a browser', width: 390, height: 664, sheetOnScreen: false },
+  { name: 'small mobile', width: 375, height: 667, sheetOnScreen: false },
+  { name: 'compact mobile', width: 360, height: 640, sheetOnScreen: false },
 ]
 
 for (const viewport of CONSENT_VIEWPORTS) {
@@ -128,7 +138,9 @@ for (const viewport of CONSENT_VIEWPORTS) {
       consent: 'undecided',
     })
     await page.goto('/es')
-    await expect(page.getByText('Analítica opcional')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // The decision is read after hydration; idle is when the bar's absence means something.
+    await page.waitForLoadState('networkidle')
 
     const reachable = (selector: string) =>
       page
@@ -155,6 +167,8 @@ for (const viewport of CONSENT_VIEWPORTS) {
       expect(await reachable(selector), `the consent bar is covering ${what}`).toBe(true)
     }
 
+    await page.mouse.wheel(0, 120)
+    await expect(page.getByText('Analítica opcional')).toBeVisible()
     const bar = await page.locator('[data-analytics-controls]').boundingBox()
     expect(bar, 'the consent bar is on screen').not.toBeNull()
     expect(

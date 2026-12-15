@@ -4482,15 +4482,84 @@
    reads on cyan: the fill alone left white text on it. The landing marks its
    own actions with data-studio-action, since composition CSS may not select
    the Design System's data-slot. */
-:is([data-studio-site], :root:has([data-studio-site]) [data-analytics-controls])
-  [data-studio-action][data-variant='default'] {
+[data-studio-site] [data-studio-action][data-variant='default'] {
   background: var(--afo-color-action-primary);
   color: var(--afo-color-action-on-primary);
 }
 
-:is([data-studio-site], :root:has([data-studio-site]) [data-analytics-controls])
-  [data-studio-action][data-variant='default']:hover {
+[data-studio-site] [data-studio-action][data-variant='default']:hover {
   background: var(--afo-color-action-primary-hover);
+}
+
+/* Hidden above the page until the keyboard reaches it, as on the Space landing. */
+[data-studio-skip] {
+  position: fixed;
+  z-index: 200;
+  top: -80px;
+  left: 16px;
+  padding: 12px 18px;
+  border-radius: var(--afo-radius-action);
+  background: var(--afo-color-action-primary);
+  color: var(--afo-color-action-on-primary);
+  font-weight: var(--afo-font-weight-bold);
+  text-decoration: none;
+}
+
+[data-studio-skip]:focus-visible {
+  top: 16px;
+}
+
+/* One language switch at a time. Below 390px the header cannot hold the logo,
+   the switch and «Entrar», so the switch moves to the footer. */
+@media (min-width: 24.375rem) {
+  [data-studio-language='footer'] {
+    display: none;
+  }
+}
+
+@media (max-width: 24.374rem) {
+  [data-studio-language='header'] {
+    display: none;
+  }
+}
+
+/* A button among the footer's links, reading as one of them: it starts where
+   its text does and speaks in their weight, not a control's. */
+[data-studio-analytics-preferences] {
+  padding-inline: 0;
+  border-width: 0;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+/* The way in for whoever already has an account, inside the note's sentence. */
+[data-studio-sign-in-link] {
+  color: var(--afo-color-text-accent);
+  font-weight: var(--afo-font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* While the consent bar is open the landing gains room at its own end, in its
+   own white, instead of the body's tint showing as a band under the footer. */
+:root:has([data-studio-site]):has([data-analytics-controls][data-expanded='true']) body {
+  padding-block-end: 0;
+}
+
+:root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+  padding-block-end: 17rem;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+    padding-block-end: 12rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+    padding-block-end: 8rem;
+  }
 }
 
 /* Allfit One and Allfit Space, side by side at the start of the footer bar. */
@@ -5515,12 +5584,6 @@
 
   [data-studio-steps] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 59.99rem) {
-  [data-studio-header-action] {
-    display: none;
   }
 }
 

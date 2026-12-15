@@ -17,6 +17,7 @@ export const en: Dictionary = {
     modules: 'Modules',
     language: 'Language',
     enter: 'Sign in',
+    skip: 'Skip to content',
   },
   links: {
     newTab: '(opens in a new tab)',
@@ -41,7 +42,8 @@ export const en: Dictionary = {
     title: ['Your clients', 'train.', 'You see every', 'session.'],
     lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',
     cta: 'Start with Studio',
-    note: 'Already have an account? The same button signs you in.',
+    account: 'Already have an account?',
+    signIn: 'Sign in',
   },
   people: {
     title: 'People',
@@ -119,7 +121,7 @@ export const en: Dictionary = {
       },
       history: {
         title: 'Their history is theirs',
-        text: 'If the relationship ends, your organization stops seeing it and the person keeps everything they trained.',
+        text: 'If the relationship ends, your organization stops seeing them and receives nothing new. What they shared up to that day is frozen: it opens only through an audited case, for a reason such as a dispute or a legal obligation, and they can withdraw it whenever they like.',
       },
     },
   },
@@ -159,6 +161,7 @@ export const en: Dictionary = {
   },
   signIn: {
     metaTitle: 'Allfit Studio | Sign in',
+    home: 'Allfit Studio, home',
     title: 'Sign in to Studio',
     email: 'Email',
     emailPlaceholder: 'name@yourstudio.co',
@@ -234,6 +237,7 @@ export const en: Dictionary = {
     terms: 'Terms',
     privacy: 'Privacy',
     analytics: 'Analytics',
+    analyticsPreferences: 'Analytics preferences',
     rights: '© 2026 Allfit One',
   },
 }

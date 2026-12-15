@@ -245,8 +245,16 @@ const programsPath = `${clientCardPath}/programs`
 const prescriptionPath = `${programsPath}/${assignmentPrescription.assignment_id}/prescription`
 const executionDetailPath = `${executionsPath}/${clientExecutions[0]?.id ?? ''}`
 
-/** Una propuesta de este profesional esperando respuesta sobre la primera serie. */
+/**
+ * Una propuesta de este profesional esperando respuesta sobre la primera serie.
+ *
+ * The screen only treats a proposal as waiting until it expires, against the
+ * browser's clock, so a fixed expiry turned this screen into a different one on
+ * the day it passed. It is placed relative to the run, halfway through its term.
+ */
 function waitingProposal() {
+  const day = 86_400_000
+  const now = Date.now()
   return {
     id: '01991600-7000-7000-8000-00000000e801',
     client: { person_id: clientCard.person_id, name: 'Camila Cliente' },
@@ -256,8 +264,8 @@ function waitingProposal() {
     reason: 'Conté nueve repeticiones, no ocho.',
     status: 'pending',
     cancel_reason: null,
-    created_at: '2026-11-15T16:00:00.000Z',
-    expires_at: '2026-12-15T16:00:00.000Z',
+    created_at: new Date(now - 15 * day).toISOString(),
+    expires_at: new Date(now + 15 * day).toISOString(),
     settled_at: null,
   }
 }
@@ -732,12 +740,14 @@ export const SCREENS: Screen[] = [
   {
     // Every other screen renders the collapsed privacy control because the mock
     // seeds a denied decision. The open panel is what a first-time visitor
-    // actually meets, and until now nothing had measured it.
+    // actually meets, and until now nothing had measured it. On the landing it
+    // asks after the first scroll.
     stories: 'privacy · the consent panel on a first visit',
     path: '/es',
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Analítica opcional')).toBeVisible()
     },
   },
@@ -754,6 +764,7 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
   },

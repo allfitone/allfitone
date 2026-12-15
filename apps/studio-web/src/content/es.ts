@@ -24,6 +24,7 @@ export const es = {
     modules: 'Módulos',
     language: 'Idioma',
     enter: 'Entrar',
+    skip: 'Saltar al contenido',
   },
   links: {
     newTab: '(se abre en una pestaña nueva)',
@@ -48,7 +49,8 @@ export const es = {
     title: ['Tus clientes', 'entrenan.', 'Tú ves cada', 'sesión.'],
     lead: 'Allfit Studio reúne a tus clientes, sus programas y lo que registran en cada sesión. Comparas el plan con lo que pasó y ajustas sin perder el hilo.',
     cta: 'Empezar con Studio',
-    note: '¿Ya tienes cuenta? Con el mismo botón entras.',
+    account: '¿Ya tienes cuenta?',
+    signIn: 'Entra',
   },
   people: {
     title: 'Personas',
@@ -126,7 +128,7 @@ export const es = {
       },
       history: {
         title: 'Su historial es suyo',
-        text: 'Si la relación termina, tu organización deja de verlo y la persona se lleva todo lo que entrenó.',
+        text: 'Si la relación termina, tu organización deja de verla y no recibe nada nuevo. Lo que compartió hasta ese día queda congelado: solo se abre con un caso auditado, por un motivo como una disputa o una obligación legal, y ella puede retirarlo cuando quiera.',
       },
     },
   },
@@ -166,6 +168,7 @@ export const es = {
   },
   signIn: {
     metaTitle: 'Allfit Studio | Entrar',
+    home: 'Allfit Studio, inicio',
     title: 'Entra a Studio',
     email: 'Correo',
     emailPlaceholder: 'nombre@tuestudio.co',
@@ -241,6 +244,7 @@ export const es = {
     terms: 'Términos',
     privacy: 'Privacidad',
     analytics: 'Analítica',
+    analyticsPreferences: 'Preferencias de analítica',
     rights: '© 2026 Allfit One',
   },
 }
