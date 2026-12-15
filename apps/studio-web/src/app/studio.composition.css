@@ -4527,6 +4527,7 @@
    its text does and speaks in their weight, not a control's. */
 [data-studio-analytics-preferences] {
   padding-inline: 0;
+  border-width: 0;
   font-weight: inherit;
   letter-spacing: inherit;
 }
