@@ -8747,6 +8747,8 @@ export interface components {
       /** @description What this movement weighed last time, set by set, from the most recent session that finished. Absent when there is nothing to look back at — and on the program detail, where there is no session to look back from. */
       previous?: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       /** @description The sets the routine asked for, in order, with their kind. The session opens each row with it and the person can change it (ADR-033). Empty for a step published before sets existed, where `target` is all there is; absent on the program detail. */
@@ -11262,6 +11264,8 @@ export interface components {
       } | null
       previous: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       sets: {
