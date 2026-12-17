@@ -171,7 +171,7 @@ export default function Opening() {
             {text.access.unreachable}
           </Text>
           <Button
-            label={text.access.retry}
+            label={text.common.retry}
             loading={retrying}
             onPress={() => {
               setRoute(null)

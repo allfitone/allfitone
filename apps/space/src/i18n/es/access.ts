@@ -1,7 +1,6 @@
 /** Getting in: the welcome, signing in, creating the account, its code, and the reset link. */
 export const access = {
   unreachable: 'No pudimos conectar. Revisa tu conexión e inténtalo otra vez.',
-  retry: 'Reintentar',
   email: 'Correo',
   emailPlaceholder: 'tu@correo.com',
   password: 'Contraseña',
