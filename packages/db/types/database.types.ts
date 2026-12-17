@@ -6819,6 +6819,17 @@ export type Database = {
         Args: { p_person_id: string; p_region: string; p_template_id: string }
         Returns: string
       }
+      pick_routine_covers: {
+        Args: {
+          p_person_id: string
+          p_regions: string[]
+          p_template_ids: string[]
+        }
+        Returns: {
+          cover: string
+          template_id: string
+        }[]
+      }
       planned_set_errors: { Args: { p_sets: Json }; Returns: string[] }
       plant_invited_program: {
         Args: {
