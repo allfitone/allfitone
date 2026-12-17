@@ -78,8 +78,8 @@ export function spacePlanningRoutes(
       const requestId = c.req.header('x-request-id') ?? ''
       // Composed, not centralised: each domain answers for its own, and the surface
       // joins them because the screen cannot draw any of them without the others.
-      const [catalogue, session, week, progress, openFree] = await Promise.all([
-        planning().readCatalogue({ personId, requestId }),
+      const [named, session, week, progress, openFree] = await Promise.all([
+        planning().readProfileAndAssignment({ personId, requestId }),
         planning().readTodaySession({ personId, timezone, requestId }),
         executions().readWeekSummary({ personId, timezone, requestId }),
         planning().readWeekProgress({ personId, timezone, requestId }),
@@ -87,8 +87,8 @@ export function spacePlanningRoutes(
       ])
       return c.json(
         {
-          profile: catalogue.profile,
-          current_assignment: catalogue.current_assignment,
+          profile: named.profile,
+          current_assignment: named.current_assignment,
           session,
           open_free_session_id: openFree,
           // Execution answers for what was trained; Planning answers for what was
