@@ -2,6 +2,7 @@ import type { Dictionary } from '../es'
 
 export const access: Dictionary['access'] = {
   unreachable: "We couldn't connect. Check your connection and try again.",
+  retry: 'Try again',
   email: 'Email',
   emailPlaceholder: 'you@email.com',
   password: 'Password',

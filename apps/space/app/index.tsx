@@ -21,9 +21,13 @@
  * after filling a form and pressing a button that could never work. One
  * authenticated read settles it, and it fits inside the animation rather than
  * delaying it.
+ *
+ * When the API does not answer, there is nowhere honest to go, so the opening stays
+ * and offers to check again (TECH-396).
  */
 
 import { BrandEntrance } from '@allfitone/react-native/brand-entrance'
+import { Button } from '@allfitone/react-native/button'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useRouter } from 'expo-router'
@@ -33,8 +37,9 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-nat
 import { ApiError } from '../src/client'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { startPersonSession } from '../src/client/person-start-transport'
-import { introLeftMs, resolveEntryRoute } from '../src/client/session-gate'
+import { introLeftMs, resolveEntryRoute, type EntryRoute } from '../src/client/session-gate'
 import { clearSession, readSession } from '../src/client/session'
+import { useText } from '../src/i18n/use-text'
 
 const FILL_MS = 1500
 const POWERED_DELAY_MS = 2050
@@ -42,8 +47,11 @@ const POWERED_DELAY_MS = 2050
 export default function Opening() {
   const theme = useTheme()
   const router = useRouter()
+  const text = useText()
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null)
-  const [route, setRoute] = useState<string | null>(null)
+  const [route, setRoute] = useState<EntryRoute | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [introOver, setIntroOver] = useState(false)
   const launchedAt = useRef(Date.now()).current
 
   useEffect(() => {
@@ -75,7 +83,7 @@ export default function Opening() {
     return () => {
       active = false
     }
-  }, [])
+  }, [attempt])
 
   const name = useRef(new Animated.Value(0)).current
   const powered = useRef(new Animated.Value(0)).current
@@ -116,13 +124,21 @@ export default function Opening() {
   }, [reduceMotion, name, powered])
 
   useEffect(() => {
-    if (reduceMotion === null || route === null) return
+    if (reduceMotion === null) return
     const timer = setTimeout(
-      () => router.replace(route as '/welcome'),
+      () => setIntroOver(true),
       introLeftMs(Date.now() - launchedAt, reduceMotion),
     )
     return () => clearTimeout(timer)
-  }, [reduceMotion, route, launchedAt, router])
+  }, [reduceMotion, launchedAt])
+
+  useEffect(() => {
+    if (!introOver || route === null || route === 'unreachable') return
+    router.replace(route)
+  }, [introOver, route, router])
+
+  const retrying = attempt > 0 && route === null
+  const offline = introOver && (route === 'unreachable' || retrying)
 
   return (
     <View style={[styles.root, { backgroundColor: theme.color.background.canvas }]}>
@@ -149,6 +165,22 @@ export default function Opening() {
         </Animated.View>
       </View>
 
+      {offline ? (
+        <View style={styles.offline}>
+          <Text role="body" size="sm" color="secondary" align="center">
+            {text.access.unreachable}
+          </Text>
+          <Button
+            label={text.access.retry}
+            loading={retrying}
+            onPress={() => {
+              setRoute(null)
+              setAttempt((count) => count + 1)
+            }}
+          />
+        </View>
+      ) : null}
+
       <Animated.View style={[styles.powered, { opacity: powered }]}>
         <Text role="body" size="xs" color="muted" align="center">
           Powered by Allfit One
@@ -173,6 +205,15 @@ const styles = StyleSheet.create({
     // Wide tracking so the product name reads as a companion to the mark rather
     // than competing with it.
     letterSpacing: 9,
+  },
+  // Out of the flow, so the mark does not jump up when the message appears.
+  offline: {
+    position: 'absolute',
+    left: 32,
+    right: 32,
+    bottom: 150,
+    alignItems: 'center',
+    gap: 16,
   },
   powered: {
     position: 'absolute',
