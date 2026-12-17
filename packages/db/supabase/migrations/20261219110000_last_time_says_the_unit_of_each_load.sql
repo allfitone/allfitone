@@ -1,11 +1,11 @@
--- «La última vez» dice en qué unidad se registró cada carga (TECH-397).
+-- TECH-397 — the last time says the unit each load was logged in.
 --
--- `read_execution` devolvía `load_value` sin su unidad, y Space lo leía como kilos: quien
--- entrena en libras veía 100 lb como 220,5 lb y, si marcaba la serie sin escribir el
--- peso, la guardaba así. `strength_sets` ya guarda `load_unit_code`; sólo faltaba que
--- saliera, en los dos sitios donde la función arma «la última vez» (los pasos del
--- programa y la lista de ejercicios). Todo lo demás queda igual: es la función de
--- `20261105090000_a_coach_manages_what_the_gym_assigned.sql` con un campo más.
+-- `read_execution` returned `load_value` without its unit, and Space read it as
+-- kilograms: somebody who trains in pounds saw 100 lb as 220,5 lb and, ticking the set
+-- without typing a weight, saved it so. `strength_sets` already stores `load_unit_code`;
+-- it only had to come out, in the two places the function builds the last time (the
+-- programme's steps and the exercise list). Nothing else changes: this is the function
+-- of `20261105090000_a_coach_manages_what_the_gym_assigned.sql` with one more field.
 
 set lock_timeout = '5s';
 set statement_timeout = '60s';
