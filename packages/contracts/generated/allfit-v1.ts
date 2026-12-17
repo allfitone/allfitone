@@ -14016,6 +14016,24 @@ export interface components {
         'application/problem+json': components['schemas']['Problem']
       }
     }
+    /** @description The request body is larger than the API reads. Every route answers this above 1 MiB, refused before any route reads the body; the routes that take a base64 photo answer it above 15 MiB (TECH-404). */
+    PayloadTooLarge: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/payload-too-large",
+         *       "title": "The request body is too large",
+         *       "status": 413,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
     /** @description Missing, invalid or expired token */
     Unauthenticated: {
       headers: {
@@ -23560,6 +23578,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       409: components['responses']['Conflict']
       410: components['responses']['CommandEffectDisposed']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
@@ -23669,6 +23688,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       404: components['responses']['NotFound']
       409: components['responses']['StaleDraft']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
       428: components['responses']['PreconditionRequired']
     }
@@ -23747,6 +23767,7 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
@@ -25345,6 +25366,7 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
