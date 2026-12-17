@@ -304,6 +304,10 @@ function harness(overrides?: {
 }): Hono {
   const service: SpacePlanningService = {
     readCatalogue: async () => catalogue,
+    readProfileAndAssignment: async () => ({
+      profile: catalogue.profile,
+      current_assignment: catalogue.current_assignment,
+    }),
     createMySessionTemplate: async () => template,
     replaceMySessionTemplateDraft: async () => templateDraft,
     publishMySessionTemplate: async () => ({}) as never,
@@ -1133,6 +1137,24 @@ describe('GET /space/v1/today', () => {
       session: { hold: { state: string; cause: string } | null } | null
     }
     expect(body.session?.hold).toEqual({ state: 'paused', cause: 'subscription_suspension' })
+    assertMatchesContract('SpaceToday', body)
+  })
+
+  test('T-PLN-API-190 answers without the catalogue, which the screen never draws', async () => {
+    // TECH-394: Hoy read all twenty-four programmes on every visit to keep two fields,
+    // holding one of the API's five connections for nothing.
+    const response = await harness({
+      service: {
+        readCatalogue: async () => {
+          throw new Error('the catalogue is not part of Hoy')
+        },
+      },
+    }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as Pick<ProgramCatalogue, 'profile' | 'current_assignment'>
+    expect(body.profile).toEqual(catalogue.profile)
+    expect(body.current_assignment).toEqual(catalogue.current_assignment)
     assertMatchesContract('SpaceToday', body)
   })
 
