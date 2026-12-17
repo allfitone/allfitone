@@ -6,6 +6,7 @@ export const common: Dictionary['common'] = {
   change: 'Change',
   cancel: 'Cancel',
   saveFailed: "We couldn't save it. Please try again.",
+  retry: 'Try again',
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   date: (day, month, year) => `${month} ${String(day)}, ${String(year)}`,
 }
