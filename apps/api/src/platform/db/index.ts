@@ -1,34 +1,66 @@
 /**
  * PostgreSQL connection boundary.
  *
- * Supavisor runs in transaction mode in production, so prepared statements are
- * disabled and every authorization setting is transaction-local. The client is
- * module-scoped so warm serverless invocations reuse their small connection pool.
+ * Prepared statements are disabled and every authorization setting is transaction-local,
+ * so a pooler in transaction mode can sit in front without changing the code. Production
+ * connects to RDS directly; a pooler placed there must pass `statement_timeout` through.
+ *
+ * Two clients, not one (TECH-394). Business reads share a small pool, and when Hoy fills
+ * it the health probe used to queue behind them: a busy API reported its database
+ * unreachable, and the load balancer could restart the only copy for it. The probe has a
+ * connection of its own, so it answers whether PostgreSQL does, not whether the pool is
+ * free.
  */
 
 import postgres from 'postgres'
 
-let cached: ReturnType<typeof postgres> | undefined
+type Client = ReturnType<typeof postgres>
 
-export function database(): ReturnType<typeof postgres> {
-  if (cached) return cached
+const BUSINESS_CONNECTIONS = 5
+const PROBE_CONNECTIONS = 1
+/**
+ * Above Space's 15 s, so a statement outlives its caller by a few seconds at most instead
+ * of holding a connection until it finishes for nobody.
+ */
+const STATEMENT_TIMEOUT_MS = 20_000
 
+let cached: Client | undefined
+let probing: Client | undefined
+
+function connect(max: number): Client {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw new Error('DATABASE_URL is not set')
 
-  cached = postgres(connectionString, {
+  return postgres(connectionString, {
     prepare: false,
-    max: 5,
+    max,
     idle_timeout: 20,
     connect_timeout: 10,
+    connection: { statement_timeout: STATEMENT_TIMEOUT_MS },
   })
+}
+
+export function database(): Client {
+  cached ??= connect(BUSINESS_CONNECTIONS)
   return cached
 }
 
-/** Test seam. Undefined restores environment-backed construction. */
-export async function setDatabase(client: ReturnType<typeof postgres> | undefined): Promise<void> {
-  if (cached && cached !== client) await cached.end({ timeout: 1 })
+function probeDatabase(): Client {
+  probing ??= connect(PROBE_CONNECTIONS)
+  return probing
+}
+
+/**
+ * Test seam. Undefined restores environment-backed construction. The probe uses the same
+ * client unless a test gives it its own.
+ */
+export async function setDatabase(client: Client | undefined, probe = client): Promise<void> {
+  const replaced = new Set(
+    [cached, probing].filter((old): old is Client => !!old && old !== client && old !== probe),
+  )
+  await Promise.all([...replaced].map((old) => old.end({ timeout: 1 })))
   cached = client
+  probing = probe
 }
 
 /**
@@ -42,7 +74,7 @@ export async function setDatabase(client: ReturnType<typeof postgres> | undefine
 export async function databaseReachable(timeoutMs = 2000): Promise<boolean> {
   let expire: ReturnType<typeof setTimeout> | undefined
   try {
-    const answered = database()`select 1 as reachable`
+    const answered = probeDatabase()`select 1 as reachable`
     const expired = new Promise<'expired'>((resolve) => {
       expire = setTimeout(() => resolve('expired'), timeoutMs)
     })
