@@ -56,7 +56,7 @@ test('lists every state, soonest to expire first', async ({ page }) => {
   /*
    * Soonest to expire first, which is the operation's order and not the
    * states': the two already closed in October come before the two settled
-   * later, and the one still waiting expires in 2027, so it is last.
+   * later, and the one still waiting expires a month from now, so it is last.
    */
   await expect(page.locator('[data-correction-proposal-status]')).toHaveText([
     'Venció sin respuesta',

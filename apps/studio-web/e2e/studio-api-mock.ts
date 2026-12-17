@@ -1909,14 +1909,18 @@ export const emptyTrainingProfile = {
 }
 
 /** Attended, and she has shared nothing: being assigned asks her for nothing. */
+const DAY_MS = 86_400_000
+/** Made yesterday by the clock, so it has twenty-nine of its thirty days left. */
+const stillWaitingSince = Date.now() - DAY_MS
+
 /**
- * Las cinco respuestas que una propuesta puede tener, una de cada.
+ * The five answers a proposal can have, one of each.
  *
- * La que espera vence en 2027 para que no se vuelva `expired` con el tiempo —
- * una fecha pasada en un fixture que pretende estar esperando es justo el valor
- * cómodo que esconde el defecto. La vencida lleva su fecha en el pasado y su
- * `status` sigue diciendo `pending`: el servidor la computa, y así la prueba
- * comprueba que el simulador también.
+ * The one still waiting is dated from the clock so it never turns `expired` with
+ * time: a fixed date in 2027 was a month from doing so, the way the one the
+ * simulator wrote did on 2026-12-17. The expired one keeps its date in the past and
+ * its `status` still says `pending`: the server computes it, and so the test checks
+ * that the simulator does too.
  */
 export const proposedCorrections = [
   {
@@ -1928,8 +1932,8 @@ export const proposedCorrections = [
     reason: 'Conté nueve repeticiones, no ocho.',
     status: 'pending',
     cancel_reason: null,
-    created_at: '2026-11-16T16:00:00.000Z',
-    expires_at: '2027-01-16T16:00:00.000Z',
+    created_at: new Date(stillWaitingSince).toISOString(),
+    expires_at: new Date(stillWaitingSince + 30 * DAY_MS).toISOString(),
     settled_at: null,
   },
   {
@@ -5318,6 +5322,9 @@ function defaultResponse(
       }
     }
 
+    // Dated by the clock, like the command: it expires thirty days after it is made. A
+    // fixed date expired on 2026-12-17 and turned every new proposal into an expired one.
+    const proposedAt = Date.now()
     const proposed = {
       id: request.headers['command-id'] ?? '01991600-7000-7000-8000-00000000e901',
       client: { person_id: clientCard.person_id, name: 'Camila Cliente' },
@@ -5330,8 +5337,8 @@ function defaultResponse(
       reason: String(sent['reason'] ?? ''),
       status: 'pending',
       cancel_reason: null,
-      created_at: '2026-11-17T16:00:00.000Z',
-      expires_at: '2026-12-17T16:00:00.000Z',
+      created_at: new Date(proposedAt).toISOString(),
+      expires_at: new Date(proposedAt + 30 * DAY_MS).toISOString(),
       settled_at: null,
     }
     // Added where it is read from, so the field reads as waiting afterwards.
