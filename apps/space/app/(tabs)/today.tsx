@@ -57,6 +57,7 @@ import { semanticSpacing } from '@allfitone/react-native/tokens'
 import { ApiError } from '../../src/client'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { keepIfSame } from '../../src/client/same-answer'
+import { RetryAlert } from '../../src/components/retry-alert'
 import { ENTRANCE_MS } from '../../src/components/tab-entrance'
 import type { Today as TodayPayload } from '../../src/client/execution'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
@@ -115,7 +116,7 @@ const HOME_HISTORY = 4
 const localToday = (timezone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
 
-type Failure = 'expired' | 'read' | 'start' | 'discard'
+type Failure = 'expired' | 'read' | 'week' | 'start' | 'discard'
 
 /** El margen de la pantalla cuando hay programa. El carrusel lo sangra para asomar. */
 const GUTTER = 24
@@ -159,6 +160,9 @@ export default function Today() {
   const [sessionExpired, setSessionExpired] = useState(false)
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
+  /** Bumped by «Reintentar»: a new value is a new focus effect, which reads again. */
+  const [attempt, setAttempt] = useState(0)
+  const [retrying, setRetrying] = useState(false)
   /**
    * Si el catálogo está plegado o extendido, que es lo único que «Ver todos» cambia.
    *
@@ -191,33 +195,44 @@ export default function Today() {
       function read() {
         // Asked alongside today and not after it: most people have a programme, and
         // waiting for today to say so cost a round trip. Without one, they go unused.
+        //
+        // Each on its own and not in one `Promise.all`: the routines and the library only
+        // dress the cards, and when the routines — the slow read — failed, they took the
+        // week with them, so a person following a programme saw no session at all
+        // (TECH-395). The week alone decides the carousel.
         const weekAskedAt = Date.now()
-        const withProgramme = Promise.all([
-          programs.readWeekPlan(timezone),
-          content.readMyRoutines(),
-          readExerciseLibrary(content),
-        ])
+        const week = programs.readWeekPlan(timezone)
+        const mine = content.readMyRoutines()
+        const covers = readExerciseLibrary(content)
         const history = training.listHistory({ timezone, limit: HOME_HISTORY })
-        withProgramme.catch(() => undefined)
-        history.catch(() => undefined)
+        for (const pending of [week, mine, covers, history]) pending.catch(() => undefined)
 
         training
           .readToday(timezone)
           .then((current) => {
             if (!active) return
             setToday((held) => keepIfSame(held, current))
+            // A fresh answer retires an old failure to read; one about an action stays.
+            setFailure((held) => (held === 'read' || held === 'week' ? undefined : held))
             // The catalogue is only read when there is a choice to make: somebody with a
             // program does not need twenty-four of them fetched behind their session.
             if (current.current_assignment === null) return programs.readCatalogue()
-            void withProgramme
-              .then(([week, mine, read]) => {
+            void week
+              .then((plan) => {
                 if (!active) return
-                setPlan((held) => keepIfSame(held, week))
+                setPlan((held) => keepIfSame(held, plan))
                 started.settle(weekAskedAt)
-                setRoutines((held) => keepIfSame(held, mine))
-                setLibrary(read)
               })
+              .catch((cause: unknown) => {
+                if (!active) return
+                const expired = cause instanceof ApiError && cause.failure === 'unauthenticated'
+                if (expired) setSessionExpired(true)
+                setFailure(expired ? 'expired' : 'week')
+              })
+            void mine
+              .then((list) => active && setRoutines((held) => keepIfSame(held, list)))
               .catch(() => undefined)
+            void covers.then((read) => active && setLibrary(read)).catch(() => undefined)
             // Apart from the rest: a history that fails to load must not take the week with it.
             // Nor read as empty: what is drawn stays, and with nothing drawn the section waits.
             void history
@@ -237,14 +252,24 @@ export default function Today() {
             }
             setFailure('read')
           })
+          .finally(() => {
+            if (active) setRetrying(false)
+          })
       }
 
       return () => {
         active = false
         clearTimeout(timer)
       }
-    }, [content, programs, started, training, timezone]),
+      // `attempt` is read by nothing inside: it is here so «Reintentar» runs this again.
+    }, [content, programs, started, training, timezone, attempt]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setAttempt((count) => count + 1)
+  }
 
   const profile: TrainingProfile = today?.profile ??
     catalogue?.profile ?? {
@@ -459,7 +484,9 @@ export default function Today() {
           </View>
         ) : null}
 
-        {failure ? (
+        {failure === 'read' || failure === 'week' ? (
+          <RetryAlert message={words.failure[failure]} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
           <InlineAlert
             message={failure === 'expired' ? text.training.expired : words.failure[failure]}
           />

@@ -43,6 +43,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { ApiError } from '../../src/client'
 import { discardFailure } from '../../src/client/save-failure'
 import { keepIfSame } from '../../src/client/same-answer'
+import { knownEmpty } from '../../src/client/list-state'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
@@ -72,6 +73,7 @@ import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
+import { RetryAlert } from '../../src/components/retry-alert'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
@@ -97,6 +99,9 @@ const SEGMENTS: readonly Segment[] = ['programs', 'routines']
 
 const FILTERS: readonly RoutineFilter[] = ['all', 'in-program', 'standalone']
 
+/** The reads that can fail on their own and be retried. */
+type LoadedPart = 'week' | 'programs' | 'routines'
+
 export default function Train() {
   const router = useRouter()
   const theme = useTheme()
@@ -113,8 +118,14 @@ export default function Train() {
   const [segment, setSegment] = useState<Segment>('programs')
   const [filter, setFilter] = useState<RoutineFilter>('all')
   const [plan, setPlan] = useState<WeekPlan | undefined>(undefined)
-  const [mine, setMine] = useState<readonly MyProgram[]>([])
-  const [routines, setRoutines] = useState<readonly MyRoutine[]>([])
+  /**
+   * The week has answered, with a plan or with «no programme». Until it does, nothing
+   * can say which programme is current, and listing them all as «otros» was a guess.
+   */
+  const [weekRead, setWeekRead] = useState(false)
+  // Undefined until read: «nothing yet» and «nothing there» must not look alike (TECH-395).
+  const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
+  const [routines, setRoutines] = useState<readonly MyRoutine[] | undefined>(undefined)
   const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
   /**
    * Qué está enseñando la única hoja de esta pantalla.
@@ -130,49 +141,95 @@ export default function Train() {
   const [removing, setRemoving] = useState(false)
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  /** Which reads failed. Each stays until its own retry succeeds; the rest still draw. */
+  const [failed, setFailed] = useState<ReadonlySet<LoadedPart>>(new Set())
+  const [retrying, setRetrying] = useState(false)
   // Why a session of a suspended gym does not start. Not a failure, so not shown as one.
   const [held, setHeld] = useState<string | undefined>(undefined)
 
   /**
-   * Todo de una vez, porque las dos mitades del segmentado se dibujan de lo mismo y
-   * cambiar de solapa no puede costar una espera.
+   * Cada parte por su lado, porque las dos mitades del segmentado se dibujan de lo mismo
+   * y cambiar de solapa no puede costar una espera.
+   *
+   * **Por separado y no en un `Promise.all`.** Juntas, las rutinas —la lectura lenta—
+   * se llevaban los programas cuando fallaban, y el programa que la persona sigue no
+   * aparecía en ninguna parte (TECH-395). La biblioteca sólo pone portadas: si falla,
+   * las filas se dibujan sin ellas y no hay aviso.
    *
    * La semana falla con 404 cuando no hay programa, y eso no es un error: es el estante
-   * vacío. Se recoge aparte para que no apague el resto de la pantalla.
+   * vacío.
    */
   const load = useCallback(() => {
-    programs
-      .readWeekPlan(timezone)
-      .then((week) => setPlan((held) => keepIfSame(held, week)))
-      .catch((cause: unknown) => {
-        const meaning = weekPlanFailure(cause instanceof ApiError ? cause.failure : undefined)
-        if (meaning === 'unassigned') setPlan(undefined)
-        else setFailure(meaning === 'expired' ? text.training.expired : words.failure.read)
+    const settle = (part: LoadedPart, ok: boolean) =>
+      setFailed((held) => {
+        if (held.has(part) !== ok) return held
+        const next = new Set(held)
+        if (ok) next.delete(part)
+        else next.add(part)
+        return next
       })
-    Promise.all([programs.readMyPrograms(), content.readMyRoutines(), readExerciseLibrary(content)])
-      .then(([programmes, mineRoutines, read]) => {
-        setMine((held) => keepIfSame(held, programmes))
-        setRoutines((held) => keepIfSame(held, mineRoutines))
-        setLibrary(read)
-      })
-      .catch((cause: unknown) => {
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated'
-            ? text.training.expired
-            : words.failure.read,
-        )
-      })
-  }, [content, programs, timezone, text, words])
+    const expiredOr = (part: LoadedPart) => (cause: unknown) => {
+      if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+        setFailure(text.training.expired)
+      } else settle(part, false)
+    }
+    return Promise.allSettled([
+      programs
+        .readWeekPlan(timezone)
+        .then((week) => {
+          setPlan((held) => keepIfSame(held, week))
+          setWeekRead(true)
+          settle('week', true)
+        })
+        .catch((cause: unknown) => {
+          const meaning = weekPlanFailure(cause instanceof ApiError ? cause.failure : undefined)
+          if (meaning === 'unassigned') {
+            setPlan(undefined)
+            setWeekRead(true)
+            settle('week', true)
+          } else if (meaning === 'expired') setFailure(text.training.expired)
+          else settle('week', false)
+        }),
+      programs
+        .readMyPrograms()
+        .then((programmes) => {
+          setMine((held) => keepIfSame(held, programmes))
+          settle('programs', true)
+        })
+        .catch(expiredOr('programs')),
+      content
+        .readMyRoutines()
+        .then((list) => {
+          setRoutines((held) => keepIfSame(held, list))
+          settle('routines', true)
+        })
+        .catch(expiredOr('routines')),
+      readExerciseLibrary(content)
+        .then(setLibrary)
+        .catch(() => undefined),
+    ])
+  }, [content, programs, timezone, text])
 
   // En foco y no al montar: la pestaña se queda montada, así que montar ocurre una vez y
   // no vería una rutina escrita ni una sesión cerrada en otro sitio.
-  useFocusEffect(load)
+  useFocusEffect(
+    useCallback(() => {
+      void load()
+    }, [load]),
+  )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    void load().finally(() => setRetrying(false))
+  }
 
   const cards = cardsFor(plan, programDayOf(new Date()))
-  const current = mine.find((one) => one.program_version_id === plan?.program_version_id)
-  const others = mine.filter((one) => one.program_version_id !== plan?.program_version_id)
-  const counts = routineCounts(routines)
-  const shown = filteredRoutines(routines, filter)
+  const programmes = mine ?? []
+  const current = programmes.find((one) => one.program_version_id === plan?.program_version_id)
+  const others = programmes.filter((one) => one.program_version_id !== plan?.program_version_id)
+  const counts = routineCounts(routines ?? [])
+  const shown = filteredRoutines(routines ?? [], filter)
 
   const start = (card: RoutineCard) => {
     const notice = heldNotice(card, text.training.week)
@@ -204,11 +261,13 @@ export default function Train() {
   const select = (assignmentId: string) => {
     const order = [
       assignmentId,
-      ...mine.filter((one) => one.assignment_id !== assignmentId).map((one) => one.assignment_id),
+      ...programmes
+        .filter((one) => one.assignment_id !== assignmentId)
+        .map((one) => one.assignment_id),
     ]
     setMine((held) =>
       order
-        .map((id) => held.find((one) => one.assignment_id === id))
+        .map((id) => held?.find((one) => one.assignment_id === id))
         .filter((one): one is MyProgram => one !== undefined),
     )
     programs
@@ -233,7 +292,7 @@ export default function Train() {
       .removeProgram(program.program_id, true)
       .then(() => {
         setSheet(undefined)
-        setMine((held) => held.filter((one) => one.program_id !== program.program_id))
+        setMine((held) => held?.filter((one) => one.program_id !== program.program_id))
         return programs
           .readWeekPlan(timezone)
           .then(setPlan)
@@ -278,7 +337,7 @@ export default function Train() {
     content
       .discardTemplate(routine.template_id)
       .then(() =>
-        setRoutines((held) => held.filter((one) => one.template_id !== routine.template_id)),
+        setRoutines((held) => held?.filter((one) => one.template_id !== routine.template_id)),
       )
       .catch((cause: unknown) =>
         setFailure(discardFailure(cause, routine.programs, text.training.save)),
@@ -325,7 +384,8 @@ export default function Train() {
               <Chip
                 key={one}
                 label={words.filters[one]}
-                count={counts[one]}
+                // No count until the routines arrive: «0» while loading is a claim.
+                {...(routines === undefined ? {} : { count: counts[one] })}
                 selected={filter === one}
                 onPress={() => setFilter(one)}
               />
@@ -345,6 +405,10 @@ export default function Train() {
 
         {segment === 'programs' ? (
           <>
+            {failed.has('week') || failed.has('programs') ? (
+              <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : null}
+
             {current && cards.length > 0 ? (
               <CurrentProgram
                 program={current}
@@ -357,7 +421,7 @@ export default function Train() {
               />
             ) : null}
 
-            {others.length > 0 ? (
+            {weekRead && others.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
                   <Text role="control" size="lg">
@@ -426,6 +490,10 @@ export default function Train() {
           </>
         ) : (
           <>
+            {failed.has('routines') ? (
+              <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : null}
+
             {shown.map((routine) => {
               const used = whereUsed(routine, libraryWords)
               return (
@@ -447,7 +515,7 @@ export default function Train() {
               )
             })}
 
-            {shown.length === 0 ? (
+            {shown.length === 0 && knownEmpty(routines, failed.has('routines')) ? (
               <Text role="body" size="sm" color="muted" style={styles.empty}>
                 {emptyReason(filter, libraryWords)}
               </Text>
@@ -546,7 +614,7 @@ export default function Train() {
         {sheet?.kind === 'removing' ? (
           <ProgramRemovalBody
             program={sheet.program}
-            routines={routines}
+            routines={routines ?? []}
             removing={removing}
             onConfirm={() => remove(sheet.program)}
             onCancel={() => setSheet({ kind: 'program', program: sheet.program })}
