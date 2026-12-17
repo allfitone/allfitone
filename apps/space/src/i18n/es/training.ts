@@ -180,6 +180,7 @@ export const training = {
     notices: 'Tus avisos',
     failure: {
       read: 'No pudimos cargar tu día. Inténtalo otra vez.',
+      week: 'No pudimos cargar tu semana. Inténtalo otra vez.',
       start: 'No pudimos empezar la sesión. Inténtalo otra vez.',
       discard: 'No pudimos descartar el entrenamiento. Inténtalo otra vez.',
     },

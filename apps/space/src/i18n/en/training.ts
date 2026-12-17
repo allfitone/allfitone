@@ -165,6 +165,7 @@ export const training: Dictionary['training'] = {
     notices: 'Your notifications',
     failure: {
       read: "We couldn't load your day. Please try again.",
+      week: "We couldn't load your week. Please try again.",
       start: "We couldn't start the session. Please try again.",
       discard: "We couldn't discard the workout. Please try again.",
     },

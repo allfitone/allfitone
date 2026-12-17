@@ -926,6 +926,27 @@ describe('loads in the person unit (TECH-44)', () => {
     expect(kilos?.sets[0]?.previous).toBe('60 kg × 12')
   })
 
+  test('T-SPC-UNIT-797 last time reads in the unit it was logged in, not as kilograms', () => {
+    // TECH-397: 100 lb came back as 220,5 lb, and ticking an empty set saved it so.
+    const inPounds = execution({
+      planned: [
+        {
+          position: 1,
+          movement_id: MOVEMENT,
+          movement: 'Press de banca',
+          target: { family: 'strength', target_sets: 1, target_reps: 8 },
+          previous: [{ load_value: 100, load_unit_code: 'lb', achieved_reps: 8 }],
+        },
+      ],
+    })
+    const [pounds] = workingStateFrom(inPounds, { unit: 'lb', locale: 'en' })
+    expect(pounds?.sets[0]?.previous).toBe('100 lb × 8')
+    expect(pounds?.sets[0]?.previousLoad).toBe('100')
+    const [kilos] = workingStateFrom(inPounds, { unit: 'kg', locale: 'es' })
+    expect(kilos?.sets[0]?.previous).toBe('45,4 kg × 8')
+    expect(kilos?.sets[0]?.previousLoad).toBe('45.4')
+  })
+
   test('T-SPC-UNIT-642 a typed load travels in her unit; an untouched one as it was recorded', () => {
     const [opened] = workingStateFrom(recorded(100, 'kg'), { unit: 'lb' })
     if (!opened) throw new Error('no exercise')

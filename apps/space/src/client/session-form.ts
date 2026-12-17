@@ -118,7 +118,11 @@ export interface WorkingExercise {
 /** A routine step or a session exercise: whatever carries a target and a history. */
 interface Source {
   readonly target: unknown
-  readonly previous?: readonly { load_value: number | null; achieved_reps: number | null }[]
+  readonly previous?: readonly {
+    load_value: number | null
+    load_unit_code?: string | null
+    achieved_reps: number | null
+  }[]
   readonly sets?: readonly {
     kind: SetKind
     target_reps: number | null
@@ -141,17 +145,27 @@ function targetReps(step: Source): string {
   return typeof reps === 'number' ? String(reps) : ''
 }
 
-// `previous` carries no unit; until the contract says one, it is read as kilograms.
+/**
+ * The unit a previous set was logged in. Read as kilograms, a load logged in pounds came
+ * back 2.2 times too heavy (TECH-397); a server older than that sends none, and then it
+ * is kilograms, as it always was.
+ */
+function previousUnitOf(step: Source, index: number): MassUnit {
+  const code = step.previous?.[index]?.load_unit_code
+  return isMassUnit(code) ? code : 'kg'
+}
+
 function previousLoadOf(step: Source, index: number, unit: MassUnit): string | undefined {
   const load = step.previous?.[index]?.load_value
-  return typeof load === 'number' ? loadInput(load, 'kg', unit) : undefined
+  return typeof load === 'number' ? loadInput(load, previousUnitOf(step, index), unit) : undefined
 }
 
 /** "60 kg × 12", or an em dash when the movement has no history. */
 function previousLabel(step: Source, index: number, reading: Reading): string {
   const entry = step.previous?.[index]
   if (!entry || entry.load_value === null || entry.achieved_reps === null) return '—'
-  const load = massLabel(entry.load_value, reading.unit, reading.locale)
+  const kilograms = kilogramsFrom(entry.load_value, previousUnitOf(step, index))
+  const load = massLabel(kilograms, reading.unit, reading.locale)
   return `${load} × ${String(entry.achieved_reps)}`
 }
 

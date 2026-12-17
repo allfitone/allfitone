@@ -17394,6 +17394,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             load_value: {
               type: ['number', 'null'],
             },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
+            },
             achieved_reps: {
               type: ['integer', 'null'],
             },
@@ -18185,6 +18190,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           properties: {
             load_value: {
               type: ['number', 'null'],
+            },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
             },
             achieved_reps: {
               type: ['integer', 'null'],

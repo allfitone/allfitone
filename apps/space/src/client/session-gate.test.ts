@@ -47,14 +47,16 @@ describe('resolveEntryRoute', () => {
     ).toBe('/welcome')
   })
 
-  test('an outage lands on the first step rather than assuming progress', () => {
+  test('an outage stays on the opening to retry, instead of asking a registered person their age again', () => {
+    // TECH-396: landing on the first step read as a lost account to somebody who had
+    // finished the onboarding long ago, and outages are frequent enough to matter.
     expect(
       resolveEntryRoute({
         session: { accessToken: 'at_1', refreshToken: 'rt_1' },
         unreachable: true,
         onboarding: { attempt: { eligibility_status: 'pass' } },
       }),
-    ).toBe('/onboarding/age')
+    ).toBe('unreachable')
   })
 
   test('treats a session the API refused as no session at all', () => {
@@ -71,7 +73,7 @@ describe('resolveEntryRoute', () => {
         session: { accessToken: 'at_1', refreshToken: 'rt_1' },
         unreachable: true,
       }),
-    ).toBe('/onboarding/age')
+    ).toBe('unreachable')
   })
 })
 
