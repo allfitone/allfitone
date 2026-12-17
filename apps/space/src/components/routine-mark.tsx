@@ -12,8 +12,7 @@ import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { markOf } from '@allfitone/react-native/monogram'
 import { Text } from '@allfitone/react-native/text'
 
-import type { ExerciseLibrary } from '../client/exercise-library'
-import type { MyRoutine } from '../client/content'
+import type { MuscleTerm, MyRoutine } from '../client/content'
 import { coverArt } from './routine-cover-art'
 
 /** El lado del azulejo pequeño del sistema de diseño. */
@@ -24,11 +23,11 @@ export const COVER_XS = 44
 
 export function RoutineMark({
   routine,
-  library,
+  muscles,
   size = 'sm',
 }: {
   readonly routine: MyRoutine
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   /** Lo alto que la fila puede permitirse. La marca es lo que la mide. */
   readonly size?: 'xs' | 'sm'
 }) {
@@ -44,7 +43,7 @@ export function RoutineMark({
       {coverArt({
         cover: routine.cover ?? undefined,
         worked: routine.muscles,
-        muscles: library?.muscles ?? [],
+        muscles: muscles ?? [],
         side: size === 'xs' ? COVER_XS : COVER_SM,
         coverUrl: routine.cover_url,
       })}

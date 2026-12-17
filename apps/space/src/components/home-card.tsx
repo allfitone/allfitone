@@ -57,7 +57,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { litSlugsFor } from '../client/exercise-catalogue'
-import type { ExerciseLibrary } from '../client/exercise-library'
+import type { MuscleTerm } from '../client/content'
 import { INERT_SLUGS } from '../client/focus-form'
 import {
   dominantRegion,
@@ -190,7 +190,7 @@ export function HomeCard({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   history,
   lastTime,
   actions,
@@ -208,7 +208,7 @@ export function HomeCard({
   readonly coverUrl: string | number | null | undefined
   /** Los músculos que la rutina trabaja, que es de lo que la figura se dibuja. */
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   /** Las cifras de la última vez. Sin ellas la tarjeta no las finge. */
   readonly history?: PreviewHistory | undefined
   /**
@@ -314,7 +314,7 @@ export function HomeCard({
             cover={cover}
             coverUrl={coverUrl}
             worked={worked}
-            library={library}
+            muscles={muscles}
             history={history}
             actions={actions}
           />
@@ -332,7 +332,7 @@ export function HomeCard({
               chip={chip}
               load={shown}
               worked={worked}
-              library={library}
+              muscles={muscles}
               lastTime={lastTime}
             />
             <Turn onPress={turn} showing="back" />
@@ -408,7 +408,7 @@ function Figured({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   history,
   actions,
 }: {
@@ -419,7 +419,7 @@ function Figured({
   readonly cover: RoutineCover | undefined
   readonly coverUrl: string | number | null | undefined
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly history: PreviewHistory | undefined
   readonly actions: CardActions | undefined
 }) {
@@ -486,7 +486,7 @@ function Figured({
       </View>
 
       <View style={strip ? styles.art : styles.artAlone}>
-        <Art cover={cover} coverUrl={coverUrl} worked={worked} library={library} name={name} />
+        <Art cover={cover} coverUrl={coverUrl} worked={worked} muscles={muscles} name={name} />
       </View>
 
       <View style={styles.actions}>
@@ -544,7 +544,7 @@ function Reverse({
   chip,
   load,
   worked,
-  library,
+  muscles,
   lastTime,
 }: {
   readonly name: string
@@ -552,7 +552,7 @@ function Reverse({
   readonly chip: string
   readonly load: readonly MuscleLoad[]
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly lastTime: LastTimeShown | undefined
 }) {
   const theme = useTheme()
@@ -617,7 +617,7 @@ function Reverse({
           </View>
 
           <View style={styles.backFigure}>
-            <Torso worked={worked} library={library} height={BACK_FIGURE_COLUMN} fit="whole" />
+            <Torso worked={worked} muscles={muscles} height={BACK_FIGURE_COLUMN} fit="whole" />
           </View>
         </>
       )}
@@ -756,20 +756,20 @@ function Art({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   name,
 }: {
   readonly cover: RoutineCover | undefined
   readonly coverUrl: string | number | null | undefined
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly name: string
 }) {
   if (cover?.kind === 'muscles') {
-    return <Torso worked={worked} library={library} />
+    return <Torso worked={worked} muscles={muscles} />
   }
 
-  const art = { cover, worked, muscles: library?.muscles ?? [], side: TILE, coverUrl }
+  const art = { cover, worked, muscles: muscles ?? [], side: TILE, coverUrl }
 
   return (
     <CoverTile size="sm">
@@ -790,13 +790,13 @@ function Art({
  */
 function Torso({
   worked,
-  library,
+  muscles,
   window: given = WINDOW,
   height = FIGURE_HEIGHT,
   fit = 'window',
 }: {
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   /** Por dónde se recorta, cuando la recorta quien la pide. */
   readonly window?: { readonly width: number; readonly height: number }
   /** A qué tamaño se dibuja la figura detrás de la ventana. */
@@ -814,8 +814,8 @@ function Torso({
    */
   readonly fit?: 'whole' | 'window'
 }) {
-  const lit = litSlugsFor(library?.muscles ?? [], worked)
-  const lower = dominantRegion(worked, library?.muscles ?? []) === 'lower'
+  const lit = litSlugsFor(muscles ?? [], worked)
+  const lower = dominantRegion(worked, muscles ?? []) === 'lower'
 
   // Entera se dibuja al alto que le den y no se recorta por arriba ni por abajo: sin
   // fracciones por región no hay nada que pueda descuadrar una tarjeta contra otra.

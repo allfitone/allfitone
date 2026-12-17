@@ -47,11 +47,12 @@ import {
   summarizeBaseWeek,
   weeksLabel,
   type BaseWeekDay,
+  type MuscleTerm,
   type MyRoutine,
 } from '../client/content'
 import { routineOfVersion } from '../client/library'
 import { ScreenHeader } from './screen-header'
-import { readExerciseLibrary, type ExerciseLibrary } from '../client/exercise-library'
+import { readMuscleTerms } from '../client/exercise-library'
 import { DayRoutinesBody, FirstRoutineBody } from './program-sheets'
 import { useText } from '../i18n/use-text'
 
@@ -120,7 +121,7 @@ export function ProgramEditor({
   const [routines, setRoutines] = useState<readonly MyRoutine[] | undefined>(undefined)
   // Only the cover art needs it, and only to turn a muscle code into a part of the
   // figure and an equipment id into its picture.
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   // A photograph cover is fetched by `expo-image`, so the rows have to hand it the
   // bearer header: the bytes come through the API and there is no public url.
   const [choosing, setChoosing] = useState<number | undefined>(undefined)
@@ -376,13 +377,13 @@ export function ProgramEditor({
     useCallback(() => {
       let active = true
 
-      // The library comes along because the covers are drawn from it and it is a
-      // process-lifetime cache: the editor of the routine has already paid for it.
-      Promise.all([flow.readMyRoutines(), readExerciseLibrary(flow)])
+      // The muscles come along because the covers are drawn from them. Only they: the
+      // whole library walks four pages of movements, seconds each in production (TECH-394).
+      Promise.all([flow.readMyRoutines(), readMuscleTerms(flow)])
         .then(([found, read]) => {
           if (!active) return
           setRoutines(found)
-          setLibrary(read)
+          setMuscles(read)
           fill()
         })
         .catch((cause: unknown) => {
@@ -664,7 +665,7 @@ export function ProgramEditor({
                 key={routine.template_id}
                 routine={routine}
                 days={daysOf(routine)}
-                library={library}
+                muscles={muscles}
                 onPress={() => {
                   // Said before leaving, because on the way back the version it held is
                   // no longer anywhere: the new one has replaced it in the list.
@@ -858,19 +859,19 @@ export function DurationCard({
 export function IncludedRoutine({
   routine,
   days,
-  library,
+  muscles,
   onPress,
 }: {
   readonly routine: MyRoutine
   /** Los días que le tocan, ya compuestos: «Lunes · Viernes». */
   readonly days: string
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly onPress: () => void
 }) {
   const words = useText().training.routine
   return (
     <ContentRow
-      preview={<RoutineMark routine={routine} library={library} size="xs" />}
+      preview={<RoutineMark routine={routine} muscles={muscles} size="xs" />}
       name={routine.title}
       // Which days, not how many times: «Lunes · Viernes» is what the list is read for.
       caption={days}
