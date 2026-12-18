@@ -10,9 +10,7 @@
 
 import type { TrainingGoal } from '../client/goal-form'
 
-import loseWeightMaleBefore from '../../assets/images/goal/goal-lose-weight-male-before.webp'
 import loseWeightMaleAfter from '../../assets/images/goal/goal-lose-weight-male-after.webp'
-import loseWeightFemaleBefore from '../../assets/images/goal/goal-lose-weight-female-before.webp'
 import loseWeightFemaleAfter from '../../assets/images/goal/goal-lose-weight-female-after.webp'
 import buildMuscleMaleBefore from '../../assets/images/goal/goal-build-muscle-male-before.webp'
 import buildMuscleMaleAfter from '../../assets/images/goal/goal-build-muscle-male-after.webp'
@@ -41,10 +39,12 @@ export const GOAL_ARTWORK: Record<
     female: { before: number; after: number | null }
   }
 > = {
+  // One figure and no «antes»: a heavier body labelled «antes» was set in front of the
+  // person most likely to see themself in it, in their first minute here (TECH-409).
   lose_weight: {
     icon: 'weight',
-    male: { before: loseWeightMaleBefore, after: loseWeightMaleAfter },
-    female: { before: loseWeightFemaleBefore, after: loseWeightFemaleAfter },
+    male: { before: loseWeightMaleAfter, after: null },
+    female: { before: loseWeightFemaleAfter, after: null },
   },
   build_muscle: {
     icon: 'training',
