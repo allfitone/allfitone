@@ -73,7 +73,7 @@ export const session: Dictionary['session'] = {
     changes: (value) =>
       `${count(value, 'change', 'changes')} · your records are recalculated when you save`,
     discard: 'Discard',
-    saveChanges: 'Save changes',
+    saveChanges: 'Save',
     timeSheet: 'Workout time',
     done: 'Done',
     decide: 'What should we do with this session?',

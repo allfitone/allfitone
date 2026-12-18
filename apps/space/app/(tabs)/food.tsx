@@ -79,9 +79,8 @@ import {
   PulsingPlus,
   Ring,
 } from '../../src/components/nutrition-ui'
-import { aboveDock } from '../../src/client/dock'
+import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { mealPhotos } from '../../src/client/meal-photos'
-import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { FoodLoading } from '../../src/components/loading-shapes'
 import { RangeEnergyCard } from '../../src/components/range-energy-card'
 import { useMealPhoto } from '../../src/components/use-meal-photo'
@@ -291,7 +290,13 @@ export default function FoodScreen() {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: contentAboveDock(insets.bottom, Platform.OS) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {failure ? <InlineAlert message={failure} /> : null}
 
         {pending ? (
@@ -803,7 +808,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekDot: { width: 5, height: 5, borderRadius: 3 },
-  content: { paddingHorizontal: 20, paddingBottom: DOCK_HEIGHT + 40, gap: 14 },
+  content: { paddingHorizontal: 20, gap: 14 },
   proposal: {
     flexDirection: 'row',
     alignItems: 'center',

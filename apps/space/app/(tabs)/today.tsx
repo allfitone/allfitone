@@ -101,10 +101,9 @@ import { CarouselLoading, TodayLoading } from '../../src/components/loading-shap
 import { NoticesBell } from '../../src/components/notices-ui'
 import { OfferRow } from '../../src/components/offer-row'
 import { PHOTO_COVER } from '../../src/client/routine-cover'
-import { aboveDock } from '../../src/client/dock'
+import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { ProgramPoster } from '../../src/components/program-poster'
-import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import type { Locale } from '../../src/i18n'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import type { MassUnit } from '../../src/units/units'
@@ -134,6 +133,8 @@ const PEEK = 30
 
 /** Lo que separa una tarjeta de la siguiente. */
 const CARD_GAP = 12
+/** What the in-progress session's bar adds above the tab bar. */
+const SESSION_BAR = 72
 
 /** Y lo más ancha que se deja, para que en una tableta no se estire sin fin. */
 const CARD_MAX = 420
@@ -429,7 +430,9 @@ export default function Today() {
         contentContainerStyle={[
           styles.content,
           unassigned ? null : { paddingHorizontal: 24, paddingTop: 20 },
-          bar ? styles.underInProgress : null,
+          // Clear of the floating bar, which stands on Android's navigation bar: without
+          // the inset, the last history row stayed under it (TECH-407).
+          { paddingBottom: contentAboveDock(insets.bottom, Platform.OS) + (bar ? SESSION_BAR : 0) },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -983,7 +986,15 @@ function Figure({ parts, unit }: { readonly parts: readonly FigurePart[]; readon
     >
       {/* What it is first, then the figure, and no glyph: the glyph only repeated the
           word (option D, prototype 67, approved 1 Dec 2026). */}
-      <Text role="body" size="xs" color="muted" numberOfLines={1}>
+      {/* Shrinks before it is cut: «Entrenando» did not fit a third of the row at 1.15×. */}
+      <Text
+        role="body"
+        size="xs"
+        color="muted"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
         {unit}
       </Text>
       {/* The number in the straight data face, its unit small in the body face (prototype
@@ -1021,9 +1032,8 @@ const styles = StyleSheet.create({
   // Sangra el margen de la pantalla y lo devuelve por dentro: así la primera tarjeta
   // queda alineada con el texto y la última no se pega al borde.
   // The dock floats over the scroll, so the last section has to clear it.
-  content: { gap: 20, paddingBottom: DOCK_HEIGHT + 40 },
+  content: { gap: 20 },
   // The bar's own height and gap, so the history's last row is not left beneath it.
-  underInProgress: { paddingBottom: DOCK_HEIGHT + 40 + 72 },
   inProgress: {
     position: 'absolute',
     left: 16,
