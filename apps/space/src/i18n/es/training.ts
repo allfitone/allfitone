@@ -124,7 +124,7 @@ export const training = {
       gone: 'Este programa ya no está disponible.',
       choose: 'No pudimos guardar tu programa. Inténtalo otra vez.',
     },
-    eyebrow: 'PROGRAMA DE ALLFIT',
+    eyebrow: 'PROGRAMA DE ALLFIT ONE',
     endless: 'Sin fin',
     weeks: 'Semanas',
     daysPerWeek: 'Días por semana',

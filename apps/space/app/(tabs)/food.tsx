@@ -49,6 +49,7 @@ import { mondayOf } from '../../src/client/history'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import {
   dayTitle,
+  foodTitle,
   eatenFor,
   deletionHeldNote,
   goalFigure,
@@ -231,7 +232,7 @@ export default function FoodScreen() {
           </Text>
         </View>
         <Text role="control" size="lg" style={styles.headerTitle} accessibilityRole="header">
-          {dayTitle(day, today, locale)}
+          {foodTitle(day, today, locale)}
         </Text>
         <IconButton
           icon="history"

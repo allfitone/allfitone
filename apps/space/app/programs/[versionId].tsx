@@ -409,7 +409,10 @@ export default function ProgramVersion() {
             <Button
               label={words.goTrain}
               icon="training"
-              onPress={() => router.replace('/train')}
+              // Back to the tab, closing what was opened on top of it: `replace` swapped this
+              // screen alone and left the programme list under the tabs, where Android's
+              // back button found it again from any tab (TECH-407).
+              onPress={() => router.dismissTo('/train')}
             />
           ) : (
             <Button
