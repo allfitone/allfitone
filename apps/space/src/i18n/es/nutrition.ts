@@ -332,6 +332,9 @@ export const nutrition = {
   capture: {
     recognitionFailed:
       'No pudimos reconocer la foto. Búscalos en «Alimentos»; la foto se queda con la comida.',
+    /** Past the recognitions of any 24 hours (TECH-405). No number: the database decides it. */
+    quotaReached:
+      'Ya usaste los reconocimientos por foto de hoy. Búscalos en «Alimentos»; la foto se queda con la comida.',
     consentMissing:
       'Actualiza la app para reconocer tu comida con una foto. Mientras tanto, búscala en «Alimentos».',
     cameraNeeded: 'Para fotografiar tu comida, Allfit Space necesita la cámara.',

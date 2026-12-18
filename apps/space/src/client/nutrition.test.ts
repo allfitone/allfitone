@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
 import { textFor } from '../i18n'
+import { ApiError } from './api-error'
 import {
+  recognitionFailure,
   averageOfLogged,
   compareTarget,
   emptyItem,
@@ -212,6 +214,13 @@ describe('days and history (N-5)', () => {
     expect(dayTitle('2026-09-27', '2026-09-30', 'es')).toBe('Domingo 27')
     expect(dayTitle('2026-09-29', '2026-09-30', 'en')).toBe('Yesterday')
     expect(dayTitle('2026-09-27', '2026-09-30', 'en')).toBe('Sunday 27')
+  })
+
+  test('T-SPC-UNIT-806 a used-up day of recognitions is said, apart from a failed one (TECH-405)', () => {
+    const words = textFor('es').nutrition.capture
+    expect(recognitionFailure(new ApiError('rate-limited'), words)).toBe(words.quotaReached)
+    expect(recognitionFailure(new ApiError('unavailable'), words)).toBe(words.recognitionFailed)
+    expect(recognitionFailure(new Error('camera'), words)).toBe(words.recognitionFailed)
   })
 
   test('T-SPC-UNIT-801 the food tab names itself, then the day (TECH-407)', () => {
