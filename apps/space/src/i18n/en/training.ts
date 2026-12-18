@@ -111,7 +111,7 @@ export const training: Dictionary['training'] = {
       gone: 'This program is no longer available.',
       choose: "We couldn't save your program. Please try again.",
     },
-    eyebrow: 'ALLFIT PROGRAM',
+    eyebrow: 'ALLFIT ONE PROGRAM',
     endless: 'No end',
     weeks: 'Weeks',
     daysPerWeek: 'Days a week',
