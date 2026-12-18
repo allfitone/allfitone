@@ -74,8 +74,8 @@ import { openSessionBar } from '../../src/client/free-training'
 import { createStartedSessions } from '../../src/client/started-sessions'
 import { programmeOf } from '../../src/client/today-programme'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
-import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
-import type { MyRoutine } from '../../src/client/content'
+import { readMuscleTerms } from '../../src/client/exercise-library'
+import type { MuscleTerm, MyRoutine } from '../../src/client/content'
 import type { WeekPlan } from '../../src/client/programs'
 import { routineFigures, routineOfVersion } from '../../src/client/library'
 import {
@@ -156,7 +156,7 @@ export default function Today() {
   // sesiones hay y la biblioteca con qué portada se dibuja cada una.
   const [plan, setPlan] = useState<WeekPlan | undefined>(undefined)
   const [routines, setRoutines] = useState<readonly MyRoutine[]>([])
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
@@ -196,14 +196,16 @@ export default function Today() {
         // Asked alongside today and not after it: most people have a programme, and
         // waiting for today to say so cost a round trip. Without one, they go unused.
         //
-        // Each on its own and not in one `Promise.all`: the routines and the library only
+        // Each on its own and not in one `Promise.all`: the routines and the muscles only
         // dress the cards, and when the routines — the slow read — failed, they took the
         // week with them, so a person following a programme saw no session at all
         // (TECH-395). The week alone decides the carousel.
         const weekAskedAt = Date.now()
         const week = programs.readWeekPlan(timezone)
         const mine = content.readMyRoutines()
-        const covers = readExerciseLibrary(content)
+        // The muscles alone and not the whole library: the cards light them up, and the
+        // library's four pages of movements cost seconds each in production (TECH-394).
+        const covers = readMuscleTerms(content)
         const history = training.listHistory({ timezone, limit: HOME_HISTORY })
         for (const pending of [week, mine, covers, history]) pending.catch(() => undefined)
 
@@ -232,7 +234,7 @@ export default function Today() {
             void mine
               .then((list) => active && setRoutines((held) => keepIfSame(held, list)))
               .catch(() => undefined)
-            void covers.then((read) => active && setLibrary(read)).catch(() => undefined)
+            void covers.then((read) => active && setMuscles(read)).catch(() => undefined)
             // Apart from the rest: a history that fails to load must not take the week with it.
             // Nor read as empty: what is drawn stays, and with nothing drawn the section waits.
             void history
@@ -441,7 +443,7 @@ export default function Today() {
           <Carousel
             week={week}
             routines={routines}
-            library={library}
+            muscles={muscles}
             today={todayIs}
             starting={starting}
             onOpen={openRoutine}
@@ -756,7 +758,7 @@ function open(router: ReturnType<typeof useRouter>, program: ProgramSummary) {
 const Carousel = memo(function Carousel({
   week,
   routines,
-  library,
+  muscles,
   today,
   starting,
   onOpen,
@@ -764,7 +766,7 @@ const Carousel = memo(function Carousel({
 }: {
   readonly week: readonly RoutineCard[]
   readonly routines: readonly MyRoutine[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly today: number
   readonly starting: string | undefined
   readonly onOpen: (templateId: string) => void
@@ -849,7 +851,7 @@ const Carousel = memo(function Carousel({
               cover={routine?.cover ?? PHOTO_COVER}
               coverUrl={routine?.cover_url}
               worked={routine?.muscles ?? []}
-              library={library}
+              muscles={muscles}
               // El reverso. Lo que no se respondió no viaja, y la tarjeta que se queda
               // sin las dos cosas tampoco ofrece el botón de girar.
               lastTime={lastTimeShown(

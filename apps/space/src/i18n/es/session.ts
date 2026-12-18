@@ -302,6 +302,17 @@ export const session = {
     deletedNote: 'Ya no cuenta en tu historial, tus récords ni tu racha.',
     delete: 'Eliminar entreno',
     deleteDetail: 'Sale de tu historial y deja de contar',
+    visibility: 'Quién ve este entreno',
+    visibilityDetail: 'Ocúltalo a un gimnasio',
+    visibilityBody:
+      'Tus gimnasios leen tu historial. Apaga uno y deja de ver este entreno; vuelve a encenderlo cuando quieras.',
+    sees: 'Lo ve',
+    doesNotSee: 'No lo ve',
+    /** A gym she no longer trains with, which still keeps what she shared until then. */
+    endedGym: (seen: string) => `Ya no entrenas ahí · ${seen}`,
+    noGyms: 'Ningún gimnasio lee tu historial: este entreno es solo tuyo.',
+    visibilityLoadFailed: 'No pudimos cargar tus gimnasios. Inténtalo otra vez.',
+    visibilityChangeFailed: 'No pudimos cambiarlo. Inténtalo otra vez.',
     alsoChanges: 'También cambia',
     duration: 'Duración',
     sets: 'Series',

@@ -61,6 +61,7 @@ import { ApiError } from '../../src/client/index'
 import { durationLabel, groupsTitle } from '../../src/client/share-cards'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { SessionVisibilityStep } from '../../src/components/session-visibility-step'
 import { BodyFigure } from '../../src/components/body-figure'
 import { INERT_SLUGS } from '../../src/client/focus-form'
 import type { ShareCatalogue } from '../../src/components/share-card'
@@ -92,8 +93,10 @@ type Catalogue = ShareCatalogue & { readonly pictures: ReadonlyMap<string, strin
 
 export default function FinishedSessionScreen() {
   const { executionId } = useLocalSearchParams<{ executionId: string }>()
-  const words = useText().session
+  const text = useText()
+  const words = text.session
   const said = words.finished
+  const common = text.common
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -108,7 +111,9 @@ export default function FinishedSessionScreen() {
   })
   const [failure, setFailure] = useState<string | undefined>(undefined)
   /** One sheet for the menu and its delete step: iOS will not present a second while the first leaves. */
-  const [sheet, setSheet] = useState<'menu' | 'delete' | 'deleted' | undefined>(undefined)
+  const [sheet, setSheet] = useState<'menu' | 'visibility' | 'delete' | 'deleted' | undefined>(
+    undefined,
+  )
   /** Which way the menu comes back: from the left when «Cancelar» returns to it. */
   const [back, setBack] = useState(false)
   const [repeating, setRepeating] = useState(false)
@@ -261,9 +266,11 @@ export default function FinishedSessionScreen() {
             ? said.deleted
             : sheet === 'delete'
               ? said.deleteAsk
-              : detail
-                ? menuTitle(name, detail.started_at, timeZone, words)
-                : words.workout
+              : sheet === 'visibility'
+                ? said.visibility
+                : detail
+                  ? menuTitle(name, detail.started_at, timeZone, words)
+                  : words.workout
         }
       >
         {/* Keyed by step, so each step enters as a page and the sheet resizes to it. */}
@@ -287,6 +294,19 @@ export default function FinishedSessionScreen() {
               <Text role="body" size="md" color="secondary" align="center">
                 {said.deletedNote}
               </Text>
+            </Animated.View>
+          ) : sheet === 'visibility' ? (
+            <Animated.View key="visibility" entering={FORWARD} style={styles.menu}>
+              <SessionVisibilityStep executionId={executionId} />
+              <Button
+                label={common.back}
+                variant="secondary"
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  setBack(true)
+                  setSheet('menu')
+                }}
+              />
             </Animated.View>
           ) : sheet === 'delete' && detail ? (
             <Animated.View key="delete" entering={FORWARD}>
@@ -323,6 +343,15 @@ export default function FinishedSessionScreen() {
                 />
               ) : null}
               <ActionRow icon="share" name={said.share} detail={said.shareDetail} onPress={share} />
+              <ActionRow
+                icon="locked"
+                name={said.visibility}
+                detail={said.visibilityDetail}
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  setSheet('visibility')
+                }}
+              />
               <ActionRow
                 icon="remove"
                 name={said.delete}

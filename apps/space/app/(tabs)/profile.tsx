@@ -310,7 +310,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             icon="locked"
             title={t.rows.hiddenSessions.title}
             caption={t.rows.hiddenSessions.caption}
-            end="soon"
+            end="open"
+            onPress={() => router.push('/hidden-sessions')}
           />
           <ProfileRow
             icon="remove"

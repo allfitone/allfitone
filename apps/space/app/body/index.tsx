@@ -62,6 +62,7 @@ import { selectionTick } from '../../src/client/selection-tick'
 import { opens } from '../../src/client/plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { BodyFigure } from '../../src/components/body-figure'
+import { DeleteBodyPhotoSheet } from '../../src/components/delete-body-photo-sheet'
 import { CardGlow, FIGURE_TRACKING } from '../../src/components/nutrition-ui'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import type { Dictionary, Locale } from '../../src/i18n'
@@ -142,6 +143,7 @@ export default function BodyScreen() {
   const [photos, setPhotos] = useState<BodyPhoto[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const [choosing, setChoosing] = useState(false)
+  const [deletingPhoto, setDeletingPhoto] = useState(false)
 
   // Read again whenever it is looked at: coming back from recording shows the new one.
   useFocusEffect(
@@ -217,7 +219,11 @@ export default function BodyScreen() {
             )}
             {photosOpen ? null : <SectionTitle title={words.photos} />}
             {photosOpen ? (
-              <PhotosCard photos={photos} onNew={() => record('/body/photo', 'body_photos')} />
+              <PhotosCard
+                photos={photos}
+                onNew={() => record('/body/photo', 'body_photos')}
+                onDelete={() => setDeletingPhoto(true)}
+              />
             ) : (
               <Locked
                 icon="camera"
@@ -227,9 +233,30 @@ export default function BodyScreen() {
                 preview={<PhotoPreview />}
               />
             )}
+            {/* Deleting one's own photos is never limited by a plan (OP-IDN-057): without
+                Pro they cannot be seen here, but they can still go. */}
+            {!photosOpen && photos.length > 0 ? (
+              <Button
+                label={words.deletePhoto}
+                icon="remove"
+                variant="quietDanger"
+                size="sm"
+                onPress={() => setDeletingPhoto(true)}
+              />
+            ) : null}
           </>
         ) : null}
       </ScrollView>
+
+      <DeleteBodyPhotoSheet
+        photos={photos}
+        visible={deletingPhoto}
+        onDismiss={() => setDeletingPhoto(false)}
+        onDeleted={(photoId) => {
+          setPhotos((held) => held.filter((one) => one.id !== photoId))
+          setDeletingPhoto(false)
+        }}
+      />
 
       <Sheet visible={choosing} onDismiss={() => setChoosing(false)} title={words.record}>
         <View style={styles.choices}>
@@ -661,9 +688,11 @@ function labelTop(
 function PhotosCard({
   photos,
   onNew,
+  onDelete,
 }: {
   readonly photos: readonly BodyPhoto[]
   readonly onNew: () => void
+  readonly onDelete: () => void
 }) {
   const theme = useTheme()
   const text = useText()
@@ -791,6 +820,15 @@ function PhotosCard({
         <Text role="body" size="xs" color="muted">
           {words.pickTwo}
         </Text>
+      ) : null}
+      {photos.length > 0 ? (
+        <Button
+          label={words.deletePhoto}
+          icon="remove"
+          variant="quietDanger"
+          size="sm"
+          onPress={onDelete}
+        />
       ) : null}
       <Note icon="locked" accent outlined>
         {words.private}

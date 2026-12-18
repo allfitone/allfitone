@@ -19,6 +19,8 @@ export type ApiErrorCode =
   | 'invalid-request'
   /** A JSON command used a representation other than application/json. */
   | 'unsupported-media-type'
+  /** The body is larger than the route reads (TECH-404). */
+  | 'payload-too-large'
   /** A dependency we do not control did not answer. Retryable. */
   | 'upstream-unavailable'
   /** A locally controlled feature or delivery path is intentionally unavailable. */
@@ -72,6 +74,7 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   'wrong-surface': 403,
   'invalid-request': 400,
   'unsupported-media-type': 415,
+  'payload-too-large': 413,
   'upstream-unavailable': 503,
   'service-degraded': 503,
   'registration-incomplete': 403,
@@ -103,6 +106,7 @@ const TITLE: Record<ApiErrorCode, string> = {
   'wrong-surface': 'This credential cannot access this surface',
   'invalid-request': 'The request is invalid',
   'unsupported-media-type': 'Content-Type must be application/json',
+  'payload-too-large': 'The request body is too large',
   'upstream-unavailable': 'A required dependency is temporarily unavailable',
   'service-degraded': 'The service is temporarily degraded',
   'registration-incomplete': 'Registration must be completed first',

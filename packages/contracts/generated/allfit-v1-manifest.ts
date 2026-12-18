@@ -778,7 +778,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/body-photos',
       operationId: 'recordMyBodyPhoto',
       allfitOperation: 'OP-IDN-056',
-      responses: ['201', '400', '401', '403', '422'],
+      responses: ['201', '400', '401', '403', '413', '422'],
       security: ['bearerAuth'],
     },
     {
@@ -1242,7 +1242,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/nutrition/meals',
       operationId: 'createNutritionMeal',
       allfitOperation: 'OP-NUT-001',
-      responses: ['201', '400', '401', '409', '410', '422'],
+      responses: ['201', '400', '401', '409', '410', '413', '422'],
       security: ['bearerAuth'],
     },
     {
@@ -1266,7 +1266,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/nutrition/meals/{mealId}',
       operationId: 'updateNutritionMeal',
       allfitOperation: 'OP-NUT-003',
-      responses: ['200', '400', '401', '404', '409', '422', '428'],
+      responses: ['200', '400', '401', '404', '409', '413', '422', '428'],
       security: ['bearerAuth'],
     },
     {
@@ -1290,7 +1290,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/nutrition/recognitions',
       operationId: 'recognizeNutritionPhoto',
       allfitOperation: 'OP-NUT-016',
-      responses: ['200', '400', '401', '403', '422', '503'],
+      responses: ['200', '400', '401', '403', '413', '422', '503'],
       security: ['bearerAuth'],
     },
     {

@@ -47,8 +47,8 @@ import { knownEmpty } from '../../src/client/list-state'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
-import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
-import type { MyRoutine } from '../../src/client/content'
+import { readMuscleTerms } from '../../src/client/exercise-library'
+import type { MuscleTerm, MyRoutine } from '../../src/client/content'
 import type { MyProgram, WeekPlan } from '../../src/client/programs'
 import {
   dayName,
@@ -126,7 +126,7 @@ export default function Train() {
   // Undefined until read: «nothing yet» and «nothing there» must not look alike (TECH-395).
   const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
   const [routines, setRoutines] = useState<readonly MyRoutine[] | undefined>(undefined)
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   /**
    * Qué está enseñando la única hoja de esta pantalla.
    *
@@ -204,8 +204,8 @@ export default function Train() {
           settle('routines', true)
         })
         .catch(expiredOr('routines')),
-      readExerciseLibrary(content)
-        .then(setLibrary)
+      readMuscleTerms(content)
+        .then(setMuscles)
         .catch(() => undefined),
     ])
   }, [content, programs, timezone, text])
@@ -503,7 +503,7 @@ export default function Train() {
                   caption={routineFigures(routine, libraryWords)}
                   note={used.text}
                   noteTone={used.loose ? 'quiet' : 'accent'}
-                  preview={<RoutineMark routine={routine} library={library} />}
+                  preview={<RoutineMark routine={routine} muscles={muscles} />}
                   onPress={() => router.push(`/routines/${routine.template_id}`)}
                   trailing={{
                     kind: 'action',
