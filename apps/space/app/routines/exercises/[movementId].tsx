@@ -85,6 +85,9 @@ import { addsToRoutine, FROM_SESSION, offerExercisePick } from '../../../src/cli
 import { INERT_SLUGS, type BodySide } from '../../../src/client/focus-form'
 import { BodyFigure, faceShowing } from '../../../src/components/body-figure'
 import { useText } from '../../../src/i18n/use-text'
+import { RetryAlert } from '../../../src/components/retry-alert'
+import { useSessionEnded } from '../../../src/components/session-ended-frame'
+import { useRetry } from '../../../src/components/use-retry'
 
 /** Owed while the source is what it is. See the NOTICE beside the curation. */
 const PICTURE_SOURCE = 'ExerciseDB · provisional'
@@ -117,6 +120,8 @@ export default function MovementDetailScreen() {
   const [movement, setMovement] = useState<MovementDetail | undefined>(undefined)
   const [muscles, setMuscles] = useState<readonly MuscleTerm[]>([])
   const [failure, setFailure] = useState<'expired' | 'read' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const ended = useSessionEnded()
   const [playing, setPlaying] = useState(true)
   const [tab, setTab] = useState<TabValue>('how')
   const player = useRef<Image>(null)
@@ -141,11 +146,13 @@ export default function MovementDetailScreen() {
           cause instanceof ApiError && cause.failure === 'unauthenticated' ? 'expired' : 'read',
         )
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow, movementId])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, movementId, attempt, settled])
 
   // Reduced motion is a system setting that can change while the screen is open.
   useEffect(() => {
@@ -233,8 +240,10 @@ export default function MovementDetailScreen() {
           ) : null}
         </View>
 
-        {failure ? (
-          <InlineAlert message={failure === 'expired' ? text.training.expired : words.readFailed} />
+        {failure === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && !ended ? (
+          <InlineAlert message={text.training.expired} />
         ) : null}
 
         {movement === undefined && !failure ? (

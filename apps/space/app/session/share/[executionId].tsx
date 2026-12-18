@@ -29,7 +29,6 @@
 
 import { Button } from '@allfitone/react-native/button'
 import { Chip } from '@allfitone/react-native/chip'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
@@ -87,6 +86,8 @@ import {
 } from '../../../src/components/share-card'
 import { SESSION_STICKER_SIZE, SessionSticker } from '../../../src/components/session-stickers'
 import { useText } from '../../../src/i18n/use-text'
+import { RetryAlert } from '../../../src/components/retry-alert'
+import { useRetry } from '../../../src/components/use-retry'
 
 /** The gap between two cards in the carousel, as FIN-17a spaces them. */
 const GAP = 27
@@ -124,6 +125,7 @@ export default function ShareSessionScreen() {
   const [summary, setSummary] = useState<ShareSummary | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<ShareCatalogue>({ movements: [], muscles: [] })
   const [failed, setFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [page, setPage] = useState(0)
   const [mode, setMode] = useShareMode()
   /** A picture from the gallery, held only while this screen is open. */
@@ -151,12 +153,15 @@ export default function ShareSessionScreen() {
         if (!active) return
         setSummary(read)
         setCatalogue({ movements: library?.movements ?? [], muscles: library?.muscles ?? [] })
+        setFailed(false)
       })
       .catch(() => active && setFailed(true))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [executionId, timeZone])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [executionId, timeZone, attempt, settled])
 
   // From a session's detail it goes back there; right after training, to Hoy.
   const done = () => (back === '1' && router.canGoBack() ? router.back() : router.replace('/today'))
@@ -264,7 +269,7 @@ export default function ShareSessionScreen() {
       <Screen edges={['top', 'bottom']} padded={false}>
         <View style={styles.waiting}>
           {failed ? (
-            <InlineAlert message={said.loadFailed} />
+            <RetryAlert message={said.loadFailed} onRetry={retry} retrying={retrying} />
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}

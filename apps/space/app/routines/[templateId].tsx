@@ -122,6 +122,8 @@ import { SheetChoice } from '../../src/components/sheet-choice'
 import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** Long enough that a name is not a save per keystroke, short enough to feel saved. */
 const SAVE_DELAY_MS = 700
@@ -204,6 +206,9 @@ export default function RoutineEditor() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The routine that did not open: apart from what saving says, and it retries.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [showIssues, setShowIssues] = useState(false)
   // Nothing is written before this turns true. It is the guard that stops an editor
   // that opened empty from saving that emptiness over a draft it had not read.
@@ -430,25 +435,26 @@ export default function RoutineEditor() {
     }
 
     resume()
+      .then(() => active && setLoadFailed(false))
       .catch((cause: unknown) => {
         if (!active) return
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated'
-            ? text.training.expired
-            : words.loadFailed,
-        )
+        if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+          setFailure(text.training.expired)
+        } else setLoadFailed(true)
       })
       // Whatever happened, the screen stops holding the pen. A failure that left it
       // locked would be a screen nobody can type in, which is worse than a message.
       .finally(() => {
         if (active) setLoaded(true)
+        settled()
       })
 
     return () => {
       active = false
     }
-    // The words are read once: a new language must not reopen the draft.
-  }, [flow, params.templateId])
+    // The words are read once: a new language must not reopen the draft. `attempt` does,
+    // because that is what «Reintentar» is for.
+  }, [flow, params.templateId, attempt, settled])
 
   // Read through a ref so the effect below does not depend on it: naming a routine is
   // typing, and a dependency on the name would resubscribe on every keystroke.
@@ -625,6 +631,9 @@ export default function RoutineEditor() {
           confirmLabel={words.done}
         />
 
+        {loadFailed ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
         {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {showIssues && issues.length > 0 ? (

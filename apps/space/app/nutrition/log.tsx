@@ -63,6 +63,8 @@ import { FIGURE_TRACKING, macroColor, MacroDots } from '../../src/components/nut
 import { SheetChoice } from '../../src/components/sheet-choice'
 import { ClockWheels } from '../../src/components/time-wheels'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const HEADER_HEIGHT = 330
 
@@ -134,6 +136,9 @@ export default function LogMealScreen() {
     }
   }, [])
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The meal being corrected that did not load: apart from `failure`, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [asking, setAsking] = useState<'photo' | 'time' | 'conflict' | undefined>(undefined)
   const [clock, setClock] = useState({ hour: 12, minute: 0 })
   const draft = useRef(`draft-${String(Date.now())}`)
@@ -155,12 +160,18 @@ export default function LogMealScreen() {
     let active = true
     flow
       .readMeal(mealId)
-      .then((meal) => active && fill(meal))
-      .catch(() => active && setFailure(text.mealReadFailed))
+      .then((meal) => {
+        if (!active) return
+        fill(meal)
+        setReadFailed(false)
+      })
+      .catch(() => active && setReadFailed(true))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [flow, correcting, mealId])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, correcting, mealId, attempt, settled])
 
   const totals = formTotals(items)
   const named = itemsFromForm(items)
@@ -403,6 +414,9 @@ export default function LogMealScreen() {
               </Text>
             </View>
 
+            {readFailed ? (
+              <RetryAlert message={text.mealReadFailed} onRetry={retry} retrying={retrying} />
+            ) : null}
             {failure ? <InlineAlert message={failure} /> : null}
 
             {items.map((item) =>
@@ -726,7 +740,7 @@ export default function LogMealScreen() {
                 void flow
                   .readMeal(mealId)
                   .then(fill)
-                  .catch(() => setFailure(text.mealReadFailed))
+                  .catch(() => setReadFailed(true))
             }}
           />
           <Button label={text.log.discard} variant="quietDanger" onPress={() => router.back()} />

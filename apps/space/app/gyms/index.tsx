@@ -24,6 +24,8 @@ import { coverSpan, endedSpan, pendingCovers } from '../../src/client/gym-affili
 import { gyms, type Cover, type MyRelationship } from '../../src/client/gym-affiliation-transport'
 import { GymMark, RowCard } from '../../src/components/gym-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 interface PendingCover {
   readonly relationship: MyRelationship
@@ -57,10 +59,19 @@ export default function Gyms() {
     setCovers(waiting.flat())
   }, [])
 
+  const { attempt, retrying, retry, settled } = useRetry()
+
+  // A read that succeeds retires a failed one; a failed action stays until the next try.
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => setFailure('loadFailed'))
-    }, [load]),
+      load()
+        .then(
+          () => setFailure((held) => (held === 'loadFailed' ? undefined : held)),
+          () => setFailure('loadFailed'),
+        )
+        .finally(settled)
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [load, attempt, settled]),
   )
 
   const decide = async (pending: PendingCover, decision: 'accepted' | 'rejected') => {
@@ -100,7 +111,11 @@ export default function Gyms() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={words[failure]} /> : null}
+        {failure === 'loadFailed' ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={words[failure]} />
+        ) : null}
 
         {covers.map((pending) => (
           <View

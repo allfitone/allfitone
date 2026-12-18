@@ -16,7 +16,6 @@ import { Button } from '@allfitone/react-native/button'
 import { ContentGroup } from '@allfitone/react-native/content-row'
 import { Empty } from '@allfitone/react-native/empty'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
@@ -38,6 +37,8 @@ import { noticesApi } from '../../src/client/notices-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { GroupLabel, NoticeRow } from '../../src/components/notices-ui'
 import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 interface Held {
   readonly items: readonly Notice[]
@@ -56,13 +57,14 @@ export default function Notices() {
   const [awaiting, setAwaiting] = useState<number | undefined>(undefined)
   const [loadingMore, setLoadingMore] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   /** Which listing is current: an answer to an older one is dropped, not drawn. */
   const asked = useRef(0)
 
   const load = useCallback(
     (which: NoticeFilter) => {
       const ask = ++asked.current
-      noticesApi
+      return noticesApi
         .list(which)
         .then((page) => {
           if (ask !== asked.current) return
@@ -80,8 +82,9 @@ export default function Notices() {
   // Coming back from where a notice was resolved, it may no longer await.
   useFocusEffect(
     useCallback(() => {
-      load(filter)
-    }, [filter, load]),
+      void load(filter).finally(settled)
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [filter, load, attempt, settled]),
   )
 
   const more = () => {
@@ -152,7 +155,7 @@ export default function Notices() {
 
       {nothing && filter === 'all' ? (
         <View style={[styles.empty, { paddingBottom: insets.bottom + 24 }]}>
-          {failure ? <InlineAlert message={failure} /> : null}
+          {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
           <Empty
             icon="notification"
             title={t.empty.title}
@@ -179,7 +182,7 @@ export default function Notices() {
             accessibilityLabel={t.filter.label}
           />
 
-          {failure ? <InlineAlert message={failure} /> : null}
+          {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
 
           {nothing ? (
             <Text role="body" size="sm" color="muted" align="center">

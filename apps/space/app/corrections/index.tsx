@@ -9,7 +9,6 @@
 
 import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
@@ -32,6 +31,8 @@ import type { FinishedExecution } from '../../src/client/execution'
 import { deviceTimezone } from '../../src/client/timezone'
 import { SectionLabel } from '../../src/components/pro-ui'
 import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 interface Read {
   readonly proposals: readonly CorrectionProposal[]
@@ -47,6 +48,7 @@ export default function CorrectionsScreen() {
   const timeZone = deviceTimezone()
   const [read, setRead] = useState<Read | undefined>(undefined)
   const [unreadable, setUnreadable] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   // Read again on every return: a decision taken on NT-5 moves its row to «Decididas».
   useFocusEffect(
@@ -64,10 +66,12 @@ export default function CorrectionsScreen() {
           setUnreadable(false)
         })
         .catch(() => active && setUnreadable(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [timeZone]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [timeZone, attempt, settled]),
   )
 
   const sections = read ? correctionSections(read.proposals, read.at) : undefined
@@ -115,7 +119,9 @@ export default function CorrectionsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
-        {unreadable ? <InlineAlert message={t.unreadable} /> : null}
+        {unreadable ? (
+          <RetryAlert message={t.unreadable} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         {read && sections ? (
           <>

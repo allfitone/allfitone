@@ -22,7 +22,6 @@
 import { Button } from '@allfitone/react-native/button'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { Chip } from '@allfitone/react-native/chip'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { OfferRow } from '@allfitone/react-native/offer-row'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
@@ -56,6 +55,8 @@ import { volumeFigure } from '../../src/client/history'
 import type { Dictionary } from '../../src/i18n'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const PAGE = 20
 const SEARCH_PAUSE_MS = 300
@@ -100,6 +101,7 @@ export default function HistoryScreen() {
   /** A day picked on the calendar: the card and the list narrow to it. */
   const [day, setDay] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   // The first day the plan shows, when older sessions are kept behind it.
   const [keptBefore, setKeptBefore] = useState<string | null>(null)
   const features = usePlan()
@@ -141,10 +143,12 @@ export default function HistoryScreen() {
         setSummary(read)
       })
       .catch(() => active && setFailure(said.readFailed))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [flow, month, timezone, seen])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, month, timezone, seen, attempt, settled])
 
   const request = (after: string | null): HistoryFilters => ({
     timezone,
@@ -169,8 +173,9 @@ export default function HistoryScreen() {
         setKeptBefore(page.window.has_hidden ? page.window.visible_from : null)
       })
       .catch(() => asked.current === id && setFailure(said.readFailed))
+      .finally(settled)
     // `request` reads exactly these, so the list is asked again when any of them changes.
-  }, [flow, month, day, filters, query, timezone, seen])
+  }, [flow, month, day, filters, query, timezone, seen, attempt, settled])
 
   const loadMore = () => {
     if (!cursor || loadingMore || !items) return
@@ -265,7 +270,7 @@ export default function HistoryScreen() {
                 onPick={(chosen) => setDay(chosen === day ? null : chosen)}
               />
             ) : null}
-            {failure ? <InlineAlert message={failure} /> : null}
+            {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
           </View>
         }
         renderItem={({ item: group }) => {
@@ -299,8 +304,11 @@ export default function HistoryScreen() {
           )
         }}
         ListEmptyComponent={
+          // A failed read is said above with «Reintentar»: a spinner here would say it is coming.
           items === undefined ? (
-            <ActivityIndicator color={theme.color.icon.accent} style={styles.loading} />
+            failure ? null : (
+              <ActivityIndicator color={theme.color.icon.accent} style={styles.loading} />
+            )
           ) : (
             <Text role="body" size="sm" color="muted" style={styles.empty}>
               {filtered ? said.noMatch : said.emptyMonth(monthName(month, words))}

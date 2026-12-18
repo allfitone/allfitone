@@ -46,6 +46,8 @@ import {
 import { createSpaceSubscriptionFlow } from '../../src/client/subscriptions-transport'
 import { SubscriptionCard } from '../../src/components/subscription-card'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 type Failure = { readonly kind: 'read' } | { readonly kind: 'cancel'; readonly failure: string }
 
@@ -62,6 +64,7 @@ export default function SubscriptionsScreen() {
   const [cancelling, setCancelling] = useState<Subscription | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   useFocusEffect(
     useCallback(() => {
@@ -79,10 +82,12 @@ export default function SubscriptionsScreen() {
           setFailure({ kind: 'read' })
           setLoaded(true)
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, attempt, settled]),
   )
 
   const offerable = payableRelationships(relationships, subscriptions)
@@ -121,14 +126,10 @@ export default function SubscriptionsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? (
-          <InlineAlert
-            message={
-              failure.kind === 'read'
-                ? words.readFailed
-                : cancelRefusalMessage(failure.failure, words)
-            }
-          />
+        {failure?.kind === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={cancelRefusalMessage(failure.failure, words)} />
         ) : null}
 
         {subscriptions.map((subscription) => (

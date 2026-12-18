@@ -39,6 +39,8 @@ import {
 import { consents } from '../src/client/sharing-transport'
 import { GymMark, RowCard, scopeIcon } from '../src/components/gym-ui'
 import { useLocale, useText } from '../src/i18n/use-text'
+import { RetryAlert } from '../src/components/retry-alert'
+import { useRetry } from '../src/components/use-retry'
 
 const SHEET_ICONS: readonly IconName[] = ['locked', 'permissions', 'history', 'info']
 
@@ -57,10 +59,19 @@ export default function Sharing() {
     setGroups(groupConsents(await consents.list()))
   }, [])
 
+  const { attempt, retrying, retry, settled } = useRetry()
+
+  // A read that succeeds retires a failed one; a failed action stays until the next try.
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => setFailure('loadFailed'))
-    }, [load]),
+      load()
+        .then(
+          () => setFailure((held) => (held === 'loadFailed' ? undefined : held)),
+          () => setFailure('loadFailed'),
+        )
+        .finally(settled)
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [load, attempt, settled]),
   )
 
   const revoke = async (consent: Consent) => {
@@ -100,7 +111,11 @@ export default function Sharing() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={words[failure]} /> : null}
+        {failure === 'loadFailed' ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={words[failure]} />
+        ) : null}
 
         {groups && groups.length === 0 ? (
           <Text role="body" size="sm" color="secondary">

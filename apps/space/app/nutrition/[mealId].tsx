@@ -62,6 +62,8 @@ import {
 } from '../../src/components/nutrition-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { intlLocale } from '../../src/i18n'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const HERO = 340
 
@@ -88,7 +90,10 @@ export default function MealDetailScreen() {
   const [meal, setMeal] = useState<NutritionMeal | undefined>(undefined)
   const [day, setDay] = useState<DailySummary | undefined>(undefined)
   const [goal, setGoal] = useState<readonly GoalTarget[]>([])
+  /** What an action left to say; a read that failed has its own state, and retries. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [sheet, setSheet] = useState<'menu' | 'delete' | 'deleted' | undefined>(undefined)
   const [back, setBack] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -107,12 +112,15 @@ export default function MealDetailScreen() {
           setMeal(read)
           setDay(days.data[0])
           setGoal(goals.active?.targets ?? [])
+          setReadFailed(false)
         })
-        .catch(() => active && setFailure(text.mealReadFailed))
+        .catch(() => active && setReadFailed(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, mealId, timeZone, text]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, mealId, timeZone, attempt, settled]),
   )
 
   const totals = meal ? mealTotals(meal.items) : {}
@@ -179,8 +187,8 @@ export default function MealDetailScreen() {
     return (
       <Screen edges={['top']}>
         <View style={styles.waiting}>
-          {failure ? (
-            <InlineAlert message={failure} />
+          {readFailed ? (
+            <RetryAlert message={text.mealReadFailed} onRetry={retry} retrying={retrying} />
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}

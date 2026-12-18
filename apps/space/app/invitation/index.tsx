@@ -23,7 +23,7 @@ import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -58,6 +58,8 @@ import { deviceTimezone } from '../../src/client/timezone'
 import { GymMark, RowCard } from '../../src/components/gym-ui'
 import type { Dictionary } from '../../src/i18n'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 type InvitationText = Dictionary['invitation']
 // Kept as what went wrong, not as words, so a change of language rewords it.
@@ -84,6 +86,9 @@ export default function InvitationScreen() {
   const [, redraw] = useState(0)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  /** The invitation this screen opened, so a retry asks for the same one. */
+  const opened = useRef<InvitationKey | undefined>(undefined)
 
   useFocusEffect(
     useCallback(() => {
@@ -95,11 +100,10 @@ export default function InvitationScreen() {
         return
       }
       const token = takeLinkToken()
-      const key: InvitationKey | undefined = token
-        ? { token }
-        : id
-          ? { invitationId: id }
-          : undefined
+      // Kept: the link's token is handed over once, and «Reintentar» has to ask with it again.
+      const key: InvitationKey | undefined =
+        opened.current ?? (token ? { token } : id ? { invitationId: id } : undefined)
+      opened.current = key
       if (!key) {
         setGone(true)
         return
@@ -114,6 +118,7 @@ export default function InvitationScreen() {
             return
           }
           setDraft(openDraft(key, invitation))
+          setFailure((held) => (held?.kind === 'open' ? undefined : held))
         })
         .catch((cause: unknown) => {
           if (!active) return
@@ -123,10 +128,12 @@ export default function InvitationScreen() {
           if (missing) setGone(true)
           else setFailure({ kind: 'open' })
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, id]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, id, attempt, settled]),
   )
 
   const leave = () => {
@@ -203,12 +210,10 @@ export default function InvitationScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 150 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? (
-          <InlineAlert
-            message={
-              failure.kind === 'open' ? words.openFailed : decisionFailure(failure.cause, words)
-            }
-          />
+        {failure?.kind === 'open' ? (
+          <RetryAlert message={words.openFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={decisionFailure(failure.cause, words)} />
         ) : null}
         {draft && invitation ? (
           <>

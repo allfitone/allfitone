@@ -140,6 +140,8 @@ import { clockFrom, clockText, TimeWheels, type Clock } from '../../src/componen
 import { useLocale, useText } from '../../src/i18n/use-text'
 import type { MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** Long enough to stop writing on every keystroke, short enough to never lose a set. */
 const SAVE_DELAY_MS = 1_200
@@ -267,12 +269,15 @@ export default function Session() {
   /** The unit the loads are typed and sent in: hers when the session opened. */
   const [unit, setUnit] = useState<MassUnit>(mass)
   /** How the session opens, read by the effect without reopening it on every change. */
-  const opening = useRef({ mass, locale, unnamed: text.exercise, readFailed: said.readFailed })
-  opening.current = { mass, locale, unnamed: text.exercise, readFailed: said.readFailed }
+  const opening = useRef({ mass, locale, unnamed: text.exercise })
+  opening.current = { mass, locale, unnamed: text.exercise }
   // No title is what a free session is: a planned one always carries its routine's.
   const [free, setFree] = useState(false)
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The session that did not open: apart from what saving says, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   // Until the session is read its list is not empty, it is unknown: no «0 / 0», no «Añadir».
   const [loaded, setLoaded] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -342,15 +347,18 @@ export default function Session() {
         setExercises(opened)
         setOpenKey(opened[0] ? keyOf(opened[0]) : undefined)
         setLoaded(true)
+        setReadFailed(false)
       })
       .catch(() => {
-        if (active) setFailure(opening.current.readFailed)
+        if (active) setReadFailed(true)
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow, executionId, editing, timeZone])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, executionId, editing, timeZone, attempt, settled])
 
   const save = useCallback(
     (next: readonly WorkingExercise[]) => {
@@ -808,6 +816,9 @@ export default function Session() {
         />
       ) : null}
 
+      {readFailed ? (
+        <RetryAlert message={said.readFailed} onRetry={retry} retrying={retrying} />
+      ) : null}
       {failure ? <InlineAlert message={failure} /> : null}
 
       {/* `handled`: with the keyboard up, the tap on a tick used to only close it and
@@ -873,7 +884,7 @@ export default function Session() {
 
         {/* The routine editor's own picker. What it adds is not written to the plan:
             a set recorded against a movement the plan never had is simply unplanned. */}
-        {!loaded && !failure ? <SessionLoading label={said.loading} /> : null}
+        {!loaded && !readFailed ? <SessionLoading label={said.loading} /> : null}
         {!loaded ? null : exercises.length === 0 && !editing && startedAt !== undefined ? (
           <FirstExercise free={free} onAdd={addExercise} />
         ) : (

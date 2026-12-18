@@ -55,6 +55,8 @@ import { ScreenHeader } from './screen-header'
 import { readMuscleTerms } from '../client/exercise-library'
 import { DayRoutinesBody, FirstRoutineBody } from './program-sheets'
 import { useText } from '../i18n/use-text'
+import { RetryAlert } from './retry-alert'
+import { useRetry } from './use-retry'
 
 /** El lado del azulejo mediano del sistema de diseño. El arte dibuja dentro de él. */
 
@@ -150,6 +152,9 @@ export function ProgramEditor({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The routines that did not load: apart from what saving says, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const identity = useRef<string | undefined>(programId ?? draftId)
@@ -384,21 +389,22 @@ export function ProgramEditor({
           if (!active) return
           setRoutines(found)
           setMuscles(read)
+          setReadFailed(false)
           fill()
         })
         .catch((cause: unknown) => {
           if (!active) return
-          setFailure(
-            cause instanceof ApiError && cause.failure === 'unauthenticated'
-              ? text.training.expired
-              : words.readFailed,
-          )
+          if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+            setFailure(text.training.expired)
+          } else setReadFailed(true)
         })
+        .finally(settled)
 
       return () => {
         active = false
       }
-    }, [flow, fill]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, fill, attempt, settled]),
   )
 
   const published = (routines ?? []).filter((routine) => routine.template_version_id !== null)
@@ -548,6 +554,9 @@ export function ProgramEditor({
           onClose={leave}
         />
 
+        {readFailed ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
         {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {/* El nombre y nada más. La portada estaba aquí y era una pregunta cuya

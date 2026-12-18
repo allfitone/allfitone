@@ -56,7 +56,8 @@ import {
   type ClaimCode,
 } from '../client/profile-transport'
 import type { SexAnswer } from '../client/sex-form'
-import { EditScreen } from './edit-screen'
+import { EditScreen, type Unreadable } from './edit-screen'
+import { useRetry } from './use-retry'
 import { ExperiencePicker } from './experience-picker'
 import { Note } from '@allfitone/react-native/note'
 import { FocusPicker } from './focus-picker'
@@ -83,20 +84,31 @@ export const LIVE_FITNESS: FitnessEditSources = {
 /** Everything on the zones screen that is not the body: header, line, chips and button. */
 const FOCUS_CHROME = 630
 
-function useProfile(sources: FitnessEditSources) {
+function useProfile(sources: FitnessEditSources): {
+  readonly profile: FitnessProfile | undefined
+  readonly unreadable: Unreadable | undefined
+} {
+  const message = useText().fitness.unreadable
   const [profile, setProfile] = useState<FitnessProfile | undefined>(undefined)
-  const [unreadable, setUnreadable] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   useEffect(() => {
     let active = true
     sources
       .readProfile()
-      .then((read) => active && setProfile(read))
-      .catch(() => active && setUnreadable(true))
+      .then((read) => {
+        if (!active) return
+        setProfile(read)
+        setFailed(false)
+      })
+      .catch(() => active && setFailed(true))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [sources])
-  return { profile, unreadable }
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [sources, attempt, settled])
+  return { profile, unreadable: failed ? { message, onRetry: retry, retrying } : undefined }
 }
 
 /** Writes, goes back on success, and keeps the draft with a sentence on failure. */
@@ -146,7 +158,8 @@ export function GoalEditScreen({ sources }: { readonly sources: FitnessEditSourc
     <EditScreen
       title={text.edit.goal.title}
       subtitle={text.edit.goal.subtitle}
-      failure={unreadable ? text.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable}
       saving={saving}
       canSave={goal !== undefined && goal !== held}
       onSave={() => goal && void save(() => sources.declareClaim('primary_training_goal', goal))}
@@ -194,7 +207,8 @@ export function FocusEditScreen({ sources }: { readonly sources: FitnessEditSour
     <EditScreen
       title={text.edit.focus.title}
       subtitle={text.edit.focus.subtitle}
-      failure={unreadable ? text.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable}
       saving={saving}
       canSave={isAnswered(selection) && focusChanged(held, selection)}
       onSave={() => void save(() => sources.declareFocusAreas(areasFor(selection)))}
@@ -224,7 +238,8 @@ export function ExperienceEditScreen({ sources }: { readonly sources: FitnessEdi
     <EditScreen
       title={text.edit.experience.title}
       subtitle={text.experience.pickALevel}
-      failure={unreadable ? text.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable}
       saving={saving}
       canSave={level !== undefined && level !== held}
       onSave={() => level && void save(() => sources.declareClaim('training_experience', level))}
@@ -255,7 +270,8 @@ export function RoutineEditScreen({ sources }: { readonly sources: FitnessEditSo
     <EditScreen
       title={text.edit.routine.title}
       subtitle={text.edit.routine.subtitle}
-      failure={unreadable ? text.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable}
       saving={saving}
       canSave={writes.length > 0}
       onSave={() =>
@@ -286,7 +302,8 @@ export function SexEditScreen({ sources }: { readonly sources: FitnessEditSource
     <EditScreen
       title={text.edit.sex.title}
       subtitle={text.edit.sex.subtitle}
-      failure={unreadable ? text.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable}
       saving={saving}
       canSave={answer !== undefined && answer !== held}
       onSave={() => answer !== undefined && void save(() => sources.correctBiologicalSex(answer))}

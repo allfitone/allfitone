@@ -93,6 +93,8 @@ import { selectionTick } from '../client/selection-tick'
 import { useText } from '../i18n/use-text'
 import { EditHeader, EditScreen } from './edit-screen'
 import { Note } from '@allfitone/react-native/note'
+import { RetryAlert } from './retry-alert'
+import { useRetry } from './use-retry'
 
 export interface HealthSources {
   readonly list: () => Promise<HealthPage>
@@ -124,6 +126,7 @@ const TYPE_TONE: Record<HealthType, BadgeTone> = {
 function useClaims(sources: HealthSources) {
   const [claims, setClaims] = useState<readonly HealthClaim[] | undefined>(undefined)
   const [unreadable, setUnreadable] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   useFocusEffect(
     useCallback(() => {
       let active = true
@@ -137,12 +140,14 @@ function useClaims(sources: HealthSources) {
         .catch(() => {
           if (active) setUnreadable(true)
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [sources]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [sources, attempt, settled]),
   )
-  return { claims, unreadable }
+  return { claims, unreadable, retrying, retry }
 }
 
 // ---------------------------------------------------------------- PF-7, PF-7b, PF-E22
@@ -152,7 +157,7 @@ export function HealthListScreen({ sources }: { readonly sources: HealthSources 
   const theme = useTheme()
   const text = useText()
   const t = text.health
-  const { claims, unreadable } = useClaims(sources)
+  const { claims, unreadable, retrying, retry } = useClaims(sources)
   const now = new Date()
   const sections = claims ? healthSections(claims, now) : undefined
 
@@ -182,7 +187,9 @@ export function HealthListScreen({ sources }: { readonly sources: HealthSources 
           message={t.list.protectedBody}
         />
 
-        {unreadable ? <InlineAlert message={t.unreadable} /> : null}
+        {unreadable ? (
+          <RetryAlert message={t.unreadable} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         {sections && claims?.length === 0 ? (
           <View style={[styles.empty, { borderColor: theme.color.border.subtle }]}>
@@ -266,6 +273,7 @@ export function HealthFormScreen({
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const [unreadable, setUnreadable] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const now = new Date()
 
   useFocusEffect(
@@ -275,6 +283,7 @@ export function HealthFormScreen({
         sources
           .list()
           .then((page) => {
+            if (active) setUnreadable(false)
             const found = page.items.find((one) => one.id === claimId)
             if (!active || !found) return
             setDraft((held) => held ?? draftOf(found))
@@ -285,6 +294,7 @@ export function HealthFormScreen({
           .catch(() => {
             if (active) setUnreadable(true)
           })
+          .finally(settled)
       }
       const area = takeChosenArea()
       const day = takeChosenDay()
@@ -302,7 +312,8 @@ export function HealthFormScreen({
       return () => {
         active = false
       }
-    }, [claimId, sources]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [claimId, sources, attempt, settled]),
   )
 
   const shown = draft ?? EMPTY_DRAFT
@@ -343,7 +354,8 @@ export function HealthFormScreen({
     <EditScreen
       title={claimId ? t.correct : t.add}
       subtitle={claimId ? t.form.correctSubtitle : t.form.addSubtitle}
-      failure={unreadable ? t.unreadable : failure}
+      failure={failure}
+      unreadable={unreadable ? { message: t.unreadable, onRetry: retry, retrying } : undefined}
       saving={saving}
       saveLabel={claimId ? t.form.saveCorrection : text.common.save}
       canSave={draft !== undefined && canSaveDraft(effective, now)}
@@ -576,7 +588,7 @@ export function HealthDetailScreen({
   const router = useRouter()
   const text = useText()
   const t = text.health
-  const { claims, unreadable } = useClaims(sources)
+  const { claims, unreadable, retrying, retry } = useClaims(sources)
   const [asking, setAsking] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [note, setNote] = useState<string | undefined>(undefined)
@@ -603,7 +615,9 @@ export function HealthDetailScreen({
     <Screen edges={['top', 'bottom']}>
       <EditHeader title={claim ? claimTitle(claim, t) : ''} />
       <ScrollView contentContainerStyle={styles.detail} showsVerticalScrollIndicator={false}>
-        {unreadable ? <InlineAlert message={t.unreadable} /> : null}
+        {unreadable ? (
+          <RetryAlert message={t.unreadable} onRetry={retry} retrying={retrying} />
+        ) : null}
         {claims && !claim ? <InlineAlert message={t.detail.gone} /> : null}
         {claim ? (
           <RecordCard

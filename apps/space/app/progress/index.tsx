@@ -72,6 +72,8 @@ import { CardGlow, FIGURE_TRACKING, Ring } from '../../src/components/nutrition-
 import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** Six periods: the two compared, and four more so a movement's trend has a shape. */
 const PERIODS = 6
@@ -108,6 +110,7 @@ export default function ProgressScreen() {
   const [program, setProgram] = useState<string | null>(null)
   const [choosing, setChoosing] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   useFocusEffect(
     useCallback(() => {
@@ -128,10 +131,12 @@ export default function ProgressScreen() {
           if (refusedFeature(cause) === 'period_analysis') setRefused(true)
           else setFailure(words.readFailed)
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [open, kind, timezone, program, words]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [open, kind, timezone, program, words, attempt, settled]),
   )
 
   const index = comparison ? comparison.periods.length - 1 - offset : -1
@@ -241,7 +246,7 @@ export default function ProgressScreen() {
             style={offset === 0 ? styles.off : null}
           />
         </View>
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
         {open && comparison && current ? (
           <Comparison
             current={current}

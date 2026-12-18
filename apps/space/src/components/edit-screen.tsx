@@ -20,6 +20,14 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 
 import { useText } from '../i18n/use-text'
 import { KeyboardSpacer } from './keyboard-spacer'
+import { RetryAlert } from './retry-alert'
+
+/** A read that failed, as `RetryAlert` takes it. */
+export interface Unreadable {
+  readonly message: string
+  readonly onRetry: () => void
+  readonly retrying: boolean
+}
 
 export function EditHeader({ title }: { readonly title: string }) {
   const router = useRouter()
@@ -42,6 +50,7 @@ export function EditScreen({
   onSave,
   canSave = true,
   saveLabel,
+  unreadable,
   children,
 }: {
   readonly title: string
@@ -52,6 +61,8 @@ export function EditScreen({
   readonly onSave: (() => void) | undefined
   readonly canSave?: boolean
   readonly saveLabel?: string
+  /** The read the screen needs did not answer: said once, with «Reintentar» (TECH-402). */
+  readonly unreadable?: Unreadable | undefined
   readonly children: ReactNode
 }) {
   const text = useText()
@@ -70,6 +81,7 @@ export function EditScreen({
           <Text role="body" size="sm" color="secondary">
             {subtitle}
           </Text>
+          {unreadable ? <RetryAlert {...unreadable} /> : null}
           {children}
           {failure ? <InlineAlert message={failure} /> : null}
         </ScrollView>

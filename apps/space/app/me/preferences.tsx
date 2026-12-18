@@ -40,6 +40,8 @@ import { SectionLabel } from '../../src/components/pro-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { isDistanceUnit, isMassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 export default function Preferences() {
   const router = useRouter()
@@ -49,7 +51,10 @@ export default function Preferences() {
   const speaking = useLocale()
   const units = useUnits()
   const [held, setHeld] = useState<SpacePreferences | undefined>(undefined)
+  /** What a change left to say; the read has its own state below, and retries. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [unreadable, setUnreadable] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   useFocusEffect(
     useCallback(() => {
@@ -59,13 +64,15 @@ export default function Preferences() {
         .then((read) => {
           if (!active) return
           setHeld(read)
-          setFailure(undefined)
+          setUnreadable(false)
         })
-        .catch(() => active && setFailure(t.unreadable))
+        .catch(() => active && setUnreadable(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [t.unreadable]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [attempt, settled]),
   )
 
   const choose = async (next: SpacePreferences) => {
@@ -97,6 +104,9 @@ export default function Preferences() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
+        {unreadable ? (
+          <RetryAlert message={t.unreadable} onRetry={retry} retrying={retrying} />
+        ) : null}
         {failure ? <InlineAlert message={failure} /> : null}
 
         <View style={styles.group}>
