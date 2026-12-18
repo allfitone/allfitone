@@ -125,10 +125,19 @@ export default function Welcome() {
         </View>
 
         {signedOut === 'locally' ? (
-          <InlineAlert tone="warning" message={all.profile.signedOutLocally} />
+          <InlineAlert
+            tone="warning"
+            message={all.profile.signedOutLocally}
+            style={styles.notice}
+          />
         ) : null}
         {erasure ? (
-          <InlineAlert tone="info" title={erasure.title} message={erasure.message} />
+          <InlineAlert
+            tone="info"
+            title={erasure.title}
+            message={erasure.message}
+            style={styles.notice}
+          />
         ) : null}
 
         <GlassPanel radius="panel" style={styles.actions}>
@@ -172,6 +181,8 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 24,
   },
+  // Without it a notice sits flush on the panel below.
+  notice: { marginBottom: 12 },
   actions: {
     padding: 16,
     gap: 4,

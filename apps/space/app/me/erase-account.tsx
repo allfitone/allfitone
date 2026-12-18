@@ -101,6 +101,26 @@ export default function EraseAccount() {
           {t.lead}
         </Text>
 
+        {/* Above the lists, so it is read before the button is reached. */}
+        {store.kind === 'charging' ? (
+          <View style={styles.group}>
+            <InlineAlert
+              tone="warning"
+              title={t.store.title}
+              message={t.store.charging(storeName(store.store))}
+            />
+            {store.here ? (
+              <Button
+                label={t.store.open(storeName(store.store))}
+                variant="secondary"
+                onPress={() => void manageSubscription(undefined)}
+              />
+            ) : null}
+          </View>
+        ) : store.kind === 'unknown' ? (
+          <InlineAlert tone="info" message={t.store.unknown} />
+        ) : null}
+
         <View style={styles.group}>
           <SectionLabel>{t.deleted.label}</SectionLabel>
           <ContentGroup>
@@ -120,25 +140,6 @@ export default function EraseAccount() {
           </ContentGroup>
           <Note>{t.kept.note}</Note>
         </View>
-
-        {store.kind === 'charging' ? (
-          <View style={styles.group}>
-            <InlineAlert
-              tone="warning"
-              title={t.store.title}
-              message={t.store.charging(storeName(store.store))}
-            />
-            {store.here ? (
-              <Button
-                label={t.store.open(storeName(store.store))}
-                variant="secondary"
-                onPress={() => void manageSubscription(undefined)}
-              />
-            ) : null}
-          </View>
-        ) : store.kind === 'unknown' ? (
-          <InlineAlert tone="info" message={t.store.unknown} />
-        ) : null}
       </ScrollView>
 
       <View
