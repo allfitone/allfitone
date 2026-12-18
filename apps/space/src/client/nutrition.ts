@@ -16,7 +16,8 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 import type { CommandHeaders } from '@allfitone/contracts/commands'
 
-import { intlLocale, textFor, type Locale } from '../i18n'
+import { intlLocale, textFor, type Dictionary, type Locale } from '../i18n'
+import { ApiError } from './api-error'
 
 export type NutritionMeal = AllfitV1Schemas['NutritionMeal']
 export type MealItem = NutritionMeal['items'][number]
@@ -458,6 +459,20 @@ export function dayTitle(date: string, today: string, locale: Locale): string {
  */
 export function foodTitle(date: string, today: string, locale: Locale): string {
   return `${textFor(locale).training.tabs.food} · ${dayTitle(date, today, locale)}`
+}
+
+/**
+ * What the camera says when a photo was not recognised. A day of recognitions used up is
+ * not a failure: the API answers 429 past thirty in 24 hours (TECH-405), and the person
+ * logs the meal by hand meanwhile.
+ */
+export function recognitionFailure(
+  cause: unknown,
+  words: Pick<Dictionary['nutrition']['capture'], 'quotaReached' | 'recognitionFailed'>,
+): string {
+  return cause instanceof ApiError && cause.failure === 'rate-limited'
+    ? words.quotaReached
+    : words.recognitionFailed
 }
 
 /** Days before today with nothing recorded: one is named, several are counted. */

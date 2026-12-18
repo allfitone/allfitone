@@ -278,6 +278,8 @@ export const nutrition: Nutrition = {
   capture: {
     recognitionFailed:
       "We couldn't recognize the photo. Search for the foods in “Foods”; the photo stays with the meal.",
+    quotaReached:
+      "You've used today's photo recognitions. Search for the foods in “Foods”; the photo stays with the meal.",
     consentMissing:
       'Update the app to recognize your meal from a photo. Meanwhile, search for it in “Foods”.',
     cameraNeeded: 'To photograph your meal, Allfit Space needs the camera.',

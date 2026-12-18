@@ -180,6 +180,14 @@ export function createNutritionDatabase(): NutritionDatabase {
         await transaction`select nutrition.require_recognition(${input.personId}::uuid)`
       }),
 
+    claimRecognition: (input) =>
+      transact(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ wait: number }[]>`
+          select nutrition.claim_recognition(${input.personId}::uuid) as wait
+        `
+        return row?.wait ?? 0
+      }),
+
     readConsent: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
         const [row] = await transaction<{ consent: ConsentRow | null }[]>`

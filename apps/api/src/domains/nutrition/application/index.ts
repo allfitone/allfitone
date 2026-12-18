@@ -59,6 +59,14 @@ const RECOGNITION_SIDE = 1024
 const SURE_ENOUGH = 0.6
 
 /** Recognition was asked for before the person accepted its current consent. */
+/** The day's recognitions are used up (TECH-405): the next one frees up in this many seconds. */
+export class RecognitionQuotaExhausted extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super('the recognitions of the last 24 hours are used up')
+    this.name = 'RecognitionQuotaExhausted'
+  }
+}
+
 export class ConsentRequired extends Error {
   constructor() {
     super('recognition consent is required')
@@ -257,6 +265,10 @@ export function createSpaceNutritionService(
       if (consent.accepted_version !== currentConsent) throw new ConsentRequired()
 
       const clean = await sanitizer.sanitize(Buffer.from(photo.content, 'base64'), RECOGNITION_SIDE)
+      // Claimed just before the model, which is what is paid for: a photo that does not
+      // decode costs nothing and takes nothing from the quota.
+      const wait = await database.claimRecognition({ personId, requestId })
+      if (wait > 0) throw new RecognitionQuotaExhausted(wait)
       const seen = await recognizer.recognize(clean)
       const foods = await database.matchFoods({
         personId,

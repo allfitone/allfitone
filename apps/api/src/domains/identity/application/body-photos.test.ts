@@ -34,7 +34,9 @@ const SHARE = {
 function harness(database: Partial<BodyPhotoDatabase> = {}) {
   const store = createMemoryObjectStore()
   const sealed: string[] = []
+  const cleaned = { count: 0 }
   const db: BodyPhotoDatabase = {
+    requireBodyPhotos: async () => {},
     record: async ({ mediaRef }) => row({ media_ref: mediaRef }),
     list: async () => [row()],
     delete: async () => `body/${PERSON}/${COMMAND}.jpg`,
@@ -48,8 +50,13 @@ function harness(database: Partial<BodyPhotoDatabase> = {}) {
     }),
     ...database,
   }
-  const service = createBodyPhotoService(db, store, { sanitize: async () => new Uint8Array([7]) })
-  return { service, store, sealed }
+  const service = createBodyPhotoService(db, store, {
+    sanitize: async () => {
+      cleaned.count += 1
+      return new Uint8Array([7])
+    },
+  })
+  return { service, store, sealed, cleaned }
 }
 
 describe('body photos (OP-IDN-056..058)', () => {
@@ -89,6 +96,30 @@ describe('body photos (OP-IDN-056..058)', () => {
       service.record({ personId: PERSON, takenOn: '2026-10-25', photo, ...command }),
     ).rejects.toBe(refusal)
     expect(store.objects.size).toBe(0)
+  })
+
+  test('T-IDN-API-BODYPHOTO-07 a plan without photos is refused before the photo is processed (TECH-405)', async () => {
+    const refusal = Object.assign(new Error('this function comes with Pro'), {
+      code: 'AF402',
+      detail: 'body_photos',
+    })
+    let recorded = false
+    const { service, store, cleaned } = harness({
+      requireBodyPhotos: async () => {
+        throw refusal
+      },
+      record: async ({ mediaRef }) => {
+        recorded = true
+        return row({ media_ref: mediaRef })
+      },
+    })
+
+    await expect(
+      service.record({ personId: PERSON, takenOn: '2026-10-25', photo, ...command }),
+    ).rejects.toBe(refusal)
+    expect(cleaned.count).toBe(0)
+    expect(store.objects.size).toBe(0)
+    expect(recorded).toBe(false)
   })
 
   test('T-IDN-API-BODYPHOTO-03 the list signs each photo and never shows its key', async () => {

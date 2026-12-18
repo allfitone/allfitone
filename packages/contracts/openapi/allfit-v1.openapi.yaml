@@ -12862,7 +12862,9 @@ paths:
       description: >-
         Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px)
         before it leaves Allfit, sent to one pinned model with zero data retention, and the
-        answer is crossed with the catalogue for its nutrients (ADR-041).
+        answer is crossed with the catalogue for its nutrients (ADR-041). At most thirty
+        recognitions per account in any 24 hours: past that, `429` with `Retry-After`, the
+        seconds until the oldest leaves the window, and the photo is not sent (TECH-405).
       security:
         - bearerAuth: []
       requestBody:
@@ -12891,6 +12893,8 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 

@@ -65,7 +65,12 @@ import {
   type FrequentFood,
 } from '../../src/client/capture'
 import { clockLabel, withClock } from '../../src/client/finished'
-import { MEAL_TYPES, type GoalTarget, type MealType } from '../../src/client/nutrition'
+import {
+  MEAL_TYPES,
+  recognitionFailure,
+  type GoalTarget,
+  type MealType,
+} from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { openItem, takeItemOutcome } from '../../src/client/item-handover'
 import { handOverSavedMeal } from '../../src/client/saved-meal'
@@ -236,7 +241,7 @@ export default function CaptureScreen() {
       if (mine !== attempt.current) return
       setPhase('camera')
       setTab('foods')
-      if (!upgrade.handled(cause)) setFailure(text.capture.recognitionFailed)
+      if (!upgrade.handled(cause)) setFailure(recognitionFailure(cause, text.capture))
     }
   }
 
