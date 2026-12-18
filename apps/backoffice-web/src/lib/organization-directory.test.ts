@@ -11,6 +11,7 @@ import {
   directoryFilterIssueMessage,
   directoryMessage,
   peopleServedLabel,
+  rowStatus,
   statusFilterLabel,
   statusLabel,
   statusMeaning,
@@ -79,6 +80,25 @@ describe('organization directory presentation', () => {
     expect(directoryFiltersFromStatus('suspended')).toEqual({ query: '', status: 'suspended' })
     expect(directoryFiltersFromStatus('dormant')).toEqual(EMPTY_DIRECTORY_FILTERS)
     expect(directoryFiltersFromStatus(null)).toEqual(EMPTY_DIRECTORY_FILTERS)
+  })
+
+  // TECH-403: a gym created in Studio is `active` and takes no clients until it is activated.
+  test('a gym waiting for Allfit has its own filter and never reads as operating', () => {
+    expect(directoryFiltersFromStatus('awaiting_activation')).toEqual({
+      query: '',
+      status: 'awaiting_activation',
+    })
+    expect(statusFilterLabel('awaiting_activation')).toBe('Pendiente de activación')
+    expect(toDirectoryQuery({ query: '', status: 'awaiting_activation' })).toEqual({
+      status: 'awaiting_activation',
+    })
+    const waiting = rowStatus({ status: 'active', awaiting_activation: true })
+    expect(waiting.label).toBe('Pendiente de activación')
+    expect(waiting.tone).toBe('warning')
+    expect(waiting.meaning).toContain('no recibe clientes')
+    expect(rowStatus({ status: 'active', awaiting_activation: false }).label).toBe(
+      statusLabel('active'),
+    )
   })
 })
 

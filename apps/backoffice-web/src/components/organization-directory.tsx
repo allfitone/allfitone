@@ -56,8 +56,8 @@ import {
   type BackofficeOrganizationSummary,
 } from '@/lib/backoffice-api'
 import {
+  DIRECTORY_STATUS_FILTERS,
   EMPTY_DIRECTORY_FILTERS,
-  ORGANIZATION_STATUSES,
   directoryAddress,
   directoryAnswer,
   directoryFilterIssue,
@@ -66,13 +66,11 @@ import {
   directoryMessage,
   isFiltered,
   peopleServedLabel,
+  rowStatus,
   statusFilterLabel,
-  statusLabel,
-  statusMeaning,
-  statusTone,
   toDirectoryQuery,
   type DirectoryFilters,
-  type OrganizationStatus,
+  type DirectoryStatusFilter,
 } from '@/lib/organization-directory'
 import { organizationFileHref } from '@/lib/organization-file'
 import { formatInstant } from '@/lib/platform-access'
@@ -222,16 +220,16 @@ export function OrganizationDirectory() {
           <Select
             items={[
               { value: ANY, label: 'Todos los estados' },
-              ...ORGANIZATION_STATUSES.map((option) => ({
+              ...DIRECTORY_STATUS_FILTERS.map((option) => ({
                 value: option,
-                label: statusLabel(option),
+                label: statusFilterLabel(option),
               })),
             ]}
             value={draft.status}
             onValueChange={(next) =>
               setDraft((current) => ({
                 ...current,
-                status: (next ?? ANY) as OrganizationStatus | typeof ANY,
+                status: (next ?? ANY) as DirectoryStatusFilter | typeof ANY,
               }))
             }
           >
@@ -242,9 +240,9 @@ export function OrganizationDirectory() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>Todos los estados</SelectItem>
-              {ORGANIZATION_STATUSES.map((option) => (
+              {DIRECTORY_STATUS_FILTERS.map((option) => (
                 <SelectItem key={option} value={option}>
-                  {statusLabel(option)}
+                  {statusFilterLabel(option)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -332,10 +330,10 @@ export function OrganizationDirectory() {
                   <TableCell>{organization.type_name}</TableCell>
                   <TableCell>
                     <Badge
-                      variant={statusTone(organization.status)}
-                      title={statusMeaning(organization.status)}
+                      variant={rowStatus(organization).tone}
+                      title={rowStatus(organization).meaning}
                     >
-                      {statusLabel(organization.status)}
+                      {rowStatus(organization).label}
                     </Badge>
                   </TableCell>
                   <TableCell>{peopleServedLabel(organization.people_served)}</TableCell>
@@ -348,7 +346,8 @@ export function OrganizationDirectory() {
           </Table>
           <p data-list-note>
             «Sin reclamar» es un gimnasio que Allfit One creó y cuyo dueño todavía no aceptó:
-            existe, pero no opera.
+            existe, pero no opera. «Pendiente de activación» es uno creado en Studio que todavía no
+            recibe clientes: se activa desde su ficha.
           </p>
 
           {appendFailure ? (
