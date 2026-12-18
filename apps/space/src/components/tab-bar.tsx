@@ -425,10 +425,15 @@ export function Tab({
         color={active ? theme.color.icon.accent : theme.color.icon.secondary}
         decorative
       />
-      {/* Las cuatro al mismo cuerpo, sin que ninguna se encoja por su cuenta: dos
-          etiquetas de tamaños distintos en la misma barra se leen como un fallo, no
-          como jerarquía. Cabe porque cada columna mide su palabra, no un quinto. */}
-      <Text role="control" size="2xs" color={active ? 'accent' : 'muted'} numberOfLines={1}>
+      {/* One size for all four, never one shrinking alone. Capped at the normal size,
+          where every label fits: at 1.15× «Entrenamiento» was cut (TECH-407). */}
+      <Text
+        role="control"
+        size="2xs"
+        color={active ? 'accent' : 'muted'}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1}
+      >
         {label}
       </Text>
     </Pressable>

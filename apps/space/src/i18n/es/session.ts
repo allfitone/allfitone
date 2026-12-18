@@ -83,7 +83,7 @@ export const session = {
     changes: (value: number) =>
       `${plural(value, 'cambio', 'cambios')} · tus récords se recalculan al guardar`,
     discard: 'Descartar',
-    saveChanges: 'Guardar cambios',
+    saveChanges: 'Guardar',
     timeSheet: 'Horario del entreno',
     done: 'Listo',
     decide: '¿Qué hacemos con esta sesión?',

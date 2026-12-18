@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   aboveDock,
   bottomClearance,
+  contentAboveDock,
   dockBottom,
   floatingLift,
   dropMaterial,
@@ -32,6 +33,12 @@ describe('what floats above the tab bar', () => {
     expect(aboveDock(34, 'ios')).toBe(34 + 70 + 12)
     expect(aboveDock(0, 'ios')).toBe(12 + 70 + 12)
     expect(aboveDock(48, 'android')).toBe(48 + 12 + 70 + 12)
+  })
+
+  test('T-SPC-UNIT-802 a screen that runs under the bar ends its content 24 above it (TECH-407)', () => {
+    // Android's navigation bar counts: leaving only the bar's height hid the last row.
+    expect(contentAboveDock(48, 'android')).toBe(48 + 12 + 70 + 24)
+    expect(contentAboveDock(34, 'ios')).toBe(34 + 70 + 24)
   })
 
   test('T-SPC-UNIT-250 the drop is liquid glass where the phone has it, else a tint', () => {

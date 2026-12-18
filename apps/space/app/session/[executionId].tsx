@@ -30,7 +30,7 @@
  *
  * **A finished session is edited on this same screen** (`?mode=edit`, FIN-18d, ADR-038),
  * so a correction looks and behaves like the training it corrects. Three things change:
- * nothing is saved until «Guardar cambios», which sends the session whole under its
+ * nothing is saved until «Guardar», which sends the session whole under its
  * revision; the clock and the rest give way to the session's time, duration and volume;
  * and the column of last time shows each set as it was recorded.
  *
@@ -354,7 +354,7 @@ export default function Session() {
 
   const save = useCallback(
     (next: readonly WorkingExercise[]) => {
-      // Editing holds every change until «Guardar cambios».
+      // Editing holds every change until «Guardar».
       if (editing) return
       if (pending.current) clearTimeout(pending.current)
       pending.current = setTimeout(() => {
@@ -1362,7 +1362,14 @@ function Exercise({
           {/* The badge under the name, not beside it: beside, both were cut to nothing.
               Stacked, it still fits the 44 points, so every shut row stays one place. */}
           <View style={styles.headerTitle}>
-            <Text role="control" size="md" numberOfLines={1}>
+            {/* Shrinks a little before it is cut: at 1.15× «Press de …» lost most of the name. */}
+            <Text
+              role="control"
+              size="md"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {exercise.movement}
             </Text>
             {/* A dot and a quiet word, not a filled pill: the name is what the eye is for,

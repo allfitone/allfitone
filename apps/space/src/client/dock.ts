@@ -37,6 +37,16 @@ export const dockBottom = bottomClearance
 export const aboveDock = (insetBottom: number, os: PlatformOSType, gap = FLOAT_GAP): number =>
   dockBottom(insetBottom, os) + DOCK_HEIGHT + gap
 
+/** The room scrolling content keeps between its last row and the bar. */
+const CONTENT_GAP = 24
+
+/**
+ * Where scrolling content must end on a screen that runs under the bar. The bar stands on
+ * Android's navigation bar, so its height alone left the last row behind it (TECH-407).
+ */
+export const contentAboveDock = (insetBottom: number, os: PlatformOSType): number =>
+  aboveDock(insetBottom, os, CONTENT_GAP)
+
 /** The bar's inner padding, either side of the four columns. */
 export const BAR_PADDING = 2
 
