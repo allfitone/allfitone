@@ -16,6 +16,8 @@ import {
 } from './space-session'
 
 const KEY = randomBytes(32)
+/** Where the access token's text starts in the sealed JSON, which `sealSession` writes first. */
+const TOKEN_START = '{"accessToken":"'.length
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 const SESSION: SpaceWebSession = {
   accessToken: 'access.token.value',
@@ -59,9 +61,14 @@ describe('sealing a session', () => {
   })
 
   test('does not open once tampered with', () => {
-    const [version, nonce, body, tag] = sealSession(SESSION, KEY).split('.')
-    const flipped = `${body?.slice(0, -2) ?? ''}${body?.endsWith('A') ? 'B' : 'A'}${body?.slice(-1) ?? ''}`
-    expect(openSession([version, nonce, flipped, tag].join('.'), KEY)).toBeNull()
+    const [version, nonce, body = '', tag] = sealSession(SESSION, KEY).split('.')
+    // One bit of the token's first letter: the text still parses, so only the tag can
+    // refuse it. A base64 letter picked at random sometimes changed nothing at all.
+    const tampered = Buffer.from(body, 'base64url')
+    tampered.writeUInt8(tampered.readUInt8(TOKEN_START) ^ 0x01, TOKEN_START)
+    expect(
+      openSession([version, nonce, tampered.toString('base64url'), tag].join('.'), KEY),
+    ).toBeNull()
   })
 
   test('garbage opens to nothing instead of throwing', () => {
