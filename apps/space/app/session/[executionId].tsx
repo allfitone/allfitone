@@ -159,6 +159,19 @@ const SAVE_DELAY_MS = 1_200
  */
 /** How far a row slides to uncover «Eliminar»: the width of the red behind it. */
 const DELETE_WIDTH = 96
+/**
+ * How tall every control in a set row is, and the tick's side: the least a thumb hits
+ * reliably mid-set (TECH-408). At 34 the tick, the control pressed most in the app, was
+ * a target to aim at.
+ */
+const ROW_CONTROL = 44
+/**
+ * A load like «102,5» has to fit its field on a 360 dp phone with the text one step
+ * larger; 52 is that, with the field's own padding.
+ */
+const FIELD_MIN_WIDTH = 52
+/** How far the numbers typed mid-set grow with the phone's text size before they clip. */
+const FIELD_MAX_FONT_SCALE = 1.2
 
 /** Past this much of the throw, letting go deletes rather than settling open. */
 const DELETE_COMMIT = 200
@@ -210,6 +223,8 @@ const RESTED_MS = 2_400
 
 /** How far a done set steps back: still legible, no longer leading. */
 const DIMMED = 0.5
+/** A column header: one line, shrunk to fit its column rather than wrapped. */
+const HEADER = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 } as const
 
 /** The open card's bottom padding, which grows with the drawer rather than snapping. */
 const OPEN_PADDING = 16
@@ -1218,19 +1233,49 @@ function Exercise({
       </Pressable>
 
       <View style={styles.columns}>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colSet}>
+        {/* One line each: with larger text «SERIE» and «REPS» broke in two, so a label
+            shrinks to its column instead. */}
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colSet}
+        >
           {said.columnSet}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" numberOfLines={1} style={styles.colPrevious}>
+        <Text role="eyebrow" size="xs" color="muted" {...HEADER} style={styles.colPrevious}>
           {pastLabel}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colInput}>
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colInput}
+        >
           {unit.toUpperCase()}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colInput}>
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colInput}
+        >
           {said.columnReps}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colRpe}>
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colRpe}
+        >
           {said.columnRpe}
         </Text>
         <View style={styles.colTick} />
@@ -1565,7 +1610,7 @@ function SetRow({
             role="body"
             size="sm"
             color="secondary"
-            numberOfLines={1}
+            numberOfLines={2}
             style={styles.colPrevious}
           >
             {set.previous}
@@ -1662,6 +1707,7 @@ function Field({
       keyboardType="decimal-pad"
       returnKeyType="done"
       selectTextOnFocus
+      maxFontSizeMultiplier={FIELD_MAX_FONT_SCALE}
       placeholderTextColor={theme.color.text.muted}
       style={[
         styles.field,
@@ -1792,12 +1838,12 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   // The same inset as a row, or every title sits four points off its column.
-  columns: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  columns: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   setWrap: { borderRadius: 12, overflow: 'hidden' },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     paddingVertical: 4,
     paddingHorizontal: 4,
     borderRadius: 12,
@@ -1823,19 +1869,19 @@ const styles = StyleSheet.create({
   dimmed: { opacity: DIMMED },
   tick: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   kindChip: {
-    height: 34,
+    height: ROW_CONTROL,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
-  // Narrowed to make room for RPE: 'SERIE' wants about 41pt at the eyebrow's size and
-  // tracking, and the number or letter under it rides the same column centred.
-  colSet: { width: 46, alignItems: 'center' },
-  // `ANTERIOR` at the eyebrow's tracking clipped at 76 once RPE took a column; the
-  // inputs have room to spare, so they give it back.
-  colPrevious: { width: 88 },
+  // The chip holds a number and its caret; its header shrinks to fit when it must.
+  colSet: { width: 40, alignItems: 'center' },
+  // Shares what is left with the two fields instead of a fixed 88: on a 360 dp phone the
+  // fixed width left the load field 25 dp, and «102,5» needs about 40 (TECH-408). It may
+  // take two lines, which the taller row has room for.
+  colPrevious: { flex: 1, minWidth: 40 },
   addSet: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1847,19 +1893,25 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     marginTop: 2,
   },
-  colInput: { flex: 1, textAlign: 'center' },
-  colTick: { width: 34, height: 34 },
-  colRpe: { width: 38, textAlign: 'center' },
+  colInput: { flex: 1, minWidth: FIELD_MIN_WIDTH, textAlign: 'center' },
+  colTick: { width: ROW_CONTROL, height: ROW_CONTROL },
+  colRpe: { width: 36, textAlign: 'center' },
   effort: {
-    height: 34,
+    height: ROW_CONTROL,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   // 16 rather than the 13 that was typed here: it is the only size in this file that
-  // never came from the scale, and it is the number somebody enters mid-set. The height
-  // stays 34 so the row keeps aligning with the tick beside it.
-  field: { height: 34, borderRadius: 10, fontSize: 16, paddingVertical: 0 },
+  // never came from the scale, and it is the number somebody enters mid-set. As tall as
+  // the tick beside it, and with little side padding so the number keeps the width.
+  field: {
+    height: ROW_CONTROL,
+    borderRadius: 10,
+    fontSize: 16,
+    paddingVertical: 0,
+    paddingHorizontal: 2,
+  },
   finish: { paddingHorizontal: 0, minWidth: 104 },
   decisions: { gap: 10, paddingBottom: 8 },
   addExercise: { gap: 8, paddingTop: 10 },
