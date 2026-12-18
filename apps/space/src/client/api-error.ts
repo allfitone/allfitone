@@ -42,6 +42,10 @@ export type ApiFailure =
   | 'guest-quota-exhausted'
   /** The gym is suspended and takes nobody new until it operates again (HU-BO-016). */
   | 'organization-not-operating'
+  /** Erasing the account would leave her gym without its owner (TECH-398). */
+  | 'account-owns-organization'
+  /** An Allfit administrator's account is not erased from Space (TECH-398). */
+  | 'account-has-platform-role'
   /** The current password typed to change it is not the one in force (`OP-IDN-066`). */
   | 'wrong-password'
   /** The new password was refused: too common, or known from a breach (`OP-IDN-066`). */
@@ -51,6 +55,11 @@ export type ApiFailure =
 
 /** The `409`s a person can do something about, told apart by the code in the body. */
 const GYM_REFUSALS: readonly ApiFailure[] = ['guest-quota-exhausted', 'organization-not-operating']
+// These arrive as RFC 9457 problems, the code at the end of `type` (TECH-398).
+const PROBLEM_REFUSALS: readonly ApiFailure[] = [
+  'account-owns-organization',
+  'account-has-platform-role',
+]
 
 export class ApiError extends Error {
   constructor(
@@ -112,7 +121,13 @@ async function gymRefusal(response: Response): Promise<ApiFailure> {
   }
   const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
-  return GYM_REFUSALS.find((failure) => failure === code) ?? 'conflict'
+  const type = typeof body === 'object' && body !== null && 'type' in body ? body.type : null
+  const named = typeof type === 'string' ? type.slice(type.lastIndexOf('/') + 1) : null
+  return (
+    GYM_REFUSALS.find((failure) => failure === code) ??
+    PROBLEM_REFUSALS.find((failure) => failure === named) ??
+    'conflict'
+  )
 }
 
 /** Only a problem whose type names one of the two password refusals is told apart. */
