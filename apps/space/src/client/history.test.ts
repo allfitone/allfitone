@@ -71,7 +71,7 @@ describe('the history, grouped by week (H-2, H-6)', () => {
 
 describe('what a history row says', () => {
   test('T-SPC-UNIT-178 minutes, work sets and kilos, each only when there is one', () => {
-    expect(historyDetail(item({}), 'es', 'kg', es)).toBe('61 min · 18 series · 6.240 kg')
+    expect(historyDetail(item({}), 'es', 'kg', es)).toBe('61 min · 18 series · 6.240 kg en total')
     expect(historyDetail(item({ total_volume_kg: null }), 'es', 'kg', es)).toBe(
       '61 min · 18 series',
     )
@@ -266,7 +266,7 @@ describe('the history in English and in pounds (TECH-44)', () => {
   })
 
   test('T-SPC-UNIT-645 a row reads its volume in her unit', () => {
-    expect(historyDetail(item({}), 'en', 'lb', en)).toBe('61 min · 18 sets · 13,757 lb')
-    expect(historyDetail(item({}), 'es', 'lb', es)).toBe('61 min · 18 series · 13.757 lb')
+    expect(historyDetail(item({}), 'en', 'lb', en)).toBe('61 min · 18 sets · 13,757 lb in total')
+    expect(historyDetail(item({}), 'es', 'lb', es)).toBe('61 min · 18 series · 13.757 lb en total')
   })
 })

@@ -386,6 +386,8 @@ export const session = {
     /** «MIÉ 30 SEP». */
     day: (weekday: string, day: number, month: string) => `${weekday} ${String(day)} ${month}`,
     setsCount: (value: number) => plural(value, 'serie', 'series'),
+    /** A session's volume: bare, «480 kg» read as one lift that heavy (TECH-407). */
+    volumeTotal: (volume: string) => `${volume} en total`,
     newRecords: (value: number): string => plural(value, 'récord nuevo', 'récords nuevos'),
     workoutsCount: (value: number) => plural(value, 'entreno', 'entrenos'),
     planned: (fulfilled: number, planned: number) => `${String(fulfilled)} de ${String(planned)}`,

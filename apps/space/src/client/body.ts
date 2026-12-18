@@ -191,7 +191,9 @@ const dayNumber = (iso: string) => {
 
 /**
  * Where each reading sits across the last `months` months, 0 at the start and 1 today.
- * The first reading is held from the start, so a few late readings still draw a line.
+ * The line starts at the first reading: holding it back to the start of the range drew
+ * a flat history nobody recorded, from October for one weight on 11 December
+ * (TECH-407). A single reading is a single point.
  */
 export function timeline(
   series: readonly { readonly measured_on: string; readonly value: number }[],
@@ -201,12 +203,10 @@ export function timeline(
   const [year = 1970, month = 1, day = 1] = today.split('-').map(Number)
   const start = Date.UTC(year, month - 1 - months, day) / 86_400_000
   const span = Math.max(1, dayNumber(today) - start)
-  const points = series.map((point) => ({
+  return series.map((point) => ({
     at: Math.min(1, Math.max(0, (dayNumber(point.measured_on) - start) / span)),
     value: point.value,
   }))
-  const [first] = points
-  return first && first.at > 0 ? [{ at: 0, value: first.value }, ...points] : points
 }
 
 /** «84 días» between two photos, «1 día», or «El mismo día»; in the locale of `text`. */

@@ -200,14 +200,15 @@ describe('the weight line', () => {
     ])
   })
 
-  test('T-SPC-UNIT-BODY-13 a single reading still draws a line: held from the start of the range', () => {
+  test('T-SPC-UNIT-BODY-13 a single reading is one point, not a line back to the start', () => {
+    // TECH-407: one weight on 11 December drew a flat line from October, a history
+    // nobody recorded.
     expect(timeline([{ measured_on: '2026-10-25', value: 71 }], 3, '2026-10-25')).toEqual([
-      { at: 0, value: 71 },
       { at: 1, value: 71 },
     ])
   })
 
-  test('T-SPC-UNIT-BODY-16 readings late in the range are held from its start', () => {
+  test('T-SPC-UNIT-BODY-16 readings late in the range start where they were taken', () => {
     expect(
       timeline(
         [
@@ -218,7 +219,6 @@ describe('the weight line', () => {
         '2026-10-25',
       ).map((point) => [Math.round(point.at * 100) / 100, point.value]),
     ).toEqual([
-      [0, 71],
       [0.83, 71],
       [1, 71.2],
     ])

@@ -434,17 +434,17 @@ function Comparison({
   )
 }
 
-/** «+25 min», «−6 series», or how much there was when nothing came before. */
+/** «25 min más», «6 series menos», or how much there was when nothing came before. */
 function changeLine(
   current: number,
   previous: number | null,
-  amount: (count: number, sign: string) => string,
+  amount: (count: number, direction: 'first' | 'more' | 'less') => string,
   same: string,
 ): string {
-  if (previous === null) return amount(Math.round(current), '')
+  if (previous === null) return amount(Math.round(current), 'first')
   const change = Math.round(current - previous)
   if (change === 0) return same
-  return amount(Math.abs(change), change > 0 ? '+' : '−')
+  return amount(Math.abs(change), change > 0 ? 'more' : 'less')
 }
 
 function VolumeCard({
@@ -489,7 +489,9 @@ function VolumeCard({
       </View>
       <View style={styles.figure}>
         <Text role="display" tracking={FIGURE_TRACKING} size="6xl">
-          {current.volume_kg === null ? '—' : formatMass(current.volume_kg, mass, locale)}
+          {/* Nothing lifted is 0, like the tiles beside it: «—» in the display face drew a
+              solid bar, read as «▬ kg» (TECH-407). */}
+          {formatMass(current.volume_kg ?? 0, mass, locale)}
         </Text>
         <Text role="control" size="lg" color="secondary" style={styles.unit}>
           {mass}

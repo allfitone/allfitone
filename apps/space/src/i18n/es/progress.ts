@@ -63,9 +63,19 @@ export const progress = {
     noPlan: 'Sin plan',
     minutes: 'Minutos',
     sets: 'Series',
-    /** `sign` is «+», «−» or nothing; `count` is never negative. */
-    minutesAmount: (count: number, sign: string) => `${sign}${String(count)} min`,
-    setsAmount: (count: number, sign: string) => `${sign}${plural(count, 'serie', 'series')}`,
+    /**
+     * Against the period before, in words: «1 min menos» informs where «−1 min» read as a
+     * reproach (TECH-407). The screen already says which period it is set against, so the
+     * tile does not repeat it. `first` is a period with nothing before it.
+     */
+    minutesAmount: (count: number, direction: 'first' | 'more' | 'less') =>
+      direction === 'first'
+        ? `${String(count)} min`
+        : `${String(count)} min ${direction === 'more' ? 'más' : 'menos'}`,
+    setsAmount: (count: number, direction: 'first' | 'more' | 'less') =>
+      direction === 'first'
+        ? plural(count, 'serie', 'series')
+        : `${plural(count, 'serie', 'series')} ${direction === 'more' ? 'más' : 'menos'}`,
     same: 'Igual que antes',
     muscles: { week: 'Músculos de la semana', month: 'Músculos del mes' },
     loadsUp: 'Cargas que subieron',

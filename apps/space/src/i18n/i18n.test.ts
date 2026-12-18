@@ -113,7 +113,7 @@ describe('the dictionaries', () => {
   test('T-SPC-UNIT-787 a count of one reads in the singular, in both languages (TECH-377)', () => {
     const one: readonly (readonly [string, string])[] = [
       [es.nutrition.food.workoutLine('1m', 1), '1m · 1 serie'],
-      [es.progress.screen.setsAmount(1, '+'), '+1 serie'],
+      [es.progress.screen.setsAmount(1, 'less'), '1 serie menos'],
       [es.progress.screen.muscleSets('Pecho', 1), 'Pecho: 1 serie'],
       [es.progress.screen.plannedOf(1), 'De 1 planeada'],
       [es.progress.poster.setsCount(1), '1 SERIE'],
