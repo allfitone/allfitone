@@ -14,7 +14,7 @@ export const plans: Dictionary['plans'] = {
   },
   gymWarning: (gym) =>
     `You already have Pro through ${gym}. Paying for it only means you no longer depend on that membership.`,
-  waitingForFeatures: "Soon you'll see every Pro feature and its limit here.",
+  waitingForFeatures: 'There are no features to show yet.',
   feature: {
     active_personal_programs: (limit) =>
       limit === null
@@ -75,7 +75,7 @@ export const plans: Dictionary['plans'] = {
       body: 'With Pro you copy one of your routines and change it without touching the original.',
     },
     full_program_catalogue: {
-      title: "Allfit's whole catalogue",
+      title: "Allfit One's whole catalogue",
       body: 'On Free you get a selection to start with. With Pro, every program for your goal and your level.',
     },
     period_analysis: {
@@ -102,8 +102,8 @@ export const plans: Dictionary['plans'] = {
     notNow: 'Not now',
   },
   rows: {
-    sessions: 'Sessions, loads and offline',
-    full_program_catalogue: 'Allfit programs',
+    sessions: 'Sessions and loads',
+    full_program_catalogue: 'Allfit One programs',
     training_history_months: 'History',
     period_analysis: 'Analysis',
     body_measurements: 'Body progress',
@@ -154,14 +154,15 @@ export const plans: Dictionary['plans'] = {
     gymInvites: 'If a gym invites you, you get Pro without paying.',
     cancel: 'Cancel Pro',
     meetPro: 'Discover Allfit Pro',
-    inviteTitle: 'All of Allfit, without\ndepending on a gym',
+    inviteTitle: 'All of Allfit One, without\ndepending on a gym',
     meet: 'Discover Pro',
     card: { yourPlan: 'Your plan', active: 'Active', free: 'FREE' },
   },
   cancelSheet: {
     title: 'Cancel Allfit Pro?',
     until: (date) => `You keep Pro until ${date}`,
-    keepsHistory: 'No data is deleted. You move to the free plan and still see your whole history.',
+    keepsHistory:
+      'No data is deleted. You move to the free plan: you see the last month of your history, and the rest shows again if you come back to Pro.',
     keepsPermissions: "Your permissions and your gyms don't change.",
     keepsGym: 'If an active gym signs you up, you get Pro back without paying.',
     paidWith: (store) => `You pay through ${store}, so you cancel it in your ${store} account.`,
@@ -179,7 +180,7 @@ export const plans: Dictionary['plans'] = {
     paid: 'Paid',
     failed: (store) => `${store} couldn't charge`,
     receipts: (store) =>
-      `Your receipts and your card are in your ${store} account. Allfit never sees your card.`,
+      `Your receipts and your card are in your ${store} account. Allfit One never sees your card.`,
     theStore: 'store',
   },
   compare: {
@@ -205,7 +206,7 @@ export const plans: Dictionary['plans'] = {
     dataFreeTitle: 'Your data is never charged for',
     dataFreeBody:
       'Deciding what you share, seeing it, downloading it and deleting it is free on both plans. If you go back to Free you lose nothing: you just stop seeing it.',
-    gymIncludes: 'Does your gym use Allfit? Pro comes included while you stay with them.',
+    gymIncludes: 'Does your gym use Allfit One? Pro comes included while you stay with them.',
     close: 'Close',
     restore: 'Restore purchases',
     terms: 'Terms',
@@ -220,6 +221,7 @@ export const plans: Dictionary['plans'] = {
   carousel: {
     title: 'What Pro opens',
     card: (at, total) => `Card ${String(at)} of ${String(total)}`,
+    example: 'Example',
     cards: [
       {
         label: 'History',
@@ -248,7 +250,7 @@ export const plans: Dictionary['plans'] = {
       {
         label: 'Programs',
         title: 'THE WHOLE\nCATALOGUE.',
-        pro: 'Every Allfit program, for your goal and your level.',
+        pro: 'Every Allfit One program, for your goal and your level.',
         free: 'On Free you get a selection to start with.',
       },
       {
@@ -296,7 +298,7 @@ export const plans: Dictionary['plans'] = {
     whereYouTrain: 'Where you train',
     seePlans: (gym) => `See ${gym}'s plans`,
     gatewayNote:
-      'Each gym handles billing through its own payment gateway. Allfit never stores your card details.',
+      'Each gym handles billing through its own payment gateway. Allfit One never stores your card details.',
     cancelTitle: (gym) => `Cancel your plan with ${gym}?`,
     confirmCancel: 'Yes, cancel the plan',
     leaveIt: 'Leave it as is',
@@ -308,7 +310,7 @@ export const plans: Dictionary['plans'] = {
       yourGym: 'Your gym',
       heading: 'Plans are managed on the web',
       body: "Your gym's plans are viewed and paid on the Allfit Space website, with the same account you use in the app.",
-      card: "Payment happens on the gym's payment gateway. Allfit never sees or stores your card details.",
+      card: "Payment happens on the gym's payment gateway. Allfit One never sees or stores your card details.",
       notPermission:
         "Subscribing doesn't give access to any of your data. What the gym can see is decided only when you accept a relationship.",
       manage: 'Manage your subscription with the gym',

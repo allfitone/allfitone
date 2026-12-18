@@ -45,12 +45,6 @@ export const preferences = {
     followsPhone: 'Como el teléfono',
     note: 'También es el idioma de tus correos y avisos.',
   },
-  health: {
-    label: 'Apps de salud · pronto',
-    /** `store` is the phone's own health app (`healthStoreName`). */
-    publishTo: (store: string) => `Publicar en ${store}`,
-    caption: (store: string) => `Tus entrenos salen hacia ${store}. Nada entra.`,
-  },
   elsewhere: {
     label: 'También está en perfil',
     contact: 'Correo y teléfono',

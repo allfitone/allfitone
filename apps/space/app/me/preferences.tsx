@@ -24,7 +24,7 @@ import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
@@ -35,7 +35,6 @@ import {
   withMass,
   type SpacePreferences,
 } from '../../src/client/preferences'
-import { healthStoreName } from '../../src/client/health-store'
 import { preferencesApi, preferenceStores } from '../../src/client/preferences-transport'
 import { SectionLabel } from '../../src/components/pro-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -147,19 +146,6 @@ export default function Preferences() {
               {...(language.caption ? { caption: language.caption } : {})}
               trailing={{ kind: 'chevron' }}
               onPress={() => router.push('/me/language')}
-            />
-          </ContentGroup>
-        </View>
-
-        <View style={styles.group}>
-          <SectionLabel>{t.health.label}</SectionLabel>
-          <ContentGroup>
-            <ContentRow
-              icon="heart"
-              iconTone="quiet"
-              name={t.health.publishTo(healthStoreName(Platform.OS))}
-              caption={t.health.caption(healthStoreName(Platform.OS))}
-              trailing={{ kind: 'switch', value: false, onChange: () => undefined, disabled: true }}
             />
           </ContentGroup>
         </View>

@@ -110,13 +110,13 @@ describe('programCaption', () => {
 
   test('one taken from Allfit says where it came from, because it cannot be edited', () => {
     expect(programCaption(program({ editable: false, weeks: 8, days_per_week: 3 }), es)).toBe(
-      'De Allfit · 8 semanas · 3 días',
+      'De Allfit One · 8 semanas · 3 días',
     )
   })
 
   test('the one in progress adds which week it is on', () => {
     expect(programCaption(program({ editable: false, weeks: 8, days_per_week: 3 }), es, 1)).toBe(
-      'De Allfit · 8 semanas · 3 días · semana 1 de 8',
+      'De Allfit One · 8 semanas · 3 días · semana 1 de 8',
     )
   })
 
@@ -346,7 +346,7 @@ describe('buscar una rutina por su nombre', () => {
 describe('the library in English (TECH-44)', () => {
   test('T-SP-LIB-05 captions, figures and where a routine is used read naturally', () => {
     expect(programCaption(program({ editable: false, weeks: 8, days_per_week: 3 }), en, 1)).toBe(
-      'By Allfit · 8 weeks · 3 days · week 1 of 8',
+      'By Allfit One · 8 weeks · 3 days · week 1 of 8',
     )
     expect(routineFigures(routine({ exercise_count: 1, set_count: 1 }), en)).toBe(
       '1 exercise · 1 set',

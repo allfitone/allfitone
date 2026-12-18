@@ -295,7 +295,7 @@ export const progress = {
   },
   photo: {
     saveFailed: 'No pudimos guardar tu foto. Inténtalo otra vez.',
-    needCamera: 'Para tomar tu foto de progreso, Allfit necesita la cámara.',
+    needCamera: 'Para tomar tu foto de progreso, Allfit Space necesita la cámara.',
     allowCamera: 'Permitir la cámara',
     fromGallery: 'Elegir de la galería',
     retake: 'Repetir la foto',

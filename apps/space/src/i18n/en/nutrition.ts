@@ -278,7 +278,7 @@ export const nutrition: Nutrition = {
       "We couldn't recognize the photo. Search for the foods in “Foods”; the photo stays with the meal.",
     consentMissing:
       'Update the app to recognize your meal from a photo. Meanwhile, search for it in “Foods”.',
-    cameraNeeded: 'To photograph your meal, Allfit needs the camera.',
+    cameraNeeded: 'To photograph your meal, Allfit Space needs the camera.',
     allowCamera: 'Allow the camera',
     backToCamera: 'Back to the camera',
     changeMeal: (meal, time) => `${meal}, ${time}. Change the meal`,
@@ -296,7 +296,7 @@ export const nutrition: Nutrition = {
     adjust: (name, toReview) => `${name}${toReview ? ', to review' : ''}. Adjust`,
     adjustItem: (name, portion, estimated) =>
       `${name}, ${portion}${estimated ? ', estimated with AI' : ''}. Adjust`,
-    calculatedWithAi: 'Calculated by Allfit with AI',
+    calculatedWithAi: 'Calculated by Allfit One with AI',
     addMissing: 'Add ingredient',
     ai: 'AI',
     isThisIt: 'Is this it?',
@@ -311,7 +311,7 @@ export const nutrition: Nutrition = {
     frequent: 'What you log most',
     openFoodFacts: 'Packaged products with data from Open Food Facts (ODbL)',
     calculatedLine: (protein, carbohydrates, fat) =>
-      `Calculated by Allfit · ${String(protein)} g P · ${String(carbohydrates)} g C · ${String(fat)} g F`,
+      `Calculated by Allfit One · ${String(protein)} g P · ${String(carbohydrates)} g C · ${String(fat)} g F`,
     addAndWeCount: "Add foods and we'll calculate everything",
     quickAdd: (name, detail) => `Add ${name}, ${detail}`,
   },
@@ -321,7 +321,7 @@ export const nutrition: Nutrition = {
     valuesHint: 'Tap a value to correct it',
     restore: 'Back to the calculated values',
     estimated: 'Estimated with AI',
-    calculated: 'Calculated by Allfit',
+    calculated: 'Calculated by Allfit One',
   },
   consent: {
     title: 'Recognize your meal',
@@ -337,7 +337,7 @@ export const nutrition: Nutrition = {
   menu: {
     close: 'Close the menu',
     hint: (meal) =>
-      `Allfit chose “${meal}” from the time of day. If it's wrong, pick another one here.`,
+      `Allfit One chose “${meal}” from the time of day. If it's wrong, pick another one here.`,
   },
   facts: {
     number: 'Number',

@@ -19,7 +19,7 @@ export const onboarding = {
   },
   identity: {
     title: 'Cómo te\nllamas',
-    lede: 'Tu nombre viaja con lo que decidas compartir. El usuario es tu identificador en Allfit.',
+    lede: 'Tu nombre viaja con lo que decidas compartir. El usuario es tu identificador en Allfit One.',
     given: 'Nombre',
     family: 'Apellido',
     signsInWith: 'Entras con',

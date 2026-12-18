@@ -258,7 +258,7 @@ export const progress: Dictionary['progress'] = {
   },
   photo: {
     saveFailed: "We couldn't save your photo. Please try again.",
-    needCamera: 'To take your progress photo, Allfit needs the camera.',
+    needCamera: 'To take your progress photo, Allfit Space needs the camera.',
     allowCamera: 'Allow camera',
     fromGallery: 'Choose from gallery',
     retake: 'Retake the photo',

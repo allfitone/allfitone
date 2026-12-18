@@ -40,11 +40,6 @@ export const preferences: Dictionary['preferences'] = {
     followsPhone: 'Same as your phone',
     note: 'It is also the language of your emails and notifications.',
   },
-  health: {
-    label: 'Health apps · coming soon',
-    publishTo: (store) => `Publish to ${store}`,
-    caption: (store) => `Your workouts go out to ${store}. Nothing comes in.`,
-  },
   elsewhere: {
     label: 'Also in your profile',
     contact: 'Email and phone',

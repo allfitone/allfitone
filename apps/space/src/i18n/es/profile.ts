@@ -20,8 +20,6 @@ export const profile = {
     identity: { title: 'Identidad y acceso', caption: 'Fitness ID, correo, teléfono y contraseña' },
     notifications: { title: 'Avisos', caption: 'Qué te avisamos y por dónde' },
     preferences: { title: 'Preferencias', caption: 'Kilos, kilómetros e idioma' },
-    /** Its title is the phone's own health app (`healthStoreName`). */
-    healthApp: { caption: 'Publica tus entrenos' },
     gym: { caption: 'Te incluye Allfit Pro' },
     noGym: { title: 'Sin gimnasio', caption: 'Si un gimnasio te invita, aparece aquí' },
     pastRelationships: { title: 'Relaciones anteriores', caption: 'Las que ya terminaron' },

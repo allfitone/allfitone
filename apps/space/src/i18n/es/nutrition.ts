@@ -332,7 +332,7 @@ export const nutrition = {
       'No pudimos reconocer la foto. Búscalos en «Alimentos»; la foto se queda con la comida.',
     consentMissing:
       'Actualiza la app para reconocer tu comida con una foto. Mientras tanto, búscala en «Alimentos».',
-    cameraNeeded: 'Para fotografiar tu comida, Allfit necesita la cámara.',
+    cameraNeeded: 'Para fotografiar tu comida, Allfit Space necesita la cámara.',
     allowCamera: 'Permitir la cámara',
     backToCamera: 'Volver a la cámara',
     changeMeal: (meal: string, time: string) => `${meal}, ${time}. Cambiar la comida`,
@@ -351,7 +351,7 @@ export const nutrition = {
       `${name}${toReview ? ', por revisar' : ''}. Ajustar`,
     adjustItem: (name: string, portion: string, estimated: boolean) =>
       `${name}, ${portion}${estimated ? ', estimado con IA' : ''}. Ajustar`,
-    calculatedWithAi: 'Calculado por Allfit con IA',
+    calculatedWithAi: 'Calculado por Allfit One con IA',
     addMissing: 'Agregar ingrediente',
     ai: 'IA',
     isThisIt: '¿Es esto?',
@@ -366,7 +366,7 @@ export const nutrition = {
     frequent: 'Lo que más registras',
     openFoodFacts: 'Productos empacados con datos de Open Food Facts (ODbL)',
     calculatedLine: (protein: number, carbohydrates: number, fat: number) =>
-      `Calculado por Allfit · ${String(protein)} g P · ${String(carbohydrates)} g C · ${String(fat)} g G`,
+      `Calculado por Allfit One · ${String(protein)} g P · ${String(carbohydrates)} g C · ${String(fat)} g G`,
     addAndWeCount: 'Añade alimentos y calculamos todo',
     quickAdd: (name: string, detail: string) => `Añadir ${name}, ${detail}`,
   },
@@ -376,7 +376,7 @@ export const nutrition = {
     valuesHint: 'Toca un valor para corregirlo',
     restore: 'Volver a lo calculado',
     estimated: 'Estimado con IA',
-    calculated: 'Calculado por Allfit',
+    calculated: 'Calculado por Allfit One',
   },
   consent: {
     title: 'Reconocer tu comida',
@@ -392,7 +392,7 @@ export const nutrition = {
   },
   menu: {
     close: 'Cerrar el menú',
-    hint: (meal: string) => `Allfit eligió «${meal}» por la hora. Si no es, eliges otra aquí.`,
+    hint: (meal: string) => `Allfit One eligió «${meal}» por la hora. Si no es, eliges otra aquí.`,
   },
   facts: {
     number: 'Número',

@@ -7,7 +7,7 @@ export const fitness: Dictionary['fitness'] = {
     person_declared: 'Declared by you',
     professional_observation: 'Observed by your coach',
     device_observed: 'Measured by a device',
-    system_inferred: 'Calculated by Allfit',
+    system_inferred: 'Calculated by Allfit One',
     authority_verified: 'Verified',
   },
   otherVersions: (count) => (count === 1 ? '+1 version' : `+${String(count)} versions`),

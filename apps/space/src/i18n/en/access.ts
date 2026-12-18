@@ -28,7 +28,7 @@ export const access: Dictionary['access'] = {
   },
   createAccount: {
     title: 'Create your\naccount',
-    lede: 'You start with no gym, no coach and no invitation.',
+    lede: "You don't need a gym, a coach or an invitation to start.",
     show: 'Show',
     hide: 'Hide',
     toggleLabel: (shown) => `${shown ? 'Hide' : 'Show'} password`,
@@ -59,7 +59,7 @@ export const access: Dictionary['access'] = {
     resend: 'Resend',
     resendLabel: "Didn't get it? Resend the code",
     hasAccount:
-      'Already on Allfit, in Studio for example? Then no code is coming: sign in with that account.',
+      'Already on Allfit One, in Studio for example? Then no code is coming: sign in with that account.',
   },
   analytics: {
     title: 'Optional analytics',

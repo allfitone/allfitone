@@ -113,16 +113,23 @@ export function UnlockCarousel({
           <View
             key={card.label}
             accessible
-            accessibilityLabel={`${card.label}. ${plan === 'pro' ? card.pro : card.free}`}
+            accessibilityLabel={`${card.label}. ${text.example}. ${plan === 'pro' ? card.pro : card.free}`}
             style={[styles.card, { borderColor: theme.color.accent.tonalBorder }]}
           >
             <LinearGradient
               colors={[theme.color.background.surfaceMuted, theme.color.background.surface]}
               style={StyleSheet.absoluteFill}
             />
-            <Text role="control" size="2xs" color="accent" uppercase tracking={0.16}>
-              {card.label}
-            </Text>
+            {/* The figures below are an illustration, not hers: «86 sesiones» read as a
+                count of something she had done (TECH-406). */}
+            <View style={styles.cardHead}>
+              <Text role="control" size="2xs" color="accent" uppercase tracking={0.16}>
+                {card.label}
+              </Text>
+              <Text role="control" size="2xs" color="muted" uppercase tracking={0.16}>
+                {text.example}
+              </Text>
+            </View>
             <Text role="display" size="3xl" uppercase>
               {card.title}
             </Text>
@@ -703,6 +710,7 @@ function Cell({ value, pro }: { readonly value: string | true; readonly pro: boo
 
 const styles = StyleSheet.create({
   carousel: { gap: 14 },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   carouselHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
