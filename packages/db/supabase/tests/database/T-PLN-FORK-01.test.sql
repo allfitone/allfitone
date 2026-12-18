@@ -14,7 +14,7 @@
 -- it, which is exactly the state this migration exists to leave behind.
 begin;
 
-select plan(35);
+select plan(36);
 
 insert into identity.people (id, given_name, family_name)
 values
@@ -343,6 +343,15 @@ select is(
   planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000307'),
   false,
   'T-PLN-FORK-25 nor one under another name: only the description is left out');
+
+-- A later version does not retire the earlier ones, so the catalogue picks the latest:
+-- listing every published one showed each rewritten programme twice (TECH-407).
+select is(
+  (select array_agg(entry.program_version_id::text)
+   from planning.read_program_catalogue('019e6000-0000-7000-8000-000000000001') as entry
+   where entry.program_id = '019e6000-0000-7000-8000-000000000301'),
+  array['019e6000-0000-7000-8000-000000000307'],
+  'T-PLN-FORK-26 the catalogue offers a programme once, as its latest version');
 
 -- The order the person put them in, which is what decides the programme the tab
 -- opens on. A second programme goes in front, because taking one is choosing it.
