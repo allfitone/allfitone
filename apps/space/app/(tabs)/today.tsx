@@ -95,6 +95,7 @@ import {
   type WeekDay,
 } from '../../src/client/week-plan'
 import { elapsedLabel } from '../../src/client/session-form'
+import { forgetSessionCopy } from '../../src/client/session-copies'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
 import { PendingInvitationCard } from '../../src/components/gym-ui'
 import { HomeCard } from '../../src/components/home-card'
@@ -328,7 +329,10 @@ export default function Today() {
     setLeaving(true)
     training
       .abandon(executionId)
-      .then(() => Promise.all([training.readToday(timezone), programs.readWeekPlan(timezone)]))
+      .then(() => {
+        forgetSessionCopy(executionId)
+        return Promise.all([training.readToday(timezone), programs.readWeekPlan(timezone)])
+      })
       .then(([current, week]) => {
         setToday(current)
         setPlan(week)
