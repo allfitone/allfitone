@@ -14,7 +14,7 @@
 -- it, which is exactly the state this migration exists to leave behind.
 begin;
 
-select plan(31);
+select plan(35);
 
 insert into identity.people (id, given_name, family_name)
 values
@@ -76,6 +76,30 @@ values
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000212', 2, 1, 3),
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000211', 3, 2, 1),
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000212', 4, 2, 3);
+
+-- Three later versions of it (TECH-407): one only rewrites the description, one also
+-- swaps a day's routine, one renames it. The description is in the fingerprint, so all
+-- three hash differently from what the person took.
+insert into planning.program_versions (id, program_id, version_number, title, notes, content_hash)
+values
+  ('019e6000-0000-7000-8000-000000000305', '019e6000-0000-7000-8000-000000000301', 2,
+   'Torso y pierna', 'Cuatro días, dicho de otra manera.', decode(repeat('65', 32), 'hex')),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000301', 3,
+   'Torso y pierna', 'Cuatro días, dicho de otra manera.', decode(repeat('66', 32), 'hex')),
+  ('019e6000-0000-7000-8000-000000000307', '019e6000-0000-7000-8000-000000000301', 4,
+   'Torso y pierna, otra vez', 'Cuatro días, dicho de otra manera.', decode(repeat('67', 32), 'hex'));
+insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)
+select later.id, template_version_id, position, week, day
+from planning.program_version_sessions
+cross join (values ('019e6000-0000-7000-8000-000000000305'::uuid),
+                   ('019e6000-0000-7000-8000-000000000307'::uuid)) as later(id)
+where program_version_id = '019e6000-0000-7000-8000-000000000303';
+insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)
+values
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 1, 1, 1),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 2, 1, 3),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 3, 2, 1),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000212', 4, 2, 3);
 
 -- A second programme of Allfit, so there are two to order without taking one twice.
 insert into planning.programs (id, content_scope, status)
@@ -301,6 +325,24 @@ select throws_ok(
   $$ select planning.self_assign_program('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000303', 'America/Bogota', '72111111-1111-4111-8111-111111111151', extensions.uuid_generate_v7(), decode(repeat('d6', 32), 'hex')) $$,
   '23505', null,
   'T-PLN-FORK-19 taking a programme already in force is refused');
+
+-- A new description is not a new programme: the person still trains the same days.
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000305'),
+  true,
+  'T-PLN-FORK-22 a later version that only rewrites the description is still in force');
+select throws_ok(
+  $$ select planning.self_assign_program('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000305', 'America/Bogota', '72111111-1111-4111-8111-111111111153', extensions.uuid_generate_v7(), decode(repeat('dc', 32), 'hex')) $$,
+  '23505', null,
+  'T-PLN-FORK-23 so taking that version is refused too');
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000306'),
+  false,
+  'T-PLN-FORK-24 a version that trains a different routine on a day is not');
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000307'),
+  false,
+  'T-PLN-FORK-25 nor one under another name: only the description is left out');
 
 -- The order the person put them in, which is what decides the programme the tab
 -- opens on. A second programme goes in front, because taking one is choosing it.
