@@ -7,12 +7,14 @@ import { createObjectStoreFromEnv } from '@allfitone/object-store'
 import { authProvider } from '../../platform/auth/index.js'
 import { createSharpSanitizer } from '../../platform/media/photo.js'
 import { createBodyPhotoService, type BodyPhotoService } from './application/body-photos.js'
+import { createAccountErasureService, type AccountErasureService } from './application/erasure.js'
 import {
   createPasswordChangeService,
   type PasswordChangeService,
 } from './application/password-change.js'
 import { createPasswordChangeDatabase } from './infrastructure/password-change.js'
 import { createBodyPhotoDatabase } from './infrastructure/body-photos.js'
+import { createAccountErasureDatabase } from './infrastructure/erasure.js'
 import {
   createStudioClientDataService,
   type StudioClientDataService,
@@ -402,6 +404,13 @@ export function trustedStudioWebUrl(): string {
     throw new Error('STUDIO_WEB_URL must be a trusted URL without credentials, query or fragment')
   }
   return url.toString().replace(/\/$/, '')
+}
+
+let accountErasures: AccountErasureService | undefined
+
+export function spaceErasureService(): AccountErasureService {
+  accountErasures ??= createAccountErasureService(createAccountErasureDatabase())
+  return accountErasures
 }
 
 let bodyPhotos: BodyPhotoService | undefined

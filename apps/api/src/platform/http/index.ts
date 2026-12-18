@@ -66,6 +66,10 @@ export type ApiErrorCode =
   | 'guest-quota-exhausted'
   /** The organization is suspended and gains no client until it operates again (HU-BO-016). */
   | 'organization-not-operating'
+  /** Erasing would leave an organization without its owner (TECH-398). */
+  | 'account-owns-organization'
+  /** A platform role is withdrawn by another administrator, not erased (TECH-398). */
+  | 'account-has-platform-role'
   /** The person's service with the organization is paused; nobody there contributes (HU-SP-083). */
   | 'service-paused'
 
@@ -98,6 +102,8 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   'plan-limit-reached': 403,
   'guest-quota-exhausted': 409,
   'organization-not-operating': 409,
+  'account-owns-organization': 409,
+  'account-has-platform-role': 409,
   'service-paused': 409,
 }
 
@@ -130,6 +136,8 @@ const TITLE: Record<ApiErrorCode, string> = {
   'plan-limit-reached': 'The plan does not include this function',
   'guest-quota-exhausted': 'The organization has no guest places left',
   'organization-not-operating': 'The organization is not operating',
+  'account-owns-organization': 'The account owns an organization',
+  'account-has-platform-role': 'The account holds a platform role',
   'service-paused': "The person's service with this organization is paused",
 }
 

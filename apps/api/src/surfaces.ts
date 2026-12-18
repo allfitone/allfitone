@@ -33,6 +33,7 @@ import {
   backofficeTeamInvitationRoutes,
   spaceBodyProgressRoutes,
   spaceBodyPhotoRoutes,
+  spaceErasureRoutes,
   spaceHealthContextRoutes,
   spaceOwnProfileRoutes,
   spacePasswordRoutes,
@@ -145,6 +146,7 @@ export function mountSurfaces(app: Hono): void {
   app.route('/space/v1', spaceOnboardingRoutes())
   app.route('/space/v1', spaceBodyProgressRoutes())
   app.route('/space/v1', spaceBodyPhotoRoutes())
+  app.route('/space/v1', spaceErasureRoutes())
   app.route('/space/v1', spaceHealthContextRoutes())
   app.route('/space/v1', spaceOwnProfileRoutes())
   app.route('/space/v1', spacePasswordRoutes())
