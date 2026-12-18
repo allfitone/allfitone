@@ -15,6 +15,7 @@ import * as SecureStore from 'expo-secure-store'
 import { ANALYTICS_IDENTITY_KEY, setSpaceTelemetryIdentity } from './telemetry'
 import { ApiError, refreshSession } from './index'
 import { createSessionKeeper } from './session-keeper'
+import { sessionEnded } from './session-ended'
 import { createSessionOperations } from './session-operations'
 
 export type { StoredSession } from './session-operations'
@@ -40,16 +41,19 @@ const keeper = createSessionKeeper({
     return { accessToken: rotated.accessToken, refreshToken: rotated.refreshToken }
   },
   now: () => Date.now(),
+  ended: () => sessionEnded.mark(),
 })
 
 export const storeSession: typeof operations.storeSession = async (session) => {
   await operations.storeSession(session)
   keeper.forget()
+  sessionEnded.clear()
 }
 export const readSession = operations.readSession
 export const clearSession: typeof operations.clearSession = async () => {
   await operations.clearSession()
   keeper.forget()
+  sessionEnded.clear()
 }
 
 /** An authenticated request with the kept session; a refusal renews once and retries once. */

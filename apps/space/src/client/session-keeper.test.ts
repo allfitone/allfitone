@@ -25,8 +25,13 @@ function token(name: string, expiresInSeconds: number): string {
 class Unauthorized extends Error {}
 const unauthorized = (error: unknown) => error instanceof Unauthorized
 
-function keeperWith(stored: SessionTokenPair | null, rotated?: SessionTokenPair) {
-  const calls = { reads: 0, refreshes: 0, persisted: [] as SessionTokenPair[] }
+function keeperWith(
+  stored: SessionTokenPair | null,
+  rotated?: SessionTokenPair,
+  /** What a renewal that does not rotate throws: a refusal, or a server out of reach. */
+  refusal: Error = new Error('refresh refused'),
+) {
+  const calls = { reads: 0, refreshes: 0, persisted: [] as SessionTokenPair[], ended: 0 }
   const keeper = createSessionKeeper({
     read: async () => {
       calls.reads += 1
@@ -37,10 +42,13 @@ function keeperWith(stored: SessionTokenPair | null, rotated?: SessionTokenPair)
     },
     refresh: async () => {
       calls.refreshes += 1
-      if (!rotated) throw new Error('refresh refused')
+      if (!rotated) throw refusal
       return rotated
     },
     now: () => NOW,
+    ended: () => {
+      calls.ended += 1
+    },
   })
   return { keeper, calls }
 }
@@ -107,6 +115,30 @@ describe('the session keeper', () => {
       }, unauthorized),
     ).rejects.toBeInstanceOf(Unauthorized)
     expect(attempts).toBe(2)
+  })
+
+  test('T-SPC-UNIT-804 the session ends when its renewal is refused, not when it is out of reach (TECH-402)', async () => {
+    const stale = { accessToken: token('stale', 3600), refreshToken: 'r1' }
+    const refuse = async () => {
+      throw new Unauthorized()
+    }
+
+    const refused = keeperWith(stale, undefined, new Unauthorized('refresh token revoked'))
+    await expect(refused.keeper.run(refuse, unauthorized)).rejects.toBeInstanceOf(Unauthorized)
+    expect(refused.calls.ended).toBe(1)
+
+    // The provider not answering says nothing about the session: no notice for an outage.
+    const unreachable = keeperWith(stale, undefined, new Error('provider unavailable'))
+    await expect(unreachable.keeper.run(refuse, unauthorized)).rejects.toBeInstanceOf(Unauthorized)
+    expect(unreachable.calls.ended).toBe(0)
+
+    const renewed = keeperWith(stale, { accessToken: token('new', 3600), refreshToken: 'r2' })
+    let attempts = 0
+    await renewed.keeper.run(async () => {
+      attempts += 1
+      if (attempts === 1) throw new Unauthorized()
+    }, unauthorized)
+    expect(renewed.calls.ended).toBe(0)
   })
 
   test('T-SPC-UNIT-258 after a sign-in or sign-out the keeper reads the keychain again', async () => {

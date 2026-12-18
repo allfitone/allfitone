@@ -28,6 +28,8 @@ export interface KeeperDependencies {
   refresh(refreshToken: string): Promise<SessionTokenPair>
   /** Milliseconds since the epoch. */
   now(): number
+  /** The renewal was refused: the session is over, not merely out of reach (TECH-402). */
+  ended?(): void
 }
 
 /** Renewed this long before it lapses, so a request never leaves with a dying token. */
@@ -124,7 +126,9 @@ export function createSessionKeeper(dependencies: KeeperDependencies) {
         try {
           rotated =
             latest && latest.accessToken !== session.accessToken ? latest : await renew(session)
-        } catch {
+        } catch (refusal) {
+          // Refused by the provider ends the session; a provider that did not answer does not.
+          if (unauthorized(refusal)) dependencies.ended?.()
           throw rejection
         }
         return send(rotated.accessToken)
