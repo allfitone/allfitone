@@ -100,7 +100,7 @@ export function volumeFigure(kilograms: number, unit: MassUnit, locale: Locale):
 export const volumeLabel = (kilograms: number, unit: MassUnit, locale: Locale): string =>
   `${volumeFigure(kilograms, unit, locale)} ${unit}`
 
-/** «48 min · 12 series · 3.840 kg», with only the parts there are. */
+/** «48 min · 12 series · 3.840 kg en total», with only the parts there are. */
 export function historyDetail(
   row: HistoryItem,
   locale: Locale,
@@ -112,7 +112,9 @@ export function historyDetail(
     row.is_free && row.title !== null ? words.freeSession : null,
     `${String(Math.round(row.duration_seconds / 60))} min`,
     row.work_sets > 0 ? words.history.setsCount(row.work_sets) : null,
-    row.total_volume_kg === null ? null : volumeLabel(row.total_volume_kg, unit, locale),
+    row.total_volume_kg === null
+      ? null
+      : words.history.volumeTotal(volumeLabel(row.total_volume_kg, unit, locale)),
   ]
   return parts.filter((part): part is string => part !== null).join(' · ')
 }

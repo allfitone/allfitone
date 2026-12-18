@@ -351,6 +351,7 @@ export const session: Dictionary['session'] = {
       `${fromMonth} ${String(from)} – ${toMonth} ${String(to)}`,
     day: (weekday, day, month) => `${weekday}, ${month} ${String(day)}`,
     setsCount: (value) => count(value, 'set', 'sets'),
+    volumeTotal: (volume) => `${volume} in total`,
     newRecords: (value) => count(value, 'new record', 'new records'),
     workoutsCount: (value) => count(value, 'workout', 'workouts'),
     planned: (fulfilled, planned) => `${String(fulfilled)} of ${String(planned)}`,

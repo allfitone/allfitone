@@ -55,8 +55,14 @@ export const progress: Dictionary['progress'] = {
     noPlan: 'No plan',
     minutes: 'Minutes',
     sets: 'Sets',
-    minutesAmount: (count, sign) => `${sign}${String(count)} min`,
-    setsAmount: (count, sign) => `${sign}${plural(count, 'set', 'sets')}`,
+    minutesAmount: (count, direction) =>
+      direction === 'first'
+        ? `${String(count)} min`
+        : `${String(count)} min ${direction === 'more' ? 'more' : 'less'}`,
+    setsAmount: (count, direction) =>
+      direction === 'first'
+        ? plural(count, 'set', 'sets')
+        : `${plural(count, 'set', 'sets')} ${direction === 'more' ? 'more' : 'fewer'}`,
     same: 'Same as before',
     muscles: { week: "This week's muscles", month: "This month's muscles" },
     loadsUp: 'Loads that went up',
