@@ -9,7 +9,7 @@
 
 begin;
 
-select plan(13);
+select plan(16);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('019ef900-0000-7000-8000-000000000001', 'Quien', 'Se Mide', 'active'),
@@ -130,6 +130,19 @@ begin
 end
 $fn$;
 
+-- What the API asks before it resizes and stores a photo (TECH-405).
+create function pg_temp.may_keep_photos()
+returns text
+language plpgsql
+as $fn$
+begin
+  perform set_config('app.actor_kind', 'person', true);
+  perform set_config('app.actor_person_id', '019ef900-0000-7000-8000-000000000001', true);
+  return pg_temp.refusal(
+    $$ select identity.require_body_photos('019ef900-0000-7000-8000-000000000001') $$);
+end
+$fn$;
+
 create function pg_temp.photo(p_ref text)
 returns text
 language plpgsql
@@ -153,6 +166,11 @@ select is(pg_temp.measure('waist', 80, 'cm'), 'AF402:body_measurements',
   'T-IDN-BODY-PRO-03 the rest of the measurements come with Pro');
 select is(pg_temp.photo('body/019ef900-0000-7000-8000-000000000001/a.jpg'), 'AF402:body_photos',
   'T-IDN-BODY-PRO-04 and so do photos');
+select is(pg_temp.may_keep_photos(), 'AF402:body_photos',
+  'T-IDN-BODY-PRO-14 the API learns it before touching the photo, with the same answer');
+select throws_ok(
+  $$ select identity.require_body_photos('019ef900-0000-7000-8000-000000000002') $$,
+  '42501', null, 'T-IDN-BODY-PRO-16 and only about the person asking');
 
 -- ---------------------------------------------------------------------------
 -- Pro because her gym says so
@@ -211,6 +229,7 @@ select pg_temp.free_plan('{}');
 select is(pg_temp.measure('waist', 80, 'cm'), 'allowed', 'T-IDN-BODY-PRO-05 Pro measures the waist');
 select is(pg_temp.photo('body/019ef900-0000-7000-8000-000000000001/a.jpg'), 'allowed',
   'T-IDN-BODY-PRO-06 and keeps a photo');
+select is(pg_temp.may_keep_photos(), 'allowed', 'T-IDN-BODY-PRO-15 and the API may process it');
 select is(pg_temp.photo('body/019ef900-0000-7000-8000-000000000002/b.jpg'), '23514:',
   'T-IDN-BODY-PRO-07 under the person''s own key and no one else''s');
 

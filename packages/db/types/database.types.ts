@@ -4261,6 +4261,7 @@ export type Database = {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: string
       }
+      require_body_photos: { Args: { p_person_id: string }; Returns: undefined }
       require_credential_verifier: {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: undefined
