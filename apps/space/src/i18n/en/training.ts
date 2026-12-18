@@ -204,6 +204,7 @@ export const training: Dictionary['training'] = {
   },
   train: {
     title: 'Training',
+    loadingRoutines: 'Loading your routines…',
     failure: {
       read: "We couldn't load your library. Please try again.",
       start: "We couldn't start the session. Please try again.",

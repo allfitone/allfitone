@@ -130,6 +130,7 @@ import { announceRestEnd, cancelRestEnd } from '../../src/client/rest-alert'
 import { adjusted, rememberRest, restFor, started, type Rest } from '../../src/client/rest-timer'
 import { chainLetters } from '../../src/client/chain-order'
 import { DraggableRow } from '../../src/components/draggable-row'
+import { SessionLoading } from '../../src/components/loading-shapes'
 import { RestBar } from '../../src/components/rest-bar'
 import { SessionScoreboard } from '../../src/components/session-scoreboard'
 import { RestSheetBody } from '../../src/components/rest-sheet'
@@ -872,11 +873,7 @@ export default function Session() {
 
         {/* The routine editor's own picker. What it adds is not written to the plan:
             a set recorded against a movement the plan never had is simply unplanned. */}
-        {!loaded && !failure ? (
-          <Text role="body" size="sm" color="muted">
-            {said.loading}
-          </Text>
-        ) : null}
+        {!loaded && !failure ? <SessionLoading label={said.loading} /> : null}
         {!loaded ? null : exercises.length === 0 && !editing && startedAt !== undefined ? (
           <FirstExercise free={free} onAdd={addExercise} />
         ) : (

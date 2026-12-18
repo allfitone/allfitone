@@ -64,6 +64,7 @@ import { sessionMinutes, targetLabel, totalExercises } from '../../src/client/pr
 import { readExerciseLibrary } from '../../src/client/exercise-library'
 import { FROM_PROGRAM } from '../../src/client/exercise-pick'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
+import { ProgramLoading } from '../../src/components/loading-shapes'
 import { zoneLabel } from '../../src/components/program-card'
 import { DayCard, ExerciseCard, Figure } from '../../src/components/program-detail'
 import { programNutritionCopy } from '../../src/client/program-nutrition'
@@ -349,9 +350,9 @@ export default function ProgramVersion() {
         ) : null}
 
         {detail === undefined && !failure ? (
-          <Text role="body" size="sm" color="muted" style={styles.gutter}>
-            {words.loading}
-          </Text>
+          <View style={styles.gutter}>
+            <ProgramLoading label={words.loading} />
+          </View>
         ) : null}
       </Animated.ScrollView>
 

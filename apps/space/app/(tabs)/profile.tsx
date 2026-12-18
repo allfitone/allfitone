@@ -47,6 +47,7 @@ import { readBodyRecords } from '../../src/client/body-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { PlanCard, ProfileGroup, ProfileRow, ProTeaser } from '../../src/components/profile-ui'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import { ListLoading, PlanCardLoading } from '../../src/components/loading-shapes'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -91,7 +92,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
   const t = text.profile
   const [name, setName] = useState('')
   const [founding, setFounding] = useState<string | undefined>(undefined)
-  const [plan, setPlan] = useState<ProStatus | undefined>(undefined)
+  // `undefined` while it loads; `null` when the first read failed, drawn as before: no card.
+  const [plan, setPlan] = useState<ProStatus | null | undefined>(undefined)
   const [weight, setWeight] = useState<number | undefined>(undefined)
 
   useFocusEffect(
@@ -109,7 +111,7 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       sources
         .readPlan()
         .then((read) => active && setPlan(read))
-        .catch(() => undefined)
+        .catch(() => active && setPlan((held) => held ?? null))
       sources
         .readWeight()
         .then((read) => active && setWeight(read))
@@ -205,6 +207,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             caption={sourceLine(plan, text.pro)}
             onPress={() => router.push('/pro')}
           />
+        ) : plan === undefined ? (
+          <PlanCardLoading label={t.loadingPlan} />
         ) : null}
         {plan && !plan.is_pro ? <ProTeaser onPress={() => router.push('/pro/plans')} /> : null}
 
@@ -281,6 +285,9 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
                 onPress={() => router.push('/gyms')}
               />
             ))
+          ) : plan === undefined ? (
+            // «Sin gimnasio» before the plan answers would be a claim, not a wait.
+            <ListLoading rows={1} label={t.loadingGyms} />
           ) : (
             <ProfileRow
               icon="organization"

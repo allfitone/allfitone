@@ -82,6 +82,7 @@ import {
 import { aboveDock } from '../../src/client/dock'
 import { mealPhotos } from '../../src/client/meal-photos'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import { FoodLoading } from '../../src/components/loading-shapes'
 import { RangeEnergyCard } from '../../src/components/range-energy-card'
 import { useMealPhoto } from '../../src/components/use-meal-photo'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -479,9 +480,7 @@ export default function FoodScreen() {
             </View>
           </>
         ) : failure ? null : (
-          <Text role="body" size="sm" color="muted">
-            {text.nutrition.food.loading}
-          </Text>
+          <FoodLoading label={text.nutrition.food.loading} />
         )}
       </ScrollView>
       {saved ? (
