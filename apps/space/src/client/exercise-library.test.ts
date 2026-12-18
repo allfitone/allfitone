@@ -1,5 +1,5 @@
 /**
- * `T-SP-LIB-01..06` — that the catalogue is walked once for the whole flow, that a
+ * `T-SP-LIB-01..04, 06, 07` — that the catalogue is walked once for the whole flow, that a
  * failure does not stick to it, and that Hoy reads the muscles without the movements.
  */
 
@@ -86,7 +86,7 @@ describe('the catalogue behind the picking flow', () => {
     expect(calls.muscles).toBe(4)
   })
 
-  test('T-SP-LIB-05 Hoy lights its figures from the muscles, without walking the movements', async () => {
+  test('T-SP-LIB-06 Hoy lights its figures from the muscles, without walking the movements', async () => {
     // TECH-394: Hoy walked four pages of movements to read the one list it draws with,
     // and each page took six to nine seconds in production.
     const { flow, calls } = flowThatCounts()
@@ -97,7 +97,7 @@ describe('the catalogue behind the picking flow', () => {
     expect(calls).toEqual({ movements: 0, muscles: 1, equipment: 0 })
   })
 
-  test('T-SP-LIB-06 and a failed read of them is not remembered either', async () => {
+  test('T-SP-LIB-07 and a failed read of them is not remembered either', async () => {
     const failing = flowThatCounts('muscles')
     await expect(readMuscleTerms(failing.flow)).rejects.toThrow('sin señal')
 
