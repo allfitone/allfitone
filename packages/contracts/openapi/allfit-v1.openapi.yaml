@@ -12637,6 +12637,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/CommandEffectDisposed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
     get:
@@ -12738,6 +12740,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/StaleDraft'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '428':
@@ -12883,6 +12887,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '503':
@@ -14944,6 +14950,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
@@ -17250,6 +17258,23 @@ components:
             type: https://errors.allfit.invalid/unsupported-media-type
             title: Content-Type must be application/json
             status: 415
+            request_id: 01JEXAMPLE0000000000000000
+    PayloadTooLarge:
+      description: >-
+        The request body is larger than the API reads. Every route answers this
+        above 1 MiB, refused before any route reads the body; the routes that
+        take a base64 photo answer it above 15 MiB (TECH-404).
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.allfit.invalid/payload-too-large
+            title: The request body is too large
+            status: 413
             request_id: 01JEXAMPLE0000000000000000
     Unauthenticated:
       description: Missing, invalid or expired token
