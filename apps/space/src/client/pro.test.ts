@@ -9,6 +9,7 @@ import {
   featureIcon,
   featureSentence,
   gymWarning,
+  gymsAnswer,
   money,
   productFor,
   renewalLine,
@@ -51,6 +52,16 @@ const plans = textFor('es').plans
 const english = textFor('en').plans
 
 describe('what the screens say', () => {
+  test('T-SPC-UNIT-803 «Sin gimnasio» only once the plan said so, never while waiting or after a failure (TECH-402)', () => {
+    expect(gymsAnswer(undefined)).toEqual({ kind: 'waiting' })
+    expect(gymsAnswer(null)).toEqual({ kind: 'unknown' })
+    expect(gymsAnswer(status({}))).toEqual({ kind: 'none' })
+    expect(gymsAnswer(status({ sources: [subscription, gym] }))).toEqual({
+      kind: 'some',
+      gyms: [gym],
+    })
+  })
+
   test('T-SPC-UNIT-288 the source line names who pays, or that nobody does', () => {
     expect(
       sourceLine(status({ effective_source: 'subscription', sources: [subscription, gym] }), es),

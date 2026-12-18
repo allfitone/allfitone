@@ -23,7 +23,6 @@
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
@@ -37,7 +36,7 @@ import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
 import { readIdentity } from '../../src/client/profile-transport'
-import { gymsOf, sourceLine, type ProStatus } from '../../src/client/pro'
+import { gymsAnswer, sourceLine, type ProStatus } from '../../src/client/pro'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
 import { initialsOf, paymentsCaption, planCaption } from '../../src/client/profile'
 import type { SignOutFlow } from '../../src/client/sign-out'
@@ -48,6 +47,7 @@ import { deviceTimezone } from '../../src/client/timezone'
 import { PlanCard, ProfileGroup, ProfileRow, ProTeaser } from '../../src/components/profile-ui'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { ListLoading, PlanCardLoading } from '../../src/components/loading-shapes'
+import { RetryAlert } from '../../src/components/retry-alert'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -95,36 +95,47 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
   // `undefined` while it loads; `null` when the first read failed, drawn as before: no card.
   const [plan, setPlan] = useState<ProStatus | null | undefined>(undefined)
   const [weight, setWeight] = useState<number | undefined>(undefined)
+  // A fact that did not load leaves its row quieter, and the screen says so once, with a
+  // way to ask again: a quiet row alone read as the answer (TECH-402).
+  const [someFailed, setSomeFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useFocusEffect(
     useCallback(() => {
       let active = true
-      // A fact that cannot load leaves its row quieter, not the screen in error.
-      sources
-        .readName()
-        .then((read) => active && setName(read))
-        .catch(() => undefined)
-      sources
-        .readFounding()
-        .then((read) => active && setFounding(read))
-        .catch(() => undefined)
-      sources
-        .readPlan()
-        .then((read) => active && setPlan(read))
-        .catch(() => active && setPlan((held) => held ?? null))
-      sources
-        .readWeight()
-        .then((read) => active && setWeight(read))
-        .catch(() => undefined)
+      const reads = [
+        sources.readName().then((read) => active && setName(read)),
+        sources.readFounding().then((read) => active && setFounding(read)),
+        sources.readPlan().then(
+          (read) => active && setPlan(read),
+          (cause: unknown) => {
+            if (active) setPlan((held) => held ?? null)
+            throw cause
+          },
+        ),
+        sources.readWeight().then((read) => active && setWeight(read)),
+      ]
+      void Promise.allSettled(reads).then((settled) => {
+        if (!active) return
+        setSomeFailed(settled.some((read) => read.status === 'rejected'))
+        setRetrying(false)
+      })
       return () => {
         active = false
       }
-    }, [sources]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [sources, attempt]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setAttempt((current) => current + 1)
+  }
 
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState(false)
-  const [notice, setNotice] = useState<string | undefined>(undefined)
 
   const leave = async (force: boolean) => {
     setBusy(true)
@@ -138,16 +149,45 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       // Nothing personal is in it, but a cache that outlives the session it was read
       // under is a cache nobody can reason about.
       forgetExerciseLibrary()
-      // Replaced, not pushed: there must be no way back into a signed-out session.
-      router.replace('/welcome')
-      if (outcome.state === 'signed-out-locally') setNotice(t.signedOutLocally)
+      // Replaced, not pushed: there must be no way back into a signed-out session. The
+      // notice travels with it: set here, it was set on a screen nobody saw again.
+      router.replace(
+        outcome.state === 'signed-out-locally'
+          ? { pathname: '/welcome', params: { signedOut: 'locally' } }
+          : '/welcome',
+      )
     } finally {
       setBusy(false)
     }
   }
 
   const initials = initialsOf(name)
-  const gyms = plan ? gymsOf(plan) : []
+  const gyms = gymsAnswer(plan)
+
+  const gymRows = () => {
+    if (gyms.kind === 'some')
+      return gyms.gyms.map((gym) => (
+        <ProfileRow
+          key={gym.organization_id}
+          icon="organization"
+          title={gym.organization_name}
+          caption={t.rows.gym.caption}
+          end="open"
+          onPress={() => router.push('/gyms')}
+        />
+      ))
+    if (gyms.kind === 'waiting') return <ListLoading rows={1} label={t.loadingGyms} />
+    // The plan failed: the alert at the top says so, and no row makes a claim.
+    if (gyms.kind === 'unknown') return null
+    return (
+      <ProfileRow
+        icon="organization"
+        title={t.rows.noGym.title}
+        caption={t.rows.noGym.caption}
+        end="none"
+      />
+    )
+  }
   const version = Constants.expoConfig?.version
 
   return (
@@ -159,7 +199,9 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {notice ? <InlineAlert message={notice} /> : null}
+        {someFailed ? (
+          <RetryAlert message={t.readFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         <View style={styles.who}>
           <View
@@ -274,28 +316,7 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
         </ProfileGroup>
 
         <ProfileGroup label={t.groups.gyms}>
-          {gyms.length > 0 ? (
-            gyms.map((gym) => (
-              <ProfileRow
-                key={gym.organization_id}
-                icon="organization"
-                title={gym.organization_name}
-                caption={t.rows.gym.caption}
-                end="open"
-                onPress={() => router.push('/gyms')}
-              />
-            ))
-          ) : plan === undefined ? (
-            // «Sin gimnasio» before the plan answers would be a claim, not a wait.
-            <ListLoading rows={1} label={t.loadingGyms} />
-          ) : (
-            <ProfileRow
-              icon="organization"
-              title={t.rows.noGym.title}
-              caption={t.rows.noGym.caption}
-              end="none"
-            />
-          )}
+          {gymRows()}
           <ProfileRow
             icon="history"
             title={t.rows.pastRelationships.title}

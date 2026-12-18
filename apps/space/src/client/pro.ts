@@ -91,6 +91,23 @@ export const subscriptionOf = (status: ProStatus): SubscriptionSource | undefine
 export const gymsOf = (status: ProStatus): OrganizationSource[] =>
   status.sources.filter((source): source is OrganizationSource => source.kind === 'organization')
 
+/**
+ * What Perfil may say about the person's gyms. Not knowing is not having none: before the
+ * plan answers (`undefined`), or after it failed (`null`), «Sin gimnasio» is a claim (TECH-402).
+ */
+export type GymsAnswer =
+  | { readonly kind: 'waiting' }
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'some'; readonly gyms: readonly OrganizationSource[] }
+
+export function gymsAnswer(plan: ProStatus | null | undefined): GymsAnswer {
+  if (plan === undefined) return { kind: 'waiting' }
+  if (plan === null) return { kind: 'unknown' }
+  const gyms = gymsOf(plan)
+  return gyms.length > 0 ? { kind: 'some', gyms } : { kind: 'none' }
+}
+
 /** The line under the plan's name: who pays for it, or that nobody does. */
 export function sourceLine(status: ProStatus, text: Dictionary['pro']): string {
   const subscription = subscriptionOf(status)

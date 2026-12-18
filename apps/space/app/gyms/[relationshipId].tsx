@@ -32,6 +32,7 @@ import { shortDate } from '../../src/client/pro'
 import { GymMark, RowCard } from '../../src/components/gym-ui'
 import type { IconName } from '@allfitone/icons'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
 
 const EVENT_ICON: Record<string, IconName> = {
   relationship_started: 'check',
@@ -58,6 +59,7 @@ export default function RelationshipHistory() {
   const [asking, setAsking] = useState(false)
   const [ending, setEnding] = useState(false)
   const [failure, setFailure] = useState<'loadFailed' | 'endFailed' | undefined>(undefined)
+  const [retrying, setRetrying] = useState(false)
 
   const load = useCallback(async () => {
     const [page, history] = await Promise.all([gyms.list(), gyms.history(relationshipId)])
@@ -65,11 +67,27 @@ export default function RelationshipHistory() {
     setEvents(history.data)
   }, [relationshipId])
 
+  // A read that succeeds retires a failed read; a failed «end» stays until the next try.
+  const read = useCallback(
+    () =>
+      load().then(
+        () => setFailure((held) => (held === 'loadFailed' ? undefined : held)),
+        () => setFailure('loadFailed'),
+      ),
+    [load],
+  )
+
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => setFailure('loadFailed'))
-    }, [load]),
+      void read()
+    }, [read]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    void read().finally(() => setRetrying(false))
+  }
 
   const end = async () => {
     setEnding(true)
@@ -106,7 +124,11 @@ export default function RelationshipHistory() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={words[failure]} /> : null}
+        {failure === 'loadFailed' ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={words[failure]} />
+        ) : null}
         {relationship ? (
           <View style={styles.summary}>
             <GymMark name={name} />

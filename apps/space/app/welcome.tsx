@@ -39,8 +39,9 @@ import { Scrim } from '@allfitone/react-native/gradient'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import welcomeHero from '../assets/images/welcome-backlit.webp'
@@ -64,7 +65,10 @@ export default function Welcome() {
   const router = useRouter()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const text = useText().access
+  const all = useText()
+  const text = all.access
+  // Signing out could not reach the server: the session is gone here, not there (TECH-402).
+  const { signedOut } = useLocalSearchParams<{ signedOut?: string }>()
 
   const heroHeight = width / HERO_ASPECT
   const scrimHeight = heroHeight * SCRIM_OVERHANG
@@ -112,6 +116,10 @@ export default function Welcome() {
             {text.welcome.subhead}
           </Text>
         </View>
+
+        {signedOut === 'locally' ? (
+          <InlineAlert tone="warning" message={all.profile.signedOutLocally} />
+        ) : null}
 
         <GlassPanel radius="panel" style={styles.actions}>
           <Button label={text.welcome.create} onPress={() => router.push('/create-account')} />

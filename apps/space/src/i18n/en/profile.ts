@@ -6,6 +6,7 @@ export const profile: Dictionary['profile'] = {
   signedOutLocally:
     "We signed you out on this phone. We couldn't reach the server, so sign out again once you're online.",
   badge: { soon: 'Soon', active: 'Active' },
+  readFailed: "We couldn't load all of your profile. Please try again.",
   loadingPlan: 'Loading your plan…',
   loadingGyms: 'Loading your gyms…',
   groups: {

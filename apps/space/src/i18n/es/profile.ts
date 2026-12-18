@@ -5,6 +5,7 @@ export const profile = {
   signedOutLocally:
     'Cerramos sesión en este teléfono. No pudimos avisarle al servidor, así que hazlo otra vez cuando tengas conexión.',
   badge: { soon: 'Pronto', active: 'Activo' },
+  readFailed: 'No pudimos cargar todo tu perfil. Inténtalo otra vez.',
   loadingPlan: 'Cargando tu plan…',
   loadingGyms: 'Cargando tus gimnasios…',
   groups: {
