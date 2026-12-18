@@ -74,6 +74,7 @@ import { ActionRow } from '../../src/components/action-row'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
 import { RetryAlert } from '../../src/components/retry-alert'
+import { ListLoading, TrainLoading } from '../../src/components/loading-shapes'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
@@ -141,6 +142,8 @@ export default function Train() {
   const [removing, setRemoving] = useState(false)
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // Kept apart from `failure`, which the person dismisses: an expired session stops the reads.
+  const [expired, setExpired] = useState(false)
   /** Which reads failed. Each stays until its own retry succeeds; the rest still draw. */
   const [failed, setFailed] = useState<ReadonlySet<LoadedPart>>(new Set())
   const [retrying, setRetrying] = useState(false)
@@ -168,11 +171,15 @@ export default function Train() {
         else next.add(part)
         return next
       })
-    const expiredOr = (part: LoadedPart) => (cause: unknown) => {
-      if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
-        setFailure(text.training.expired)
-      } else settle(part, false)
+    const expire = () => {
+      setExpired(true)
+      setFailure(text.training.expired)
     }
+    const expiredOr = (part: LoadedPart) => (cause: unknown) => {
+      if (cause instanceof ApiError && cause.failure === 'unauthenticated') expire()
+      else settle(part, false)
+    }
+    setExpired(false)
     return Promise.allSettled([
       programs
         .readWeekPlan(timezone)
@@ -187,7 +194,7 @@ export default function Train() {
             setPlan(undefined)
             setWeekRead(true)
             settle('week', true)
-          } else if (meaning === 'expired') setFailure(text.training.expired)
+          } else if (meaning === 'expired') expire()
           else settle('week', false)
         }),
       programs
@@ -229,6 +236,8 @@ export default function Train() {
   const current = programmes.find((one) => one.program_version_id === plan?.program_version_id)
   const others = programmes.filter((one) => one.program_version_id !== plan?.program_version_id)
   const counts = routineCounts(routines ?? [])
+  const programsPending = (!weekRead || mine === undefined) && !expired
+  const routinesPending = routines === undefined && !expired
   const shown = filteredRoutines(routines ?? [], filter)
 
   const start = (card: RoutineCard) => {
@@ -407,6 +416,8 @@ export default function Train() {
           <>
             {failed.has('week') || failed.has('programs') ? (
               <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : programsPending ? (
+              <TrainLoading label={text.training.programs.loading} />
             ) : null}
 
             {current && cards.length > 0 ? (
@@ -492,6 +503,8 @@ export default function Train() {
           <>
             {failed.has('routines') ? (
               <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : routinesPending ? (
+              <ListLoading rows={4} label={words.loadingRoutines} />
             ) : null}
 
             {shown.map((routine) => {

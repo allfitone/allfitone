@@ -97,6 +97,7 @@ import { elapsedLabel } from '../../src/client/session-form'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
 import { PendingInvitationCard } from '../../src/components/gym-ui'
 import { HomeCard } from '../../src/components/home-card'
+import { CarouselLoading, TodayLoading } from '../../src/components/loading-shapes'
 import { NoticesBell } from '../../src/components/notices-ui'
 import { OfferRow } from '../../src/components/offer-row'
 import { PHOTO_COVER } from '../../src/client/routine-cover'
@@ -450,6 +451,9 @@ export default function Today() {
             onStart={start}
           />
         ) : null}
+        {assigned && plan === undefined && !failure ? (
+          <CarouselLoading label={words.loading} />
+        ) : null}
 
         {assigned && plan !== undefined && week.length === 0 ? (
           <View style={styles.heading}>
@@ -512,11 +516,7 @@ export default function Today() {
           <Button label={words.signIn} onPress={() => router.replace('/sign-in')} />
         ) : null}
 
-        {today === undefined && !failure ? (
-          <Text role="body" size="sm" color="muted">
-            {words.loading}
-          </Text>
-        ) : null}
+        {today === undefined && !failure ? <TodayLoading label={words.loading} /> : null}
 
         {assigned && today ? <Week week={today.week} days={days} /> : null}
 

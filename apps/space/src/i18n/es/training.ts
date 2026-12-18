@@ -220,6 +220,7 @@ export const training = {
   },
   train: {
     title: 'Entrenamiento',
+    loadingRoutines: 'Cargando tus rutinas…',
     failure: {
       read: 'No pudimos cargar tu biblioteca. Inténtalo otra vez.',
       start: 'No pudimos empezar la sesión. Inténtalo otra vez.',
