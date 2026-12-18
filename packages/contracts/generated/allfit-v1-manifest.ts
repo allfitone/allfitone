@@ -1290,7 +1290,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/nutrition/recognitions',
       operationId: 'recognizeNutritionPhoto',
       allfitOperation: 'OP-NUT-016',
-      responses: ['200', '400', '401', '403', '413', '422', '503'],
+      responses: ['200', '400', '401', '403', '413', '422', '429', '503'],
       security: ['bearerAuth'],
     },
     {

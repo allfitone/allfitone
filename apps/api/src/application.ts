@@ -11,6 +11,7 @@ import { workosWebhookRoutes } from './domains/identity/index.js'
 import { mercadoPagoWebhookRoutes, storeWebhookRoutes } from './domains/payments/index.js'
 import { databaseReachable } from './platform/db/index.js'
 import { requestSizeLimit } from './platform/http/body-limit.js'
+import { spaceWriteLimit } from './platform/http/write-limit.js'
 import { requestTiming } from './platform/observability/index.js'
 
 export function createApp(app: Hono = new Hono()): Hono {
@@ -34,6 +35,8 @@ export function createApp(app: Hono = new Hono()): Hono {
   app.route('/webhooks', mercadoPagoWebhookRoutes())
   app.use('/studio/v1/*', requestTiming('studio'))
   app.use('/space/v1/*', requestTiming('space'))
+  // Per account, before any Space route writes (TECH-405).
+  app.use('/space/v1/*', spaceWriteLimit())
   app.use('/backoffice/v1/*', requestTiming('backoffice'))
 
   mountSurfaces(app)

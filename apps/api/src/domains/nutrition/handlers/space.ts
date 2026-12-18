@@ -31,7 +31,11 @@ import {
   spaceActorResolver,
   type SpaceActorResolver,
 } from '../../identity/index.js'
-import { ConsentRequired, type SpaceNutritionService } from '../application/index.js'
+import {
+  ConsentRequired,
+  RecognitionQuotaExhausted,
+  type SpaceNutritionService,
+} from '../application/index.js'
 import { spaceNutritionService } from '../dependencies.js'
 import {
   PhotoRejected,
@@ -378,6 +382,10 @@ function failure(c: Context, cause: unknown): Response {
   const feature = planLimitFeature(cause)
   if (feature) return failPlanLimit(c, feature)
   if (cause instanceof ConsentRequired) return fail(c, 'consent-required')
+  if (cause instanceof RecognitionQuotaExhausted) {
+    c.header('Retry-After', String(cause.retryAfterSeconds))
+    return fail(c, 'rate-limited')
+  }
   if (cause instanceof RecognitionError) {
     console.warn('[nutrition] recognition failed', { failure: cause.failure })
     return fail(c, 'upstream-unavailable', 'The photo could not be recognised')

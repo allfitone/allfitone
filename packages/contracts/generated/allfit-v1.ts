@@ -5056,7 +5056,7 @@ export interface paths {
     put?: never
     /**
      * Recognise the foods in a meal photo; nothing is stored
-     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041).
+     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041). At most thirty recognitions per account in any 24 hours: past that, `429` with `Retry-After`, the seconds until the oldest leaves the window, and the photo is not sent (TECH-405).
      */
     post: operations['recognizeNutritionPhoto']
     delete?: never
@@ -23769,6 +23769,7 @@ export interface operations {
       403: components['responses']['Forbidden']
       413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
       503: components['responses']['UpstreamUnavailable']
     }
   }

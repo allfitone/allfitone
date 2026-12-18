@@ -5,7 +5,11 @@ import { ObjectStoreError } from '@allfitone/object-store'
 import { Hono } from 'hono'
 
 import { SpaceActorError, type SpaceActorResolver } from '../../identity/index.js'
-import { ConsentRequired, type SpaceNutritionService } from '../application/index.js'
+import {
+  ConsentRequired,
+  RecognitionQuotaExhausted,
+  type SpaceNutritionService,
+} from '../application/index.js'
 import { PhotoRejected, type NutritionMeal } from '../domain/index.js'
 import { spaceNutritionRoutes } from './space.js'
 
@@ -489,6 +493,17 @@ describe('the catalogue, recognition and its consent (ADR-041)', () => {
         })
       ).status,
     ).toBe(400)
+    // TECH-405: past the quota, a 429 that says how long until the next one frees up.
+    const quota = await send(
+      harness({ recognize: async () => Promise.reject(new RecognitionQuotaExhausted(3600)) }),
+      'POST',
+      '/recognitions',
+      commanded,
+      photoBody,
+    )
+    expect(quota.status).toBe(429)
+    expect(quota.headers.get('retry-after')).toBe('3600')
+    expect(await quota.json()).toEqual({ error: { code: 'rate-limited' } })
   })
 
   test('T-NUT-API-19 the consent is read, and accepted only as a command', async () => {

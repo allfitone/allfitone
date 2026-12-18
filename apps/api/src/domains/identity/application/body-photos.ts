@@ -52,6 +52,9 @@ export function createBodyPhotoService(
 
   return {
     async record({ photo, takenOn, personId, ...command }) {
+      // The plan first: refused after the photo was decoded, resized and stored, a loop of
+      // photos from an account without the feature was processed in full (TECH-405).
+      await database.requireBodyPhotos({ personId, requestId: '' })
       const clean = await sanitizer.sanitize(Buffer.from(photo.content, 'base64'))
       const mediaRef = `body/${personId}/${command.commandId}.jpg`
       await store.put(mediaRef, clean, 'image/jpeg')
