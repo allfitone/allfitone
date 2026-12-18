@@ -888,13 +888,24 @@ create temporary table curated_program (
 create temporary table curated_band (band text, description text) on commit drop;
 insert into curated_band (band, description) values
   ('me', 'Los patrones fundamentales con poco peso y muchas repeticiones, para que el cuerpo aprenda el movimiento antes de cargarlo.'),
-  ('mp', 'Un reparto clásico de empuje, tirón y pierna. La progresión es por carga: el mismo esquema de series, más peso cuando las repeticiones salen limpias.'),
   ('be', 'Fuerza ligera y caminata, alternadas. El objetivo de estas primeras semanas es la constancia, no la intensidad.'),
   ('bp', 'Fuerza básica combinada con circuitos y carrera continua. El gasto viene del volumen, no de llegar al fallo.'),
   ('fe', 'Un poco de todo: fuerza general, movilidad y cardio suave, sin especializarte en nada todavía.'),
   ('fp', 'Fuerza, carrera e intervalos en la misma semana, para sostener una condición general amplia.'),
   ('ce', 'Rodajes suaves y caminata-carrera, con una sesión de fuerza para las piernas. Se construye la base antes que la velocidad.'),
   ('cp', 'Rodajes, series y una tirada larga, más fuerza específica. La carga sube por distancia, no por ritmo.');
+
+-- The exception: the `mp` band's days are not the same training with more of it. Three
+-- days are push, pull and legs, four add an upper-body day, five a legs-and-core day too,
+-- and one paragraph for all three called «Torso y pierna» a push-pull-legs split
+-- (TECH-407). A new text publishes a new version, and a person already on the old one
+-- stays recognised (`is_program_in_force`, 20261219140000).
+create temporary table curated_program_description (slug text, description text) on commit drop;
+insert into curated_program_description (slug, description) values
+  ('mp3', 'Tres días: empuje, tirón y pierna. La progresión es por carga: el mismo esquema de series, más peso cuando las repeticiones salen limpias.'),
+  ('mp4', 'Cuatro días: empuje, tirón, pierna y un día de torso completo. La progresión es por carga: el mismo esquema de series, más peso cuando las repeticiones salen limpias.'),
+  ('mp5', 'Cinco días: empuje, tirón y pierna, más un día de torso y otro de pierna con core. La progresión es por carga: el mismo esquema de series, más peso cuando las repeticiones salen limpias.');
+
 insert into curated_program (ordinal, slug, band, frequency, title, weeks, goals, levels, emphases) values
   (1,  'me3', 'me', 3, 'Cuerpo completo',              6,  array['build_muscle'], array['starting'], array['whole_body']),
   (2,  'me4', 'me', 4, 'Fuerza inicial en cuatro',     8,  array['build_muscle'], array['starting'], array['whole_body','chest']),
@@ -941,7 +952,9 @@ begin
       program.id,
       jsonb_build_object(
         'title', program.title,
-        'notes', (select band.description from curated_band as band where band.band = program.band),
+        'notes', coalesce(
+          (select own.description from curated_program_description as own where own.slug = program.slug),
+          (select band.description from curated_band as band where band.band = program.band)),
         'sessions', (
           select jsonb_agg(jsonb_build_object(
             'position', ((week.number - 1) * program.frequency + slot.slot),
