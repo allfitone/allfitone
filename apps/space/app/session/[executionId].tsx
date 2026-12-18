@@ -1362,14 +1362,7 @@ function Exercise({
           {/* The badge under the name, not beside it: beside, both were cut to nothing.
               Stacked, it still fits the 44 points, so every shut row stays one place. */}
           <View style={styles.headerTitle}>
-            {/* Shrinks a little before it is cut: at 1.15× «Press de …» lost most of the name. */}
-            <Text
-              role="control"
-              size="md"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
+            <Text role="control" size="md" numberOfLines={1}>
               {exercise.movement}
             </Text>
             {/* A dot and a quiet word, not a filled pill: the name is what the eye is for,
