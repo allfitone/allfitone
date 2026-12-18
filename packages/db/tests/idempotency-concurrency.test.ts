@@ -57,6 +57,15 @@ async function cleanupFixture(): Promise<void> {
       where membership.organization_id = organization.id
         and organization.display_name = ${DISPLAY_NAME}
     `
+    // An organization created in Studio carries its waiting row (TECH-403), which no
+    // command deletes; only a fixture's cleanup does, past its guard.
+    await transaction`set local session_replication_role = replica`
+    await transaction`
+      delete from organizations.organization_activations as activation
+      using organizations.organizations as organization
+      where activation.organization_id = organization.id
+        and organization.display_name = ${DISPLAY_NAME}
+    `
     await transaction`
       delete from organizations.organizations as organization
       where organization.display_name = ${DISPLAY_NAME}
