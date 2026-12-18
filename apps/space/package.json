@@ -16,7 +16,7 @@
     "@allfitone/brand": "0.4.1",
     "@allfitone/contracts": "workspace:*",
     "@allfitone/icons": "0.6.0",
-    "@allfitone/react-native": "0.16.0",
+    "@allfitone/react-native": "0.16.1",
     "@allfitone/telemetry": "workspace:*",
     "@allfitone/tokens": "0.4.2",
     "expo": "57.0.11",
