@@ -56,7 +56,7 @@ export const invitation = {
     title: 'Invitación',
     heading: 'Esta invitación ya no está disponible',
     body: 'Puede que haya vencido o que ya se haya usado. Pídele a tu gimnasio que te envíe una nueva.',
-    enter: 'Entrar a Allfit',
+    enter: 'Entrar a Allfit One',
   },
   share: {
     invites: 'te invita a entrenar con ellos',
@@ -85,7 +85,7 @@ export const invitation = {
     whileWith: (gym: string) => `Mientras sigas con ${gym}`,
     nothingYet: 'Todavía no aceptaste nada ni compartiste nada. Decides cada cosa por separado.',
     decide: 'Ver y decidir',
-    notNow: 'Ahora no, entrar a Allfit',
+    notNow: 'Ahora no, entrar a Allfit One',
     waits: (date: string) =>
       `Si entras sin decidir, la invitación te espera en Hoy hasta el ${date}.`,
   },

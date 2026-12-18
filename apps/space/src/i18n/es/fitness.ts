@@ -12,7 +12,7 @@ export const fitness = {
     person_declared: 'Declarado por ti',
     professional_observation: 'Observado por tu coach',
     device_observed: 'Medido por un dispositivo',
-    system_inferred: 'Calculado por Allfit',
+    system_inferred: 'Calculado por Allfit One',
     authority_verified: 'Verificado',
   },
   /** «+1 versión»: how many others the profile holds besides the one shown. */

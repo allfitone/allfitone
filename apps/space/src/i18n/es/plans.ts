@@ -17,7 +17,7 @@ export const plans = {
   },
   gymWarning: (gym: string) =>
     `Ya tienes Pro por ${gym}. Pagarlo solo te sirve para no depender de esa afiliación.`,
-  waitingForFeatures: 'Muy pronto verás aquí cada función de Pro y su límite.',
+  waitingForFeatures: 'Todavía no hay funciones que mostrar.',
   /** Each known function at a limit; `null` is unlimited. */
   feature: {
     active_personal_programs: (limit: number | null) =>
@@ -92,7 +92,7 @@ export const plans = {
       body: 'Con Pro copias una rutina tuya y la cambias sin tocar la original.',
     },
     full_program_catalogue: {
-      title: 'Todo el catálogo de Allfit',
+      title: 'Todo el catálogo de Allfit One',
       body: 'Con Gratis tienes una selección para empezar. Con Pro, todos los programas según tu objetivo y tu nivel.',
     },
     period_analysis: {
@@ -120,8 +120,8 @@ export const plans = {
   },
   /** The comparison, row by row. */
   rows: {
-    sessions: 'Sesiones, cargas y sin conexión',
-    full_program_catalogue: 'Programas de Allfit',
+    sessions: 'Sesiones y cargas',
+    full_program_catalogue: 'Programas de Allfit One',
     training_history_months: 'Historial',
     period_analysis: 'Análisis',
     body_measurements: 'Evolución corporal',
@@ -173,7 +173,7 @@ export const plans = {
     gymInvites: 'Si un gimnasio te invita, entras con Pro sin pagar.',
     cancel: 'Cancelar Pro',
     meetPro: 'Conoce Allfit Pro',
-    inviteTitle: 'Todo Allfit, sin depender\nde un gimnasio',
+    inviteTitle: 'Todo Allfit One, sin depender\nde un gimnasio',
     meet: 'Conoce Pro',
     card: { yourPlan: 'Tu plan', active: 'Activo', free: 'GRATIS' },
   },
@@ -181,7 +181,7 @@ export const plans = {
     title: '¿Cancelar Allfit Pro?',
     until: (date: string) => `Sigues con Pro hasta el ${date}`,
     keepsHistory:
-      'No se borra ningún dato. Pasas al plan gratis y sigues viendo todo tu historial.',
+      'No se borra ningún dato. Pasas al plan gratis: ves el último mes de tu historial, y lo anterior vuelve a verse si regresas a Pro.',
     keepsPermissions: 'Tus permisos y tus gimnasios no cambian.',
     keepsGym: 'Si un gimnasio activo te afilia, recuperas Pro sin pagar.',
     paidWith: (store: string) =>
@@ -201,7 +201,7 @@ export const plans = {
     paid: 'Pagado',
     failed: (store: string) => `${store} no pudo cobrar`,
     receipts: (store: string) =>
-      `Tus recibos y tu tarjeta están en tu cuenta de ${store}. Allfit nunca ve tu tarjeta.`,
+      `Tus recibos y tu tarjeta están en tu cuenta de ${store}. Allfit One nunca ve tu tarjeta.`,
     theStore: 'la tienda',
   },
   /** The comparison and the purchase (`PRO-C`). */
@@ -228,7 +228,7 @@ export const plans = {
     dataFreeTitle: 'Tus datos nunca se cobran',
     dataFreeBody:
       'Decidir qué compartes, verlo, descargarlo y borrarlo es gratis en los dos planes. Si bajas a Gratis no pierdes nada: solo dejas de verlo.',
-    gymIncludes: '¿Tu gimnasio usa Allfit? Pro te sale incluido mientras sigas con ellos.',
+    gymIncludes: '¿Tu gimnasio usa Allfit One? Pro te sale incluido mientras sigas con ellos.',
     close: 'Cerrar',
     restore: 'Restaurar compras',
     terms: 'Términos',
@@ -244,6 +244,8 @@ export const plans = {
   carousel: {
     title: 'Lo que abres con Pro',
     card: (at: number, total: number) => `Tarjeta ${String(at)} de ${String(total)}`,
+    /** Over each card: its figures illustrate, they are nobody's. */
+    example: 'Ejemplo',
     cards: [
       {
         label: 'Historial',
@@ -272,7 +274,7 @@ export const plans = {
       {
         label: 'Programas',
         title: 'TODO EL\nCATÁLOGO.',
-        pro: 'Todos los programas de Allfit, según tu objetivo y tu nivel.',
+        pro: 'Todos los programas de Allfit One, según tu objetivo y tu nivel.',
         free: 'Con Gratis tienes una selección para empezar.',
       },
       {
@@ -322,7 +324,7 @@ export const plans = {
     whereYouTrain: 'Dónde entrenas',
     seePlans: (gym: string) => `Ver los planes de ${gym}`,
     gatewayNote:
-      'El cobro lo administra cada gimnasio en su propia pasarela. Allfit nunca guarda los datos de tu tarjeta.',
+      'El cobro lo administra cada gimnasio en su propia pasarela. Allfit One nunca guarda los datos de tu tarjeta.',
     cancelTitle: (gym: string) => `¿Cancelar tu plan con ${gym}?`,
     confirmCancel: 'Sí, cancelar el plan',
     leaveIt: 'Dejarlo como está',
@@ -336,7 +338,7 @@ export const plans = {
       yourGym: 'Tu gimnasio',
       heading: 'Los planes se gestionan en la web',
       body: 'Los planes de tu gimnasio se consultan y se pagan en la web de Allfit Space, con la misma cuenta que usas en la app.',
-      card: 'El pago se hace en la pasarela del gimnasio. Allfit nunca ve ni guarda los datos de tu tarjeta.',
+      card: 'El pago se hace en la pasarela del gimnasio. Allfit One nunca ve ni guarda los datos de tu tarjeta.',
       notPermission:
         'Suscribirte no le da acceso a ninguno de tus datos. Lo que el gimnasio puede ver se decide solo cuando aceptas una relación.',
       manage: 'Gestiona tu suscripción con el gimnasio',

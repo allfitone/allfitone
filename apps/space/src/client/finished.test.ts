@@ -117,7 +117,7 @@ describe('what the detail of a finished session says (FIN-18)', () => {
 
   test('T-SPC-UNIT-202 the warning names the day in full', () => {
     expect(deletionLine('Tirón', detail.started_at, ZONE, es)).toBe(
-      'Tirón del martes 29 sale de tu historial y no se puede recuperar.',
+      'Tirón del martes 29 sale de tu historial y deja de contar.',
     )
   })
 })
@@ -277,7 +277,7 @@ describe('a finished session in English and in pounds (TECH-44)', () => {
     expect(comparisonLine(detail.previous, ZONE, en)).toBe('+4% load vs. Sep 17')
     expect(whenRange(detail, ZONE, en)).toBe('Tue, Sep 29 · 6:02–6:50 PM')
     expect(deletionLine('Tirón', detail.started_at, ZONE, en)).toBe(
-      "Tirón from Tuesday the 29 leaves your history and can't be recovered.",
+      'Tirón from Tuesday the 29 leaves your history and stops counting.',
     )
     expect(rangeLabel('11:40', '12:20', en.time)).toBe('11:40 AM–12:20 PM')
     expect(setLine(set({ load_value: null, achieved_reps: 1 }), 'en', 'kg', en)).toBe('1 rep')

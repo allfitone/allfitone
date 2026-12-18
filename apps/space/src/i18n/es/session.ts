@@ -301,7 +301,7 @@ export const session = {
     deleteAsk: '¿Eliminar este entreno?',
     deletedNote: 'Ya no cuenta en tu historial, tus récords ni tu racha.',
     delete: 'Eliminar entreno',
-    deleteDetail: 'Se borra de tu historial',
+    deleteDetail: 'Sale de tu historial y deja de contar',
     visibility: 'Quién ve este entreno',
     visibilityDetail: 'Ocúltalo a un gimnasio',
     visibilityBody:
@@ -339,7 +339,7 @@ export const session = {
     menuTitle: (name: string, weekday: string, day: number) =>
       `${name} · ${weekday} ${String(day)}`,
     deletion: (name: string, weekday: string, day: number) =>
-      `${name} del ${weekday} ${String(day)} sale de tu historial y no se puede recuperar.`,
+      `${name} del ${weekday} ${String(day)} sale de tu historial y deja de contar.`,
     loseRecord: 'Se pierde su récord',
     loseRecords: (records: number) => `Se pierden sus ${String(records)} récords`,
     loseStreak: (weeks: number) => `Tu racha de ${plural(weeks, 'semana', 'semanas')} se pierde`,
@@ -404,7 +404,7 @@ export const session = {
     copiedSticker: 'Sticker copiado. Pégalo en tu historia.',
     saveFailed: 'No pudimos guardar la imagen. Inténtalo de nuevo.',
     shareFailed: 'No pudimos preparar la imagen. Inténtalo de nuevo.',
-    noPermission: 'Para guardarla, permite a Allfit añadir fotos en Ajustes.',
+    noPermission: 'Para guardarla, permite a Allfit Space añadir fotos en Ajustes.',
     finish: 'Terminar',
     background: 'Fondo',
     stories: 'Historias',

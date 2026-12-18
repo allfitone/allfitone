@@ -50,7 +50,7 @@ export const invitation: Dictionary['invitation'] = {
     title: 'Invitation',
     heading: 'This invitation is no longer available',
     body: 'It may have expired or already been used. Ask your gym to send you a new one.',
-    enter: 'Go to Allfit',
+    enter: 'Go to Allfit One',
   },
   share: {
     invites: 'invites you to train with them',
@@ -78,7 +78,7 @@ export const invitation: Dictionary['invitation'] = {
     whileWith: (gym) => `While you stay with ${gym}`,
     nothingYet: "You haven't accepted or shared anything yet. You decide each thing separately.",
     decide: 'View and decide',
-    notNow: 'Not now, go to Allfit',
+    notNow: 'Not now, go to Allfit One',
     waits: (date) => `If you go in without deciding, the invitation waits in Today until ${date}.`,
   },
 }

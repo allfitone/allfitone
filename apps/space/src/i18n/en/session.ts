@@ -277,7 +277,7 @@ export const session: Dictionary['session'] = {
     deleteAsk: 'Delete this workout?',
     deletedNote: 'It no longer counts toward your history, your records or your streak.',
     delete: 'Delete workout',
-    deleteDetail: "It's removed from your history",
+    deleteDetail: 'It leaves your history and stops counting',
     visibility: 'Who sees this workout',
     visibilityDetail: 'Hide it from a gym',
     visibilityBody:
@@ -308,7 +308,7 @@ export const session: Dictionary['session'] = {
     when: (weekday, day, month, range) => `${weekday}, ${month} ${String(day)} · ${range}`,
     menuTitle: (name, weekday, day) => `${name} · ${weekday} ${String(day)}`,
     deletion: (name, weekday, day) =>
-      `${name} from ${weekday} the ${String(day)} leaves your history and can't be recovered.`,
+      `${name} from ${weekday} the ${String(day)} leaves your history and stops counting.`,
     loseRecord: 'Its record is lost',
     loseRecords: (records) => `Its ${String(records)} records are lost`,
     loseStreak: (weeks) => `Your ${count(weeks, 'week', 'weeks')} streak is lost`,
@@ -369,7 +369,7 @@ export const session: Dictionary['session'] = {
     copiedSticker: 'Sticker copied. Paste it into your story.',
     saveFailed: "We couldn't save the image. Please try again.",
     shareFailed: "We couldn't prepare the image. Please try again.",
-    noPermission: 'To save it, allow Allfit to add photos in Settings.',
+    noPermission: 'To save it, allow Allfit Space to add photos in Settings.',
     finish: 'Finish',
     background: 'Background',
     stories: 'Stories',

@@ -17,7 +17,7 @@ export const onboarding: Dictionary['onboarding'] = {
   },
   identity: {
     title: "What's your\nname",
-    lede: 'Your name travels with whatever you decide to share. Your username is your Allfit handle.',
+    lede: 'Your name travels with whatever you decide to share. Your username is your Allfit One handle.',
     given: 'First name',
     family: 'Last name',
     signsInWith: 'You sign in with',

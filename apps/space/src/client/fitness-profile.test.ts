@@ -60,7 +60,7 @@ describe('where a datum comes from', () => {
       'Medido por un dispositivo',
     )
     expect(provenanceLine(entry({ provenance: 'system_inferred' }), es.fitness)).toBe(
-      'Calculado por Allfit',
+      'Calculado por Allfit One',
     )
     expect(provenanceLine(entry({ provenance: 'authority_verified' }), es.fitness)).toBe(
       'Verificado',

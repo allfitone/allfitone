@@ -31,9 +31,8 @@ import { useTheme } from '@allfitone/react-native/theme'
 import Constants from 'expo-constants'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
-import { healthStoreName } from '../../src/client/health-store'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
@@ -267,12 +266,6 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             caption={t.rows.preferences.caption}
             end="open"
             onPress={() => router.push('/me/preferences')}
-          />
-          <ProfileRow
-            icon="activity"
-            title={healthStoreName(Platform.OS)}
-            caption={t.rows.healthApp.caption}
-            end="soon"
           />
         </ProfileGroup>
 

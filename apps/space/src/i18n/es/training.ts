@@ -47,7 +47,7 @@ export const training = {
   library: {
     days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
     yours: 'Tuyo',
-    allfits: 'De Allfit',
+    allfits: 'De Allfit One',
     noEnd: 'sin fecha de fin',
     weeks: (count: number) => plural(count, 'semana', 'semanas'),
     dayCount: (count: number) => plural(count, 'día', 'días'),
@@ -145,7 +145,7 @@ export const training = {
     takenNote: 'Ya estás en este programa. Lo encuentras en Entrenamiento.',
   },
   programs: {
-    title: 'Programas de Allfit',
+    title: 'Programas de Allfit One',
     subtitle: 'Planes armados por el equipo. Primero los que mejor encajan contigo.',
     /** The row that leads to the same catalogue from Entrenamiento. */
     rowCaption: 'Planes armados por el equipo',
@@ -190,7 +190,7 @@ export const training = {
     seeLess: 'Ver menos',
     seeAll: 'Ver todos',
     seeSuggested: 'Ver solo los sugeridos',
-    seeAllPrograms: 'Ver todos los programas de Allfit',
+    seeAllPrograms: 'Ver todos los programas de Allfit One',
     catalogueExpanded: 'El catálogo completo, los que mejor encajan contigo primero.',
     catalogueFolded: 'Todavía no tienes ninguno. Estos encajan con lo que nos contaste.',
     signIn: 'Iniciar sesión',
@@ -204,7 +204,8 @@ export const training = {
     noHistory: 'Todavía no has terminado ninguna sesión. La primera aparece aquí.',
     discardTitle: '¿Descartar este entrenamiento?',
     discard: 'Descartar entrenamiento',
-    discardBody: 'Lo que registraste en esta sesión no se guarda.',
+    discardBody:
+      'Lo que registraste queda en tu historial, pero esta sesión no cuenta y el día vuelve a quedar pendiente.',
     keepTraining: 'Seguir entrenando',
     resume: (title: string) => `Volver a ${title}, en curso`,
     inProgress: 'EN CURSO',
@@ -339,7 +340,7 @@ export const training = {
     nothingFiltered: 'Nada con esos filtros. Quita alguno para ver más.',
     allTaken: 'Tu rutina ya tiene todos los ejercicios del catálogo.',
     loading: 'Cargando el catálogo…',
-    onlyGlobal: 'Solo el catálogo global de Allfit.',
+    onlyGlobal: 'Solo el catálogo global de Allfit One.',
     details: (name: string) => `Ver el detalle de ${name}`,
     musclesHint: 'Toca en la figura o en la lista',
     muscleCount: (count: number) => `${String(count)} ${count === 1 ? 'músculo' : 'músculos'}`,

@@ -27,7 +27,7 @@ export const access = {
   },
   createAccount: {
     title: 'Crea tu\ncuenta',
-    lede: 'Empiezas sin gimnasio, sin entrenador y sin invitación.',
+    lede: 'No necesitas gimnasio, entrenador ni invitación para empezar.',
     show: 'Mostrar',
     hide: 'Ocultar',
     toggleLabel: (shown: boolean) => `${shown ? 'Ocultar' : 'Mostrar'} contraseña`,
@@ -61,7 +61,7 @@ export const access = {
     resendLabel: '¿No te llegó? Reenviar el código',
     /** Said to everyone: whether this address has an account is never revealed. */
     hasAccount:
-      '¿Ya usas Allfit, por ejemplo en Studio? Entonces no te llega ningún código: entra con esa cuenta.',
+      '¿Ya usas Allfit One, por ejemplo en Studio? Entonces no te llega ningún código: entra con esa cuenta.',
   },
   analytics: {
     title: 'Analítica opcional',
