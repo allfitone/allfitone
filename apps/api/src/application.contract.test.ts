@@ -123,6 +123,8 @@ describe('OpenAPI route gate', () => {
     ).toEqual(
       [
         'POST /backoffice/v1/organizations',
+        // TECH-403: lets a gym created in Studio take clients; it closes nothing.
+        'POST /backoffice/v1/organizations/{organizationId}/activation',
         'POST /backoffice/v1/organizations/{organizationId}/cancellation',
         'POST /backoffice/v1/organizations/{organizationId}/client-invitations/{invitationId}/resends',
         'POST /backoffice/v1/organizations/{organizationId}/guest-quota',

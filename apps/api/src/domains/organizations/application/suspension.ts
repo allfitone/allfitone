@@ -6,6 +6,7 @@
  */
 
 import type {
+  ActivationCommandResult,
   OrganizationSuspensionDatabase,
   OrganizationSuspensionDecision,
   SuspensionActor,
@@ -25,6 +26,10 @@ export interface OrganizationSuspensionService {
     actor: SuspensionActor,
     input: SuspensionCommand & { organizationId: string },
   ): Promise<SuspensionCommandResult>
+  activate(
+    actor: SuspensionActor,
+    input: SuspensionCommand & { organizationId: string },
+  ): Promise<ActivationCommandResult>
 }
 
 export function createOrganizationSuspensionService(
@@ -33,5 +38,6 @@ export function createOrganizationSuspensionService(
   return {
     suspend: (actor, input) => database.suspend({ ...actor, ...input }),
     reactivate: (actor, input) => database.reactivate({ ...actor, ...input }),
+    activate: (actor, input) => database.activate({ ...actor, ...input }),
   }
 }
