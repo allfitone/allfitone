@@ -267,7 +267,7 @@ test('every section link in the header lands on its section, named in English', 
     const hrefs = await page
       .locator('header a[href^="#"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    expect(hrefs).toEqual(['#how-it-works', '#privacy', '#modules'])
+    expect(hrefs).toEqual(['#how-it-works', '#for-whom', '#privacy', '#faq'])
     for (const href of hrefs) await expect(page.locator(`section${href ?? ''}`)).toHaveCount(1)
     await expect(page.locator('main#content')).toHaveCount(1)
   }

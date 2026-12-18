@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     : {}),
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
+  // The landing's captures of the workspace are text: at the default 75 their
+  // letters smear, so they ask for 90. Next 16 serves only the qualities listed.
+  images: { qualities: [75, 90] },
   // Two root layouts leave no single one for an unmatched address to render in.
   experimental: { globalNotFound: true },
   async headers() {

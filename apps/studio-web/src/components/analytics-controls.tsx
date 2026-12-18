@@ -126,7 +126,12 @@ export function AnalyticsControls({
     () => STUDIO_DEFAULT_THEME,
   )
 
-  const asked = useFirstScroll(isLandingPath(pathname))
+  const onLanding = isLandingPath(pathname)
+  const asked = useFirstScroll(onLanding)
+  // The landing is night whatever the account chose; the way in follows the account.
+  let barTheme: string | undefined
+  if (onLanding) barTheme = 'dark'
+  else if (onWayIn) barTheme = wayInTheme
 
   useEffect(() => initializeStudioTelemetry(), [])
   useEffect(() => {
@@ -166,7 +171,7 @@ export function AnalyticsControls({
     <aside
       data-analytics-controls
       data-expanded={open ? 'true' : 'false'}
-      data-afo-theme={onWayIn ? wayInTheme : undefined}
+      data-afo-theme={barTheme}
       aria-label={copy.label}
     >
       {open ? (
