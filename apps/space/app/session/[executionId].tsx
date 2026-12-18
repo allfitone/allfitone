@@ -9,6 +9,11 @@
  * there is never a half-applied session and never a merge to reason about. The
  * revision the server last answered is the optimistic lock the next write carries.
  *
+ * **Nothing ticked is lost to the network or to Android closing the app** (TECH-400).
+ * Every change is kept on the phone first and sent by `session-sync.ts`, one save at a
+ * time and retried until it lands; a copy the server never confirmed wins when the
+ * session opens again.
+ *
  * **A set counts when it is ticked, not when it is typed.** Somebody who does three
  * sets instead of four has done three; the target only decides how many empty rows
  * open. What is saved is what was ticked.
@@ -83,7 +88,7 @@ import {
   takeExercisePick,
 } from '../../src/client/exercise-pick'
 import { readExerciseLibrary } from '../../src/client/exercise-library'
-import type { FinishedExecution } from '../../src/client/execution'
+import type { ExecutionFlow, FinishedExecution } from '../../src/client/execution'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import {
   changesBetween,
@@ -142,9 +147,24 @@ import type { MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
+import {
+  forgetSessionCopy,
+  keepSessionCopy,
+  readSessionCopy,
+  type SessionCopy,
+} from '../../src/client/session-copies'
+import {
+  createSessionSync,
+  saveFailureOf,
+  type SessionSync,
+  type SyncStatus,
+} from '../../src/client/session-sync'
 
-/** Long enough to stop writing on every keystroke, short enough to never lose a set. */
-const SAVE_DELAY_MS = 1_200
+/** The two states of the saving the person hears about; the rest are quiet. */
+const SYNC_NOTICE: Partial<Record<SyncStatus, 'saveFailed' | 'stale'>> = {
+  waiting: 'saveFailed',
+  refused: 'stale',
+}
 
 /**
  * The accordion.
@@ -275,6 +295,7 @@ export default function Session() {
   const [free, setFree] = useState(false)
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [saving, setSaving] = useState<SyncStatus>('saved')
   // The session that did not open: apart from what saving says, and it retries.
   const [readFailed, setReadFailed] = useState(false)
   const { attempt, retrying, retry, settled } = useRetry()
@@ -311,8 +332,9 @@ export default function Session() {
     readonly muscles: readonly { readonly code: string; readonly name: string }[]
   }>({ movements: [], muscles: [] })
 
+  /** The revision a correction carries; a session in progress keeps its own in `sync`. */
   const revision = useRef(0)
-  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const sync = useRef<SessionSync<SessionCopy> | undefined>(undefined)
 
   useEffect(() => {
     let active = true
@@ -324,8 +346,9 @@ export default function Session() {
       flow.readExecution(executionId),
       readExerciseLibrary(createSpaceContentFlow()).catch(() => undefined),
       editing ? flow.readFinished(executionId, timeZone) : Promise.resolve(undefined),
+      editing ? Promise.resolve(undefined) : readSessionCopy(executionId),
     ])
-      .then(([current, library, read]) => {
+      .then(([current, library, read, copy]) => {
         if (!active) return
         const movements = library?.movements ?? []
         setPreviews(new Map(movements.map((one) => [one.id, one.demo_url])))
@@ -335,10 +358,25 @@ export default function Session() {
         setFree(current.title === null)
         const names = new Map(movements.map((one) => [one.id, one.name]))
         const { mass: opensIn, locale: readIn, unnamed } = opening.current
-        setUnit(opensIn)
+        const open = current.execution_status === 'in_progress'
+        if (!open) forgetSessionCopy(executionId)
+        // What the server never confirmed is newer than what it has.
+        const kept = open && copy?.pending ? copy.state : undefined
+        setUnit(kept?.unit ?? opensIn)
         const options = { names, unit: opensIn, locale: readIn, unnamed }
         // A past session opens with what it recorded; there is no clock to run.
-        const opened = read ? editStateFrom(current, options) : workingStateFrom(current, options)
+        const opened = read
+          ? editStateFrom(current, options)
+          : (kept?.exercises ?? workingStateFrom(current, options))
+        if (!editing) {
+          const syncing = syncFor(flow, executionId, current.revision_number)
+          syncing.subscribe((status) => {
+            setSaving(status)
+            if (status === 'saved') setFailure(undefined)
+          })
+          if (kept) syncing.update(kept)
+          sync.current = syncing
+        }
         if (read) {
           setFinished(read)
           setBefore(opened)
@@ -356,6 +394,9 @@ export default function Session() {
 
     return () => {
       active = false
+      // Leaving sends what is waiting once; the copy on the phone covers the rest.
+      sync.current?.stop()
+      sync.current = undefined
     }
     // `attempt` is only here so that «Reintentar» asks again.
   }, [flow, executionId, editing, timeZone, attempt, settled])
@@ -364,24 +405,9 @@ export default function Session() {
     (next: readonly WorkingExercise[]) => {
       // Editing holds every change until «Guardar».
       if (editing) return
-      if (pending.current) clearTimeout(pending.current)
-      pending.current = setTimeout(() => {
-        flow
-          .save(executionId, revision.current, resultsFrom(next, unit))
-          .then((revised) => {
-            revision.current = revised
-            setFailure(undefined)
-          })
-          .catch((cause: unknown) => {
-            setFailure(
-              cause instanceof ApiError && cause.failure === 'conflict'
-                ? said.stale
-                : said.saveFailed,
-            )
-          })
-      }, SAVE_DELAY_MS)
+      sync.current?.update({ exercises: next, unit })
     },
-    [flow, executionId, editing, unit, said],
+    [editing, unit],
   )
 
   // The picker hands its selection back through the same mailbox the routine editor
@@ -585,21 +611,28 @@ export default function Session() {
     })
   }
 
+  /** A session closed on the server has nothing left to keep on the phone. */
+  const closed = () => {
+    sync.current?.stop()
+    sync.current = undefined
+    forgetSessionCopy(executionId)
+  }
+
   const finish = () => {
-    if (pending.current) clearTimeout(pending.current)
+    const syncing = sync.current
+    if (!syncing) return
     restWith(undefined)
     setDeciding(false)
     setClosing(true)
-    flow
-      .save(executionId, revision.current, resultsFrom(exercises, unit))
-      .then((revised) => {
-        revision.current = revised
-        return flow.finish(executionId)
+    syncing.update({ exercises, unit })
+    syncing
+      .flush()
+      .then(() => flow.finish(executionId))
+      .then(() => {
+        closed()
+        // Replaced, not pushed: the session is closed and there is no going back to it.
+        router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
       })
-      // Replaced, not pushed: the session is closed and there is no going back to it.
-      .then(() =>
-        router.replace({ pathname: '/session/share/[executionId]', params: { executionId } }),
-      )
       .catch(() => {
         setClosing(false)
         setFailure(said.closeFailed)
@@ -607,13 +640,15 @@ export default function Session() {
   }
 
   const leave = () => {
-    if (pending.current) clearTimeout(pending.current)
     restWith(undefined)
     setDeciding(false)
     setClosing(true)
     flow
       .abandon(executionId)
-      .then(() => router.replace('/today'))
+      .then(() => {
+        closed()
+        router.replace('/today')
+      })
       .catch(() => {
         setClosing(false)
         setFailure(said.leaveFailed)
@@ -680,6 +715,8 @@ export default function Session() {
     times !== undefined &&
     (times.start !== finished.started_at || times.end !== finished.ended_at)
   const changes = editing ? changesBetween(before, exercises, timeChanged) : 0
+  const savingSays = SYNC_NOTICE[saving]
+  const notice = failure ?? (savingSays ? said[savingSays] : undefined)
 
   const progress = setsProgress(exercises)
   const trains = musclesLine(exercises, catalogue.movements, catalogue.muscles)
@@ -819,7 +856,7 @@ export default function Session() {
       {readFailed ? (
         <RetryAlert message={said.readFailed} onRetry={retry} retrying={retrying} />
       ) : null}
-      {failure ? <InlineAlert message={failure} /> : null}
+      {notice ? <InlineAlert message={notice} /> : null}
 
       {/* `handled`: with the keyboard up, the tap on a tick used to only close it and
           had to be made twice. A tap on nothing still closes it. */}
@@ -1091,6 +1128,27 @@ export default function Session() {
 /** What a row is known by across moves; a list read before ADR-034 has only places. */
 function keyOf(exercise: WorkingExercise): string {
   return exercise.key ?? `place-${exercise.position}`
+}
+
+/** The session in progress, kept on this phone and sent whole (`OP-EXE-005`). */
+function syncFor(
+  flow: ExecutionFlow,
+  executionId: string,
+  revision: number,
+): SessionSync<SessionCopy> {
+  return createSessionSync<SessionCopy>(
+    {
+      send: (at, copy) => flow.save(executionId, at, resultsFrom(copy.exercises, copy.unit)),
+      readRevision: () => flow.readExecution(executionId).then((one) => one.revision_number),
+      kindOf: saveFailureOf,
+      keep: (copy) => keepSessionCopy(executionId, copy),
+      later: (ms, run) => {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
+    },
+    revision,
+  )
 }
 
 /**

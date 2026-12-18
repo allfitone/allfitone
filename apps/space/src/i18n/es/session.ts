@@ -60,7 +60,7 @@ export const session = {
   live: {
     readFailed: 'No pudimos abrir la sesión. Inténtalo otra vez.',
     loading: 'Cargando la sesión…',
-    saveFailed: 'No pudimos guardar. Lo intentamos otra vez en un momento.',
+    saveFailed: 'Aún no pudimos guardar. Tus series quedan en el teléfono y se envían solas.',
     stale: 'Otra pantalla cambió esta sesión. Vuelve a abrirla para seguir.',
     closeFailed: 'No pudimos cerrar la sesión. Inténtalo otra vez.',
     leaveFailed: 'No pudimos dejar la sesión. Inténtalo otra vez.',

@@ -14,6 +14,7 @@ import { readSession, clearSession } from './session'
 import { authorizedGet, revokeSpaceSession } from './index'
 import { forgetPreferences } from './preferences-transport'
 import { spacePush } from './push-transport'
+import { forgetSessionCopies } from './session-copies'
 import { createSignOutFlow, type SignOutFlow } from './sign-out'
 import type { WeekPlan } from './programs'
 
@@ -25,10 +26,12 @@ export function createSpaceSignOutFlow(): SignOutFlow {
         await revokeSpaceSession(stored?.accessToken)
       },
     },
-    // The next person on this phone starts from the phone's language and kilos.
+    // The next person on this phone starts from the phone's language and kilos, and
+    // finds no session of the last one's.
     clearSession: async () => {
       await clearSession()
       forgetPreferences()
+      forgetSessionCopies()
     },
     retirePushDevice: () => spacePush.retire(),
     openExecutionId: async () => {

@@ -50,7 +50,7 @@ export const session: Dictionary['session'] = {
   live: {
     readFailed: "We couldn't open the session. Please try again.",
     loading: 'Loading the session…',
-    saveFailed: "We couldn't save. We'll try again in a moment.",
+    saveFailed: "We couldn't save yet. Your sets stay on this phone and are sent on their own.",
     stale: 'Another screen changed this session. Open it again to continue.',
     closeFailed: "We couldn't close the session. Please try again.",
     leaveFailed: "We couldn't leave the session. Please try again.",
