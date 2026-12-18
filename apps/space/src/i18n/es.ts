@@ -31,6 +31,7 @@ import { pro } from './es/pro'
 import { profile } from './es/profile'
 import { progress } from './es/progress'
 import { session } from './es/session'
+import { hiddenSessions } from './es/hidden-sessions'
 import { sharing } from './es/sharing'
 import { training } from './es/training'
 
@@ -53,6 +54,7 @@ export const es = {
   profile,
   progress,
   session,
+  hiddenSessions,
   sharing,
   training,
 }
