@@ -13,6 +13,7 @@ import {
   dayAfterDeleting,
   deletionHeldNote,
   dayTitle,
+  foodTitle,
   daysBefore,
   emptyDaysNote,
   eatenFor,
@@ -211,6 +212,13 @@ describe('days and history (N-5)', () => {
     expect(dayTitle('2026-09-27', '2026-09-30', 'es')).toBe('Domingo 27')
     expect(dayTitle('2026-09-29', '2026-09-30', 'en')).toBe('Yesterday')
     expect(dayTitle('2026-09-27', '2026-09-30', 'en')).toBe('Sunday 27')
+  })
+
+  test('T-SPC-UNIT-801 the food tab names itself, then the day (TECH-407)', () => {
+    // Titled «Hoy» alone, it read as the first tab.
+    expect(foodTitle('2026-09-30', '2026-09-30', 'es')).toBe('Comida · Hoy')
+    expect(foodTitle('2026-09-27', '2026-09-30', 'es')).toBe('Comida · Domingo 27')
+    expect(foodTitle('2026-09-30', '2026-09-30', 'en')).toBe('Food · Today')
   })
 
   // The history screen adds the date under «Hoy» and «Ayer» from this, not from the words.

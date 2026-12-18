@@ -452,6 +452,14 @@ export function dayTitle(date: string, today: string, locale: Locale): string {
   return text.dayTitle(text.weekdays[at.getUTCDay()] ?? '', at.getUTCDate())
 }
 
+/**
+ * The food tab's title: its own name, then the day it shows. «Hoy» alone read as the
+ * first tab, which is called that (TECH-407).
+ */
+export function foodTitle(date: string, today: string, locale: Locale): string {
+  return `${textFor(locale).training.tabs.food} · ${dayTitle(date, today, locale)}`
+}
+
 /** Days before today with nothing recorded: one is named, several are counted. */
 export function emptyDaysNote(
   days: readonly DailySummary[],
