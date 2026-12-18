@@ -904,6 +904,7 @@ export type Database = {
           result: Json
         }[]
       }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       global_catalog_entry_projection: {
         Args: { p_id: string; p_kind: string }
         Returns: Json
@@ -2971,6 +2972,7 @@ export type Database = {
         }
         Returns: string
       }
+      anonymize_person: { Args: { p_person_id: string }; Returns: undefined }
       associate_onboarding_invitation: {
         Args: {
           p_account_id: string
@@ -3052,6 +3054,7 @@ export type Database = {
         }
         Returns: string
       }
+      close_access: { Args: { p_person_id: string }; Returns: string[] }
       complete_backoffice_authentication: {
         Args: {
           p_access_token_expires_at: string
@@ -3451,6 +3454,24 @@ export type Database = {
         Returns: string
       }
       email_locale_for_event: { Args: { p_event_id: string }; Returns: string }
+      erase_body: { Args: { p_person_id: string }; Returns: undefined }
+      erase_health: { Args: { p_person_id: string }; Returns: undefined }
+      erase_my_account: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      erase_training_profile: {
+        Args: { p_person_id: string }
+        Returns: undefined
+      }
       expire_backoffice_authentication_attempts: {
         Args: { p_limit: number }
         Returns: number
@@ -6806,6 +6827,7 @@ export type Database = {
         Args: { p_assignment_id: string; p_step_id: string; p_target: Json }
         Returns: Json
       }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       fork_program_version: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: string
