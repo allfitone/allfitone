@@ -74,6 +74,7 @@ import { ActionRow } from '../../src/components/action-row'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
 import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
 import { ListLoading, TrainLoading } from '../../src/components/loading-shapes'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
@@ -144,6 +145,7 @@ export default function Train() {
   const [failure, setFailure] = useState<string | undefined>(undefined)
   // Kept apart from `failure`, which the person dismisses: an expired session stops the reads.
   const [expired, setExpired] = useState(false)
+  const ended = useSessionEnded()
   /** Which reads failed. Each stays until its own retry succeeds; the rest still draw. */
   const [failed, setFailed] = useState<ReadonlySet<LoadedPart>>(new Set())
   const [retrying, setRetrying] = useState(false)
@@ -407,7 +409,10 @@ export default function Train() {
         contentContainerStyle={[styles.content, { paddingBottom: DOCK_HEIGHT + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
+        {/* Quiet while the app-wide notice says the session is over: it says the same. */}
+        {failure && !(expired && ended) ? (
+          <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} />
+        ) : null}
         {held ? (
           <InlineAlert tone="info" message={held} onDismiss={() => setHeld(undefined)} />
         ) : null}

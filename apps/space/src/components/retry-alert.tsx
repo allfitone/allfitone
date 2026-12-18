@@ -7,7 +7,8 @@
  * (TECH-395). This pairs the alert with a button until the design system grows one.
  *
  * The alert stays until the read succeeds: it describes the state of the screen, not a
- * passing event.
+ * passing event. It steps aside while the app-wide notice says the session is over: no
+ * retry can succeed then, and «Iniciar sesión» is the one thing to press (TECH-402).
  */
 
 import { Button } from '@allfitone/react-native/button'
@@ -15,6 +16,7 @@ import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { useText } from '../i18n/use-text'
+import { useSessionEnded } from './session-ended-frame'
 
 export function RetryAlert({
   message,
@@ -29,6 +31,7 @@ export function RetryAlert({
   readonly style?: StyleProp<ViewStyle>
 }) {
   const text = useText()
+  if (useSessionEnded()) return null
   return (
     <View style={[styles.root, style]}>
       <InlineAlert message={message} />

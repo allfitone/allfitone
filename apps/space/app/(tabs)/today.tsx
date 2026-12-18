@@ -58,6 +58,7 @@ import { ApiError } from '../../src/client'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { keepIfSame } from '../../src/client/same-answer'
 import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
 import { ENTRANCE_MS } from '../../src/components/tab-entrance'
 import type { Today as TodayPayload } from '../../src/client/execution'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
@@ -160,6 +161,7 @@ export default function Today() {
   const [routines, setRoutines] = useState<readonly MyRoutine[]>([])
   const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const ended = useSessionEnded()
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
   /** Bumped by «Reintentar»: a new value is a new focus effect, which reads again. */
@@ -495,7 +497,7 @@ export default function Today() {
 
         {failure === 'read' || failure === 'week' ? (
           <RetryAlert message={words.failure[failure]} onRetry={retry} retrying={retrying} />
-        ) : failure ? (
+        ) : failure === 'expired' && ended ? null : failure ? (
           <InlineAlert
             message={failure === 'expired' ? text.training.expired : words.failure[failure]}
           />
@@ -515,7 +517,8 @@ export default function Today() {
           </View>
         ) : null}
 
-        {sessionExpired ? (
+        {/* The app-wide notice offers it when the renewal was refused; this one is for the rest. */}
+        {sessionExpired && !ended ? (
           <Button label={words.signIn} onPress={() => router.replace('/sign-in')} />
         ) : null}
 
