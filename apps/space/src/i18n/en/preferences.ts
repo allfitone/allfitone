@@ -44,7 +44,7 @@ export const preferences: Dictionary['preferences'] = {
     label: 'Also in your profile',
     contact: 'Email and phone',
     sharing: 'What you share',
-    deleteData: 'Delete my data',
+    deleteData: 'Delete my account',
   },
   unreadable: "We couldn't read your preferences. Check your connection and try again.",
   failures: {

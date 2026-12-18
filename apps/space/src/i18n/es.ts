@@ -16,6 +16,7 @@
 import { access } from './es/access'
 import { common } from './es/common'
 import { corrections } from './es/corrections'
+import { erasure } from './es/erasure'
 import { fitness } from './es/fitness'
 import { gyms } from './es/gyms'
 import { health } from './es/health'
@@ -39,6 +40,7 @@ export const es = {
   access,
   common,
   corrections,
+  erasure,
   fitness,
   gyms,
   health,

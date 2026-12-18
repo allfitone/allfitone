@@ -45,6 +45,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import welcomeHero from '../assets/images/welcome-backlit.webp'
+import { erasedNotice } from '../src/client/erasure'
 import { StatusBarOverPhoto } from '../src/components/over-photo'
 import { useText } from '../src/i18n/use-text'
 
@@ -68,7 +69,13 @@ export default function Welcome() {
   const all = useText()
   const text = all.access
   // Signing out could not reach the server: the session is gone here, not there (TECH-402).
-  const { signedOut } = useLocalSearchParams<{ signedOut?: string }>()
+  // Or the account is gone, and the notice says what was kept until when (TECH-398).
+  const { signedOut, erased, keptUntil } = useLocalSearchParams<{
+    signedOut?: string
+    erased?: string
+    keptUntil?: string
+  }>()
+  const erasure = erasedNotice({ erased, keptUntil }, all)
 
   const heroHeight = width / HERO_ASPECT
   const scrimHeight = heroHeight * SCRIM_OVERHANG
@@ -119,6 +126,9 @@ export default function Welcome() {
 
         {signedOut === 'locally' ? (
           <InlineAlert tone="warning" message={all.profile.signedOutLocally} />
+        ) : null}
+        {erasure ? (
+          <InlineAlert tone="info" title={erasure.title} message={erasure.message} />
         ) : null}
 
         <GlassPanel radius="panel" style={styles.actions}>
