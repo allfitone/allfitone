@@ -82,6 +82,7 @@ import {
 import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { mealPhotos } from '../../src/client/meal-photos'
 import { FoodLoading } from '../../src/components/loading-shapes'
+import { RetryAlert } from '../../src/components/retry-alert'
 import { RangeEnergyCard } from '../../src/components/range-energy-card'
 import { useMealPhoto } from '../../src/components/use-meal-photo'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -124,7 +125,11 @@ export default function FoodScreen() {
   const [meals, setMeals] = useState<readonly NutritionMeal[]>([])
   const [workouts, setWorkouts] = useState<readonly HistoryItem[]>([])
   const [goals, setGoals] = useState<Goals>({ active: null, proposals: [] })
+  /** What an action left to say (an undo that failed, or was held): an event, so it goes. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // Apart from `failure`: a read that failed is the state of the screen, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   /** The day whose answer is drawn. Any other day is still on its way, not empty. */
   const [drawn, setDrawn] = useState<string | undefined>(undefined)
   // R-F5 / R-A5: the meal just saved, offered back for a few seconds.
@@ -159,9 +164,10 @@ export default function FoodScreen() {
           setGoals((held) => keepIfSame(held, goalsRead))
           setWorkouts((held) => keepIfSame(held, history?.data ?? []))
           setDrawn(day)
-          setFailure(undefined)
+          setReadFailed(false)
         })
-        .catch(() => active && setFailure(text.nutrition.food.readFailed))
+        .catch(() => active && setReadFailed(true))
+        .finally(() => active && setRetrying(false))
       return () => {
         active = false
       }
@@ -180,7 +186,13 @@ export default function FoodScreen() {
         if (held) setFailure(deletionHeldNote(held, locale))
         setVersion((current) => current + 1)
       })
-      .catch(() => setFailure(text.nutrition.food.readFailed))
+      .catch(() => setFailure(text.nutrition.food.undoFailed))
+  }
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setVersion((current) => current + 1)
   }
 
   const summary = week.find((one) => one.local_date === day)
@@ -297,7 +309,14 @@ export default function FoodScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={failure} /> : null}
+        {readFailed ? (
+          <RetryAlert
+            message={text.nutrition.food.readFailed}
+            onRetry={retry}
+            retrying={retrying}
+          />
+        ) : null}
+        {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {pending ? (
           <Pressable
@@ -484,7 +503,7 @@ export default function FoodScreen() {
               </LineRow>
             </View>
           </>
-        ) : failure ? null : (
+        ) : readFailed ? null : (
           <FoodLoading label={text.nutrition.food.loading} />
         )}
       </ScrollView>

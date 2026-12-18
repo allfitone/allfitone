@@ -9,7 +9,6 @@
 import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
@@ -35,6 +34,7 @@ import {
 import { createSpaceProFlow } from '../../src/client/pro-transport'
 import { SectionLabel } from '../../src/components/pro-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
 
 export default function ProPaymentsRoute() {
   const flow = useMemo(() => createSpaceProFlow(), [])
@@ -53,6 +53,8 @@ export function ProPaymentsScreen({ flow }: { readonly flow: ProFlow }) {
   const [status, setStatus] = useState<ProStatus | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<ProPlanCatalogue | undefined>(undefined)
   const [failure, setFailure] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useFocusEffect(
     useCallback(() => {
@@ -63,13 +65,23 @@ export function ProPaymentsScreen({ flow }: { readonly flow: ProFlow }) {
           setPayments(paid)
           setStatus(read)
           setCatalogue(plans)
+          // An answer retires the failure: it stayed above the payments it had since read.
+          setFailure(false)
         })
         .catch(() => active && setFailure(true))
+        .finally(() => active && setRetrying(false))
       return () => {
         active = false
       }
-    }, [flow]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, attempt]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setAttempt((current) => current + 1)
+  }
 
   const list = payments?.payments ?? []
   const succeeded = list.filter((payment) => payment.result === 'succeeded')
@@ -104,7 +116,9 @@ export function ProPaymentsScreen({ flow }: { readonly flow: ProFlow }) {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={words.unavailable} /> : null}
+        {failure ? (
+          <RetryAlert message={words.unavailable} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         {payments && list.length === 0 ? (
           <Note size="md" icon="history">
