@@ -25,6 +25,8 @@ import { stillHidden, type VisibilityDenial } from '../src/client/session-visibi
 import { sessionVisibility } from '../src/client/session-visibility-transport'
 import { deviceTimezone } from '../src/client/timezone'
 import { useText } from '../src/i18n/use-text'
+import { RetryAlert } from '../src/components/retry-alert'
+import { useRetry } from '../src/components/use-retry'
 
 const keyOf = (one: VisibilityDenial) => `${one.executed_session_id}:${one.relationship_id}`
 
@@ -36,6 +38,7 @@ export default function HiddenSessions() {
   const timeZone = deviceTimezone()
   const [hidden, setHidden] = useState<readonly VisibilityDenial[] | undefined>(undefined)
   const [failure, setFailure] = useState<'loadFailed' | 'showFailed' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   /** The rows whose «Mostrar» is out, so a second tap does not send it twice. */
   const showing = useRef(new Set<string>())
 
@@ -45,15 +48,20 @@ export default function HiddenSessions() {
       sessionVisibility
         .denials()
         .then((read) => {
-          if (active) setHidden(stillHidden(read))
+          if (!active) return
+          setHidden(stillHidden(read))
+          // A read that succeeds retires a failed one; a failed «Mostrar» stays.
+          setFailure((held) => (held === 'loadFailed' ? undefined : held))
         })
         .catch(() => {
           if (active) setFailure('loadFailed')
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, []),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [attempt, settled]),
   )
 
   const show = (one: VisibilityDenial) => {
@@ -89,7 +97,11 @@ export default function HiddenSessions() {
         <Text role="body" size="sm" color="secondary">
           {words.intro}
         </Text>
-        {failure ? <InlineAlert message={words[failure]} /> : null}
+        {failure === 'loadFailed' ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={words[failure]} />
+        ) : null}
         {hidden === undefined && failure !== 'loadFailed' ? <ActivityIndicator /> : null}
         {hidden?.length === 0 ? (
           <Text role="body" size="sm" color="muted">

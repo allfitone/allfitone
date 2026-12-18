@@ -22,11 +22,14 @@ import { gyms } from '../client/gym-affiliation-transport'
 import { gymsSeeing, type GymSeeing } from '../client/session-visibility'
 import { sessionVisibility } from '../client/session-visibility-transport'
 import { useText } from '../i18n/use-text'
+import { RetryAlert } from './retry-alert'
+import { useRetry } from './use-retry'
 
 export function SessionVisibilityStep({ executionId }: { readonly executionId: string }) {
   const said = useText().session.finished
   const [rows, setRows] = useState<readonly GymSeeing[] | undefined>(undefined)
   const [loadFailed, setLoadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [changeFailed, setChangeFailed] = useState(false)
   const [moving, setMoving] = useState<ReadonlySet<string>>(new Set())
 
@@ -34,15 +37,19 @@ export function SessionVisibilityStep({ executionId }: { readonly executionId: s
     let active = true
     Promise.all([gyms.list(), sessionVisibility.denials()])
       .then(([page, denials]) => {
-        if (active) setRows(gymsSeeing(page.data, denials, executionId))
+        if (!active) return
+        setRows(gymsSeeing(page.data, denials, executionId))
+        setLoadFailed(false)
       })
       .catch(() => {
         if (active) setLoadFailed(true)
       })
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [executionId])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [executionId, attempt, settled])
 
   const seesNow = (relationshipId: string, sees: boolean) =>
     setRows((held) =>
@@ -74,7 +81,9 @@ export function SessionVisibilityStep({ executionId }: { readonly executionId: s
       <Text role="body" size="md" color="secondary">
         {said.visibilityBody}
       </Text>
-      {loadFailed ? <InlineAlert message={said.visibilityLoadFailed} /> : null}
+      {loadFailed ? (
+        <RetryAlert message={said.visibilityLoadFailed} onRetry={retry} retrying={retrying} />
+      ) : null}
       {changeFailed ? <InlineAlert message={said.visibilityChangeFailed} /> : null}
       {rows === undefined && !loadFailed ? <ActivityIndicator /> : null}
       {rows?.length === 0 ? (

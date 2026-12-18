@@ -54,6 +54,8 @@ import {
   type CardFact,
   type PanelLink,
 } from '../../src/components/pro-ui'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 // Dark under the words, clear by three quarters, where the athlete stands.
 const INVITE_VEIL = ['#05090FF7', '#05090FB8', '#05090F00'] as const
@@ -75,6 +77,7 @@ export function ProPlan({ flow }: { readonly flow: ProFlow }) {
   const [payments, setPayments] = useState<ProPayments | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<ProPlanCatalogue | undefined>(undefined)
   const [failure, setFailure] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [cancelling, setCancelling] = useState(false)
 
   useFocusEffect(
@@ -89,10 +92,12 @@ export function ProPlan({ flow }: { readonly flow: ProFlow }) {
           setFailure(false)
         })
         .catch(() => active && setFailure(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, attempt, settled]),
   )
 
   const subscription = status ? subscriptionOf(status) : undefined
@@ -161,7 +166,9 @@ export function ProPlan({ flow }: { readonly flow: ProFlow }) {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={words.unavailable} /> : null}
+        {failure ? (
+          <RetryAlert message={words.unavailable} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         {status ? (
           <>

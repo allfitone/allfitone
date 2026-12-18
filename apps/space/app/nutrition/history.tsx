@@ -9,7 +9,6 @@
 
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
 import { Text } from '@allfitone/react-native/text'
@@ -37,6 +36,8 @@ import { deviceTimezone } from '../../src/client/timezone'
 import { FIGURE_TRACKING, macroColor, MealThumb } from '../../src/components/nutrition-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { intlLocale } from '../../src/i18n'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const SPANS = [7, 14, 31] as const
 const BAR_HEIGHT = 110
@@ -64,6 +65,7 @@ export default function NutritionHistoryScreen() {
   const [meals, setMeals] = useState<readonly NutritionMeal[]>([])
   const [goal, setGoal] = useState<readonly GoalTarget[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   useFocusEffect(
     useCallback(() => {
@@ -82,10 +84,12 @@ export default function NutritionHistoryScreen() {
           setFailure(undefined)
         })
         .catch(() => active && setFailure(text.history.readFailed))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, span, today, timeZone, text]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, span, today, timeZone, text, attempt, settled]),
   )
 
   const energyGoal = goal.find((one) => one.nutrient_code === 'energy')
@@ -116,7 +120,7 @@ export default function NutritionHistoryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
 
         <View
           style={[

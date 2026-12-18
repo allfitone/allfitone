@@ -70,6 +70,8 @@ import { volumeFigure } from '../../src/client/history'
 import { bottomClearance } from '../../src/client/dock'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /**
  * The sheet's steps move like pages: forward slides in from the right, back from the
@@ -109,7 +111,10 @@ export default function FinishedSessionScreen() {
     muscles: [],
     pictures: new Map(),
   })
+  /** What an action left to say; a read that failed has its own state, and retries. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   /** One sheet for the menu and its delete step: iOS will not present a second while the first leaves. */
   const [sheet, setSheet] = useState<'menu' | 'visibility' | 'delete' | 'deleted' | undefined>(
     undefined,
@@ -129,6 +134,7 @@ export default function FinishedSessionScreen() {
         .then(([read, library]) => {
           if (!active) return
           setDetail(read)
+          setReadFailed(false)
           const movements = library?.movements ?? []
           setCatalogue({
             movements,
@@ -136,11 +142,13 @@ export default function FinishedSessionScreen() {
             pictures: new Map(movements.map((one) => [one.id, one.demo_url])),
           })
         })
-        .catch(() => active && setFailure(said.readFailed))
+        .catch(() => active && setReadFailed(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, executionId, timeZone, said]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, executionId, timeZone, attempt, settled]),
   )
 
   const name = detail?.title ?? words.freeSession
@@ -221,8 +229,8 @@ export default function FinishedSessionScreen() {
         </ScrollView>
       ) : (
         <View style={styles.waiting}>
-          {failure ? (
-            <InlineAlert message={failure} />
+          {readFailed ? (
+            <RetryAlert message={said.readFailed} onRetry={retry} retrying={retrying} />
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}

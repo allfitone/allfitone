@@ -22,7 +22,6 @@
 
 import { Chip } from '@allfitone/react-native/chip'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
@@ -76,6 +75,8 @@ import {
 } from '../../src/components/share-actions'
 import { CARD_HEIGHT, CARD_WIDTH, Scaled } from '../../src/components/share-card'
 import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** The same six periods «Progreso» reads, so a load's trend has the same shape. */
 const PERIODS = 6
@@ -127,6 +128,7 @@ export default function ShareProgressScreen() {
   const [muscles, setMuscles] = useState<readonly MuscleTerm[]>([])
   const [receipt, setReceipt] = useState<readonly ReceiptRow[]>([])
   const [failed, setFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [mode, setMode] = useShareMode()
   const [page, setPage] = useState(0)
   /** A photograph from the gallery to preview stickers on, held only while open. */
@@ -146,6 +148,7 @@ export default function ShareProgressScreen() {
     ])
       .then(async ([read, library]) => {
         if (!active) return
+        setFailed(false)
         setComparison(read)
         setMuscles(library?.muscles ?? [])
         const index = read.periods.length - 1 - offset
@@ -157,10 +160,12 @@ export default function ShareProgressScreen() {
           setReceipt(receiptRows(items, startsOn, text.progress.poster))
       })
       .catch(() => active && setFailed(true))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [kind, offset, program, timezone, text])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [kind, offset, program, timezone, text, attempt, settled])
 
   const index = comparison ? comparison.periods.length - 1 - offset : -1
   const facts = comparison && index >= 0 ? shareFacts(comparison, index, text) : undefined
@@ -267,7 +272,7 @@ export default function ShareProgressScreen() {
         </View>
         <View style={styles.waiting}>
           {failed ? (
-            <InlineAlert message={words.loadFailed} />
+            <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}

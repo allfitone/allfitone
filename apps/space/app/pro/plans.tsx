@@ -52,6 +52,8 @@ import { StatusBarOverPhoto } from '../../src/components/over-photo'
 import { ComparisonTable, UnlockCarousel } from '../../src/components/plan-comparison'
 import { useProPurchase } from '../../src/components/use-pro-purchase'
 import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const HERO_HEIGHT = 430
 const FOOTER_HEIGHT = 176
@@ -86,6 +88,7 @@ export function ProPlans({
   const [catalogue, setCatalogue] = useState<ProPlanCatalogue | undefined>(undefined)
   const [offer, setOffer] = useState<StoreOffer | undefined>(undefined)
   const [failure, setFailure] = useState<'unavailable' | 'notOnSale' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [footer, setFooter] = useState(0)
   const purchase = useProPurchase(flow, () => router.replace('/pro'))
 
@@ -105,10 +108,12 @@ export function ProPlans({
           setFailure(found ? undefined : 'notOnSale')
         })
         .catch(() => active && setFailure('unavailable'))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, offerFor]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, offerFor, attempt, settled]),
   )
 
   const pro = catalogue ? proPlanOf(catalogue) : undefined
@@ -176,12 +181,14 @@ export function ProPlans({
           </View>
         </View>
 
-        {failure ? (
+        {failure === 'unavailable' ? (
           <View style={styles.padded}>
-            <InlineAlert
-              message={words[failure]}
-              tone={failure === 'notOnSale' ? 'info' : 'danger'}
-            />
+            <RetryAlert message={words.unavailable} onRetry={retry} retrying={retrying} />
+          </View>
+        ) : failure ? (
+          // Not on sale in this store: a fact about the store, so there is nothing to retry.
+          <View style={styles.padded}>
+            <InlineAlert message={words[failure]} tone="info" />
           </View>
         ) : null}
         {purchase.failure ? (

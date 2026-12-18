@@ -92,6 +92,9 @@ import {
 import { ScreenHeader } from '../../src/components/screen-header'
 import { useText } from '../../src/i18n/use-text'
 import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
+import { useRetry } from '../../src/components/use-retry'
 
 export default function ExercisePicker() {
   const router = useRouter()
@@ -110,6 +113,8 @@ export default function ExercisePicker() {
   const [equipment, setEquipment] = useState<readonly CatalogueTerm[]>([])
   const [picked, setPicked] = useState<readonly PickedMovement[]>([])
   const [failure, setFailure] = useState<'expired' | 'search' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const ended = useSessionEnded()
 
   // The whole library, once for the flow rather than once per screen. Filtering it
   // here is what makes the counts instant and what lets a filter screen say how many
@@ -131,11 +136,13 @@ export default function ExercisePicker() {
           cause instanceof ApiError && cause.failure === 'unauthenticated' ? 'expired' : 'search',
         )
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow])
+    // `attempt` is only here so that «Reintentar» asks again; the library forgets a failure.
+  }, [flow, attempt, settled])
 
   // The filter screens sit above this one, so what they chose arrives on the way back.
   useFocusEffect(
@@ -212,10 +219,10 @@ export default function ExercisePicker() {
               })}
         />
 
-        {failure ? (
-          <InlineAlert
-            message={failure === 'expired' ? text.training.expired : words.searchFailed}
-          />
+        {failure === 'search' ? (
+          <RetryAlert message={words.searchFailed} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && !ended ? (
+          <InlineAlert message={text.training.expired} />
         ) : null}
 
         <TextField

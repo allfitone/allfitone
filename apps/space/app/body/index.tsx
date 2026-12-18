@@ -20,7 +20,6 @@ import { Button } from '@allfitone/react-native/button'
 import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Note } from '@allfitone/react-native/note'
 import { OfferRow } from '@allfitone/react-native/offer-row'
 import { Screen } from '@allfitone/react-native/screen'
@@ -69,6 +68,8 @@ import type { Dictionary, Locale } from '../../src/i18n'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { massLabel, type MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** A frame past the sheet's exit, so its modal is gone before the next thing appears. */
 const SHEET_SETTLE_MS = 60
@@ -142,6 +143,7 @@ export default function BodyScreen() {
   const [records, setRecords] = useState<BodyRecord[] | undefined>(undefined)
   const [photos, setPhotos] = useState<BodyPhoto[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [choosing, setChoosing] = useState(false)
   const [deletingPhoto, setDeletingPhoto] = useState(false)
 
@@ -155,13 +157,15 @@ export default function BodyScreen() {
         .catch((cause: unknown) => {
           if (active && !handled(cause)) setFailure(words.readFailed)
         })
+        .finally(settled)
       readBodyPhotos()
         .then((read) => active && setPhotos(read))
         .catch(() => undefined)
       return () => {
         active = false
       }
-    }, [handled, words]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [handled, words, attempt, settled]),
   )
 
   const record = (path: '/body/weight' | '/body/measures' | '/body/photo', feature?: string) => {
@@ -198,7 +202,7 @@ export default function BodyScreen() {
         />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
         {records ? (
           <>
             <WeightCard records={records} today={today} onRecord={() => record('/body/weight')} />

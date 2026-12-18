@@ -35,6 +35,9 @@ import {
 import { OfferRow } from '../../src/components/offer-row'
 import { ProgramPoster } from '../../src/components/program-poster'
 import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
+import { useRetry } from '../../src/components/use-retry'
 
 const EMPTY_PROFILE: TrainingProfile = {
   given_name: '',
@@ -52,6 +55,8 @@ export default function Programs() {
 
   const [catalogue, setCatalogue] = useState<ProgramCatalogue | undefined>(undefined)
   const [failure, setFailure] = useState<'expired' | 'read' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const ended = useSessionEnded()
 
   useEffect(() => {
     let active = true
@@ -59,7 +64,9 @@ export default function Programs() {
     flow
       .readCatalogue()
       .then((current) => {
-        if (active) setCatalogue(current)
+        if (!active) return
+        setCatalogue(current)
+        setFailure(undefined)
       })
       .catch((cause: unknown) => {
         if (!active) return
@@ -67,11 +74,13 @@ export default function Programs() {
           cause instanceof ApiError && cause.failure === 'unauthenticated' ? 'expired' : 'read',
         )
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, attempt, settled])
 
   // Extendida siempre: esta pantalla **es** el catálogo entero, así que plegarla sería
   // esconder justo lo que se vino a ver.
@@ -101,11 +110,11 @@ export default function Programs() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? (
-          <InlineAlert
-            message={failure === 'expired' ? text.training.expired : words.readFailed}
-            onDismiss={() => setFailure(undefined)}
-          />
+        {/* Not dismissable: closed, it left «Cargando el catálogo…» saying a read was coming. */}
+        {failure === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && !ended ? (
+          <InlineAlert message={text.training.expired} />
         ) : null}
 
         {offered.cards.map((card) => (

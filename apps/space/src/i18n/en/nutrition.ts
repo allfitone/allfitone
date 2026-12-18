@@ -197,6 +197,7 @@ export const nutrition: Nutrition = {
   },
   proposal: {
     readFailed: "We couldn't open the proposal. Please try again.",
+    gone: 'This proposal is no longer pending: it was decided or withdrawn.',
     decideFailed: "We couldn't save your decision. Please try again.",
     title: 'Your nutrition goal',
     from: (organization) => `From ${organization}`,

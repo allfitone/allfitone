@@ -247,6 +247,7 @@ export const nutrition = {
   },
   proposal: {
     readFailed: 'No pudimos abrir la propuesta. Inténtalo otra vez.',
+    gone: 'Esta propuesta ya no está pendiente: ya se decidió o la retiraron.',
     decideFailed: 'No pudimos guardar tu decisión. Inténtalo otra vez.',
     title: 'Tu meta de nutrición',
     from: (organization: string) => `Desde ${organization}`,

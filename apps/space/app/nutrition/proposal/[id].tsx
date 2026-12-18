@@ -30,6 +30,8 @@ import {
 import { createSpaceNutritionFlow } from '../../../src/client/nutrition-transport'
 import { macroColor } from '../../../src/components/nutrition-ui'
 import { useLocale, useText } from '../../../src/i18n/use-text'
+import { RetryAlert } from '../../../src/components/retry-alert'
+import { useRetry } from '../../../src/components/use-retry'
 
 const percent = (share: number): `${number}%` => `${share * 100}%`
 /** Where a target sits on its track, from the larger of the two values. */
@@ -49,7 +51,11 @@ export default function ProposalScreen() {
   const flow = useMemo(() => createSpaceNutritionFlow(), [])
   const [proposal, setProposal] = useState<GoalVersion | undefined>(undefined)
   const [active, setActive] = useState<GoalVersion | null>(null)
+  /** What deciding left to say; the read has its own outcome below. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // `gone`: read, and the proposal is not there any more, so asking again will not bring it.
+  const [read, setRead] = useState<'failed' | 'gone' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [busy, setBusy] = useState<'accepted' | 'rejected' | undefined>(undefined)
 
   useEffect(() => {
@@ -60,13 +66,15 @@ export default function ProposalScreen() {
         if (!alive) return
         setProposal(goals.proposals.find((one) => one.id === id))
         setActive(goals.active)
-        if (!goals.proposals.some((one) => one.id === id)) setFailure(text.proposal.readFailed)
+        setRead(goals.proposals.some((one) => one.id === id) ? undefined : 'gone')
       })
-      .catch(() => alive && setFailure(text.proposal.readFailed))
+      .catch(() => alive && setRead('failed'))
+      .finally(settled)
     return () => {
       alive = false
     }
-  }, [flow, id, text])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, id, attempt, settled])
 
   const decide = (decision: 'accepted' | 'rejected') => {
     if (!proposal) return
@@ -86,8 +94,13 @@ export default function ProposalScreen() {
     return (
       <Screen edges={['top']}>
         <View style={styles.waiting}>
-          {failure ? (
-            <InlineAlert message={failure} />
+          {read === 'failed' ? (
+            <RetryAlert message={text.proposal.readFailed} onRetry={retry} retrying={retrying} />
+          ) : read === 'gone' ? (
+            <>
+              <InlineAlert tone="info" message={text.proposal.gone} />
+              <Button label={common.back} variant="secondary" onPress={() => router.back()} />
+            </>
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}
@@ -277,7 +290,7 @@ export default function ProposalScreen() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1, gap: 2 },
-  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -49,6 +49,8 @@ import type { FinishedExecution } from '../../src/client/execution'
 import { deviceTimezone } from '../../src/client/timezone'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 export default function CorrectionProposalScreen() {
   const { proposalId } = useLocalSearchParams<{ proposalId: string }>()
@@ -66,6 +68,7 @@ export default function CorrectionProposalScreen() {
   const [now, setNow] = useState(() => new Date())
   const [gone, setGone] = useState(false)
   const [unreadable, setUnreadable] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [deciding, setDeciding] = useState<CorrectionDecision | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
   // The headers of a press still unanswered: pressing again replays it, never decides twice.
@@ -86,8 +89,11 @@ export default function CorrectionProposalScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => setUnreadable(true))
-    }, [load]),
+      load()
+        .catch(() => setUnreadable(true))
+        .finally(settled)
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [load, attempt, settled]),
   )
 
   const decide = async (decision: CorrectionDecision) => {
@@ -140,7 +146,9 @@ export default function CorrectionProposalScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 170 }]}
         showsVerticalScrollIndicator={false}
       >
-        {unreadable ? <InlineAlert message={t.unreadable} /> : null}
+        {unreadable ? (
+          <RetryAlert message={t.unreadable} onRetry={retry} retrying={retrying} />
+        ) : null}
         {gone ? (
           <Text role="body" size="sm" color="secondary">
             {t.proposal.gone}
