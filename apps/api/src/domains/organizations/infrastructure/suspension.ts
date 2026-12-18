@@ -8,12 +8,14 @@
 
 import { database } from '../../../platform/db/index.js'
 import type {
+  OrganizationActivation,
   OrganizationSuspension,
   OrganizationSuspensionDatabase,
 } from '../domain/suspension.js'
 import { inBackofficeTransaction } from './backoffice-transaction.js'
 
 type CommandRow = { result: OrganizationSuspension; replayed: boolean }
+type ActivationRow = { result: OrganizationActivation; replayed: boolean }
 
 export function createOrganizationSuspensionDatabase(): OrganizationSuspensionDatabase {
   const sql = database()
@@ -42,6 +44,19 @@ export function createOrganizationSuspensionDatabase(): OrganizationSuspensionDa
           )
         `
         if (!row) throw new Error('PostgreSQL did not reactivate the organization')
+        return { resource: row.result, replayed: row.replayed }
+      }),
+
+    activate: (input) =>
+      inBackofficeTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<ActivationRow[]>`
+          select * from organizations.activate_organization(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
+            ${input.organizationId}::uuid,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not activate the organization')
         return { resource: row.result, replayed: row.replayed }
       }),
   }

@@ -34,6 +34,7 @@ const summary: AllfitV1Schemas['BackofficeOrganizationSummary'] = {
   active_member_count: 1,
   site_count: 2,
   people_served: 0,
+  awaiting_activation: false,
 }
 
 const handoverResource: AllfitV1Schemas['OrganizationHandover'] = {
@@ -143,6 +144,12 @@ const fileResource: AllfitV1Schemas['BackofficeOrganizationFile'] = {
   premium: { gives_pro: true, reason: null },
   guest_quota: quotaResource,
   suspension: fileSuspension,
+  activation: {
+    organization_id: ORGANIZATION_ID,
+    awaiting_activation: false,
+    requested_at: null,
+    activated_at: null,
+  },
 }
 
 function fileService(overrides: Partial<OrganizationFileService> = {}): OrganizationFileService {
@@ -255,6 +262,18 @@ function suspensionService(
         replayed,
       })
     },
+    activate: (_actor, input) => {
+      suspensionCalls.push({ organizationId: input.organizationId, action: 'activate' })
+      return Promise.resolve({
+        resource: {
+          organization_id: ORGANIZATION_ID,
+          awaiting_activation: false,
+          requested_at: '2026-12-18T15:00:00.000Z',
+          activated_at: '2026-12-18T16:00:00.000Z',
+        },
+        replayed,
+      })
+    },
     ...overrides,
   }
 }
@@ -350,6 +369,7 @@ const quotaPath = `/organizations/${ORGANIZATION_ID}/guest-quota`
 const AGREEMENT = 'CONTRATO-2026-014'
 const suspensionPath = `/organizations/${ORGANIZATION_ID}/suspension`
 const reactivationPath = `/organizations/${ORGANIZATION_ID}/reactivation`
+const activationPath = `/organizations/${ORGANIZATION_ID}/activation`
 
 function quotaRoutes(quota: OrganizationGuestQuotaService): Hono {
   return routes(directoryService(), sessionService(), handoverService(), fileService(), quota)
@@ -389,7 +409,7 @@ describe('Backoffice organization API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(9)
+    expect(contract).toHaveLength(10)
     expect(mounted).toEqual(contract)
   })
 
@@ -842,5 +862,44 @@ describe('Backoffice organization API contract', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Idempotent-Replay')).toBe('true')
+  })
+
+  test('T-ORG-API-31 activation carries no body and answers that the gym no longer waits', async () => {
+    const app = suspensionRoutes(suspensionService())
+    const response = await app.request(post(activationPath, ''))
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as AllfitV1Schemas['OrganizationActivation']
+    expect(body.awaiting_activation).toBe(false)
+    expect(body.activated_at).toBe('2026-12-18T16:00:00.000Z')
+    expect(suspensionCalls).toEqual([{ organizationId: ORGANIZATION_ID, action: 'activate' }])
+  })
+
+  test('T-ORG-API-32 maps activation refusals, marks a replay and refuses a body', async () => {
+    const refusal = (code: string) =>
+      suspensionRoutes(
+        suspensionService({
+          activate: () => Promise.reject(Object.assign(new Error('refused'), { code })),
+        }),
+      )
+
+    expect((await refusal('42501').request(post(activationPath, ''))).status).toBe(403)
+    expect((await refusal('P0002').request(post(activationPath, ''))).status).toBe(404)
+    const replayed = await suspensionRoutes(suspensionService({}, true)).request(
+      post(activationPath, ''),
+    )
+    expect(replayed.headers.get('Idempotent-Replay')).toBe('true')
+    const withBody = await suspensionRoutes(suspensionService()).request(
+      post(activationPath, JSON.stringify({ activated: true })),
+    )
+    expect(withBody.status).not.toBe(200)
+    expect(suspensionCalls).toHaveLength(1)
+  })
+
+  test('T-ORG-API-33 the directory filters the gyms waiting for Allfit', async () => {
+    const response = await routes().fetch(get('?status=awaiting_activation'))
+
+    expect(response.status).toBe(200)
+    expect(captured[0]).toMatchObject({ status: 'awaiting_activation' })
   })
 })
