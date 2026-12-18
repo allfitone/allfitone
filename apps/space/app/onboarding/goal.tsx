@@ -18,9 +18,11 @@
  * one screen earlier — female brings the woman, male and declining bring the man,
  * decided in `bodyVariant` and explained there.
  *
- * Only `maintain` ships a single figure. It is the one goal with no "after": the
- * point of it is that the body stays as it is, and a pair would promise a change
- * the goal explicitly does not make.
+ * Two goals ship a single figure. `maintain` has no "after": the point of it is that
+ * the body stays as it is, and a pair would promise a change the goal does not make.
+ * `lose_weight` has no "before" (TECH-409): the pair set a heavier body labelled
+ * «antes» in front of the person most likely to see themself in it, in their first
+ * minute in the app, and a tester said she almost closed it there.
  *
  * El alto del escenario sale de la pantalla y no de una proporción: ceder alto en un
  * aparato bajo es mejor que empujar el botón fuera. La aritmética vive en `goal-form.ts`.
