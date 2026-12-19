@@ -81,9 +81,10 @@ values ('01a39800-0000-7000-8000-000000000521', '01a39800-0000-7000-8000-0000000
 insert into identity.person_push_devices (id, person_id, platform, push_token)
 values ('01a39800-0000-7000-8000-000000000531', '01a39800-0000-7000-8000-000000000011',
   'android', 'token-paula');
+-- Pinned at noon in Bogotá: from the clock, the day differed in UTC every evening there.
 insert into nutrition.meals (id, person_id, occurred_at, timezone, local_date, meal_type, media_ref, has_media)
 values ('01a39800-0000-7000-8000-000000000541', '01a39800-0000-7000-8000-000000000011',
-  clock_timestamp() - interval '1 day', 'America/Bogota', current_date - 1, 'lunch',
+  timestamptz '2026-12-01 17:00:00+00', 'America/Bogota', date '2026-12-01', 'lunch',
   'nutrition/01a39800-0000-7000-8000-000000000011/1.jpg', true);
 insert into execution.executed_sessions (
   id, person_id, activity_type_id, result_contract_id, contract_version,
