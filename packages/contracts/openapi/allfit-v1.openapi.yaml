@@ -180,7 +180,8 @@ x-allfit-error-catalog:
     status: 409
     description: >-
       The organization is suspended and gains no client until it operates again
-      (HU-BO-016). An invitation it sent stays open; nothing was decided.
+      (HU-BO-016), or it was created in Studio and Allfit has not activated it yet
+      (TECH-403). An invitation it sent stays open; nothing was decided.
   - code: credential-required
     status: 403
     description: >-
@@ -1907,6 +1908,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrganizationSuspension'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /backoffice/v1/organizations/{organizationId}/activation:
+    post:
+      tags: [Backoffice Organizations]
+      operationId: activateBackofficeOrganization
+      x-allfit-operation: OP-ORG-026
+      x-allfit-cache: no-store
+      summary: Let an organization created in Studio take clients
+      description: >-
+        TECH-403. An organization created in Studio builds its catalogue, programs,
+        sites and team, but takes no clients — and so gives no Pro and asks nobody
+        for data — until an Allfit admin activates it here, under the duty that
+        suspends and reactivates.
+
+
+        The command carries no body. Activating an organization that is not waiting,
+        because it was activated already or never waited, changes nothing and
+        answers the same.
+      security:
+        - backofficeCookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: Whether the organization still waits; after this, it does not
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationActivation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7097,6 +7151,11 @@ paths:
         the organization is asking for. It creates nothing else: no account, no
         person, no relationship, no grant. Those only exist once the person
         answers, and each scope is answered on its own.
+
+
+        TECH-403: an organization created in Studio takes no clients until Allfit
+        activates it (`OP-ORG-026`), so inviting one answers `409` with
+        `organization-not-operating` and creates nothing.
 
 
         Reissuing the same offer to the same contact reuses the pending invitation
@@ -16751,8 +16810,13 @@ components:
       name: status
       in: query
       required: false
+      description: >-
+        A lifecycle state, or `awaiting_activation` for the organizations created in
+        Studio that Allfit has not activated yet. Those are `active`: waiting is not a
+        state of their own.
       schema:
-        $ref: '#/components/schemas/OrganizationLifecycleStatus'
+        type: string
+        enum: [unclaimed, active, suspended, closed, cancelled, awaiting_activation]
     WaitlistSignupSearch:
       name: q
       in: query
@@ -18245,6 +18309,7 @@ components:
         - active_member_count
         - site_count
         - people_served
+        - awaiting_activation
       properties:
         organization_id:
           $ref: '#/components/schemas/Uuid'
@@ -18275,6 +18340,9 @@ components:
           type: integer
           minimum: 0
           description: How many people the gym serves now. The file carries the states.
+        awaiting_activation:
+          type: boolean
+          description: Created in Studio and not yet activated by Allfit (TECH-403).
     BackofficeOrganizationPage:
       type: object
       additionalProperties: false
@@ -18444,6 +18512,8 @@ components:
           $ref: '#/components/schemas/OrganizationGuestQuota'
         suspension:
           $ref: '#/components/schemas/OrganizationSuspension'
+        activation:
+          $ref: '#/components/schemas/OrganizationActivation'
     OrganizationFilePlan:
       type: object
       additionalProperties: false
@@ -18590,6 +18660,27 @@ components:
           type: string
           enum: [pending, executed, suspended]
         retained_until:
+          type: [string, 'null']
+          format: date-time
+    OrganizationActivation:
+      type: object
+      additionalProperties: false
+      description: >-
+        Whether an organization created in Studio still waits for Allfit before it
+        takes clients (TECH-403). One created any other way never waited, and carries
+        no dates.
+      required: [organization_id, awaiting_activation, requested_at, activated_at]
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        awaiting_activation:
+          type: boolean
+        requested_at:
+          type: [string, 'null']
+          format: date-time
+          description: When it was created in Studio and began to wait.
+        activated_at:
           type: [string, 'null']
           format: date-time
     OrganizationSuspension:
@@ -18800,7 +18891,8 @@ components:
           type: boolean
         reason:
           type: [string, 'null']
-          enum: [no_published_pro_version, organization_not_active, null]
+          enum:
+            [no_published_pro_version, organization_not_active, organization_awaiting_activation, null]
     OrganizationPartyKind:
       type: string
       description: >-
@@ -19793,6 +19885,24 @@ components:
         needs_follow_up_count:
           type: [integer, 'null']
           minimum: 0
+    AttentionAwaitingActivationNotice:
+      type: object
+      additionalProperties: false
+      description: >-
+        Organizations created in Studio waiting for Allfit to activate them before
+        they take clients (TECH-403). `withheld` without a duty that reads the
+        organization directory.
+      required: [availability, count, oldest_requested_at]
+      properties:
+        availability:
+          type: string
+          enum: [available, withheld]
+        count:
+          type: [integer, 'null']
+          minimum: 0
+        oldest_requested_at:
+          type: [string, 'null']
+          format: date-time
     AttentionFailureGroup:
       type: object
       additionalProperties: false
@@ -19872,6 +19982,7 @@ components:
         - billing
         - credential_verifications
         - unclaimed_organizations
+        - awaiting_activation
         - repeated_failures
       properties:
         generated_at:
@@ -19883,6 +19994,8 @@ components:
           $ref: '#/components/schemas/AttentionVerificationNotice'
         unclaimed_organizations:
           $ref: '#/components/schemas/AttentionUnclaimedOrganizationNotice'
+        awaiting_activation:
+          $ref: '#/components/schemas/AttentionAwaitingActivationNotice'
         repeated_failures:
           $ref: '#/components/schemas/AttentionFailureNotice'
     SupportBillingFollowUp:

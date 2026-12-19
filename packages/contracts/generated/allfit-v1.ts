@@ -720,6 +720,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/organizations/{organizationId}/activation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Let an organization created in Studio take clients
+     * @description TECH-403. An organization created in Studio builds its catalogue, programs, sites and team, but takes no clients — and so gives no Pro and asks nobody for data — until an Allfit admin activates it here, under the duty that suspends and reactivates.
+     *
+     *     The command carries no body. Activating an organization that is not waiting, because it was activated already or never waited, changes nothing and answers the same.
+     */
+    post: operations['activateBackofficeOrganization']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/organizations/{organizationId}/cancellation': {
     parameters: {
       query?: never
@@ -2859,6 +2881,8 @@ export interface paths {
     /**
      * Invite a person to become a client of the organization
      * @description HU-STUDIO-023. Creates an invitation and, separately, one option per scope the organization is asking for. It creates nothing else: no account, no person, no relationship, no grant. Those only exist once the person answers, and each scope is answered on its own.
+     *
+     *     TECH-403: an organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`), so inviting one answers `409` with `organization-not-operating` and creates nothing.
      *
      *     Reissuing the same offer to the same contact reuses the pending invitation so the person does not receive two. Asking for a different set of scopes is a different proposal and issues a new one, because the person would be answering a different question.
      *
@@ -6733,6 +6757,8 @@ export interface components {
       site_count: number
       /** @description How many people the gym serves now. The file carries the states. */
       people_served: number
+      /** @description Created in Studio and not yet activated by Allfit (TECH-403). */
+      awaiting_activation: boolean
     }
     BackofficeOrganizationPage: {
       data: components['schemas']['BackofficeOrganizationSummary'][]
@@ -6796,6 +6822,7 @@ export interface components {
       premium: components['schemas']['OrganizationFilePremium']
       guest_quota: components['schemas']['OrganizationGuestQuota']
       suspension: components['schemas']['OrganizationSuspension']
+      activation?: components['schemas']['OrganizationActivation']
     }
     OrganizationFilePlan: {
       plan_id: components['schemas']['Uuid']
@@ -6861,6 +6888,19 @@ export interface components {
       status: 'pending' | 'executed' | 'suspended'
       /** Format: date-time */
       retained_until: string | null
+    }
+    /** @description Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates. */
+    OrganizationActivation: {
+      /** Format: uuid */
+      organization_id: string
+      awaiting_activation: boolean
+      /**
+       * Format: date-time
+       * @description When it was created in Studio and began to wait.
+       */
+      requested_at: string | null
+      /** Format: date-time */
+      activated_at: string | null
     }
     /** @description Whether a gym is stopped, why, and what it cost. `history` outlives the state: a gym back on its feet still says it was stopped, which a status column alone cannot do. */
     OrganizationSuspension: {
@@ -6942,7 +6982,11 @@ export interface components {
     OrganizationFilePremium: {
       gives_pro: boolean
       /** @enum {string|null} */
-      reason: 'no_published_pro_version' | 'organization_not_active' | null
+      reason:
+        | 'no_published_pro_version'
+        | 'organization_not_active'
+        | 'organization_awaiting_activation'
+        | null
     }
     /**
      * @description Whether the organization answers as a company or as a natural person. A natural person's name is never written by Allfit.
@@ -7357,6 +7401,14 @@ export interface components {
       oldest_created_at: string | null
       needs_follow_up_count: number | null
     }
+    /** @description Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory. */
+    AttentionAwaitingActivationNotice: {
+      /** @enum {string} */
+      availability: 'available' | 'withheld'
+      count: number | null
+      /** Format: date-time */
+      oldest_requested_at: string | null
+    }
     /** @description One notification type or command operation that failed at least twice. `failures` counts failed delivery attempts or stranded commands; `affected` counts the notifications or commands involved. */
     AttentionFailureGroup: {
       source: components['schemas']['SupportOperationSourceKind']
@@ -7392,6 +7444,7 @@ export interface components {
       billing: components['schemas']['AttentionBillingNotice']
       credential_verifications: components['schemas']['AttentionVerificationNotice']
       unclaimed_organizations: components['schemas']['AttentionUnclaimedOrganizationNotice']
+      awaiting_activation: components['schemas']['AttentionAwaitingActivationNotice']
       repeated_failures: components['schemas']['AttentionFailureNotice']
     }
     SupportBillingFollowUp: {
@@ -14484,7 +14537,9 @@ export interface components {
     SupportOperationState: components['schemas']['SupportOperationState']
     /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
     OrganizationSearch: string
-    OrganizationLifecycleFilter: components['schemas']['OrganizationLifecycleStatus']
+    /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
+    OrganizationLifecycleFilter:
+      'unclaimed' | 'active' | 'suspended' | 'closed' | 'cancelled' | 'awaiting_activation'
     /** @description Part of a sign-up's name, email or referral code, matched literally in any case. At least two characters, so a search is a question rather than a way to page everything. */
     WaitlistSignupSearch: string
     /** @description `discarded` is every sign-up that does not count for its inviter, whatever the reason. */
@@ -15628,6 +15683,7 @@ export interface operations {
       query?: {
         /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
         q?: components['parameters']['OrganizationSearch']
+        /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
         status?: components['parameters']['OrganizationLifecycleFilter']
         limit?: components['parameters']['Limit']
         cursor?: components['parameters']['Cursor']
@@ -15903,6 +15959,44 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['OrganizationSuspension']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  activateBackofficeOrganization: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the organization still waits; after this, it does not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationActivation']
         }
       }
       400: components['responses']['BadRequest']

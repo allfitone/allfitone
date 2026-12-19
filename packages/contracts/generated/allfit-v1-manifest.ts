@@ -263,6 +263,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'POST',
+      path: '/backoffice/v1/organizations/{organizationId}/activation',
+      operationId: 'activateBackofficeOrganization',
+      allfitOperation: 'OP-ORG-026',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
       path: '/backoffice/v1/organizations/{organizationId}/cancellation',
       operationId: 'cancelBackofficeOrganizationHandover',
       allfitOperation: 'OP-ORG-022',

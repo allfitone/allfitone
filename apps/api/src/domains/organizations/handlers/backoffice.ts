@@ -47,10 +47,10 @@ import {
   organizationSuspensionService,
 } from '../dependencies.js'
 import {
-  ORGANIZATION_LIFECYCLE_STATUSES,
+  ORGANIZATION_DIRECTORY_FILTERS,
   type OrganizationDirectoryCursor,
+  type OrganizationDirectoryFilter,
   type OrganizationDirectoryQuery,
-  type OrganizationLifecycleStatus,
 } from '../domain/directory.js'
 import type { OrganizationHandoverCreate } from '../domain/handover.js'
 import {
@@ -294,6 +294,27 @@ export function backofficeOrganizationRoutes(
     }
   })
 
+  // No body, like reactivation: there is nothing to say about it beyond which gym.
+  routes.post('/organizations/:organizationId/activation', async (c) => {
+    const organizationId = c.req.param('organizationId')
+    const rejected = await emptyCommand(c, origin, organizationId)
+    if (rejected) return rejected
+    const command = commandContext(c, { organization_id: organizationId, action: 'activate' })
+    if (!command) return problem(c, 'invalid-request')
+    try {
+      const actor = await backofficeActor(c, sessions())
+      if (actor instanceof Response) return actor
+      const result = await suspension().activate(
+        { actorPersonId: actor.personId, actorSessionId: actor.sessionId },
+        { ...command, organizationId },
+      )
+      if (result.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(result.resource)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 
@@ -346,10 +367,10 @@ function directoryQuery(c: Context): OrganizationDirectoryQuery | undefined {
 
   const status = raw['status']
   if (status !== undefined) {
-    if (!ORGANIZATION_LIFECYCLE_STATUSES.includes(status as OrganizationLifecycleStatus)) {
+    if (!ORGANIZATION_DIRECTORY_FILTERS.includes(status as OrganizationDirectoryFilter)) {
       return undefined
     }
-    query.status = status as OrganizationLifecycleStatus
+    query.status = status as OrganizationDirectoryFilter
   }
 
   const limit = raw['limit']

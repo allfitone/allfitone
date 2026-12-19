@@ -245,6 +245,11 @@ const panel: AllfitV1Schemas['SupportAttentionPanel'] = {
     oldest_created_at: '2026-09-01T12:00:00.000Z',
     needs_follow_up_count: 1,
   },
+  awaiting_activation: {
+    availability: 'available',
+    count: 0,
+    oldest_requested_at: null,
+  },
   repeated_failures: {
     availability: 'available',
     window_hours: 24,
