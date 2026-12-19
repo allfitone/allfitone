@@ -633,6 +633,27 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  AttentionAwaitingActivationNotice: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory.',
+    required: ['availability', 'count', 'oldest_requested_at'],
+    properties: {
+      availability: {
+        type: 'string',
+        enum: ['available', 'withheld'],
+      },
+      count: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      oldest_requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   AttentionBillingNotice: {
     type: 'object',
     additionalProperties: false,
@@ -1676,6 +1697,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       suspension: {
         $ref: '#/components/schemas/OrganizationSuspension',
       },
+      activation: {
+        $ref: '#/components/schemas/OrganizationActivation',
+      },
     },
   },
   BackofficeOrganizationPage: {
@@ -1711,6 +1735,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'active_member_count',
       'site_count',
       'people_served',
+      'awaiting_activation',
     ],
     properties: {
       organization_id: {
@@ -1752,6 +1777,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 0,
         description: 'How many people the gym serves now. The file carries the states.',
+      },
+      awaiting_activation: {
+        type: 'boolean',
+        description: 'Created in Studio and not yet activated by Allfit (TECH-403).',
       },
     },
   },
@@ -9533,6 +9562,31 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  OrganizationActivation: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates.',
+    required: ['organization_id', 'awaiting_activation', 'requested_at', 'activated_at'],
+    properties: {
+      organization_id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      awaiting_activation: {
+        type: 'boolean',
+      },
+      requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When it was created in Studio and began to wait.',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   OrganizationCapability: {
     type: 'object',
     additionalProperties: false,
@@ -9693,7 +9747,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       reason: {
         type: ['string', 'null'],
-        enum: ['no_published_pro_version', 'organization_not_active', null],
+        enum: [
+          'no_published_pro_version',
+          'organization_not_active',
+          'organization_awaiting_activation',
+          null,
+        ],
       },
     },
   },
@@ -20565,6 +20624,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'billing',
       'credential_verifications',
       'unclaimed_organizations',
+      'awaiting_activation',
       'repeated_failures',
     ],
     properties: {
@@ -20580,6 +20640,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       unclaimed_organizations: {
         $ref: '#/components/schemas/AttentionUnclaimedOrganizationNotice',
+      },
+      awaiting_activation: {
+        $ref: '#/components/schemas/AttentionAwaitingActivationNotice',
       },
       repeated_failures: {
         $ref: '#/components/schemas/AttentionFailureNotice',

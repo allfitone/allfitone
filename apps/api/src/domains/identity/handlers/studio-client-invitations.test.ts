@@ -282,6 +282,19 @@ describe('what it refuses', () => {
     expect(await response.json()).toEqual({ error: { code: 'guest-quota-exhausted' } })
   })
 
+  test('T-REL-ACTIVATION-API-01 a gym waiting for Allfit gets a code the screen can explain', async () => {
+    const service = invitations({
+      issue: async () => {
+        throw Object.assign(new Error('an organization waiting for Allfit takes no clients'), {
+          code: 'AF423',
+        })
+      },
+    })
+    const response = await app(service).fetch(post(BODY))
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: { code: 'organization-not-operating' } })
+  })
+
   test('T-PRV-OFFER-LEVEL-API-01 contributing where the scope admits none points at the scopes', async () => {
     const service = invitations({
       issue: async () => {

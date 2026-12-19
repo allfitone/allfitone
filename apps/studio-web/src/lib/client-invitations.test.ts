@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
-import { canInviteClients, invitationBody, toggleScope, validateDraft } from './client-invitations'
+import {
+  NOT_ACTIVATED_MESSAGE,
+  canInviteClients,
+  invitationBody,
+  invitationError,
+  toggleScope,
+  validateDraft,
+} from './client-invitations'
 import type { OfferableScope, OrganizationRole } from './studio-api'
 
 function role(code: string, capabilities: string[]): OrganizationRole {
@@ -206,5 +213,16 @@ describe('ticking scopes', () => {
     let chosen = toggleScope([], 'health_context', CATALOG)
     chosen = toggleScope(chosen, 'relationship_training', CATALOG)
     expect(chosen).toEqual(['relationship_training', 'health_context'])
+  })
+})
+
+describe('what a refusal says', () => {
+  // TECH-403: a gym created in Studio takes no clients until Allfit One activates it.
+  test('a gym Allfit has not activated is told so, not that the invitation went already', () => {
+    expect(invitationError({ status: 409, code: 'organization-not-operating' }, false)).toBe(
+      NOT_ACTIVATED_MESSAGE,
+    )
+    expect(NOT_ACTIVATED_MESSAGE).toContain('programas')
+    expect(invitationError({ status: 409, code: 'conflict' }, false)).toContain('ya se envió')
   })
 })

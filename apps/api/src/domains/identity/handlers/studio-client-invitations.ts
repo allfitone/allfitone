@@ -279,6 +279,8 @@ function operationFailure(c: Context, error: unknown) {
   }
   if (sqlState === 'P0004') return fail(c, 'conflict')
   if (sqlState === 'AF409') return fail(c, 'guest-quota-exhausted')
+  // A gym created in Studio takes no clients until Allfit activates it (TECH-403).
+  if (sqlState === 'AF423') return fail(c, 'organization-not-operating')
   if (sqlState === '23505' || sqlState === '40001') return fail(c, 'conflict')
   if (sqlState === '22023' || sqlState === '23514' || sqlState === '22P02') {
     return fail(c, 'validation-failed', refusedField(error))

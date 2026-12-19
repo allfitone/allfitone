@@ -5,6 +5,7 @@ import {
   GYM_CHARGES_NOTE,
   WITHHELD_NOTE,
   attentionMessage,
+  awaitingActivationSummary,
   billingSummary,
   failureSummary,
   groupLine,
@@ -37,6 +38,11 @@ function panel(overrides: Partial<SupportAttentionPanel> = {}): SupportAttention
       count: 0,
       oldest_created_at: null,
       needs_follow_up_count: 0,
+    },
+    awaiting_activation: {
+      availability: 'available',
+      count: 0,
+      oldest_requested_at: null,
     },
     repeated_failures: {
       availability: 'available',
@@ -161,6 +167,7 @@ describe('attention panel presentation', () => {
     expect(ATTENTION_DESTINATIONS).toEqual({
       verifications: '/verifications',
       unclaimedOrganizations: '/organizations?status=unclaimed',
+      awaitingActivation: '/organizations?status=awaiting_activation',
       failures: '/diagnosis',
       billing: '/people/billing',
     })
@@ -247,6 +254,28 @@ describe('attention panel presentation', () => {
 
   test("a gym's failed charge is said to be unknown, so nobody reads it as none", () => {
     expect(GYM_CHARGES_NOTE).toContain('no sabemos todavía si fallan')
+  })
+
+  test('a gym waiting for Allfit is counted and asks for action', () => {
+    const waiting = { availability: 'available', count: 2, oldest_requested_at: null } as const
+    expect(awaitingActivationSummary(waiting)).toBe(
+      '2 gimnasios creados en Studio esperan que los actives para recibir clientes.',
+    )
+    expect(awaitingActivationSummary({ ...waiting, count: 1 })).toBe(
+      '1 gimnasio creado en Studio espera que lo actives para recibir clientes.',
+    )
+    expect(awaitingActivationSummary({ ...waiting, count: 0 })).toBe(
+      'Ningún gimnasio creado en Studio espera activación.',
+    )
+    expect(
+      awaitingActivationSummary({
+        availability: 'withheld',
+        count: null,
+        oldest_requested_at: null,
+      }),
+    ).toBe(WITHHELD_NOTE)
+    expect(needsAction(panel({ awaiting_activation: waiting })).awaitingActivation).toBe(true)
+    expect(needsAction(panel()).awaitingActivation).toBe(false)
   })
 
   test('a refusal explains that the duties come with the admin role', () => {

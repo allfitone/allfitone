@@ -4774,6 +4774,38 @@ export type Database = {
           },
         ]
       }
+      organization_activations: {
+        Row: {
+          activated_at: string | null
+          activated_by_duty_assignment_id: string | null
+          activated_by_person_id: string | null
+          organization_id: string
+          requested_at: string
+        }
+        Insert: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id: string
+          requested_at?: string
+        }
+        Update: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id?: string
+          requested_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_organization_activations_organization'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       organization_capabilities: {
         Row: {
           code: string
@@ -5164,6 +5196,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_organization: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       cancel_unclaimed_organization: {
         Args: {
           p_actor_person_id: string
@@ -5286,6 +5332,7 @@ export type Database = {
         }
         Returns: {
           active_member_count: number
+          awaiting_activation: boolean
           cancelled_at: string
           claimed_at: string
           created_at: string
@@ -5346,6 +5393,14 @@ export type Database = {
           code: string
           name: string
         }[]
+      }
+      organization_activation_projection: {
+        Args: { p_organization_id: string }
+        Returns: Json
+      }
+      organization_awaits_activation: {
+        Args: { p_organization_id: string }
+        Returns: boolean
       }
       organization_guest_occupancy: {
         Args: { p_organization_id: string }

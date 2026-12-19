@@ -9,6 +9,9 @@
  * Reactivation carries no body at all. It is subtractive by design: there is nothing to
  * say about it beyond which gym, because it removes one cause and recomputes from
  * whatever is true now rather than restoring anything.
+ *
+ * Activation (`OP-ORG-026`, TECH-403) sits here too: the same duty lets an organization
+ * created in Studio take clients. It has no body either, and nothing to undo.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -16,6 +19,7 @@ import type { AllfitV1Schemas } from '@allfitone/contracts'
 export type OrganizationSuspension = AllfitV1Schemas['OrganizationSuspension']
 export type OrganizationSuspensionDecision = AllfitV1Schemas['OrganizationSuspensionDecision']
 export type OrganizationSuspensionReason = AllfitV1Schemas['OrganizationSuspensionReason']
+export type OrganizationActivation = AllfitV1Schemas['OrganizationActivation']
 
 export const SUSPENSION_REASONS: readonly OrganizationSuspensionReason[] = [
   'nonpayment',
@@ -41,6 +45,11 @@ export interface SuspensionCommandResult {
   replayed: boolean
 }
 
+export interface ActivationCommandResult {
+  resource: OrganizationActivation
+  replayed: boolean
+}
+
 export interface OrganizationSuspensionDatabase {
   suspend(
     input: SuspensionActor &
@@ -49,4 +58,7 @@ export interface OrganizationSuspensionDatabase {
   reactivate(
     input: SuspensionActor & SuspensionCommand & { organizationId: string },
   ): Promise<SuspensionCommandResult>
+  activate(
+    input: SuspensionActor & SuspensionCommand & { organizationId: string },
+  ): Promise<ActivationCommandResult>
 }

@@ -64,8 +64,10 @@ import {
   studioQueryKeys,
 } from '@/lib/studio-query'
 import {
+  GENERIC_FAILURE,
   canInviteClients,
   invitationBody,
+  invitationError,
   toggleScope,
   validateDraft,
   type InvitationDraftErrors,
@@ -73,7 +75,6 @@ import {
 import {
   PROGRAM_NEEDS_THREE_YESES,
   PROGRAM_RAISES_TRAINING,
-  PROGRAM_REFUSED,
   TRAINING_SCOPE,
   canProposeProgram,
   isProposing,
@@ -87,7 +88,6 @@ import {
   type ProgramDraftErrors,
 } from '@/lib/invitation-program'
 import {
-  QUOTA_FULL_MESSAGE,
   QUOTA_RULE_NOTE,
   guestQuotaOf,
   invitationBlockedReason,
@@ -558,31 +558,10 @@ export function ClientInvitationForm() {
   )
 }
 
-const GENERIC_FAILURE =
-  'La conexión falló. Conservamos el intento para que puedas reintentar sin enviar dos invitaciones.'
-
 const NO_PROGRAM = 'none'
 const PROGRAM_PAGE_SIZE = 50
 
 function programLabel(title: string, versionNumber: number, sessionCount: number): string {
   const sessions = sessionCount === 1 ? '1 sesión' : `${sessionCount} sesiones`
   return `${title} · v${versionNumber} · ${sessions}`
-}
-
-function invitationError(error: StudioApiError, proposing: boolean): string {
-  if (error.status === 403) return 'Tu rol ya no permite invitar clientes en esta organización.'
-  if (error.code === 'guest-quota-exhausted') return QUOTA_FULL_MESSAGE
-  if (error.status === 409) return 'Esa invitación ya se envió. Revisa el directorio.'
-  /*
-   * The form checks every refusal the proposal can produce, and the API drops
-   * PostgreSQL's field list, so a `422` that still arrives while proposing
-   * means the offered list went stale — almost always a retired version.
-   */
-  if (error.status === 422 && proposing) return PROGRAM_REFUSED
-  if (error.status === 422) return 'Revisa el correo y los permisos marcados.'
-  if (error.status === 429) {
-    return 'Se enviaron demasiadas invitaciones seguidas. Inténtalo más tarde.'
-  }
-  if (error.status === 503) return 'Invitar clientes está temporalmente deshabilitado.'
-  return GENERIC_FAILURE
 }

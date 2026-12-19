@@ -55,7 +55,7 @@ import {
   backofficeApi,
   type BackofficeOrganizationFile,
 } from '@/lib/backoffice-api'
-import { statusLabel, statusTone } from '@/lib/organization-directory'
+import { rowStatus } from '@/lib/organization-directory'
 import {
   IDENTIFIERS_NOTE,
   NO_PLANS_NOTE,
@@ -80,6 +80,7 @@ import { formatInstant } from '@/lib/platform-access'
 import { isRefusal } from '@/lib/screen-state'
 import { useOpenedTabs } from '@/lib/use-opened-tabs'
 
+import { OrganizationActivationPanel } from './organization-activation'
 import { OrganizationClientInvitations } from './organization-client-invitations'
 import { OrganizationGuestQuotaPanel } from './organization-guest-quota'
 import { OrganizationHandoverPanel, type HandoverLifecycle } from './organization-handover'
@@ -142,6 +143,12 @@ export function OrganizationFile({ organizationId }: { organizationId: string })
   const organization = { ...file.organization, ...lifecycle }
   const ownerHref = file.owner ? memberCardHref(file.owner.person_id, caseReference) : undefined
   const tabs = organizationTabs(file)
+  // Absent for the minutes between a deploy and its migration, when nothing waits.
+  const activation = file.activation as BackofficeOrganizationFile['activation'] | undefined
+  const shownStatus = rowStatus({
+    status: organization.status,
+    awaiting_activation: activation?.awaiting_activation ?? false,
+  })
 
   // Next keeps `useSearchParams` in step with the history API: no navigation, no reload.
   function showTab(next: string | null): void {
@@ -158,12 +165,19 @@ export function OrganizationFile({ organizationId }: { organizationId: string })
         trail={[menuCrumb('/organizations')]}
         name={organization.display_name}
         status={
-          <Badge id="file-status" variant={statusTone(organization.status)}>
-            {statusLabel(organization.status)}
+          <Badge id="file-status" variant={shownStatus.tone} title={shownStatus.meaning}>
+            {shownStatus.label}
           </Badge>
         }
         description={organization.type_name}
       />
+
+      {activation ? (
+        <OrganizationActivationPanel
+          activation={activation}
+          onActivated={(next) => setFile({ ...file, activation: next })}
+        />
+      ) : null}
 
       <Tabs
         value={tab}
