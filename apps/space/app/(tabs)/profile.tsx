@@ -7,9 +7,9 @@
  * where they change who they are and how they sign in. Each row carries the one fact that
  * tells somebody whether to open it.
  *
- * **Only what exists opens.** Most of these parts of the account are their own stories
- * and have no screen yet. They are listed so the shape of the account is visible, but
- * marked «Pronto» and not pressable: a chevron that leads nowhere is a broken promise.
+ * **Only what exists opens.** A part of the account with no screen yet is still listed,
+ * so the shape of the account is visible, but marked «Pronto» and not pressable: a
+ * chevron that leads nowhere is a broken promise. Today every row has its screen.
  * Facts come only from what the API answers — the name from the training profile, the
  * plan and the gyms from `GET /pro` — and where there is no fact, the row says what it
  * holds instead of inventing one.
@@ -345,7 +345,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             icon="remove"
             title={t.rows.deleteData.title}
             caption={t.rows.deleteData.caption}
-            end="soon"
+            end="open"
+            onPress={() => router.push('/me/erase-account')}
           />
         </ProfileGroup>
 

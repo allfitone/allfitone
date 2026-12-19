@@ -13,8 +13,7 @@
  *
  * Apple Health is listed as a switch that is off and cannot move: it is its own story and
  * not built yet. The last group reaches her contact, her permissions and the deletion of
- * her data (criterion 3); the deletion is not built yet and says «Pronto» instead of a
- * chevron.
+ * her account (criterion 3).
  */
 
 import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
@@ -175,7 +174,8 @@ export default function Preferences() {
             />
             <ContentRow
               name={t.elsewhere.deleteData}
-              trailing={{ kind: 'badge', label: text.profile.badge.soon }}
+              trailing={{ kind: 'chevron' }}
+              onPress={() => router.push('/me/erase-account')}
             />
           </ContentGroup>
         </View>

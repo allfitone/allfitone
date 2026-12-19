@@ -49,7 +49,7 @@ export const preferences = {
     label: 'También está en perfil',
     contact: 'Correo y teléfono',
     sharing: 'Lo que compartes',
-    deleteData: 'Eliminar mis datos',
+    deleteData: 'Eliminar mi cuenta',
   },
   unreadable: 'No pudimos leer tus preferencias. Revisa tu conexión e inténtalo otra vez.',
   failures: {
