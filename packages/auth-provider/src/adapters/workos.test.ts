@@ -355,6 +355,7 @@ function fakeClient(
     listSessions: async (id) =>
       record('listSessions', id, { data: [{ id: 's_1' }, { id: 's_2' }] }),
     revokeSession: async (o) => record('revokeSession', o, undefined),
+    deleteUser: async (userId) => record('deleteUser', userId, undefined),
     getJwksUrl: (clientId) => `https://api.workos.com/sso/jwks/${clientId}`,
     getAuthorizationUrl: (o) => {
       // Mirrors the real SDK's precondition. A fake more permissive than the

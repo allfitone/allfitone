@@ -166,6 +166,16 @@ x-allfit-error-catalog:
     description: >-
       The organization has filled every guest place Allfit sold it (HU-STUDIO-087).
       Live relationships and unanswered invitations occupy a place.
+  - code: account-owns-organization
+    status: 409
+    description: >-
+      The account owns an organization, which would be left without an owner. It is
+      transferred or closed in Studio first (TECH-398). Nothing was erased.
+  - code: account-has-platform-role
+    status: 409
+    description: >-
+      The account holds an Allfit platform role, which another administrator withdraws;
+      it is not erased from Space (TECH-398). Nothing was erased.
   - code: organization-not-operating
     status: 409
     description: >-
@@ -15052,6 +15062,63 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /space/v1/erasure-requests:
+    post:
+      tags: [Space Identity]
+      operationId: eraseMyAccount
+      x-allfit-operation: OP-PRV-008
+      x-allfit-cache: no-store
+      summary: Erase my whole account
+      description: >-
+        TECH-398, whole-account scope, immediate. Each category follows its retention
+        policy: health, body, nutrition and training are deleted; the person's identity is
+        anonymized and nothing can sign in as her; payments and what they rest on, and the
+        evidence of what she authorized, are kept, restricted and without her identity,
+        for ten years. A category under a legal hold is suspended with its data. The
+        answer is the resolution by category, which the app shows before signing out.
+
+
+        The owner of an organization answers `409 account-owns-organization`, and a person
+        with a platform role `409 account-has-platform-role`; nothing is erased. An account
+        already erased answers `403`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountErasureCreate'
+      responses:
+        '200':
+          description: The account is erased; what became of each category
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountErasure'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/body-photos/{photoId}/shares:
     put:
       tags: [Space Identity]
@@ -18557,6 +18624,44 @@ components:
         ended_by_name:
           type: [string, 'null']
           description: Who on Allfit's team lifted it. Null while the period is open.
+    AccountErasureCreate:
+      type: object
+      additionalProperties: false
+      description: The whole account; erasing single categories is not offered yet.
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [account]
+    AccountErasure:
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountErasureCategory'
+    AccountErasureCategory:
+      type: object
+      additionalProperties: false
+      description: >-
+        What one kind of data became. `retained_until` is set only for what is kept, and
+        `suspended` means a legal hold keeps it for now.
+      required: [category, action, status, retained_until]
+      properties:
+        category:
+          type: string
+          enum: [audit, body, health, identity_pii, nutrition, operational, training]
+        action:
+          type: string
+          enum: [delete, anonymize, retain_restricted]
+        status:
+          type: string
+          enum: [pending, executed, suspended]
+        retained_until:
+          type: [string, 'null']
+          format: date-time
     OrganizationActivation:
       type: object
       additionalProperties: false

@@ -91,6 +91,56 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'How the access was authorised. `break_glass` is the exceptional path and is the only one subject to the per-case auditor disqualification.',
     enum: ['live', 'frozen', 'break_glass', 'organization_operational', 'support_metadata'],
   },
+  AccountErasure: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['categories'],
+    properties: {
+      categories: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/AccountErasureCategory',
+        },
+      },
+    },
+  },
+  AccountErasureCategory: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now.',
+    required: ['category', 'action', 'status', 'retained_until'],
+    properties: {
+      category: {
+        type: 'string',
+        enum: ['audit', 'body', 'health', 'identity_pii', 'nutrition', 'operational', 'training'],
+      },
+      action: {
+        type: 'string',
+        enum: ['delete', 'anonymize', 'retain_restricted'],
+      },
+      status: {
+        type: 'string',
+        enum: ['pending', 'executed', 'suspended'],
+      },
+      retained_until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  AccountErasureCreate: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The whole account; erasing single categories is not offered yet.',
+    required: ['scope'],
+    properties: {
+      scope: {
+        type: 'string',
+        enum: ['account'],
+      },
+    },
+  },
   AccountRecoveryCommand: {
     type: 'object',
     additionalProperties: false,

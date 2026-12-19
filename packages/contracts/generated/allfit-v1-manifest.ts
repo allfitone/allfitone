@@ -902,6 +902,14 @@ export const allfitV1ContractManifest = {
       security: ['bearerAuth'],
     },
     {
+      method: 'POST',
+      path: '/space/v1/erasure-requests',
+      operationId: 'eraseMyAccount',
+      allfitOperation: 'OP-PRV-008',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
       method: 'GET',
       path: '/space/v1/executions',
       operationId: 'listMyExecutions',

@@ -4,6 +4,7 @@ import {
   emailBrandAssetUrl,
 } from '@allfitone/notifications'
 import {
+  createAccountErasureIdentityFromEnv,
   createAccountRecoveryDeliveryFromEnv,
   createEmailChangeIdentityFromEnv,
   createPasswordChangeIdentityFromEnv,
@@ -110,6 +111,7 @@ import {
 } from './media-disposals.js'
 import { createEmailSenderFromEnvironment } from './email.js'
 import { foundersChannelFromEnvironment } from './founders-channel.js'
+import { createAccountErasureBatchProcessor } from './account-erasure.js'
 import { createEmailChangeBatchProcessor, createEmailChangeDatabase } from './email-change.js'
 import {
   createPasswordChangeBatchProcessor,
@@ -528,6 +530,12 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         emailLocale,
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
+  // Off until the environment says so: the account is closed, and the provider user waits.
+  const accountErasureEnabled =
+    deliveryEnabled && process.env.ACCOUNT_ERASURE_DELIVERY_ENABLED === 'true'
+  const accountErasures = accountErasureEnabled
+    ? createAccountErasureBatchProcessor({ queue, identity: createAccountErasureIdentityFromEnv() })
+    : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   let store: ObjectStore | undefined
   const mediaDisposal = createMediaDisposalProcessor({
     database: createMediaDisposalDatabase(sql),
@@ -678,6 +686,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await gatewayNotifications(),
         await emailChanges(),
         await passwordChanges(),
+        await accountErasures(),
         // First: a link may confirm a sign-up, and the emails below then go out now.
         await waitlistAccountLinks(),
         await waitlistEmails(),

@@ -5913,6 +5913,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/erasure-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Erase my whole account
+     * @description TECH-398, whole-account scope, immediate. Each category follows its retention policy: health, body, nutrition and training are deleted; the person's identity is anonymized and nothing can sign in as her; payments and what they rest on, and the evidence of what she authorized, are kept, restricted and without her identity, for ten years. A category under a legal hold is suspended with its data. The answer is the resolution by category, which the app shows before signing out.
+     *
+     *     The owner of an organization answers `409 account-owns-organization`, and a person with a platform role `409 account-has-platform-role`; nothing is erased. An account already erased answers `403`.
+     */
+    post: operations['eraseMyAccount']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/body-photos/{photoId}/shares': {
     parameters: {
       query?: never
@@ -6846,6 +6868,26 @@ export interface components {
       ended_by_person_id: string | null
       /** @description Who on Allfit's team lifted it. Null while the period is open. */
       ended_by_name: string | null
+    }
+    /** @description The whole account; erasing single categories is not offered yet. */
+    AccountErasureCreate: {
+      /** @enum {string} */
+      scope: 'account'
+    }
+    AccountErasure: {
+      categories: components['schemas']['AccountErasureCategory'][]
+    }
+    /** @description What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now. */
+    AccountErasureCategory: {
+      /** @enum {string} */
+      category:
+        'audit' | 'body' | 'health' | 'identity_pii' | 'nutrition' | 'operational' | 'training'
+      /** @enum {string} */
+      action: 'delete' | 'anonymize' | 'retain_restricted'
+      /** @enum {string} */
+      status: 'pending' | 'executed' | 'suspended'
+      /** Format: date-time */
+      retained_until: string | null
     }
     /** @description Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates. */
     OrganizationActivation: {
@@ -25492,6 +25534,44 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+    }
+  }
+  eraseMyAccount: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountErasureCreate']
+      }
+    }
+    responses: {
+      /** @description The account is erased; what became of each category */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountErasure']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   shareMyBodyPhoto: {
