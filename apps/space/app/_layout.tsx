@@ -50,6 +50,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useColorScheme } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import { ErasedAccountWatcher } from '../src/components/erased-account-watcher'
 import { SessionEndedFrame } from '../src/components/session-ended-frame'
 
 export default function RootLayout() {
@@ -72,6 +73,7 @@ export default function RootLayout() {
         <ThemeProvider theme={theme}>
           <StatusBar style={theme === 'light' ? 'dark' : 'light'} />
           <SessionEndedFrame>
+            <ErasedAccountWatcher />
             <Stack
               screenOptions={{
                 headerShown: false,

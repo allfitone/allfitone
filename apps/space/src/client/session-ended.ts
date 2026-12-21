@@ -40,3 +40,9 @@ export function createSessionEnded(): SessionEnded {
 
 /** The app's one record of it. */
 export const sessionEnded = createSessionEnded()
+
+/**
+ * The session is over because the account is gone (TECH-410): erased from another phone,
+ * or signed in again before the identity provider deleted its user. Nobody signs in again.
+ */
+export const accountErased = createSessionEnded()

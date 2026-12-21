@@ -15,7 +15,7 @@ import * as SecureStore from 'expo-secure-store'
 import { ANALYTICS_IDENTITY_KEY, setSpaceTelemetryIdentity } from './telemetry'
 import { ApiError, refreshSession } from './index'
 import { createSessionKeeper } from './session-keeper'
-import { sessionEnded } from './session-ended'
+import { accountErased, sessionEnded } from './session-ended'
 import { createSessionOperations } from './session-operations'
 
 export type { StoredSession } from './session-operations'
@@ -48,18 +48,22 @@ export const storeSession: typeof operations.storeSession = async (session) => {
   await operations.storeSession(session)
   keeper.forget()
   sessionEnded.clear()
+  accountErased.clear()
 }
 export const readSession = operations.readSession
 export const clearSession: typeof operations.clearSession = async () => {
   await operations.clearSession()
   keeper.forget()
   sessionEnded.clear()
+  accountErased.clear()
 }
 
 /** An authenticated request with the kept session; a refusal renews once and retries once. */
 export function authenticated<T>(send: (token: string | undefined) => Promise<T>): Promise<T> {
-  return keeper.run(
-    send,
-    (error) => error instanceof ApiError && error.failure === 'unauthenticated',
-  )
+  return keeper
+    .run(send, (error) => error instanceof ApiError && error.failure === 'unauthenticated')
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.failure === 'account-closed') accountErased.mark()
+      throw error
+    })
 }
