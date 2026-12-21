@@ -11,14 +11,14 @@
  * answered.
  */
 
-import type { AccountActor } from '../domain/index.js'
+import { ErasedAccountError, type AccountActor } from '../domain/index.js'
 
 export interface SpaceActorAccounts {
   resolveOrCreateAccount(issuer: string, subject: string): Promise<AccountActor>
 }
 
 export class SpaceActorError extends Error {
-  constructor(readonly code: 'registration-incomplete') {
+  constructor(readonly code: 'registration-incomplete' | 'account-closed') {
     super(code)
     this.name = 'SpaceActorError'
   }
@@ -40,7 +40,11 @@ export function createSpaceActorResolver(dependencies: {
   issuer: string
 }): SpaceActorResolver {
   const actorFor = (subject: string) =>
-    dependencies.accounts.resolveOrCreateAccount(dependencies.issuer, subject)
+    dependencies.accounts.resolveOrCreateAccount(dependencies.issuer, subject).catch((cause) => {
+      // The token outlived the account: another phone, or a sign-in before the provider forgot it.
+      if (cause instanceof ErasedAccountError) throw new SpaceActorError('account-closed')
+      throw cause
+    })
 
   return {
     actorFor,

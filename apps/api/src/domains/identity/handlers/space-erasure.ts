@@ -71,7 +71,7 @@ export function spaceErasureRoutes(
 }
 
 function failure(c: Context, error: unknown) {
-  if (error instanceof SpaceActorError) return problem(c, 'registration-incomplete')
+  if (error instanceof SpaceActorError) return problem(c, error.code)
   if (isObject(error) && error.code === 'AF412') {
     return error.detail === 'platform_staff'
       ? problem(c, 'account-has-platform-role')

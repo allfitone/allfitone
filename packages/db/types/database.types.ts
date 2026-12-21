@@ -1738,6 +1738,24 @@ export type Database = {
           },
         ]
       }
+      erased_provider_subjects: {
+        Row: {
+          erased_at: string
+          provider: string
+          subject: string
+        }
+        Insert: {
+          erased_at?: string
+          provider: string
+          subject: string
+        }
+        Update: {
+          erased_at?: string
+          provider?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       fitness_profile_claims: {
         Row: {
           attribute_code: string

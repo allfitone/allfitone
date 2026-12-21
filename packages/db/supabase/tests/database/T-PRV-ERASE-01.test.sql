@@ -11,7 +11,7 @@
 
 begin;
 
-select plan(32);
+select plan(35);
 
 insert into identity.people (id, given_name, family_name, status, contact_email, username, biological_sex)
 values
@@ -229,6 +229,14 @@ select is(
 select is(
   (select count(*) from identity.access_sessions where provider_session_id = 'sid_paula'),
   0::bigint, 'and her open session is gone');
+-- TECH-410: her provider user lives on until the worker deletes it.
+select throws_ok(
+  $$ select * from identity.resolve_or_create_access_account('workos', 'https://issuer.test', 'user_paula') $$,
+  'AF432', 'an erased account does not come back',
+  'signing in with her provider user opens no new account');
+select isnt_empty(
+  $$ select * from identity.resolve_or_create_access_account('workos', 'https://issuer.test', 'user_otra') $$,
+  'anybody else still gets an account');
 
 select is(
   (select status::text from relationships.service_relationships where id = '01a39800-0000-7000-8000-000000000421'),
@@ -316,6 +324,9 @@ select ok(
   not has_table_privilege('allfit_api', 'privacy.account_erasures', 'insert')
   and not has_table_privilege('allfit_api', 'privacy.account_erasures', 'select'),
   'the runtime role can neither write nor read the erasure record');
+select ok(
+  not has_table_privilege('allfit_api', 'identity.erased_provider_subjects', 'select'),
+  'nor the list of erased provider users');
 select ok(
   has_function_privilege('allfit_api', 'identity.erase_my_account(uuid, uuid, uuid, bytea)', 'execute')
   and not has_function_privilege('allfit_api', 'execution.erase_person(uuid)', 'execute'),

@@ -33,6 +33,17 @@ export interface AccessAccount {
   personId?: string
 }
 
+/**
+ * The provider user belongs to an erased account (TECH-410). The provider deletes it after
+ * the erasure, and until then it opens no new account.
+ */
+export class ErasedAccountError extends Error {
+  constructor() {
+    super('the account behind this provider user was erased')
+    this.name = 'ErasedAccountError'
+  }
+}
+
 export interface StoredAccessSession {
   sessionId: string
   accountId: string

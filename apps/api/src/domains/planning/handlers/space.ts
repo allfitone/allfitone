@@ -597,7 +597,9 @@ export function spacePlanningRoutes(
 }
 
 function failure(c: Context, cause: unknown): Response {
-  if (cause instanceof SpaceActorError) return fail(c, 'forbidden')
+  if (cause instanceof SpaceActorError) {
+    return fail(c, cause.code === 'account-closed' ? cause.code : 'forbidden')
+  }
   // The plan does not open this: the app offers Pro for exactly the function named.
   const feature = planLimitFeature(cause)
   if (feature) return failPlanLimit(c, feature)

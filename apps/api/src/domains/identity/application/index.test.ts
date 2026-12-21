@@ -7,6 +7,7 @@ import type {
   SessionTokenVault,
   StoredAccessSession,
 } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 import { createStudioSessionService, StudioSessionError } from './index.js'
 
 const NOW = new Date('2026-08-06T12:00:00.000Z')
@@ -70,10 +71,12 @@ class MemoryDatabase implements IdentitySessionDatabase {
   accountResolutions = 0
   failLoad = false
   failRevoke = false
+  erased = false
   authenticatedAt: Date | null | undefined
 
   async resolveOrCreateAccount() {
     this.accountResolutions += 1
+    if (this.erased) throw new ErasedAccountError()
     return { accountId: 'account_1' }
   }
 
@@ -287,6 +290,15 @@ describe('readSession', () => {
       new StudioSessionError('account-closed'),
     )
     expect(database.revoked).toBeTrue()
+  })
+
+  test('opens no session for the provider user of an erased account (TECH-410)', async () => {
+    const database = new MemoryDatabase()
+    database.erased = true
+    await expect(service(database).completeCode('code')).rejects.toEqual(
+      new StudioSessionError('account-closed'),
+    )
+    expect(database.session).toBeUndefined()
   })
 
   test('fails closed when a linked person cannot be resolved as active', async () => {

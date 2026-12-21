@@ -36,7 +36,7 @@ import type {
   TrainingExperience,
   TrainingPlace,
 } from '../domain/index.js'
-import { ACTIVATION_STORES, type ActivationStore } from '../domain/index.js'
+import { ACTIVATION_STORES, ErasedAccountError, type ActivationStore } from '../domain/index.js'
 import { fail, failPlanLimit, planLimitFeature } from '../../../platform/http/index.js'
 import {
   OnboardingPreconditionError,
@@ -79,8 +79,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -120,8 +120,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -173,8 +173,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -722,9 +722,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** These three answer one failure for every cause, but an erased account's (TECH-410). */
+function unavailable(c: Context, error: unknown) {
+  if (error instanceof ErasedAccountError) return fail(c, 'account-closed')
+  return fail(c, 'upstream-unavailable')
+}
+
 /** Same mapping the sibling handlers use: the SQLSTATE is the signal. */
 function operationFailure(c: Context, error: unknown) {
   if (error instanceof OnboardingPreconditionError) return fail(c, error.code)
+  if (error instanceof ErasedAccountError) return fail(c, 'account-closed')
   // A measurement beyond weight and height needs Pro once onboarding is done.
   const feature = planLimitFeature(error)
   if (feature) return failPlanLimit(c, feature)
