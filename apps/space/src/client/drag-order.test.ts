@@ -136,3 +136,33 @@ describe('rows of another height', () => {
     expect(aside(2, 1, 100, 4, 50)).toBe(-50)
   })
 })
+
+// TECH-407: a long exercise name takes two lines, so one row can be taller than the rest.
+describe('rows of different heights in one list', () => {
+  // Row 2 holds a name on two lines; the others are the editor's 80.
+  const SPANS = [80, 100, 80, 80]
+
+  test('T-SP-DRAG-19 a drag lands by the heights it actually crosses', () => {
+    // Counted in 80s, 130 points down is two places; past half the 100-tall row it is
+    // one. Going up, 125 points has not yet crossed half of it.
+    expect(placeOf(1, 130, 4, ROW_SPAN, SPANS)).toBe(2)
+    expect(placeOf(4, -125, 4, ROW_SPAN, SPANS)).toBe(3)
+  })
+
+  test('T-SP-DRAG-20 the rows it passes step aside by the height of the one in the air', () => {
+    // The gap the tall row leaves is its own height, not a short row's.
+    expect(aside(3, 2, 100, 4, ROW_SPAN, SPANS)).toBe(-100)
+    expect(aside(2, 3, -100, 4, ROW_SPAN, SPANS)).toBe(80)
+  })
+
+  test('T-SP-DRAG-22 a drag down never comes back up past the row it started on', () => {
+    // Half of the tall row crossed leaves a remainder above it; a shorter row there must
+    // not pull the place back.
+    expect(placeOf(1, 50, 4, ROW_SPAN, SPANS)).toBe(2)
+  })
+
+  test('T-SP-DRAG-21 a row not measured yet counts as one of the usual height', () => {
+    // Counted as nothing, 30 points would already have crossed it.
+    expect(placeOf(1, 30, 3, ROW_SPAN, [80, 0])).toBe(1)
+  })
+})

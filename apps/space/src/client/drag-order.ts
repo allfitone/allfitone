@@ -14,33 +14,56 @@
  * change that — it only makes them reachable by the test runner.
  */
 
-/** How far the finger travels to move an exercise one place. */
+/** How far the finger travels to move an exercise one place, when its rows are not measured. */
 export const ROW_SPAN = 80
+
+/**
+ * One place in the list: the row's measured height with its gap, or the usual span.
+ *
+ * `spans` holds them by position, from 1. A long name on two lines makes its row taller
+ * (TECH-407), and a row not measured yet counts as one of the usual height.
+ */
+function spanAt(spans: readonly number[], position: number, span: number): number {
+  'worklet'
+  const measured = spans[position - 1]
+  return measured !== undefined && measured > 0 ? measured : span
+}
 
 /**
  * Where a drag of this length leaves the row it started on.
  *
- * Rounding rather than truncating is what makes half a row's travel commit to the
- * nearer place: a drag of forty-one points has visibly crossed its neighbour, and
- * truncating would leave the row exactly where it started.
+ * It commits to a place once the drag has crossed half of the row it passes: a drag of
+ * forty-one points over an eighty-point row has visibly crossed it, and stopping short
+ * would leave the row exactly where it started. Each row counts its own height, so a
+ * tall one takes more travel to pass.
  */
 export function placeOf(
   position: number,
   translation: number,
   count: number,
   span: number = ROW_SPAN,
+  spans: readonly number[] = [],
 ): number {
   'worklet'
-  const places = Math.round(translation / span)
-  return Math.min(count, Math.max(1, position + places))
+  let place = position
+  let left = Math.abs(translation)
+  const step = translation > 0 ? 1 : -1
+  while (place + step >= 1 && place + step <= count) {
+    const crossed = spanAt(spans, place + step, span)
+    if (left < crossed / 2) break
+    left -= crossed
+    place += step
+  }
+  return place
 }
 
 /**
  * How far a row steps aside, in points, once the one in the air has passed over it.
  *
  * Dragging down, every row from the one after the gap through the destination moves
- * up by one place; dragging up, the mirror. A row outside that span does not move,
- * and neither does the one being dragged — its own offset is the finger's.
+ * up by the gap the dragged row left, which is its own height; dragging up, the mirror.
+ * A row outside that span does not move, and neither does the one being dragged — its
+ * own offset is the finger's.
  */
 export function aside(
   position: number,
@@ -48,12 +71,14 @@ export function aside(
   translation: number,
   count: number,
   span: number = ROW_SPAN,
+  spans: readonly number[] = [],
 ): number {
   'worklet'
   if (position === lifted) return 0
-  const to = placeOf(lifted, translation, count, span)
-  if (lifted < position && position <= to) return -span
-  if (to <= position && position < lifted) return span
+  const to = placeOf(lifted, translation, count, span, spans)
+  const gap = spanAt(spans, lifted, span)
+  if (lifted < position && position <= to) return -gap
+  if (to <= position && position < lifted) return gap
   return 0
 }
 
