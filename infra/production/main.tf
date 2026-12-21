@@ -320,6 +320,8 @@ module "services" {
         PASSWORD_CHANGE_DELIVERY_ENABLED = "true"
         # A switch, not a credential: deleting the provider user of an erased account.
         ACCOUNT_ERASURE_DELIVERY_ENABLED = "true"
+        # Where a client invitation's link lands: space-web's page hands it to the app.
+        CLIENT_INVITATION_PUBLIC_BASE_URL = "https://${local.routes["space-web"].hosts[0]}/"
       }
       # The image has Node and no curl.
       health_command = "node -e \"fetch('http://127.0.0.1:8090/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
@@ -341,7 +343,7 @@ module "services" {
   }
 }
 
-# From 2026-12-12 to 2026-12-21 every worker batch failed and nobody heard: client
+# From 2026-11-25 to 2026-12-21 every worker batch failed and nobody heard: client
 # invitations were switched on without their address. The two lines the worker logs for
 # that now reach the people who receive the email alarms, on the topic they confirmed.
 resource "aws_cloudwatch_log_metric_filter" "worker_batch_failures" {
