@@ -112,6 +112,7 @@ import {
 import { createEmailSenderFromEnvironment } from './email.js'
 import { foundersChannelFromEnvironment } from './founders-channel.js'
 import { createAccountErasureBatchProcessor } from './account-erasure.js'
+import { switchedOn } from './switched-on.js'
 import { createEmailChangeBatchProcessor, createEmailChangeDatabase } from './email-change.js'
 import {
   createPasswordChangeBatchProcessor,
@@ -412,14 +413,18 @@ function processorsFromEnvironment(): WorkerJobProcessors {
   const emailAllowed = createEmailGate(sql)
   // Her language, asked of the database for every email written to a person.
   const emailLocale = createEmailLocale(sql)
-  const deliveryEnabled = process.env.STAFF_INVITATION_DELIVERY_ENABLED === 'true'
-  const email = deliveryEnabled
-    ? createEmailSenderFromEnvironment(process.env)
-    : {
-        send: async () => {
-          throw new Error('Invitation delivery is disabled')
-        },
-      }
+  // Every email rides this switch: without a sender, they all wait unclaimed.
+  const sender = switchedOn(
+    'email delivery',
+    process.env.STAFF_INVITATION_DELIVERY_ENABLED === 'true',
+    () => createEmailSenderFromEnvironment(process.env),
+  )
+  const deliveryEnabled = sender !== undefined
+  const email = sender ?? {
+    send: async () => {
+      throw new Error('Invitation delivery is disabled')
+    },
+  }
   const publicBaseUrl = required('STAFF_INVITATION_PUBLIC_BASE_URL')
   /*
    * The brand lockup the invitation emails already use. It is a URL on the same
@@ -443,14 +448,17 @@ function processorsFromEnvironment(): WorkerJobProcessors {
   })
   // Off by default: the link lands on space-web's page, which hands it to the app.
   // While off, the event stays unclaimed and nothing is lost.
-  const clientInvitationsEnabled =
-    deliveryEnabled && process.env.CLIENT_INVITATION_DELIVERY_ENABLED === 'true'
-  const clientInvitations = clientInvitationsEnabled
+  const clientInvitationBase = switchedOn(
+    'client invitations',
+    deliveryEnabled && process.env.CLIENT_INVITATION_DELIVERY_ENABLED === 'true',
+    () => required('CLIENT_INVITATION_PUBLIC_BASE_URL'),
+  )
+  const clientInvitations = clientInvitationBase
     ? createClientInvitationBatchProcessor({
         queue,
         database: createClientInvitationDeliveryDatabase(sql),
         email,
-        publicBaseUrl: required('CLIENT_INVITATION_PUBLIC_BASE_URL'),
+        publicBaseUrl: clientInvitationBase,
         brandAssetUrl,
         emailAllowed,
         emailLocale,
@@ -492,49 +500,62 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     provider: createBackofficeAuthMaintenanceFromEnv(),
   })
   // Off until the environment has the Space key: requests stay "initiated" meanwhile.
-  const recoveryEnabled = process.env.ACCOUNT_RECOVERY_DELIVERY_ENABLED === 'true'
+  const recoveryProvider = switchedOn(
+    'account recovery',
+    process.env.ACCOUNT_RECOVERY_DELIVERY_ENABLED === 'true',
+    () => createAccountRecoveryDeliveryFromEnv(),
+  )
   const accountRecovery = createAccountRecoveryBatchProcessor({
     queue,
     database: createAccountRecoveryDeliveryDatabase(sql),
-    provider: recoveryEnabled
-      ? createAccountRecoveryDeliveryFromEnv()
-      : {
-          sendRecovery: async () => {
-            throw new Error('Account recovery delivery is disabled')
-          },
-        },
-    deliveryEnabled: recoveryEnabled,
+    provider: recoveryProvider ?? {
+      sendRecovery: async () => {
+        throw new Error('Account recovery delivery is disabled')
+      },
+    },
+    // Off with its provider, or every request would spend its attempts on the stub.
+    deliveryEnabled: recoveryProvider !== undefined,
   })
   // Off until the environment says so: requests wait as «initiated», and nothing moves.
-  const emailChangeEnabled = deliveryEnabled && process.env.EMAIL_CHANGE_DELIVERY_ENABLED === 'true'
-  const emailChanges = emailChangeEnabled
+  const emailChangeIdentity = switchedOn(
+    'email changes',
+    deliveryEnabled && process.env.EMAIL_CHANGE_DELIVERY_ENABLED === 'true',
+    () => createEmailChangeIdentityFromEnv(),
+  )
+  const emailChanges = emailChangeIdentity
     ? createEmailChangeBatchProcessor({
         queue,
         database: createEmailChangeDatabase(sql),
-        identity: createEmailChangeIdentityFromEnv(),
+        identity: emailChangeIdentity,
         email,
         brandAssetUrl,
         emailLocale,
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   // Off until the environment says so: the change is in force, and the sessions wait.
-  const passwordChangeEnabled =
-    deliveryEnabled && process.env.PASSWORD_CHANGE_DELIVERY_ENABLED === 'true'
-  const passwordChanges = passwordChangeEnabled
+  const passwordChangeIdentity = switchedOn(
+    'password changes',
+    deliveryEnabled && process.env.PASSWORD_CHANGE_DELIVERY_ENABLED === 'true',
+    () => createPasswordChangeIdentityFromEnv(),
+  )
+  const passwordChanges = passwordChangeIdentity
     ? createPasswordChangeBatchProcessor({
         queue,
         database: createPasswordChangeDatabase(sql),
-        identity: createPasswordChangeIdentityFromEnv(),
+        identity: passwordChangeIdentity,
         email,
         brandAssetUrl,
         emailLocale,
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   // Off until the environment says so: the account is closed, and the provider user waits.
-  const accountErasureEnabled =
-    deliveryEnabled && process.env.ACCOUNT_ERASURE_DELIVERY_ENABLED === 'true'
-  const accountErasures = accountErasureEnabled
-    ? createAccountErasureBatchProcessor({ queue, identity: createAccountErasureIdentityFromEnv() })
+  const accountErasureIdentity = switchedOn(
+    'account erasures',
+    deliveryEnabled && process.env.ACCOUNT_ERASURE_DELIVERY_ENABLED === 'true',
+    () => createAccountErasureIdentityFromEnv(),
+  )
+  const accountErasures = accountErasureIdentity
+    ? createAccountErasureBatchProcessor({ queue, identity: accountErasureIdentity })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   let store: ObjectStore | undefined
   const mediaDisposal = createMediaDisposalProcessor({
@@ -551,9 +572,8 @@ function processorsFromEnvironment(): WorkerJobProcessors {
   })
   /*
    * Off until the environment has a Mercado Pago application and a vault (TECH-307): pending
-   * subscriptions wait unclaimed. Turned on, a missing GATEWAY_CREDENTIALS_KEY stops startup.
+   * subscriptions wait unclaimed. Turned on without them, it stays off and says so.
    */
-  const checkoutPreparationEnabled = process.env.CHECKOUT_PREPARATION_ENABLED === 'true'
   const noVault: CredentialVault = {
     seal: () => {
       throw new PaymentGatewayError('not-configured')
@@ -562,23 +582,25 @@ function processorsFromEnvironment(): WorkerJobProcessors {
       throw new PaymentGatewayError('not-configured')
     },
   }
-  const credentialVault = checkoutPreparationEnabled
-    ? createSealedVaultFromEnv(process.env)
-    : noVault
-  const paymentGateway = checkoutPreparationEnabled
-    ? createPaymentGatewayFromEnv(process.env)
-    : undefined
-  const checkoutPreparations = paymentGateway
+  const payments = switchedOn(
+    'checkout preparation',
+    process.env.CHECKOUT_PREPARATION_ENABLED === 'true',
+    () => ({
+      vault: createSealedVaultFromEnv(process.env),
+      gateway: createPaymentGatewayFromEnv(process.env),
+      returnBase: required('SPACE_WEB_PUBLIC_BASE_URL'),
+    }),
+  )
+  const credentialVault = payments?.vault ?? noVault
+  const paymentGateway = payments?.gateway
+  const checkoutPreparations = payments
     ? createCheckoutPreparationProcessor({
         queue,
         database: createCheckoutPreparationDatabase(sql),
-        gateway: paymentGateway,
-        vault: credentialVault,
+        gateway: payments.gateway,
+        vault: payments.vault,
         returnUrl: (subscriptionId) =>
-          new URL(
-            `es/subscriptions/${subscriptionId}/return`,
-            required('SPACE_WEB_PUBLIC_BASE_URL'),
-          ).toString(),
+          new URL(`es/subscriptions/${subscriptionId}/return`, payments.returnBase).toString(),
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   // OP-PAY-016 rides the same switch: without the gateway and the vault, notifications wait.
@@ -616,24 +638,27 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     : async () => ({ claimed: 0, deadOrDelayed: 0, refreshed: 0, revoked: 0 })
   // Off until space-web serves the pages these emails link to (TECH-296). Until then the
   // events wait unclaimed, and the waitlist routes are closed anyway without their secret.
-  const waitlistEmailsEnabled =
-    deliveryEnabled && process.env.WAITLIST_EMAIL_DELIVERY_ENABLED === 'true'
-  const waitlistEmails = waitlistEmailsEnabled
+  const waitlistBase = switchedOn(
+    'waitlist emails',
+    deliveryEnabled && process.env.WAITLIST_EMAIL_DELIVERY_ENABLED === 'true',
+    () => required('WAITLIST_PUBLIC_BASE_URL'),
+  )
+  const waitlistEmails = waitlistBase
     ? createWaitlistEmailBatchProcessor({
         queue,
         database: createWaitlistEmailDeliveryDatabase(sql),
         email,
-        publicBaseUrl: required('WAITLIST_PUBLIC_BASE_URL'),
+        publicBaseUrl: waitlistBase,
         brandAssetUrl,
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
   // «Eres Founding Member» links to the same pages, so it rides the same switch.
-  const waitlistFoundingEmails = waitlistEmailsEnabled
+  const waitlistFoundingEmails = waitlistBase
     ? createWaitlistFoundingEmailBatchProcessor({
         queue,
         database: createWaitlistFoundingEmailDatabase(sql),
         email,
-        publicBaseUrl: required('WAITLIST_PUBLIC_BASE_URL'),
+        publicBaseUrl: waitlistBase,
         brandAssetUrl,
       })
     : async () => ({ claimed: 0, delivered: 0, deadOrDelayed: 0, skipped: 0 })
