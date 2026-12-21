@@ -222,7 +222,10 @@ const EXERCISE_GAP = 12
 /** Above and below a shut card's 44-point header. */
 const CARD_PAD = 6
 
-/** A shut card, its hairline edges and the gap: one place in the list, for the drag. */
+/**
+ * A shut card, its hairline edges and the gap: one place in the list, for the drag, until
+ * the card is measured. A long name takes two lines and makes its card taller (TECH-407).
+ */
 const EXERCISE_SPAN = 44 + CARD_PAD * 2 + 2 + EXERCISE_GAP
 
 /** Out the way its sets go, so removing an exercise reads as the same gesture, larger. */
@@ -323,6 +326,7 @@ export default function Session() {
   const [settling, setSettling] = useState(false)
   const liftedFrom = useSharedValue(0)
   const liftedBy = useSharedValue(0)
+  const exerciseSpans = useSharedValue<number[]>([])
 
   /** Each movement's demonstration, by id: the catalogue's, not the session's. */
   const [previews, setPreviews] = useState<ReadonlyMap<string, string | null>>(new Map())
@@ -881,6 +885,7 @@ export default function Session() {
             count={exercises.length}
             open={keyOf(exercise) === openKey}
             span={EXERCISE_SPAN}
+            measured={{ spans: exerciseSpans, gap: EXERCISE_GAP }}
             exiting={EXERCISE_EXIT}
             {...(reflowing && !dragging ? { layout: REFLOW } : {})}
             from={liftedFrom}
@@ -1429,9 +1434,9 @@ function Exercise({
           style={styles.headerToggle}
         >
           {/* The badge under the name, not beside it: beside, both were cut to nothing.
-              Stacked, it still fits the 44 points, so every shut row stays one place. */}
+              A name that does not fit takes a second line, and the card grows. */}
           <View style={styles.headerTitle}>
-            <Text role="control" size="md" numberOfLines={1}>
+            <Text role="control" size="md" numberOfLines={2}>
               {exercise.movement}
             </Text>
             {/* A dot and a quiet word, not a filled pill: the name is what the eye is for,
@@ -1871,11 +1876,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     shadowRadius: 14,
   },
-  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44 },
+  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   headerTitle: { flex: 1, gap: 2 },
   chainMark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chainDot: { width: 6, height: 6, borderRadius: 3 },
-  headerToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 44 },
+  headerToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   // Below the row's 44, so the open card keeps a margin above it.
   preview: { width: 40, height: 40, borderRadius: 10 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 5 },

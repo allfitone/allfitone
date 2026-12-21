@@ -131,6 +131,9 @@ const SAVE_DELAY_MS = 700
 /** Keeps the button off the very bottom edge, the same amount as every other footer. */
 const FOOTER_LIFT = 16
 
+/** Between one exercise and the next; part of what one place measures for the drag. */
+const LIST_GAP = 10
+
 /** DT-010 measures the target, not the glyph, and the glyph here is 16. */
 const UNIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 }
 
@@ -241,6 +244,8 @@ export default function RoutineEditor() {
   // in its own worklet; held here because they are the list's state, not one row's.
   const liftedFrom = useSharedValue(0)
   const liftedBy = useSharedValue(0)
+  // Each row's own height: a long name takes two lines, so they are not all one span.
+  const rowSpans = useSharedValue<number[]>([])
 
   // Measured rather than assumed: an open exercise is four times a shut one, and the
   // amount to scroll is the difference between the two.
@@ -764,6 +769,7 @@ export default function RoutineEditor() {
               from={liftedFrom}
               travel={liftedBy}
               finger={fingerY}
+              measured={{ spans: rowSpans, gap: LIST_GAP }}
               onLift={() => {
                 setOpen(undefined)
                 setDragging(true)
@@ -821,7 +827,7 @@ export default function RoutineEditor() {
                   />
                 </CoverTile>
                 <View style={styles.rowText}>
-                  <Text role="control" size="md" numberOfLines={1}>
+                  <Text role="control" size="md" numberOfLines={2}>
                     {step.name}
                   </Text>
                   <Text role="body" size="sm" color="accent">
@@ -1356,7 +1362,7 @@ const styles = StyleSheet.create({
   // the frame owns the air around the things that do not move.
   frame: { gap: 18, paddingBottom: 16 },
   scroller: { flex: 1 },
-  list: { gap: 10, paddingBottom: 16 },
+  list: { gap: LIST_GAP, paddingBottom: 16 },
   // The safe area only reserves the home indicator; it is not air. The same lift the
   // onboarding footers use, so a button at the bottom sits the same everywhere.
   anchor: { paddingTop: 12, paddingBottom: FOOTER_LIFT },
