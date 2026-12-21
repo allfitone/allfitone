@@ -68,6 +68,20 @@ describe('apiErrorFrom', () => {
     ])
   })
 
+  // TECH-410: the routes answer it in either envelope, and the app must hear both.
+  test('T-SPC-UNIT-823 an erased account is told apart from any other refusal', async () => {
+    const legacy = await apiErrorFrom(problem({ error: { code: 'account-closed' } }))
+    const rfc = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/account-closed', status: 403 }),
+    )
+    const other = await apiErrorFrom(problem({ error: { code: 'registration-incomplete' } }))
+    expect([legacy.failure, rfc.failure, other.failure]).toEqual([
+      'account-closed',
+      'account-closed',
+      'forbidden',
+    ])
+  })
+
   // TECH-398: these come as RFC 9457 problems, the code in `type`, not in `error.code`.
   test('T-SPC-UNIT-815 an erasure refused for an owner or an admin says which', async () => {
     const problem = (code: string) =>

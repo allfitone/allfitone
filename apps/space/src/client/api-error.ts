@@ -31,6 +31,8 @@ export type ApiFailure =
   | 'not-found'
   /** Known, but not for this account: an invitation sent to another address. */
   | 'forbidden'
+  /** The account was erased, and this token outlived it (TECH-410). */
+  | 'account-closed'
   /** The API or the provider did not answer. Retryable; nothing else is. */
   | 'unavailable'
   /**
@@ -88,6 +90,7 @@ export function failureFor(status: number): ApiFailure {
 }
 
 const PLAN_LIMIT = 'https://errors.allfit.invalid/plan-limit-reached'
+const ACCOUNT_CLOSED = 'account-closed'
 const PASSWORD_REFUSALS: Readonly<Record<string, ApiFailure>> = {
   'https://errors.allfit.invalid/wrong-password': 'wrong-password',
   'https://errors.allfit.invalid/weak-password': 'weak-password',
@@ -108,7 +111,16 @@ export async function apiErrorFrom(response: Response): Promise<ApiError> {
     const feature = 'feature' in body ? body.feature : undefined
     if (typeof feature === 'string') return new ApiError('plan-limit', feature)
   }
-  return new ApiError('forbidden')
+  return new ApiError(closedAccount(body) ? 'account-closed' : 'forbidden')
+}
+
+/** Some routes answer in the `error.code` envelope and some as a problem: both say it. */
+function closedAccount(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const error = 'error' in body ? body.error : null
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
+  const type = 'type' in body ? body.type : null
+  return code === ACCOUNT_CLOSED || type === `https://errors.allfit.invalid/${ACCOUNT_CLOSED}`
 }
 
 /** Any other `409`, or one whose body cannot be read, stays a plain conflict. */
