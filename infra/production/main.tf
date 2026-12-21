@@ -341,6 +341,67 @@ module "services" {
   }
 }
 
+# From 2026-12-12 to 2026-12-21 every worker batch failed and nobody heard: client
+# invitations were switched on without their address. The two lines the worker logs for
+# that now reach the people who receive the email alarms, on the topic they confirmed.
+resource "aws_cloudwatch_log_metric_filter" "worker_batch_failures" {
+  name           = "allfitone-production-worker-batch-failures"
+  log_group_name = module.services.log_group_names["worker"]
+  # The scheduler's line, once per failed batch; the batch's own line would count twice.
+  pattern = "\"[worker] batch failed\""
+
+  metric_transformation {
+    name          = "OutboxBatchFailures"
+    namespace     = "Allfitone/Worker"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_batch_failures" {
+  alarm_name        = "allfitone-production-worker-batches-failing"
+  alarm_description = "Half the worker's batches or more failed for 10 minutes: notices, invitations and erasures are not moving. The worker log says why."
+  namespace         = "Allfitone/Worker"
+  metric_name       = "OutboxBatchFailures"
+  statistic         = "Sum"
+  period            = 300
+  # A batch runs every 15 seconds, 20 in 5 minutes: a few failures are a blip.
+  threshold           = 10
+  evaluation_periods  = 2
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.email.alerts_topic_arn]
+  ok_actions          = [module.email.alerts_topic_arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_jobs_unconfigured" {
+  name           = "allfitone-production-worker-jobs-unconfigured"
+  log_group_name = module.services.log_group_names["worker"]
+  pattern        = "\"is switched on but not configured\""
+
+  metric_transformation {
+    name          = "JobsSwitchedOnUnconfigured"
+    namespace     = "Allfitone/Worker"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
+  alarm_name          = "allfitone-production-worker-job-unconfigured"
+  alarm_description   = "A worker job is switched on without its settings, and stays off until they exist. The worker log names the job and the setting."
+  namespace           = "Allfitone/Worker"
+  metric_name         = "JobsSwitchedOnUnconfigured"
+  statistic           = "Sum"
+  period              = 300
+  threshold           = 1
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  # Logged once per start: an OK a few minutes later would not mean the job runs.
+  alarm_actions = [module.email.alerts_topic_arn]
+}
+
 module "deploy_role" {
   source = "../modules/deploy-role"
 
