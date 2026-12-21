@@ -26,6 +26,7 @@ import type {
   StudioAccountIdentity,
   AccountActor,
 } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 
 const REFRESH_WINDOW_MS = 30_000
 
@@ -135,10 +136,12 @@ export function createStudioSessionService(
     )
     if (result.subject !== verified.subject) throw new StudioSessionError('unauthenticated')
 
-    const account = await dependencies.database.resolveOrCreateAccount(
-      dependencies.issuer,
-      verified.subject,
-    )
+    const account = await dependencies.database
+      .resolveOrCreateAccount(dependencies.issuer, verified.subject)
+      .catch((cause) => {
+        if (cause instanceof ErasedAccountError) throw new StudioSessionError('account-closed')
+        throw cause
+      })
     const context = cipherContext(account.accountId, verified.sessionId)
     const opaqueToken = dependencies.tokenVault.generateOpaqueToken()
     await dependencies.database.createSession({

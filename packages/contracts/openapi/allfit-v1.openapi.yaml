@@ -157,7 +157,9 @@ x-allfit-error-catalog:
     description: The authenticated account has not completed domain registration.
   - code: account-closed
     status: 403
-    description: The person linked to the authenticated account is closed.
+    description: >-
+      The person linked to the authenticated account is closed, or the account was erased
+      and its provider user, until the provider deletes it, opens no other (TECH-410).
   - code: rate-limited
     status: 429
     description: A closed invitation abuse-prevention limit rejected the attempt.

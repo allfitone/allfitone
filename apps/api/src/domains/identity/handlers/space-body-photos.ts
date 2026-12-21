@@ -162,7 +162,7 @@ function readUpload(body: unknown): { takenOn: string; photo: BodyPhotoUpload } 
 }
 
 function failure(c: Context, error: unknown) {
-  if (error instanceof SpaceActorError) return problem(c, 'registration-incomplete')
+  if (error instanceof SpaceActorError) return problem(c, error.code)
   if (error instanceof PhotoRejected)
     return problem(c, 'validation-failed', 'The photo could not be read')
   if (error instanceof ObjectStoreError) return problem(c, 'upstream-unavailable')

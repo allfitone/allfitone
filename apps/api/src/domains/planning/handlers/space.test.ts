@@ -501,6 +501,20 @@ describe('GET /space/v1/programs', () => {
 
     expect(response.status).toBe(403)
   })
+
+  test('T-PLN-API-191 answers that the account is closed when it was erased (TECH-410)', async () => {
+    // Not `forbidden`: the app has to tell this apart and sign out (TECH-410).
+    const response = await harness({
+      actors: {
+        personFor: async () => {
+          throw new SpaceActorError('account-closed')
+        },
+      },
+    }).request('/space/v1/programs', { headers: authorized })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'account-closed' } })
+  })
 })
 
 describe('GET /space/v1/programs/{programVersionId}', () => {
