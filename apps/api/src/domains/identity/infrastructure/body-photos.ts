@@ -14,6 +14,11 @@ export function createBodyPhotoDatabase(): BodyPhotoDatabase {
   const sql = database()
 
   return {
+    requireBodyPhotos: (input) =>
+      asPerson(sql, input.personId, input.requestId, async (transaction) => {
+        await transaction`select identity.require_body_photos(${input.personId}::uuid)`
+      }),
+
     record: (input) =>
       asPerson(sql, input.personId, '', async (transaction) => {
         const [row] = await transaction<{ id: string }[]>`

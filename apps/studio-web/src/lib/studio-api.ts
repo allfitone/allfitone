@@ -15,6 +15,8 @@ export type OrganizationCreate = AllfitV1Schemas['OrganizationCreate']
 export type OrganizationCreated = AllfitV1Schemas['OrganizationCreated']
 export type Completion = AllfitV1Schemas['StudioOnboardingCompletion']
 export type StudioMe = AllfitV1Schemas['StudioMe']
+export type StudioPreferences = AllfitV1Schemas['StudioPreferences']
+export type StudioPreferencesPut = AllfitV1Schemas['StudioPreferencesPut']
 export type ProfessionalCatalogItem = AllfitV1Schemas['ProfessionalCatalogItem']
 export type ProfessionalProfile = AllfitV1Schemas['ProfessionalProfile']
 export type ProfessionalProfilePut = AllfitV1Schemas['ProfessionalProfilePut']
@@ -111,6 +113,9 @@ export type TodayRelationships = AllfitV1Schemas['StudioTodayRelationships']
 export type TodayTerminationRequests = AllfitV1Schemas['StudioTodayTerminationRequests']
 export type TodayTeam = AllfitV1Schemas['StudioTodayTeam']
 export type TodayTraining = AllfitV1Schemas['StudioTodayTraining']
+export type TodayTrainingAdherence = AllfitV1Schemas['StudioTodayTrainingAdherence']
+export type TodayRelationshipChanges = AllfitV1Schemas['StudioTodayRelationshipChanges']
+export type TodayProfessionalLoad = AllfitV1Schemas['StudioTodayProfessionalLoad']
 export type ScopeCode = AllfitV1Schemas['ScopeCode']
 export type RelationshipState = AllfitV1Schemas['RelationshipState']
 export type RelationshipHistoryPage = AllfitV1Schemas['RelationshipHistoryPage']
@@ -130,6 +135,12 @@ export type RelationshipSubstitutionTermination =
   AllfitV1Schemas['RelationshipSubstitutionTermination']
 export type RelationshipAssignmentPage = AllfitV1Schemas['RelationshipAssignmentPage']
 export type RelationshipAssignment = AllfitV1Schemas['RelationshipAssignment']
+export type AssignmentPrescription = AllfitV1Schemas['AssignmentPrescription']
+export type AssignmentPrescriptionRoutine = AllfitV1Schemas['AssignmentPrescriptionRoutine']
+export type AssignmentPrescriptionStep = AllfitV1Schemas['AssignmentPrescriptionStep']
+export type PrescriptionAdjustmentKind = AllfitV1Schemas['PrescriptionAdjustmentKind']
+export type PrescriptionRevision = AllfitV1Schemas['PrescriptionRevision']
+export type PrescriptionRevisionCreate = AllfitV1Schemas['PrescriptionRevisionCreate']
 export type RelationshipAssignmentSession = AllfitV1Schemas['RelationshipAssignmentSession']
 export type AssignmentCancellation = AllfitV1Schemas['AssignmentCancellation']
 export type PlannedSessionReschedule = AllfitV1Schemas['PlannedSessionReschedule']
@@ -167,6 +178,7 @@ export type OrganizationPlan = AllfitV1Schemas['StudioOrganizationPlan']
 export type OrganizationPlanPage = AllfitV1Schemas['StudioOrganizationPlanPage']
 export type PlanVersion = AllfitV1Schemas['StudioPlanVersion']
 export type PlanVersionPublish = AllfitV1Schemas['StudioPlanVersionPublish']
+export type GatewayConnectionStatus = AllfitV1Schemas['StudioGatewayConnectionStatus']
 export type PlanDeliveryMode = AllfitV1Schemas['PlanDeliveryMode']
 export type SubscriptionTransition = AllfitV1Schemas['SubscriptionTransition']
 export type HistoricalAccessPurpose = AllfitV1Schemas['HistoricalAccessPurpose']
@@ -295,6 +307,17 @@ export const studioApi = {
     ),
 
   me: (signal?: AbortSignal) => request<StudioMe>('/studio/v1/me', signal ? { signal } : {}),
+
+  preferences: (signal?: AbortSignal) =>
+    request<StudioPreferences>('/studio/v1/me/preferences', signal ? { signal } : {}),
+
+  updatePreferences: (body: StudioPreferencesPut, command: CommandHeaders, signal?: AbortSignal) =>
+    request<StudioPreferences>('/studio/v1/me/preferences', {
+      method: 'PUT',
+      headers: commandHeaders(command),
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    }),
 
   professionalSpecialties: (signal?: AbortSignal) =>
     request<AllfitV1Schemas['ProfessionalSpecialtyList']>(
@@ -973,6 +996,20 @@ export const studioApi = {
       },
     ),
 
+  /** OP-PAY-001. Whether the gym collects through its own account; never the account or a token. */
+  gatewayConnection: (organizationId: string, signal?: AbortSignal) =>
+    request<GatewayConnectionStatus>(`/studio/v1/organizations/${organizationId}/payment-gateway`, {
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+    }),
+
+  /** OP-PAY-001. Owner only, no body; disconnecting what is already off answers `204` alike. */
+  disconnectGateway: (organizationId: string, signal?: AbortSignal) =>
+    requestNoContent(`/studio/v1/organizations/${organizationId}/payment-gateway`, {
+      method: 'DELETE',
+      ...(signal ? { signal } : {}),
+    }),
+
   /*
    * The three transitions carry no body: the subscription is in the path and there is
    * nothing to choose. They are separate methods rather than one with a verb argument so
@@ -1033,12 +1070,30 @@ export const studioApi = {
    * person's access log, shown or not — so this answer costs one visible line
    * per client, every time it is requested. That is why nothing may ask for it
    * on a timer, on focus or on a hunch; see `todayQueryOptions`.
+   *
+   * **It carries the viewer's timezone**, because the answer counts some things
+   * by month and an organization stores no timezone of its own. Only that count
+   * depends on it. So when the server refuses the zone the browser named, the
+   * read is made again without one: the panel loses one chart instead of all of
+   * itself. A refused zone is refused before anything is read, so the second
+   * request is the only one that reaches anybody's access log.
    */
-  today: (organizationId: string, signal?: AbortSignal) =>
-    request<StudioToday>(`/studio/v1/organizations/${organizationId}/today`, {
-      cache: 'no-store',
-      ...(signal ? { signal } : {}),
-    }),
+  today: async (organizationId: string, signal?: AbortSignal) => {
+    const path = `/studio/v1/organizations/${organizationId}/today`
+    const init: RequestInit = { cache: 'no-store', ...(signal ? { signal } : {}) }
+    const timezone = viewerTimezone()
+    if (!timezone) return request<StudioToday>(path, init)
+
+    try {
+      return await request<StudioToday>(
+        `${path}?${new URLSearchParams({ timezone }).toString()}`,
+        init,
+      )
+    } catch (error) {
+      if (!(error instanceof StudioApiError) || error.status !== 422) throw error
+      return request<StudioToday>(path, init)
+    }
+  },
 
   /**
    * `OP-IDN-018`. The training claims she shares with this caller, each with
@@ -1244,6 +1299,63 @@ export const studioApi = {
   ) =>
     request<ProfessionalObservation>(
       `/studio/v1/organizations/${organizationId}/observations/${observationId}/revisions`,
+      {
+        method: 'POST',
+        headers: commandHeaders(command),
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+
+  /**
+   * `OP-PLN-037`. What the version she was given asks for, routine by routine,
+   * **with the `planned_step_id` that `revisePrescription` takes** — and it is
+   * there before any adjustment exists, which is what makes a first adjustment
+   * possible at all.
+   *
+   * `step` is the routine **as published**, untouched by anything adjusted, and
+   * `adjustments` are the revisions in force for this person, the latest of each
+   * kind. The two are separate on purpose: Space trains the adjustment on top of
+   * the step, and a screen that rewrote one with the other would hide which is
+   * which.
+   *
+   * Same reach as the assignment list: the caller holds or covers the
+   * relationship and she shares `relationship_training` at least at `read`,
+   * else 403 `scope-required`. **Each read is logged with the grant it relied
+   * on**, so nothing here is prefetched. A program the organization stopped
+   * managing is still read; adjusting it is what stops.
+   */
+  readAssignmentPrescription: (
+    organizationId: string,
+    assignmentId: string,
+    signal?: AbortSignal,
+  ) =>
+    request<AssignmentPrescription>(
+      `/studio/v1/organizations/${organizationId}/assignments/${assignmentId}/prescription`,
+      signal ? { signal } : {},
+    ),
+
+  /**
+   * `OP-PLN-013`. Adjusts **one target of one step** of the version she was
+   * given, for her alone: the published routine and programme do not move
+   * (T-ASG-7), and the adjustment outlives the management period, so a detached
+   * programme keeps it.
+   *
+   * Each revision is kept with the assignment that made it and never rewritten;
+   * the latest of each kind is the one in force. A kind its step's family does
+   * not take answers 422 `kind`, a step outside the assigned version 422
+   * `planned-step`, and **only while the organization manages the programme**,
+   * else 409 `conflict`.
+   */
+  revisePrescription: (
+    organizationId: string,
+    assignmentId: string,
+    body: PrescriptionRevisionCreate,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<PrescriptionRevision>(
+      `/studio/v1/organizations/${organizationId}/assignments/${assignmentId}/prescription-revisions`,
       {
         method: 'POST',
         headers: commandHeaders(command),
@@ -1975,6 +2087,15 @@ interface RequestTelemetryContext {
   flowStep?: 'invitation_accepted' | 'invitation_rejected'
 }
 
+/** The IANA timezone the browser reports, or null where it reports none. */
+function viewerTimezone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -1983,6 +2104,12 @@ async function request<T>(
   const response = await fetchApi(path, init, telemetry)
   if (!response.ok) throw await responseError(response)
   return (await response.json()) as T
+}
+
+/** A `204` has no body to parse: success is the status alone. */
+async function requestNoContent(path: string, init: RequestInit): Promise<void> {
+  const response = await fetchApi(path, init)
+  if (!response.ok) throw await responseError(response)
 }
 
 async function fetchApi(

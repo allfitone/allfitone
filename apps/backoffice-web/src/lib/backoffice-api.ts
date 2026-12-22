@@ -53,6 +53,7 @@ export type BreakGlassExerciseOutcome = AllfitV1Schemas['BreakGlassExerciseOutco
 export type BreakGlassReview = AllfitV1Schemas['BreakGlassReview']
 export type OrganizationSuspension = AllfitV1Schemas['OrganizationSuspension']
 export type OrganizationSuspensionReason = AllfitV1Schemas['OrganizationSuspensionReason']
+export type OrganizationActivation = AllfitV1Schemas['OrganizationActivation']
 export type BreakGlassReviewOutcome = AllfitV1Schemas['BreakGlassReviewOutcome']
 export type ScopeDefinition = AllfitV1Schemas['ScopeDefinition']
 export type ScopeDefinitionPublication = AllfitV1Schemas['ScopeDefinitionPublication']
@@ -712,6 +713,12 @@ export const backofficeApi = {
   reactivateOrganization: (organizationId: string, command: BackofficeCommand) =>
     requestJson<OrganizationSuspension>(
       `/backoffice/v1/organizations/${organizationId}/reactivation`,
+      { method: 'POST', headers: commandHeaders(command), body: '{}' },
+    ),
+
+  activateOrganization: (organizationId: string, command: BackofficeCommand) =>
+    requestJson<OrganizationActivation>(
+      `/backoffice/v1/organizations/${organizationId}/activation`,
       { method: 'POST', headers: commandHeaders(command), body: '{}' },
     ),
 

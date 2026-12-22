@@ -44,6 +44,8 @@ export type BodyPhotoShareCommand = BodyPhotoCommand & {
 }
 
 export interface BodyPhotoDatabase {
+  /** AF402 when the plan does not keep photos: asked before a photo is processed (TECH-405). */
+  requireBodyPhotos(input: { personId: string; requestId: string }): Promise<void>
   /** OP-IDN-056. AF402 when the plan does not keep photos. */
   record(
     input: BodyPhotoCommand & { personId: string; takenOn: string; mediaRef: string },

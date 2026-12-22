@@ -32,6 +32,10 @@ const COMMAND = {
 function sessions(overrides: Partial<StudioSessionService> = {}): StudioSessionService {
   return {
     completeCode: async () => ({ opaqueToken: 'opaque' }),
+    signInWithPassword: async () => ({ opaqueToken: 'opaque' }),
+    register: async () => undefined,
+    verifyRegistration: async () => ({ opaqueToken: 'opaque' }),
+    requestPasswordReset: async () => undefined,
     readSession: async () => ({
       authenticated: true,
       registration_status: 'complete',
@@ -96,6 +100,12 @@ function service(
       throw new Error('not part of the studio surface')
     },
     readMine: async () => [],
+    listMyPayments: async () => {
+      throw new Error('not part of the studio surface')
+    },
+    readMyCheckout: async () => {
+      throw new Error('not part of the studio surface')
+    },
     cancel: async () => {
       throw new Error('not part of the studio surface')
     },

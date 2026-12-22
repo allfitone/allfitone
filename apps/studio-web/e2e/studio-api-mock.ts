@@ -113,6 +113,20 @@ export interface StudioApiFixture {
     | 'not-declared'
     | 'not-found'
     | 'unavailable'
+  /** What `OP-PLN-037` answers: the assigned version's routines and their steps. */
+  assignmentPrescription: unknown
+  /**
+   * Which answer `OP-PLN-013` gives. `revised` is the success and the only one
+   * that writes: the simulator replaces the revision in force for that step and
+   * kind, the way the command does, so the re-read shows it.
+   *
+   * `conflict` is the fourth criterion arriving from the server — the
+   * organization no longer manages the programme, so it reads and does not
+   * adjust. `kind` is the 422 of a kind its family does not take, which the
+   * screen tries not to reach.
+   */
+  prescriptionOutcome:
+    'revised' | 'conflict' | 'scope-required' | 'forbidden' | 'kind' | 'not-found' | 'unavailable'
   /** What `OP-EXE-020` answers: the caller's own proposals, soonest to expire first. */
   proposedCorrections: unknown[]
   /**
@@ -212,6 +226,10 @@ export interface StudioApiFixture {
   organizationSubscriptions: unknown[]
   /** What `GET /plans` answers: published plans first, then drafts, each by name. */
   organizationPlans: unknown[]
+  /** What `GET /payment-gateway` answers (`OP-PAY-001`); `DELETE` moves `connected` to `revoked`. */
+  gatewayConnection: { status: 'none' | 'connected' | 'revoked'; connected_at: string | null }
+  /** `disconnected` revokes in the fixture, the way the command does; the others are refusals. */
+  gatewayDisconnectOutcome: 'disconnected' | 'forbidden' | 'unavailable'
   /**
    * `applied` moves the row in the fixture, the way the real command does; the other two
    * are the refusals the screen has wording for. `no-cause` is `409` on a reactivation
@@ -311,6 +329,13 @@ export interface StudioApiFixture {
   organizationRoles: unknown[]
   organizationTypes: unknown[]
   me: { profile: Record<string, unknown> | null; memberships: unknown[] }
+  /**
+   * What `OP-IDN-068` answers and `OP-IDN-069` replaces. `theme: null` is a
+   * person who never chose, which is everybody until a case says otherwise.
+   */
+  preferences: { theme: 'dark' | 'light' | null }
+  /** `failed` is the `503` a theme change gets while the service is away. */
+  preferencesOutcome: 'saved' | 'failed'
   specialties: Array<{ code: string; name: string; description: string | null }>
   credentialTypes: Array<{ code: string; name: string; description: string | null }>
   signedOut: boolean
@@ -1653,9 +1678,12 @@ const plannedSession = (
   on: string,
   status: string,
   started = false,
+  // Which routine the session instantiates. The prescription lists the routines
+  // the version composes, so the two reads have to name the same ones.
+  templateVersionId = '019f4900-0000-7000-8000-00000000d001',
 ) => ({
   id,
-  template_version_id: '019f4900-0000-7000-8000-00000000d001',
+  template_version_id: templateVersionId,
   title,
   week_starts_on: week,
   program_day: day,
@@ -1699,6 +1727,8 @@ export const relationshipAssignments = [
         3,
         '2026-10-07',
         'completed',
+        false,
+        '019f4900-0000-7000-8000-00000000d002',
       ),
       plannedSession(
         '019f4900-0000-7000-8000-00000000a003',
@@ -1879,14 +1909,18 @@ export const emptyTrainingProfile = {
 }
 
 /** Attended, and she has shared nothing: being assigned asks her for nothing. */
+const DAY_MS = 86_400_000
+/** Made yesterday by the clock, so it has twenty-nine of its thirty days left. */
+const stillWaitingSince = Date.now() - DAY_MS
+
 /**
- * Las cinco respuestas que una propuesta puede tener, una de cada.
+ * The five answers a proposal can have, one of each.
  *
- * La que espera vence en 2027 para que no se vuelva `expired` con el tiempo —
- * una fecha pasada en un fixture que pretende estar esperando es justo el valor
- * cómodo que esconde el defecto. La vencida lleva su fecha en el pasado y su
- * `status` sigue diciendo `pending`: el servidor la computa, y así la prueba
- * comprueba que el simulador también.
+ * The one still waiting is dated from the clock so it never turns `expired` with
+ * time: a fixed date in 2027 was a month from doing so, the way the one the
+ * simulator wrote did on 2026-12-17. The expired one keeps its date in the past and
+ * its `status` still says `pending`: the server computes it, and so the test checks
+ * that the simulator does too.
  */
 export const proposedCorrections = [
   {
@@ -1898,8 +1932,8 @@ export const proposedCorrections = [
     reason: 'Conté nueve repeticiones, no ocho.',
     status: 'pending',
     cancel_reason: null,
-    created_at: '2026-11-16T16:00:00.000Z',
-    expires_at: '2027-01-16T16:00:00.000Z',
+    created_at: new Date(stillWaitingSince).toISOString(),
+    expires_at: new Date(stillWaitingSince + 30 * DAY_MS).toISOString(),
     settled_at: null,
   },
   {
@@ -1957,6 +1991,160 @@ export const proposedCorrections = [
     settled_at: '2026-09-10T10:00:00.000Z',
   },
 ]
+
+/**
+ * Lo que la versión asignada pide, paso por paso: `OP-PLN-037`.
+ *
+ * Los ids de paso son **los mismos** que nombran los ajustes de
+ * `relationshipAssignments`, porque las dos lecturas hablan de lo mismo y un
+ * fixture que las contradijera escondería el defecto en vez de encontrarlo.
+ *
+ * Dos rutinas, las que las sesiones de esa asignación instancian. La segunda
+ * existe para que cada familia tenga un paso: una pantalla que ofreciera RPE en
+ * un paso de resistencia pasaría inadvertida con solo fuerza.
+ */
+export const assignmentPrescription = {
+  assignment_id: '019f4900-0000-7000-8000-00000000e001',
+  program_version_id: '019f4900-0000-7000-8000-00000000f001',
+  routines: [
+    {
+      template_version_id: '019f4900-0000-7000-8000-00000000d001',
+      title: 'Tren inferior',
+      steps: [
+        {
+          // El que ya tiene la carga ajustada a 42,5 kg.
+          planned_step_id: '019f4900-0000-7000-8000-00000000c001',
+          step: {
+            position: 1,
+            movement_id: '019f4900-0000-7000-8000-00000000c701',
+            movement_name: 'Sentadilla trasera',
+            activity_type_id: null,
+            notes: null,
+            superset_group: null,
+            target: {
+              family: 'strength',
+              sets: [{ set_order: 1, kind: 'normal', target_reps: 8 }],
+              target_sets: 4,
+              target_reps: 6,
+              target_load_value: 40,
+              target_load_unit_code: 'kg',
+              target_rpe: 8,
+              target_rest_seconds: 150,
+            },
+          },
+          adjustments: [
+            {
+              id: '019f4900-0000-7000-8000-00000000b001',
+              assignment_id: '019f4900-0000-7000-8000-00000000e001',
+              planned_step_id: '019f4900-0000-7000-8000-00000000c001',
+              kind: 'target_load',
+              value: 42.5,
+              unit_code: 'kg',
+              revised_at: '2026-10-08T16:00:00.000Z',
+            },
+          ],
+        },
+        {
+          // El que ya tiene las repeticiones ajustadas a 8.
+          planned_step_id: '019f4900-0000-7000-8000-00000000c002',
+          step: {
+            position: 2,
+            movement_id: '019f4900-0000-7000-8000-00000000c702',
+            movement_name: 'Peso muerto rumano',
+            activity_type_id: null,
+            notes: null,
+            superset_group: null,
+            target: {
+              family: 'strength',
+              sets: [{ set_order: 1, kind: 'normal', target_reps: 10 }],
+              target_sets: 3,
+              target_reps: 10,
+              target_load_value: null,
+              target_load_unit_code: null,
+              target_rpe: null,
+              target_rest_seconds: null,
+            },
+          },
+          adjustments: [
+            {
+              id: '019f4900-0000-7000-8000-00000000b002',
+              assignment_id: '019f4900-0000-7000-8000-00000000e001',
+              planned_step_id: '019f4900-0000-7000-8000-00000000c002',
+              kind: 'target_reps',
+              value: 8,
+              unit_code: null,
+              revised_at: '2026-10-19T11:30:00.000Z',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      template_version_id: '019f4900-0000-7000-8000-00000000d002',
+      title: 'Tren superior',
+      steps: [
+        {
+          planned_step_id: '019f4900-0000-7000-8000-00000000c003',
+          step: {
+            position: 1,
+            movement_id: '019f4900-0000-7000-8000-00000000c703',
+            movement_name: 'Remo en trote',
+            activity_type_id: '019f4900-0000-7000-8000-00000000c801',
+            notes: null,
+            superset_group: null,
+            target: {
+              family: 'endurance',
+              target_distance_value: 5,
+              target_distance_unit_code: 'km',
+              target_duration_seconds: 1800,
+              target_pace_seconds_per_unit: null,
+              target_pace_unit_code: null,
+            },
+          },
+          adjustments: [],
+        },
+        {
+          planned_step_id: '019f4900-0000-7000-8000-00000000c004',
+          step: {
+            position: 2,
+            movement_id: '019f4900-0000-7000-8000-00000000c704',
+            movement_name: 'Intervalos en bicicleta',
+            activity_type_id: '019f4900-0000-7000-8000-00000000c802',
+            notes: null,
+            superset_group: null,
+            target: {
+              family: 'interval',
+              rounds: 8,
+              work_duration_seconds: 30,
+              rest_duration_seconds: 30,
+              target_rpe: 7,
+            },
+          },
+          adjustments: [],
+        },
+        {
+          planned_step_id: '019f4900-0000-7000-8000-00000000c005',
+          step: {
+            position: 3,
+            movement_id: '019f4900-0000-7000-8000-00000000c705',
+            movement_name: 'Apertura de cadera',
+            activity_type_id: '019f4900-0000-7000-8000-00000000c803',
+            notes: null,
+            superset_group: null,
+            target: {
+              family: 'mobility',
+              sequence_position: 1,
+              side: 'bilateral',
+              hold_duration_seconds: 30,
+              target_repetitions: null,
+            },
+          },
+          adjustments: [],
+        },
+      ],
+    },
+  ],
+}
 
 export const clientCardWithoutSections = {
   ...clientCard,
@@ -3269,12 +3457,95 @@ export const studioToday = {
       link: { operation_id: 'listStudioOrganizationMemberships', query: {} },
     },
   },
+  /*
+   * All three indicators, as an owner who also coaches gets them. The answer is
+   * dated Friday 13 November, so the last closed week began on Monday the 2nd:
+   * the same week the training notice above reports. The load lists the eight
+   * coaches `team` counts, the last of them with nobody, and `unassigned` is the
+   * count of the notice it repeats.
+   */
+  indicators: {
+    training_adherence: {
+      clients: 6,
+      weeks: [
+        { week_starts_on: '2026-09-14', planned: 52, logged: 34 },
+        { week_starts_on: '2026-09-21', planned: 54, logged: 37 },
+        { week_starts_on: '2026-09-28', planned: 55, logged: 40 },
+        { week_starts_on: '2026-10-05', planned: 54, logged: 41 },
+        { week_starts_on: '2026-10-12', planned: 56, logged: 43 },
+        { week_starts_on: '2026-10-19', planned: 55, logged: 45 },
+        { week_starts_on: '2026-10-26', planned: 56, logged: 44 },
+        { week_starts_on: '2026-11-02', planned: 56, logged: 48 },
+      ],
+    },
+    relationship_changes: {
+      months: [
+        { month: '2026-06', started: 4, ended: 1 },
+        { month: '2026-07', started: 6, ended: 2 },
+        { month: '2026-08', started: 3, ended: 3 },
+        { month: '2026-09', started: 7, ended: 1 },
+        { month: '2026-10', started: 5, ended: 2 },
+        { month: '2026-11', started: 8, ended: 1 },
+      ],
+    },
+    professional_load: {
+      count: 8,
+      unassigned: 2,
+      items: [
+        {
+          membership_id: '01991600-7000-7000-8000-000000000301',
+          display_name: 'Laura Gómez',
+          clients: 14,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000302',
+          display_name: 'Andrés Ruiz',
+          clients: 11,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000303',
+          display_name: 'Valentina Restrepo Echeverri',
+          clients: 9,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000304',
+          display_name: 'Mateo Cárdenas',
+          clients: 7,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000305',
+          display_name: 'Daniela Ospina',
+          clients: 6,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000306',
+          display_name: 'Julián Marín',
+          clients: 4,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000307',
+          display_name: 'Paula Henao',
+          clients: 2,
+        },
+        {
+          membership_id: '01991600-7000-7000-8000-000000000308',
+          display_name: 'Sofía Peña',
+          clients: 0,
+        },
+      ],
+    },
+  },
 }
 
 /**
  * Nothing waits — and the team notice is still here, because the contract says
  * `team` is a state and never makes the day non-empty. A panel that counted its
  * own cards to decide this would get it wrong on exactly this answer.
+ *
+ * The indicators of an owner who opened the organization and has nobody in it
+ * yet: six months in which nothing began or ended, and no coach to hold a
+ * client. Each panel has to say that in words, because a chart of zeros reads
+ * as a broken one.
  */
 export const studioTodayEmpty = {
   organization_id: activeMembership.organization_id,
@@ -3286,6 +3557,16 @@ export const studioTodayEmpty = {
       by_role: [{ role_code: 'owner', count: 1 }],
       link: { operation_id: 'listStudioOrganizationMemberships', query: {} },
     },
+  },
+  indicators: {
+    relationship_changes: {
+      months: ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].map((month) => ({
+        month,
+        started: 0,
+        ended: 0,
+      })),
+    },
+    professional_load: { count: 0, unassigned: 0, items: [] },
   },
 }
 
@@ -3299,6 +3580,7 @@ export const studioTodayCoach = {
   generated_at: '2026-11-13T19:00:00.000Z',
   empty: false,
   notices: { training: studioToday.notices.training },
+  indicators: { training_adherence: studioToday.indicators.training_adherence },
 }
 
 export function createStudioApiFixture(
@@ -3326,6 +3608,8 @@ export function createStudioApiFixture(
     observationOutcome: 'recorded',
     revisionOutcome: 'revised',
     proposalOutcome: 'proposed',
+    assignmentPrescription: structuredClone(assignmentPrescription),
+    prescriptionOutcome: 'revised',
     proposedCorrections: [],
     proposalRegisterOutcome: 'ok',
     clientProgress: structuredClone(clientProgress),
@@ -3344,6 +3628,8 @@ export function createStudioApiFixture(
     organizationSubscriptions: [structuredClone(activeSubscription)],
     // Copies: plans are written now, and a write must not reach the next test.
     organizationPlans: structuredClone([planOnSale, planOffSale, draftPlan]),
+    gatewayConnection: { status: 'none', connected_at: null },
+    gatewayDisconnectOutcome: 'disconnected',
     subscriptionOutcome: 'applied',
     roleGrantOutcome: 'granted',
     roleRevokeOutcome: 'revoked',
@@ -3395,6 +3681,8 @@ export function createStudioApiFixture(
       { code: 'studio', name: 'Estudio', description: null },
     ],
     me: { profile: null, memberships: [] },
+    preferences: { theme: null },
+    preferencesOutcome: 'saved',
     specialties: [
       { code: 'personal_training', name: 'Entrenamiento personal', description: null },
       {
@@ -3545,10 +3833,7 @@ function defaultResponse(
   ) {
     return {
       status: 200,
-      body: {
-        data: fixture.organizationSessionTemplates,
-        page: { has_more: false, next_cursor: null },
-      },
+      body: contentPage(fixture.organizationSessionTemplates, request.search, 'template'),
     }
   }
   if (request.method === 'GET' && request.path === '/studio/v1/catalog/disciplines') {
@@ -4077,10 +4362,7 @@ function defaultResponse(
   ) {
     return {
       status: 200,
-      body: {
-        data: fixture.organizationPrograms,
-        page: { has_more: false, next_cursor: null },
-      },
+      body: contentPage(fixture.organizationPrograms, request.search, 'program'),
     }
   }
   if (
@@ -4359,6 +4641,28 @@ function defaultResponse(
         )
       : fixture.organizationSubscriptions
     return { status: 200, body: { data, page: { has_more: false, next_cursor: null } } }
+  }
+  if (
+    request.method === 'GET' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/payment-gateway$/.test(request.path)
+  ) {
+    return { status: 200, body: structuredClone(fixture.gatewayConnection) }
+  }
+  if (
+    request.method === 'DELETE' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/payment-gateway$/.test(request.path)
+  ) {
+    if (fixture.gatewayDisconnectOutcome === 'forbidden') {
+      return { status: 403, body: error('forbidden') }
+    }
+    if (fixture.gatewayDisconnectOutcome === 'unavailable') {
+      return { status: 503, body: error('unavailable') }
+    }
+    // Idempotent: only a live connection is revoked, and the answer is `204` alike.
+    if (fixture.gatewayConnection.status === 'connected') {
+      fixture.gatewayConnection = { status: 'revoked', connected_at: null }
+    }
+    return { status: 204 }
   }
   if (
     request.method === 'GET' &&
@@ -5018,6 +5322,9 @@ function defaultResponse(
       }
     }
 
+    // Dated by the clock, like the command: it expires thirty days after it is made. A
+    // fixed date expired on 2026-12-17 and turned every new proposal into an expired one.
+    const proposedAt = Date.now()
     const proposed = {
       id: request.headers['command-id'] ?? '01991600-7000-7000-8000-00000000e901',
       client: { person_id: clientCard.person_id, name: 'Camila Cliente' },
@@ -5030,8 +5337,8 @@ function defaultResponse(
       reason: String(sent['reason'] ?? ''),
       status: 'pending',
       cancel_reason: null,
-      created_at: '2026-11-17T16:00:00.000Z',
-      expires_at: '2026-12-17T16:00:00.000Z',
+      created_at: new Date(proposedAt).toISOString(),
+      expires_at: new Date(proposedAt + 30 * DAY_MS).toISOString(),
       settled_at: null,
     }
     // Added where it is read from, so the field reads as waiting afterwards.
@@ -5225,6 +5532,75 @@ function defaultResponse(
     found['scheduled_on'] = String(sent['scheduled_on'] ?? found['scheduled_on'])
     found['revision_number'] = Number(found['revision_number'] ?? 0) + 1
     return { status: 200, body: { ...found } }
+  }
+  const prescription =
+    /^\/studio\/v1\/organizations\/[^/]+\/assignments\/([^/]+)\/prescription$/.exec(request.path)
+  if (request.method === 'GET' && prescription) {
+    const answer = fixture.assignmentPrescription
+    if (!answer) return { status: 404, body: error('not-found') }
+    return { status: 200, body: answer }
+  }
+  const prescriptionRevision =
+    /^\/studio\/v1\/organizations\/[^/]+\/assignments\/([^/]+)\/prescription-revisions$/.exec(
+      request.path,
+    )
+  if (request.method === 'POST' && prescriptionRevision) {
+    const outcome = fixture.prescriptionOutcome
+    if (outcome === 'scope-required') {
+      return {
+        status: 403,
+        body: {
+          type: 'https://errors.allfit.invalid/scope-required',
+          title: 'Required consent is not effective',
+          status: 403,
+          required_scope: { code: 'relationship_training', level: 'contribute' },
+        },
+      }
+    }
+    if (outcome === 'forbidden') return { status: 403, body: error('forbidden') }
+    // The fourth criterion: a programme the organization stopped managing reads
+    // and does not adjust.
+    if (outcome === 'conflict') return { status: 409, body: error('conflict') }
+    if (outcome === 'not-found') return { status: 404, body: error('not-found') }
+    if (outcome === 'unavailable') return { status: 503, body: error('upstream-unavailable') }
+    if (outcome === 'kind') {
+      return {
+        status: 422,
+        body: problem('validation-failed', 422, { errors: [{ code: 'kind', path: '/kind' }] }),
+      }
+    }
+
+    const sent = objectValue(request.body)
+    const written = {
+      id: request.headers['command-id'] ?? '01991600-7000-7000-8000-00000000f901',
+      assignment_id: prescriptionRevision[1] ?? '',
+      planned_step_id: String(sent['planned_step_id'] ?? ''),
+      kind: sent['kind'],
+      value: sent['value'],
+      unit_code: sent['unit_code'] ?? null,
+      revised_at: '2026-11-18T16:00:00.000Z',
+    }
+    /*
+     * The latest of each kind is the one in force, so the simulator replaces it
+     * where the screen reads it from — a revision appended beside the old one
+     * would let a screen that takes the first element look right and be wrong.
+     */
+    const answer = objectValue(fixture.assignmentPrescription)
+    const routines = Array.isArray(answer['routines']) ? answer['routines'] : []
+    for (const routine of routines) {
+      const steps = objectValue(routine)['steps']
+      if (!Array.isArray(steps)) continue
+      for (const candidate of steps) {
+        const step = objectValue(candidate)
+        if (step['planned_step_id'] !== written.planned_step_id) continue
+        const held = Array.isArray(step['adjustments']) ? step['adjustments'] : []
+        step['adjustments'] = [
+          ...held.filter((entry) => objectValue(entry)['kind'] !== written.kind),
+          written,
+        ]
+      }
+    }
+    return { status: 201, body: written }
   }
   const cancellation =
     /^\/studio\/v1\/organizations\/[^/]+\/assignments\/([^/]+)\/cancellation$/.exec(request.path)
@@ -6204,6 +6580,21 @@ function defaultResponse(
   if (request.method === 'GET' && request.path === '/studio/v1/me') {
     return { status: 200, body: fixture.me }
   }
+  if (request.method === 'GET' && request.path === '/studio/v1/me/preferences') {
+    if (fixture.signedOut) return { status: 401, body: error('unauthenticated') }
+    return { status: 200, body: fixture.preferences }
+  }
+  if (request.method === 'PUT' && request.path === '/studio/v1/me/preferences') {
+    if (fixture.preferencesOutcome === 'failed') {
+      return { status: 503, body: error('upstream-unavailable') }
+    }
+    const theme = objectValue(request.body).theme
+    if (theme !== 'dark' && theme !== 'light') {
+      return { status: 422, body: error('validation-failed') }
+    }
+    fixture.preferences = { theme }
+    return { status: 200, body: fixture.preferences }
+  }
   if (request.method === 'GET' && request.path === '/studio/v1/professional-specialties') {
     return {
       status: 200,
@@ -6654,6 +7045,21 @@ function nextDay(day: string): string {
   const [year, month, date] = day.split('-').map(Number)
   const stepped = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (date ?? 1) + 1))
   return stepped.toISOString().slice(0, 10)
+}
+
+/**
+ * One page of a content listing, as the routes answer: `limit` items and a
+ * cursor while there are more. Answering all at once hid a screen that stopped at one page.
+ */
+function contentPage(items: readonly unknown[], search: string, name: string) {
+  const params = new URLSearchParams(search)
+  const limit = Number(params.get('limit') ?? '50')
+  const offset = Number((params.get('cursor') ?? `${name}-offset-0`).split('-').at(-1))
+  const hasMore = offset + limit < items.length
+  return {
+    data: items.slice(offset, offset + limit),
+    page: { has_more: hasMore, next_cursor: hasMore ? `${name}-offset-${offset + limit}` : null },
+  }
 }
 
 function objectValue(value: unknown): Record<string, unknown> {

@@ -127,6 +127,8 @@ export interface WorkOSUserManagement {
 
   /** Revokes exactly one session. There is no revoke-all in the SDK. */
   revokeSession(options: { sessionId: string }): Promise<void>
+  /** SDK 10.9.0: removes the user from the directory, every application included. */
+  deleteUser(userId: string): Promise<void>
 
   getJwksUrl(clientId: string): string
 
@@ -138,7 +140,7 @@ export interface WorkOSUserManagement {
   getAuthorizationUrl(options: {
     clientId: string
     redirectUri: string
-    provider: 'authkit'
+    provider: 'authkit' | 'GoogleOAuth'
     state?: string
     maxAge?: number
   }): string

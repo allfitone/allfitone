@@ -104,6 +104,8 @@ export interface AuthorizationRequest {
    * The path to re-authentication for sensitive operations.
    */
   maxAgeSeconds?: number
+  /** Skip the hosted screen and go straight to one social sign-in. Closed list. */
+  method?: 'google'
 }
 
 export interface LogoutRequest {

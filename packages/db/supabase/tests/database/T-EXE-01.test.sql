@@ -9,7 +9,7 @@
 -- policies opened: without them the neighbour reads the session and every set in it.
 begin;
 
-select plan(15);
+select plan(18);
 
 insert into identity.people (id, given_name, family_name)
 values
@@ -141,6 +141,23 @@ select execution.start_planned_session_attempt(
   clock_timestamp(), 'America/Bogota', 'detailed', 'manual',
   '41111111-1111-4111-8111-111111111161', '019e3000-0000-7000-8000-000000000601',
   decode(repeat('46', 32), 'hex'));
+-- One open attempt per day: a second start while the first is still open answers it,
+-- as a replay would, with a new command. Two open sessions of one day was TECH-384.
+select is(
+  (select id from execution.start_planned_session_attempt(
+    '019e3000-0000-7000-8000-000000000001', '019e3000-0000-7000-8000-000000000402',
+    clock_timestamp(), 'America/Bogota', 'detailed', 'manual',
+    '41111111-1111-4111-8111-111111111191', '019e3000-0000-7000-8000-000000000604',
+    decode(repeat('49', 32), 'hex'))),
+  '019e3000-0000-7000-8000-000000000601'::uuid,
+  'T-EXE-INT-10 a second start while one is open answers the open one');
+
+select is(
+  (select count(*)::integer from execution.planned_session_executions
+    where planned_session_id = '019e3000-0000-7000-8000-000000000402'),
+  1,
+  'T-EXE-INT-11 and opens no second attempt of that day');
+
 select execution.replace_execution_results(
   '019e3000-0000-7000-8000-000000000001', '019e3000-0000-7000-8000-000000000601', 0,
   '[{"family":"strength","set_order":1,"achieved_reps":5}]'::jsonb,
@@ -161,6 +178,16 @@ select is(
       and attempt.is_primary),
   0,
   'T-EXE-INT-09 and an abandoned attempt is never the primary one');
+
+-- Closed, it no longer holds the day: the next start opens a new attempt.
+select is(
+  (select attempt_number from execution.start_planned_session_attempt(
+    '019e3000-0000-7000-8000-000000000001', '019e3000-0000-7000-8000-000000000402',
+    clock_timestamp(), 'America/Bogota', 'detailed', 'manual',
+    '41111111-1111-4111-8111-1111111111a1', '019e3000-0000-7000-8000-000000000605',
+    decode(repeat('4b', 32), 'hex'))),
+  2,
+  'T-EXE-INT-12 once it is abandoned, a start opens the day''s next attempt');
 
 select set_config('app.actor_person_id', '019e3000-0000-7000-8000-000000000002', true);
 

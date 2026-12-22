@@ -355,6 +355,7 @@ function fakeClient(
     listSessions: async (id) =>
       record('listSessions', id, { data: [{ id: 's_1' }, { id: 's_2' }] }),
     revokeSession: async (o) => record('revokeSession', o, undefined),
+    deleteUser: async (userId) => record('deleteUser', userId, undefined),
     getJwksUrl: (clientId) => `https://api.workos.com/sso/jwks/${clientId}`,
     getAuthorizationUrl: (o) => {
       // Mirrors the real SDK's precondition. A fake more permissive than the
@@ -745,6 +746,24 @@ describe('getAuthorizationUrl', () => {
     })
 
     expect(calls[0]?.args).toMatchObject({ maxAge: 300 })
+  })
+
+  test('sends Google sign-in straight to Google, without the hosted screen', () => {
+    const { provider, calls } = providerWith()
+
+    provider.getAuthorizationUrl({
+      surface: 'studio',
+      redirectUri: 'http://localhost:8080/studio/v1/auth/callback',
+      state: 's',
+      method: 'google',
+    })
+
+    expect(calls[0]?.args).toEqual({
+      clientId: CLIENT_IDS.studio,
+      redirectUri: 'http://localhost:8080/studio/v1/auth/callback',
+      provider: 'GoogleOAuth',
+      state: 's',
+    })
   })
 })
 

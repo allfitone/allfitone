@@ -21,7 +21,8 @@ import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
+import { ThemeProvider, useTheme } from '@allfitone/react-native/theme'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import type { IconName } from '@allfitone/icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -38,11 +39,11 @@ import {
   type SpaceIdentity,
 } from '../../src/client/fitness-profile'
 import { phoneLine } from '../../src/client/phone-countries'
-import { FormNote } from '../../src/components/fitness-profile-ui'
+import { Note } from '@allfitone/react-native/note'
 import { LIVE_IDENTITY, type IdentitySources } from '../../src/components/identity-edit'
 import { SectionLabel } from '../../src/components/pro-ui'
+import { useText } from '../../src/i18n/use-text'
 
-const UNREADABLE = 'No pudimos leer tu identidad. Revisa tu conexión e inténtalo otra vez.'
 const CARD = ['#0E3B45', '#08141C'] as const
 
 export default function IdentityRoute() {
@@ -52,10 +53,11 @@ export default function IdentityRoute() {
 /** The screen given where its data comes from; the route passes the real sources. */
 export function IdentityScreen({ sources }: { readonly sources: IdentitySources }) {
   const router = useRouter()
-  const theme = useTheme()
+  const text = useText()
+  const t = text.identity
   const [identity, setIdentity] = useState<SpaceIdentity | undefined>(undefined)
   const [unreadable, setUnreadable] = useState(false)
-  const email = identity ? emailRow(identity.email) : undefined
+  const email = identity ? emailRow(identity.email, text.identity.emailRow) : undefined
   const emailRoute = email?.route
   const editEmail = emailRoute ? { onEdit: () => router.push(emailRoute) } : {}
 
@@ -100,137 +102,175 @@ export function IdentityScreen({ sources }: { readonly sources: IdentitySources 
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <IconButton icon="back" accessibilityLabel="Volver" onPress={() => router.back()} />
+        <IconButton
+          icon="back"
+          accessibilityLabel={text.common.back}
+          onPress={() => router.back()}
+        />
         <Text role="control" size="xl" accessibilityRole="header">
-          Identidad y acceso
+          {t.title}
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {unreadable ? <InlineAlert message={UNREADABLE} /> : null}
+        {unreadable ? <InlineAlert message={t.unreadable} /> : null}
 
         {identity && email ? (
           <>
-            <LinearGradient
-              colors={CARD}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.card, { borderColor: theme.color.accent.tonalBorder }]}
-            >
-              <View style={styles.cardTop}>
-                <Text role="label" size="xs" color="accent">
-                  FITNESS ID
-                </Text>
-                <View
-                  style={[styles.active, { backgroundColor: `${theme.color.status.success}24` }]}
-                >
-                  <View style={[styles.dot, { backgroundColor: theme.color.status.success }]} />
-                  <Text role="control" size="xs" color="success">
-                    Activo
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.who}>
-                <View style={[styles.avatar, { borderColor: theme.color.icon.accent }]}>
-                  <Text role="display" size="3xl">
-                    {identityInitials(identity.given_name, identity.family_name)}
-                  </Text>
-                </View>
-                <View style={styles.grow}>
-                  <Text role="display" size="3xl" uppercase>
-                    {fullName}
-                  </Text>
-                  {identity.username ? (
-                    <Text role="control" size="md" color="accent">
-                      {`@${identity.username}`}
-                    </Text>
-                  ) : null}
-                  {founding ? (
-                    <View style={styles.founding}>
-                      <Badge label={founding} tone="accent" />
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-              <View style={[styles.rule, { backgroundColor: theme.color.border.subtle }]} />
-              <View style={styles.facts}>
-                <View style={styles.grow}>
-                  <Text role="label" size="2xs" color="muted" uppercase>
-                    Desde
-                  </Text>
-                  <Text role="control" size="sm">
-                    {activeSince(identity.active_since)}
-                  </Text>
-                </View>
-                <View style={styles.grow}>
-                  <Text role="label" size="2xs" color="muted" uppercase>
-                    Es tuyo
-                  </Text>
-                  <Text role="control" size="sm">
-                    Ningún gimnasio lo posee
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
+            <FitnessIdCard identity={identity} fullName={fullName} founding={founding} />
 
             <View style={styles.group}>
-              <SectionLabel>Cómo te llamas</SectionLabel>
+              <SectionLabel>{t.sections.name}</SectionLabel>
               <Panel>
                 <IdentityRow
                   icon="person"
-                  label="Nombre y apellido"
+                  label={t.rows.fullName}
                   value={fullName}
                   onEdit={() => router.push('/me/name')}
                 />
                 <IdentityRow
                   icon="people"
-                  label="Usuario"
-                  value={identity.username ?? 'Sin usuario'}
-                  caption="Único: nadie más puede tenerlo."
+                  label={t.rows.username}
+                  value={identity.username ?? t.rows.noUsername}
+                  caption={t.rows.usernameCaption}
                   onEdit={() => router.push('/me/username')}
                 />
               </Panel>
             </View>
 
             <View style={styles.group}>
-              <SectionLabel>Cómo te contactamos</SectionLabel>
+              <SectionLabel>{t.sections.contact}</SectionLabel>
               <Panel>
                 <IdentityRow
                   icon="notification"
-                  label="Correo"
-                  value={identity.email.address ?? 'Sin correo'}
+                  label={t.rows.email}
+                  value={identity.email.address ?? t.rows.noEmail}
                   caption={email.caption}
                   state={EMAIL_CHIP[email.state]}
                   {...editEmail}
                 />
                 <IdentityRow
                   icon="notification"
-                  label="Teléfono"
-                  value={identity.phone.number ? phoneLine(identity.phone.number) : 'Sin teléfono'}
-                  caption="Solo para contactarte: no te enviamos SMS."
+                  label={t.rows.phone}
+                  value={identity.phone.number ? phoneLine(identity.phone.number) : t.rows.noPhone}
+                  caption={t.rows.phoneCaption}
                   onEdit={() => router.push('/me/phone')}
                 />
               </Panel>
             </View>
 
             <View style={styles.group}>
-              <SectionLabel>Cómo entras</SectionLabel>
+              <SectionLabel>{t.sections.signIn}</SectionLabel>
               <Panel>
                 <IdentityRow
                   icon="locked"
-                  label="Contraseña"
+                  label={t.rows.password}
                   value="••••••••••"
-                  caption="Al cambiarla se cierran tus otras sesiones."
+                  caption={t.rows.passwordCaption}
                   onEdit={() => router.push('/me/password')}
                 />
               </Panel>
             </View>
 
-            <FormNote text="Tus permisos y tus gimnasios tienen su propio lugar en Perfil." />
+            <Note>{t.elsewhere}</Note>
           </>
         ) : null}
       </ScrollView>
     </Screen>
+  )
+}
+
+/**
+ * The Fitness ID as a card. Its gradient is dark in either theme, so everything on it
+ * reads the dark theme; in the light theme the name and the facts went dark on dark
+ * (TECH-373).
+ */
+function FitnessIdCard(props: {
+  readonly identity: SpaceIdentity
+  readonly fullName: string
+  readonly founding: string | undefined
+}) {
+  return (
+    <ThemeProvider theme="dark">
+      <FitnessIdCardOnDark {...props} />
+    </ThemeProvider>
+  )
+}
+
+function FitnessIdCardOnDark({
+  identity,
+  fullName,
+  founding,
+}: {
+  readonly identity: SpaceIdentity
+  readonly fullName: string
+  readonly founding: string | undefined
+}) {
+  const theme = useTheme()
+  const text = useText()
+  const t = text.identity
+  return (
+    <LinearGradient
+      colors={CARD}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.card, { borderColor: theme.color.accent.tonalBorder }]}
+    >
+      <View style={styles.cardTop}>
+        <Text role="label" size="xs" color="accent">
+          FITNESS ID
+        </Text>
+        <View
+          style={[styles.active, { backgroundColor: withAlpha(theme.color.status.success, 0.14) }]}
+        >
+          <View style={[styles.dot, { backgroundColor: theme.color.status.success }]} />
+          <Text role="control" size="xs" color="success">
+            {t.card.active}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.who}>
+        <View style={[styles.avatar, { borderColor: theme.color.icon.accent }]}>
+          <Text role="display" size="3xl">
+            {identityInitials(identity.given_name, identity.family_name)}
+          </Text>
+        </View>
+        <View style={styles.grow}>
+          <Text role="display" size="3xl" uppercase>
+            {fullName}
+          </Text>
+          {identity.username ? (
+            <Text role="control" size="md" color="accent">
+              {`@${identity.username}`}
+            </Text>
+          ) : null}
+          {founding ? (
+            <View style={styles.founding}>
+              <Badge label={founding} tone="accent" />
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <View style={[styles.rule, { backgroundColor: theme.color.border.subtle }]} />
+      <View style={styles.facts}>
+        <View style={styles.grow}>
+          <Text role="label" size="2xs" color="muted" uppercase>
+            {t.card.since}
+          </Text>
+          <Text role="control" size="sm">
+            {activeSince(identity.active_since, text.common)}
+          </Text>
+        </View>
+        <View style={styles.grow}>
+          <Text role="label" size="2xs" color="muted" uppercase>
+            {t.card.yours}
+          </Text>
+          <Text role="control" size="sm">
+            {t.card.noGymOwnsIt}
+          </Text>
+        </View>
+      </View>
+    </LinearGradient>
   )
 }
 
@@ -272,6 +312,8 @@ function IdentityRow({
   readonly onEdit?: () => void
 }) {
   const theme = useTheme()
+  const text = useText()
+  const chips = text.identity.chips
   const body = (
     <>
       <View style={[styles.glyph, { backgroundColor: theme.color.background.surfaceMuted }]}>
@@ -295,7 +337,7 @@ function IdentityRow({
           >
             <FoundationIcon name="success" size="xs" color={theme.color.icon.accent} decorative />
             <Text role="control" size="xs" color="accent">
-              Verificado
+              {chips.verified}
             </Text>
           </View>
         ) : state === 'pending' ? (
@@ -304,7 +346,7 @@ function IdentityRow({
           >
             <FoundationIcon name="time" size="xs" color={theme.color.status.warning} decorative />
             <Text role="control" size="xs" style={{ color: theme.color.status.warning }}>
-              Verificación pendiente
+              {chips.pending}
             </Text>
           </View>
         ) : state === 'unverified' ? (
@@ -318,7 +360,7 @@ function IdentityRow({
               decorative
             />
             <Text role="control" size="xs" style={{ color: theme.color.status.warning }}>
-              Sin verificar
+              {chips.unverified}
             </Text>
           </View>
         ) : null}
@@ -332,7 +374,12 @@ function IdentityRow({
     return (
       <View
         accessible
-        accessibilityLabel={[label, value, STATE_LABEL[state ?? 'missing'], caption]
+        accessibilityLabel={[
+          label,
+          value,
+          state && state !== 'missing' ? chips[state] : '',
+          caption,
+        ]
           .filter(Boolean)
           .join('. ')}
         style={styles.row}
@@ -345,7 +392,7 @@ function IdentityRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value}`}
-      accessibilityHint="Cambiar"
+      accessibilityHint={text.common.change}
       onPress={onEdit}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -355,13 +402,6 @@ function IdentityRow({
 }
 
 type RowChip = ContactState | 'pending'
-
-const STATE_LABEL: Record<RowChip, string> = {
-  verified: 'Verificado',
-  unverified: 'Sin verificar',
-  pending: 'Verificación pendiente',
-  missing: '',
-}
 
 // While WorkOS takes the address, the line says so and the row carries no chip.
 const EMAIL_CHIP: Record<EmailRowState, RowChip> = {

@@ -21,10 +21,18 @@ import { PageDots } from '@allfitone/react-native/page-dots'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import * as Haptics from 'expo-haptics'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import Animated, {
   FadeInDown,
   FadeOut,
@@ -41,15 +49,12 @@ import { mondayOf } from '../../src/client/history'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import {
   dayTitle,
+  foodTitle,
   eatenFor,
   deletionHeldNote,
   goalFigure,
   mealPrompt,
   mealTotals,
-  MEAL_NAMES,
-  mealSaved,
-  mealWithArticle,
-  NUTRIENT_SHORT_NAMES,
   goalLine,
   rangeProgress,
   remainingFor,
@@ -74,14 +79,14 @@ import {
   PulsingPlus,
   Ring,
 } from '../../src/components/nutrition-ui'
-import { aboveDock } from '../../src/client/dock'
+import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { mealPhotos } from '../../src/client/meal-photos'
-import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import { FoodLoading } from '../../src/components/loading-shapes'
+import { RetryAlert } from '../../src/components/retry-alert'
 import { RangeEnergyCard } from '../../src/components/range-energy-card'
 import { useMealPhoto } from '../../src/components/use-meal-photo'
-
-const READ_FAILED = 'No pudimos cargar tu día. Inténtalo otra vez.'
-const WEEK_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { intlLocale, type Locale } from '../../src/i18n'
 
 const localDay = (timeZone: string, at = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(at)
@@ -97,13 +102,15 @@ const clock = (iso: string, timeZone: string) =>
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(new Date(iso))
-const kcal = (value: number) => Math.round(value).toLocaleString('es-CO')
+const kcal = (value: number, locale: Locale) => Math.round(value).toLocaleString(intlLocale(locale))
 
 type LineEntry =
   | { readonly kind: 'meal'; readonly at: string; readonly meal: NutritionMeal }
   | { readonly kind: 'workout'; readonly at: string; readonly workout: HistoryItem }
 
 export default function FoodScreen() {
+  const locale = useLocale()
+  const text = useText()
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -118,7 +125,13 @@ export default function FoodScreen() {
   const [meals, setMeals] = useState<readonly NutritionMeal[]>([])
   const [workouts, setWorkouts] = useState<readonly HistoryItem[]>([])
   const [goals, setGoals] = useState<Goals>({ active: null, proposals: [] })
+  /** What an action left to say (an undo that failed, or was held): an event, so it goes. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // Apart from `failure`: a read that failed is the state of the screen, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  /** The day whose answer is drawn. Any other day is still on its way, not empty. */
+  const [drawn, setDrawn] = useState<string | undefined>(undefined)
   // R-F5 / R-A5: the meal just saved, offered back for a few seconds.
   const [saved, setSaved] = useState<SavedMeal | null>(null)
   const [version, setVersion] = useState(0)
@@ -150,13 +163,15 @@ export default function FoodScreen() {
           setMeals((held) => keepIfSame(held, page.data))
           setGoals((held) => keepIfSame(held, goalsRead))
           setWorkouts((held) => keepIfSame(held, history?.data ?? []))
-          setFailure(undefined)
+          setDrawn(day)
+          setReadFailed(false)
         })
-        .catch(() => active && setFailure(READ_FAILED))
+        .catch(() => active && setReadFailed(true))
+        .finally(() => active && setRetrying(false))
       return () => {
         active = false
       }
-    }, [nutrition, training, monday, day, timeZone, version]),
+    }, [nutrition, training, monday, day, timeZone, version, text]),
   )
 
   // A photo that finished going up, or gave up, changes what the line should show.
@@ -168,10 +183,16 @@ export default function FoodScreen() {
     nutrition
       .deleteMeal(meal.id)
       .then((held) => {
-        if (held) setFailure(deletionHeldNote(held))
+        if (held) setFailure(deletionHeldNote(held, locale))
         setVersion((current) => current + 1)
       })
-      .catch(() => setFailure(READ_FAILED))
+      .catch(() => setFailure(text.nutrition.food.undoFailed))
+  }
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setVersion((current) => current + 1)
   }
 
   const summary = week.find((one) => one.local_date === day)
@@ -194,6 +215,7 @@ export default function FoodScreen() {
     timeZone,
     { energy: left('energy'), protein: left('protein') },
     meals.map((meal) => meal.meal_type),
+    locale,
   )
 
   // R-0: the camera is the way in, beside the catalogue search.
@@ -203,28 +225,35 @@ export default function FoodScreen() {
   return (
     <Screen edges={['top']} padded={false}>
       <View style={styles.header}>
-        <View style={[styles.streak, { backgroundColor: theme.color.background.surfaceMuted }]}>
+        {/* Kept in place but unseen until read: «0» would be an answer nobody gave yet. */}
+        <View
+          style={[
+            styles.streak,
+            { backgroundColor: theme.color.background.surfaceMuted },
+            drawn === undefined ? styles.unread : null,
+          ]}
+        >
           <FoundationIcon name="burn" size="xs" color={theme.color.icon.accent} decorative />
           <Text
             role="control"
             size="sm"
             color="accent"
-            accessibilityLabel={`Racha de ${String(streak)} días`}
+            accessibilityLabel={text.nutrition.food.streak(streak)}
           >
             {String(streak)}
           </Text>
         </View>
         <Text role="control" size="lg" style={styles.headerTitle} accessibilityRole="header">
-          {dayTitle(day, today)}
+          {foodTitle(day, today, locale)}
         </Text>
         <IconButton
           icon="history"
-          accessibilityLabel="Historial de comidas"
+          accessibilityLabel={text.nutrition.food.history}
           onPress={() => router.push('/nutrition/history')}
         />
         <IconButton
           icon="target"
-          accessibilityLabel="Mi meta"
+          accessibilityLabel={text.nutrition.food.myGoal}
           onPress={() => router.push('/nutrition/goal')}
         />
       </View>
@@ -240,13 +269,13 @@ export default function FoodScreen() {
               key={date}
               accessibilityRole="button"
               accessibilityState={{ selected: picked, disabled: future }}
-              accessibilityLabel={dayTitle(date, today)}
+              accessibilityLabel={dayTitle(date, today, locale)}
               disabled={future}
               onPress={() => setDay(date)}
               style={styles.weekDay}
             >
               <Text role="eyebrow" size="2xs" color="muted">
-                {WEEK_LETTERS[index]}
+                {text.nutrition.weekdayLetters[(index + 1) % 7]}
               </Text>
               <View
                 style={[
@@ -273,8 +302,21 @@ export default function FoodScreen() {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? <InlineAlert message={failure} /> : null}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: contentAboveDock(insets.bottom, Platform.OS) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {readFailed ? (
+          <RetryAlert
+            message={text.nutrition.food.readFailed}
+            onRetry={retry}
+            retrying={retrying}
+          />
+        ) : null}
+        {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {pending ? (
           <Pressable
@@ -292,159 +334,178 @@ export default function FoodScreen() {
           >
             <FoundationIcon name="target" size="sm" color={theme.color.icon.accent} decorative />
             <Text role="body" size="sm" style={styles.grow}>
-              {`${proposerOf(pending.author)} te propone una meta`}
+              {text.nutrition.food.proposes(
+                proposerOf(pending.author, text.nutrition.food.yourProfessional),
+              )}
             </Text>
             <FoundationIcon name="next" size="xs" color={theme.color.icon.secondary} decorative />
           </Pressable>
         ) : null}
 
-        <EnergyCard
-          goal={energy}
-          eaten={eatenEnergy}
-          onSetGoal={() => router.push('/nutrition/goal')}
-        />
+        {drawn === day ? (
+          <>
+            <EnergyCard
+              goal={energy}
+              eaten={eatenEnergy}
+              onToday={day === today}
+              onSetGoal={() => router.push('/nutrition/goal')}
+            />
 
-        <MacroCards summary={summary} target={target} />
+            <MacroCards summary={summary} target={target} />
 
-        <View style={styles.line}>
-          {line.map((entry) =>
-            entry.kind === 'meal' ? (
-              <LineRow key={entry.meal.id} time={clock(entry.at, timeZone)}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/nutrition/[mealId]',
-                      params: { mealId: entry.meal.id },
-                    })
-                  }
-                  style={[
-                    styles.mealCard,
-                    {
-                      backgroundColor: theme.color.background.surface,
-                      borderColor: theme.color.border.subtle,
-                    },
-                  ]}
-                >
-                  <MealThumb meal={entry.meal} size={64} />
-                  <View style={styles.grow}>
-                    <View style={styles.mealHead}>
-                      <Text role="control" size="lg">
-                        {MEAL_NAMES[entry.meal.meal_type]}
-                      </Text>
-                      {mealTotals(entry.meal.items).energy !== undefined ? (
-                        <Text role="poster" tracking={FIGURE_TRACKING} size="lg">
-                          {kcal(mealTotals(entry.meal.items).energy ?? 0)}
-                          <Text role="body" size="xs" color="muted">
-                            {' kcal'}
+            <View style={styles.line}>
+              {line.map((entry) =>
+                entry.kind === 'meal' ? (
+                  <LineRow key={entry.meal.id} time={clock(entry.at, timeZone)}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/nutrition/[mealId]',
+                          params: { mealId: entry.meal.id },
+                        })
+                      }
+                      style={[
+                        styles.mealCard,
+                        {
+                          backgroundColor: theme.color.background.surface,
+                          borderColor: theme.color.border.subtle,
+                        },
+                      ]}
+                    >
+                      <MealThumb meal={entry.meal} size={64} />
+                      <View style={styles.grow}>
+                        <View style={styles.mealHead}>
+                          <Text role="control" size="lg">
+                            {text.nutrition.meals[entry.meal.meal_type]}
                           </Text>
+                          {mealTotals(entry.meal.items).energy !== undefined ? (
+                            <Text role="poster" tracking={FIGURE_TRACKING} size="lg">
+                              {kcal(mealTotals(entry.meal.items).energy ?? 0, locale)}
+                              <Text role="body" size="xs" color="muted">
+                                {' kcal'}
+                              </Text>
+                            </Text>
+                          ) : null}
+                        </View>
+                        <MacroDots totals={mealTotals(entry.meal.items)} />
+                        <Text role="body" size="xs" color="muted">
+                          {text.nutrition.food.foods(entry.meal.items.length)}
                         </Text>
-                      ) : null}
-                    </View>
-                    <MacroDots totals={mealTotals(entry.meal.items)} />
-                    <Text role="body" size="xs" color="muted">
-                      {`${String(entry.meal.items.length)} ${entry.meal.items.length === 1 ? 'Alimento' : 'Alimentos'}`}
-                    </Text>
-                    <PhotoRetry mealId={entry.meal.id} />
-                  </View>
-                </Pressable>
-              </LineRow>
-            ) : (
+                        <PhotoRetry mealId={entry.meal.id} />
+                      </View>
+                    </Pressable>
+                  </LineRow>
+                ) : (
+                  <LineRow
+                    key={entry.workout.executed_session_id}
+                    time={clock(entry.at, timeZone)}
+                    accent
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/history/[executionId]',
+                          params: { executionId: entry.workout.executed_session_id },
+                        })
+                      }
+                      style={[
+                        styles.workout,
+                        {
+                          backgroundColor: withAlpha(theme.color.icon.accent, 0.08),
+                          borderColor: withAlpha(theme.color.icon.accent, 0.25),
+                        },
+                      ]}
+                    >
+                      <View style={styles.grow}>
+                        <Text role="control" size="md">
+                          {entry.workout.title ?? text.nutrition.food.freeWorkout}
+                        </Text>
+                        <Text role="body" size="sm" color="accent">
+                          {text.nutrition.food.workoutLine(
+                            trainedLabel(entry.workout.duration_seconds),
+                            entry.workout.work_sets,
+                          )}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.workoutTag,
+                          { borderColor: withAlpha(theme.color.icon.accent, 1 / 3) },
+                        ]}
+                      >
+                        <FoundationIcon
+                          name="training"
+                          size="xs"
+                          color={theme.color.icon.accent}
+                          decorative
+                        />
+                        <Text role="control" size="xs" color="accent">
+                          {text.nutrition.food.workout}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </LineRow>
+                ),
+              )}
+
               <LineRow
-                key={entry.workout.executed_session_id}
-                time={clock(entry.at, timeZone)}
-                accent
+                time={
+                  day === today
+                    ? clock(new Date().toISOString(), timeZone)
+                    : text.nutrition.food.add
+                }
+                accent={day === today}
               >
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/history/[executionId]',
-                      params: { executionId: entry.workout.executed_session_id },
-                    })
-                  }
+                  onPress={() => log(day === today ? prompt.type : undefined)}
                   style={[
-                    styles.workout,
+                    styles.prompt,
+                    // Lighter than a logged meal: a card still waiting to be filled (R-0).
                     {
-                      backgroundColor: `${theme.color.icon.accent}14`,
-                      borderColor: `${theme.color.icon.accent}40`,
+                      backgroundColor: withAlpha(theme.color.text.primary, 0.03),
+                      borderColor: withAlpha(theme.color.text.primary, 0.18),
                     },
                   ]}
                 >
                   <View style={styles.grow}>
                     <Text role="control" size="md">
-                      {entry.workout.title ?? 'Entreno libre'}
+                      {day === today ? prompt.title : text.nutrition.food.logMeal}
                     </Text>
-                    <Text role="body" size="sm" color="accent">
-                      {`${trainedLabel(entry.workout.duration_seconds)} · ${String(entry.workout.work_sets)} series`}
-                    </Text>
+                    {day === today && prompt.detail ? (
+                      <Text role="body" size="sm" color="secondary">
+                        {prompt.detail}
+                      </Text>
+                    ) : null}
                   </View>
-                  <View
-                    style={[styles.workoutTag, { borderColor: `${theme.color.icon.accent}55` }]}
-                  >
-                    <FoundationIcon
-                      name="training"
-                      size="xs"
-                      color={theme.color.icon.accent}
-                      decorative
-                    />
-                    <Text role="control" size="xs" color="accent">
-                      Entreno
-                    </Text>
-                  </View>
+                  {day === today ? (
+                    <PulsingPlus>
+                      <FoundationIcon
+                        name="add"
+                        size="md"
+                        color={theme.color.text.inverse}
+                        decorative
+                      />
+                    </PulsingPlus>
+                  ) : (
+                    <View style={[styles.plus, { backgroundColor: theme.color.icon.accent }]}>
+                      <FoundationIcon
+                        name="add"
+                        size="md"
+                        color={theme.color.text.inverse}
+                        decorative
+                      />
+                    </View>
+                  )}
                 </Pressable>
               </LineRow>
-            ),
-          )}
-
-          <LineRow
-            time={day === today ? clock(new Date().toISOString(), timeZone) : 'Añadir'}
-            accent={day === today}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => log(day === today ? prompt.type : undefined)}
-              style={[
-                styles.prompt,
-                // Lighter than a logged meal: a card still waiting to be filled (R-0).
-                {
-                  backgroundColor: `${theme.color.text.primary}08`,
-                  borderColor: `${theme.color.text.primary}2E`,
-                },
-              ]}
-            >
-              <View style={styles.grow}>
-                <Text role="control" size="md">
-                  {day === today ? prompt.title : 'Registrar una comida'}
-                </Text>
-                {day === today && prompt.detail ? (
-                  <Text role="body" size="sm" color="secondary">
-                    {prompt.detail}
-                  </Text>
-                ) : null}
-              </View>
-              {day === today ? (
-                <PulsingPlus>
-                  <FoundationIcon
-                    name="add"
-                    size="md"
-                    color={theme.color.text.inverse}
-                    decorative
-                  />
-                </PulsingPlus>
-              ) : (
-                <View style={[styles.plus, { backgroundColor: theme.color.icon.accent }]}>
-                  <FoundationIcon
-                    name="add"
-                    size="md"
-                    color={theme.color.text.inverse}
-                    decorative
-                  />
-                </View>
-              )}
-            </Pressable>
-          </LineRow>
-        </View>
+            </View>
+          </>
+        ) : readFailed ? null : (
+          <FoodLoading label={text.nutrition.food.loading} />
+        )}
       </ScrollView>
       {saved ? (
         <Animated.View
@@ -453,22 +514,25 @@ export default function FoodScreen() {
           style={[
             styles.saved,
             // Above the bar, never behind it: the bar stands on the safe area, so must this.
-            { bottom: aboveDock(insets.bottom), backgroundColor: theme.color.status.success },
+            {
+              bottom: aboveDock(insets.bottom, Platform.OS),
+              backgroundColor: theme.color.status.success,
+            },
           ]}
           accessibilityLiveRegion="polite"
         >
           <FoundationIcon name="success" size="sm" color={theme.color.text.inverse} decorative />
           <Text role="control" size="md" color="inverse" style={styles.grow}>
-            {`${mealSaved(saved.type)}${saved.kcal === null ? '' : ` · ${String(Math.round(saved.kcal))} kcal`}`}
+            {`${text.nutrition.mealSaved(saved.type)}${saved.kcal === null ? '' : ` · ${String(Math.round(saved.kcal))} kcal`}`}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Deshacer: borrar ${mealWithArticle(saved.type)}`}
+            accessibilityLabel={text.nutrition.undoMeal(saved.type)}
             onPress={() => undo(saved)}
             hitSlop={10}
           >
             <Text role="control" size="md" color="inverse">
-              Deshacer
+              {text.nutrition.food.undo}
             </Text>
           </Pressable>
         </Animated.View>
@@ -477,20 +541,25 @@ export default function FoodScreen() {
   )
 }
 
-const proposerOf = (author: Goals['proposals'][number]['author']) =>
+const proposerOf = (author: Goals['proposals'][number]['author'], fallback: string) =>
   ('display_name' in author && typeof author.display_name === 'string'
     ? author.display_name
-    : null) ?? 'Tu profesional'
+    : null) ?? fallback
 
 function EnergyCard({
   goal,
   eaten,
+  onToday,
   onSetGoal,
 }: {
   readonly goal: GoalTarget | undefined
   readonly eaten: number
+  /** Another day reads «Consumido», never «Consumido hoy». */
+  readonly onToday: boolean
   readonly onSetGoal: () => void
 }) {
+  const locale = useLocale()
+  const text = useText().nutrition.food
   const theme = useTheme()
   const remaining = goal ? remainingFor(goal, eaten) : null
   const range = goal ? rangeProgress(goal, eaten) : null
@@ -506,23 +575,29 @@ function EnergyCard({
       <View style={styles.grow}>
         <View style={styles.energyFigure}>
           <Text role="display" tracking={FIGURE_TRACKING} size="5xl" style={styles.energyNumber}>
-            {kcal(remaining ? remaining.left : eaten)}
+            {kcal(remaining ? remaining.left : eaten, locale)}
           </Text>
           <Text role="control" size="md" color="secondary" style={styles.energyUnit}>
             kcal
           </Text>
         </View>
         <Text role="body" size="md">
-          {remaining ? 'Restante para hoy' : 'Consumido hoy'}
+          {remaining
+            ? onToday
+              ? text.leftToday
+              : text.left
+            : onToday
+              ? text.eatenToday
+              : text.eaten}
         </Text>
         {goal ? (
           <Text role="body" size="sm" color="muted">
-            {`Consumido ${kcal(eaten)} · Meta ${goalFigure(goal).label}`}
+            {text.eatenAndGoal(kcal(eaten, locale), goalFigure(goal, locale).label)}
           </Text>
         ) : (
           <Pressable accessibilityRole="button" onPress={onSetGoal} hitSlop={8}>
             <Text role="control" size="sm" color="accent">
-              Fija tu meta
+              {text.setGoal}
             </Text>
           </Pressable>
         )}
@@ -533,7 +608,7 @@ function EnergyCard({
             {`${String(Math.round(remaining.share * 100))}%`}
           </Text>
           <Text role="body" size="xs" color="muted">
-            Consumido
+            {text.eaten}
           </Text>
         </Ring>
       ) : null}
@@ -543,17 +618,18 @@ function EnergyCard({
 
 /** Under a meal whose photo could not go up: says so, and sends it again. */
 function PhotoRetry({ mealId }: { readonly mealId: string }) {
+  const text = useText().nutrition.food
   const state = useMealPhoto(mealId)
   if (state?.kind !== 'failed') return null
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="La foto no se subió. Reintentar"
+      accessibilityLabel={text.photoRetryLabel}
       hitSlop={8}
       onPress={() => void mealPhotos.retry(mealId)}
     >
       <Text role="control" size="xs" color="accent">
-        La foto no se subió · Reintentar
+        {text.photoRetry}
       </Text>
     </Pressable>
   )
@@ -567,6 +643,8 @@ function MacroCards({
   readonly summary: DailySummary | undefined
   readonly target: (code: NutrientCode) => GoalTarget | undefined
 }) {
+  const locale = useLocale()
+  const text = useText()
   const theme = useTheme()
   const { width } = useWindowDimensions()
   const pages: readonly (readonly NutrientCode[])[] = [
@@ -636,10 +714,10 @@ function MacroCards({
                     minimumFontScale={0.85}
                     style={{ color: macroColor(theme, code) }}
                   >
-                    {NUTRIENT_SHORT_NAMES[code]}
+                    {text.nutrition.nutrientsShort[code]}
                   </Text>
                   <Text role="body" size="xs" color="muted">
-                    {goalLine(goal, unit)}
+                    {goalLine(goal, unit, locale)}
                   </Text>
                 </View>
               )
@@ -651,7 +729,7 @@ function MacroCards({
         count={pages.length}
         active={page}
         at={at}
-        accessibilityLabel={`Página ${String(page + 1)} de ${String(pages.length)}`}
+        accessibilityLabel={text.nutrition.food.page(page + 1, pages.length)}
       />
     </View>
   )
@@ -667,8 +745,9 @@ function LineRow({
   readonly children: React.ReactNode
 }) {
   const theme = useTheme()
+  const periods = useText().session.time
   // A clock reads in twelve hours with its half of the day beneath; «Añadir» reads as it is.
-  const shown = /^\d{2}:\d{2}$/.test(time) ? twelveHour(time) : null
+  const shown = /^\d{2}:\d{2}$/.test(time) ? twelveHour(time, periods) : null
   return (
     <View style={styles.lineRow}>
       <View style={styles.lineTime}>
@@ -731,6 +810,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  unread: { opacity: 0 },
   week: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -747,7 +827,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekDot: { width: 5, height: 5, borderRadius: 3 },
-  content: { paddingHorizontal: 20, paddingBottom: DOCK_HEIGHT + 40, gap: 14 },
+  content: { paddingHorizontal: 20, gap: 14 },
   proposal: {
     flexDirection: 'row',
     alignItems: 'center',

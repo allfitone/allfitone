@@ -28,28 +28,51 @@ export interface ExerciseLibrary {
   readonly equipment: readonly CatalogueTerm[]
 }
 
-let pending: Promise<ExerciseLibrary> | undefined
+/** A read kept for the life of the process, until it fails or is forgotten. */
+function remembered<T>(): { read(load: () => Promise<T>): Promise<T>; forget(): void } {
+  let pending: Promise<T> | undefined
+  return {
+    read(load) {
+      if (pending !== undefined) return pending
+      const reading = load()
+      // Attached before the caller sees it, so the entry is already gone by the time
+      // anybody handles the rejection and asks again.
+      pending = reading
+      reading.catch(() => {
+        if (pending === reading) pending = undefined
+      })
+      return reading
+    },
+    forget() {
+      pending = undefined
+    },
+  }
+}
+
+const library = remembered<ExerciseLibrary>()
+const muscleTerms = remembered<readonly MuscleTerm[]>()
 
 export function readExerciseLibrary(flow: ContentFlow): Promise<ExerciseLibrary> {
-  if (pending !== undefined) return pending
+  return library.read(() =>
+    Promise.all([
+      flow.searchMovements(DISCIPLINE, '', [], []),
+      flow.readMuscles(),
+      flow.readEquipment(),
+    ]).then(([movements, muscles, equipment]) => ({ movements, muscles, equipment })),
+  )
+}
 
-  const reading = Promise.all([
-    flow.searchMovements(DISCIPLINE, '', [], []),
-    flow.readMuscles(),
-    flow.readEquipment(),
-  ]).then(([movements, muscles, equipment]) => ({ movements, muscles, equipment }))
-
-  // Attached before the caller sees it, so the entry is already gone by the time
-  // anybody handles the rejection and asks again.
-  pending = reading
-  reading.catch(() => {
-    if (pending === reading) pending = undefined
-  })
-
-  return reading
+/**
+ * The muscles alone, which is all Hoy draws with: its figures light them up (TECH-394).
+ * Reading the whole library there walked four pages of movements on every first visit,
+ * and in production each page took six to nine seconds.
+ */
+export function readMuscleTerms(flow: ContentFlow): Promise<readonly MuscleTerm[]> {
+  return muscleTerms.read(() => flow.readMuscles())
 }
 
 /** For sign-out, and for a test that needs the next read to go out again. */
 export function forgetExerciseLibrary(): void {
-  pending = undefined
+  library.forget()
+  muscleTerms.forget()
 }

@@ -65,7 +65,7 @@ test('a revocation that lost the race explains the invitation was already decide
     },
   })
   await installStudioApiMock(page, fixture)
-  await page.goto(`/organizations/${activeMembership.organization_id}/team/invitations`)
+  await page.goto(`/organizations/${activeMembership.organization_id}/team?tab=invitations`)
 
   await page
     .getByRole('row')
@@ -101,7 +101,7 @@ test('an empty invitation register says so instead of showing rows', async ({ pa
       request.method === 'GET' && request.path === invitationsPath ? emptyPage : undefined,
   })
   await installStudioApiMock(page, fixture)
-  await page.goto(`/organizations/${activeMembership.organization_id}/team/invitations`)
+  await page.goto(`/organizations/${activeMembership.organization_id}/team?tab=invitations`)
 
   await expect(page.getByText('Todavía no hay invitaciones emitidas')).toBeVisible()
   // The empty notice occupies a row of its own, so counting rows proves little.
@@ -128,8 +128,11 @@ test('a day with nothing waiting says so, with the team still under it', async (
   await page.goto(`/organizations/${activeMembership.organization_id}`)
 
   await expect(page.getByText('Nada espera por ti ahora')).toBeVisible()
-  await expect(page.getByText('integrante con rol vigente')).toBeVisible()
   await expect(page.locator('[data-today-notice]')).toHaveCount(0)
+
+  // The team is a state, so it lives on the dashboard and is still there.
+  await page.goto(`/organizations/${activeMembership.organization_id}/dashboard`)
+  await expect(page.getByRole('region', { name: 'Tu equipo' })).toBeVisible()
 })
 
 /**
@@ -209,9 +212,9 @@ test('retiring a credential that already changed refreshes the profile instead o
   })
   await installStudioApiMock(page, fixture)
   await page.goto('/account')
-  await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
+  await page.getByRole('tab', { name: 'Perfil' }).click()
 
-  await page.getByRole('button', { name: 'Retirar' }).click()
+  await page.getByRole('button', { name: 'Retirar', exact: true }).click()
   const dialog = page.getByRole('alertdialog', { name: '¿Retirar esta credencial?' })
   await dialog.getByRole('button', { name: 'Retirar credencial' }).click()
 

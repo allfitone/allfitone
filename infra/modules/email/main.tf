@@ -137,6 +137,11 @@ resource "aws_cloudwatch_metric_alarm" "complaint_rate" {
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
+output "alerts_topic_arn" {
+  description = "The topic the email alarms publish to, confirmed by the people who receive them."
+  value       = aws_sns_topic.alerts.arn
+}
+
 output "identity_arn" {
   description = "The identity the worker's task role may send from."
   value       = aws_sesv2_email_identity.domain.arn

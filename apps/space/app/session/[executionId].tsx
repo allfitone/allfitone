@@ -9,6 +9,11 @@
  * there is never a half-applied session and never a merge to reason about. The
  * revision the server last answered is the optimistic lock the next write carries.
  *
+ * **Nothing ticked is lost to the network or to Android closing the app** (TECH-400).
+ * Every change is kept on the phone first and sent by `session-sync.ts`, one save at a
+ * time and retried until it lands; a copy the server never confirmed wins when the
+ * session opens again.
+ *
  * **A set counts when it is ticked, not when it is typed.** Somebody who does three
  * sets instead of four has done three; the target only decides how many empty rows
  * open. What is saved is what was ticked.
@@ -30,7 +35,7 @@
  *
  * **A finished session is edited on this same screen** (`?mode=edit`, FIN-18d, ADR-038),
  * so a correction looks and behaves like the training it corrects. Three things change:
- * nothing is saved until «Guardar cambios», which sends the session whole under its
+ * nothing is saved until «Guardar», which sends the session whole under its
  * revision; the clock and the rest give way to the session's time, duration and volume;
  * and the column of last time shows each set as it was recorded.
  *
@@ -43,6 +48,7 @@ import { badgeToneColor, identityTone, type BadgeTone } from '@allfitone/react-n
 import { Button } from '@allfitone/react-native/button'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
@@ -82,9 +88,8 @@ import {
   takeExercisePick,
 } from '../../src/client/exercise-pick'
 import { readExerciseLibrary } from '../../src/client/exercise-library'
-import type { FinishedExecution } from '../../src/client/execution'
+import type { ExecutionFlow, FinishedExecution } from '../../src/client/execution'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
-import { FREE_SESSION_TITLE, sessionHeading } from '../../src/client/free-training'
 import {
   changesBetween,
   clockOf,
@@ -120,35 +125,46 @@ import {
 } from '../../src/client/session-form'
 import { rpeCopy, rpeShown } from '../../src/client/rpe-scale'
 import {
-  SET_KIND_DETAILS,
-  SET_KIND_NAMES,
   SET_KIND_TONES,
   REST_OPENING_SECONDS,
   restPresetLabel,
   type SetKind,
 } from '../../src/client/set-scheme'
+import { volumeLabel } from '../../src/client/history'
 import { announceRestEnd, cancelRestEnd } from '../../src/client/rest-alert'
 import { adjusted, rememberRest, restFor, started, type Rest } from '../../src/client/rest-timer'
 import { chainLetters } from '../../src/client/chain-order'
 import { DraggableRow } from '../../src/components/draggable-row'
+import { SessionLoading } from '../../src/components/loading-shapes'
 import { RestBar } from '../../src/components/rest-bar'
 import { SessionScoreboard } from '../../src/components/session-scoreboard'
 import { RestSheetBody } from '../../src/components/rest-sheet'
 import { RpeSheetBody } from '../../src/components/rpe-sheet'
 import { SheetChoice } from '../../src/components/sheet-choice'
 import { clockFrom, clockText, TimeWheels, type Clock } from '../../src/components/time-wheels'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import type { MassUnit } from '../../src/units/units'
+import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
+import {
+  forgetSessionCopy,
+  keepSessionCopy,
+  readSessionCopy,
+  type SessionCopy,
+} from '../../src/client/session-copies'
+import {
+  createSessionSync,
+  saveFailureOf,
+  type SessionSync,
+  type SyncStatus,
+} from '../../src/client/session-sync'
 
-const READ_FAILED = 'No pudimos abrir la sesión. Inténtalo otra vez.'
-const SAVE_FAILED = 'No pudimos guardar. Lo intentamos otra vez en un momento.'
-const STALE = 'Otra pantalla cambió esta sesión. Vuelve a abrirla para seguir.'
-const CLOSE_FAILED = 'No pudimos cerrar la sesión. Inténtalo otra vez.'
-const LEAVE_FAILED = 'No pudimos dejar la sesión. Inténtalo otra vez.'
-const REVISE_FAILED = 'No pudimos guardar los cambios. Inténtalo otra vez.'
-const REVISE_STALE = 'Este entreno cambió en otro lado. Vuelve a abrirlo para editarlo.'
-const BAD_TIME = 'El entreno tiene que terminar después de empezar.'
-
-/** Long enough to stop writing on every keystroke, short enough to never lose a set. */
-const SAVE_DELAY_MS = 1_200
+/** The two states of the saving the person hears about; the rest are quiet. */
+const SYNC_NOTICE: Partial<Record<SyncStatus, 'saveFailed' | 'stale'>> = {
+  waiting: 'saveFailed',
+  refused: 'stale',
+}
 
 /**
  * The accordion.
@@ -166,6 +182,19 @@ const SAVE_DELAY_MS = 1_200
  */
 /** How far a row slides to uncover «Eliminar»: the width of the red behind it. */
 const DELETE_WIDTH = 96
+/**
+ * How tall every control in a set row is, and the tick's side: the least a thumb hits
+ * reliably mid-set (TECH-408). At 34 the tick, the control pressed most in the app, was
+ * a target to aim at.
+ */
+const ROW_CONTROL = 44
+/**
+ * A load like «102,5» has to fit its field on a 360 dp phone with the text one step
+ * larger; 52 is that, with the field's own padding.
+ */
+const FIELD_MIN_WIDTH = 52
+/** How far the numbers typed mid-set grow with the phone's text size before they clip. */
+const FIELD_MAX_FONT_SCALE = 1.2
 
 /** Past this much of the throw, letting go deletes rather than settling open. */
 const DELETE_COMMIT = 200
@@ -193,7 +222,10 @@ const EXERCISE_GAP = 12
 /** Above and below a shut card's 44-point header. */
 const CARD_PAD = 6
 
-/** A shut card, its hairline edges and the gap: one place in the list, for the drag. */
+/**
+ * A shut card, its hairline edges and the gap: one place in the list, for the drag, until
+ * the card is measured. A long name takes two lines and makes its card taller (TECH-407).
+ */
 const EXERCISE_SPAN = 44 + CARD_PAD * 2 + 2 + EXERCISE_GAP
 
 /** Out the way its sets go, so removing an exercise reads as the same gesture, larger. */
@@ -217,6 +249,8 @@ const RESTED_MS = 2_400
 
 /** How far a done set steps back: still legible, no longer leading. */
 const DIMMED = 0.5
+/** A column header: one line, shrunk to fit its column rather than wrapped. */
+const HEADER = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 } as const
 
 /** The open card's bottom padding, which grows with the drawer rather than snapping. */
 const OPEN_PADDING = 16
@@ -231,6 +265,12 @@ const OPEN_PADDING = 16
 const CARD_INSET = 8
 
 export default function Session() {
+  const locale = useLocale()
+  const dictionary = useText()
+  const text = dictionary.session
+  const sets = dictionary.training.sets
+  const said = text.live
+  const { mass } = useUnits()
   const router = useRouter()
   const theme = useTheme()
   const { executionId, mode } = useLocalSearchParams<{ executionId: string; mode?: string }>()
@@ -249,10 +289,21 @@ export default function Session() {
   /** By key, not place: a move renumbers every place, and the open one has to stay open. */
   const [openKey, setOpenKey] = useState<string | undefined>(undefined)
   const [title, setTitle] = useState('')
+  /** The unit the loads are typed and sent in: hers when the session opened. */
+  const [unit, setUnit] = useState<MassUnit>(mass)
+  /** How the session opens, read by the effect without reopening it on every change. */
+  const opening = useRef({ mass, locale, unnamed: text.exercise })
+  opening.current = { mass, locale, unnamed: text.exercise }
   // No title is what a free session is: a planned one always carries its routine's.
   const [free, setFree] = useState(false)
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [saving, setSaving] = useState<SyncStatus>('saved')
+  // The session that did not open: apart from what saving says, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
+  // Until the session is read its list is not empty, it is unknown: no «0 / 0», no «Añadir».
+  const [loaded, setLoaded] = useState(false)
   const [closing, setClosing] = useState(false)
   const [deciding, setDeciding] = useState(false)
   /** What the one sheet on screen is about: a set's kind or effort, or an exercise. */
@@ -275,6 +326,7 @@ export default function Session() {
   const [settling, setSettling] = useState(false)
   const liftedFrom = useSharedValue(0)
   const liftedBy = useSharedValue(0)
+  const exerciseSpans = useSharedValue<number[]>([])
 
   /** Each movement's demonstration, by id: the catalogue's, not the session's. */
   const [previews, setPreviews] = useState<ReadonlyMap<string, string | null>>(new Map())
@@ -284,8 +336,9 @@ export default function Session() {
     readonly muscles: readonly { readonly code: string; readonly name: string }[]
   }>({ movements: [], muscles: [] })
 
+  /** The revision a correction carries; a session in progress keeps its own in `sync`. */
   const revision = useRef(0)
-  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const sync = useRef<SessionSync<SessionCopy> | undefined>(undefined)
 
   useEffect(() => {
     let active = true
@@ -297,18 +350,37 @@ export default function Session() {
       flow.readExecution(executionId),
       readExerciseLibrary(createSpaceContentFlow()).catch(() => undefined),
       editing ? flow.readFinished(executionId, timeZone) : Promise.resolve(undefined),
+      editing ? Promise.resolve(undefined) : readSessionCopy(executionId),
     ])
-      .then(([current, library, read]) => {
+      .then(([current, library, read, copy]) => {
         if (!active) return
         const movements = library?.movements ?? []
         setPreviews(new Map(movements.map((one) => [one.id, one.demo_url])))
         setCatalogue({ movements, muscles: library?.muscles ?? [] })
         revision.current = current.revision_number
-        setTitle(current.title ?? FREE_SESSION_TITLE)
+        setTitle(current.title ?? '')
         setFree(current.title === null)
         const names = new Map(movements.map((one) => [one.id, one.name]))
+        const { mass: opensIn, locale: readIn, unnamed } = opening.current
+        const open = current.execution_status === 'in_progress'
+        if (!open) forgetSessionCopy(executionId)
+        // What the server never confirmed is newer than what it has.
+        const kept = open && copy?.pending ? copy.state : undefined
+        setUnit(kept?.unit ?? opensIn)
+        const options = { names, unit: opensIn, locale: readIn, unnamed }
         // A past session opens with what it recorded; there is no clock to run.
-        const opened = read ? editStateFrom(current, names) : workingStateFrom(current, { names })
+        const opened = read
+          ? editStateFrom(current, options)
+          : (kept?.exercises ?? workingStateFrom(current, options))
+        if (!editing) {
+          const syncing = syncFor(flow, executionId, current.revision_number)
+          syncing.subscribe((status) => {
+            setSaving(status)
+            if (status === 'saved') setFailure(undefined)
+          })
+          if (kept) syncing.update(kept)
+          sync.current = syncing
+        }
         if (read) {
           setFinished(read)
           setBefore(opened)
@@ -316,36 +388,30 @@ export default function Session() {
         } else setStartedAt(Date.parse(current.started_at))
         setExercises(opened)
         setOpenKey(opened[0] ? keyOf(opened[0]) : undefined)
+        setLoaded(true)
+        setReadFailed(false)
       })
       .catch(() => {
-        if (active) setFailure(READ_FAILED)
+        if (active) setReadFailed(true)
       })
+      .finally(settled)
 
     return () => {
       active = false
+      // Leaving sends what is waiting once; the copy on the phone covers the rest.
+      sync.current?.stop()
+      sync.current = undefined
     }
-  }, [flow, executionId, editing, timeZone])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, executionId, editing, timeZone, attempt, settled])
 
   const save = useCallback(
     (next: readonly WorkingExercise[]) => {
-      // Editing holds every change until «Guardar cambios».
+      // Editing holds every change until «Guardar».
       if (editing) return
-      if (pending.current) clearTimeout(pending.current)
-      pending.current = setTimeout(() => {
-        flow
-          .save(executionId, revision.current, resultsFrom(next))
-          .then((revised) => {
-            revision.current = revised
-            setFailure(undefined)
-          })
-          .catch((cause: unknown) => {
-            setFailure(
-              cause instanceof ApiError && cause.failure === 'conflict' ? STALE : SAVE_FAILED,
-            )
-          })
-      }, SAVE_DELAY_MS)
+      sync.current?.update({ exercises: next, unit })
     },
-    [flow, executionId, editing],
+    [editing, unit],
   )
 
   // The picker hands its selection back through the same mailbox the routine editor
@@ -373,7 +439,7 @@ export default function Session() {
   const edit = (
     position: number,
     order: number,
-    change: Partial<{ loadKg: string; reps: string; done: boolean }>,
+    change: Partial<{ load: string; reps: string; done: boolean }>,
   ) => {
     setExercises((current) => {
       const next = current.map((exercise) =>
@@ -468,7 +534,7 @@ export default function Session() {
     setRest(next)
     setAside(undefined)
     rememberRest(executionId, next)
-    if (next) void announceRestEnd(next.endsAt, after.movement)
+    if (next) void announceRestEnd(next.endsAt, after.movement, text.rest)
     else void cancelRestEnd()
   }
 
@@ -549,38 +615,47 @@ export default function Session() {
     })
   }
 
+  /** A session closed on the server has nothing left to keep on the phone. */
+  const closed = () => {
+    sync.current?.stop()
+    sync.current = undefined
+    forgetSessionCopy(executionId)
+  }
+
   const finish = () => {
-    if (pending.current) clearTimeout(pending.current)
+    const syncing = sync.current
+    if (!syncing) return
     restWith(undefined)
     setDeciding(false)
     setClosing(true)
-    flow
-      .save(executionId, revision.current, resultsFrom(exercises))
-      .then((revised) => {
-        revision.current = revised
-        return flow.finish(executionId)
+    syncing.update({ exercises, unit })
+    syncing
+      .flush()
+      .then(() => flow.finish(executionId))
+      .then(() => {
+        closed()
+        // Replaced, not pushed: the session is closed and there is no going back to it.
+        router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
       })
-      // Replaced, not pushed: the session is closed and there is no going back to it.
-      .then(() =>
-        router.replace({ pathname: '/session/share/[executionId]', params: { executionId } }),
-      )
       .catch(() => {
         setClosing(false)
-        setFailure(CLOSE_FAILED)
+        setFailure(said.closeFailed)
       })
   }
 
   const leave = () => {
-    if (pending.current) clearTimeout(pending.current)
     restWith(undefined)
     setDeciding(false)
     setClosing(true)
     flow
       .abandon(executionId)
-      .then(() => router.replace('/today'))
+      .then(() => {
+        closed()
+        router.replace('/today')
+      })
       .catch(() => {
         setClosing(false)
-        setFailure(LEAVE_FAILED)
+        setFailure(said.leaveFailed)
       })
   }
 
@@ -599,7 +674,7 @@ export default function Session() {
 
   const revise = () => {
     if (!times) return
-    const results = resultsFrom(exercises)
+    const results = resultsFrom(exercises, unit)
     setRevising(true)
     setFailure(undefined)
     flow
@@ -613,7 +688,9 @@ export default function Session() {
       .catch((cause: unknown) => {
         setRevising(false)
         setFailure(
-          cause instanceof ApiError && cause.failure === 'conflict' ? REVISE_STALE : REVISE_FAILED,
+          cause instanceof ApiError && cause.failure === 'conflict'
+            ? said.reviseStale
+            : said.reviseFailed,
         )
       })
   }
@@ -629,7 +706,7 @@ export default function Session() {
     // Each on its own day: a session can end after midnight, or days later.
     const end = kept(times?.end ?? finished.ended_at, finished.ended_at, turning.end)
     if (!start || !end || Date.parse(end) <= Date.parse(start)) {
-      setFailure(BAD_TIME)
+      setFailure(said.badTime)
       return
     }
     setFailure(undefined)
@@ -642,11 +719,15 @@ export default function Session() {
     times !== undefined &&
     (times.start !== finished.started_at || times.end !== finished.ended_at)
   const changes = editing ? changesBetween(before, exercises, timeChanged) : 0
+  const savingSays = SYNC_NOTICE[saving]
+  const notice = failure ?? (savingSays ? said[savingSays] : undefined)
 
   const progress = setsProgress(exercises)
   const trains = musclesLine(exercises, catalogue.movements, catalogue.muscles)
-  const line = sessionHeading(free ? null : title, trains).line
-  const volume = totalVolumeKg(exercises)
+  const heading = free ? text.freeSession : title
+  // A free session with nothing in it yet says why there is no routine to read.
+  const line = free ? trains || text.noRoutine : trains
+  const volume = totalVolumeKg(exercises, unit)
   const recorded = canFinish(exercises)
 
   return (
@@ -654,17 +735,21 @@ export default function Session() {
       <View style={styles.header}>
         {/* Down, not back: the session is set aside, still open, and Hoy carries it. */}
         {editing ? (
-          <IconButton icon="close" accessibilityLabel="Cerrar sin guardar" onPress={minimize} />
+          <IconButton
+            icon="close"
+            accessibilityLabel={said.closeWithoutSaving}
+            onPress={minimize}
+          />
         ) : (
-          <IconButton icon="expand" accessibilityLabel="Minimizar la sesión" onPress={minimize} />
+          <IconButton icon="expand" accessibilityLabel={said.minimize} onPress={minimize} />
         )}
         <View style={styles.heading}>
           <Text role="control" size="lg" numberOfLines={1} accessibilityRole="header">
-            {editing ? 'Editar entreno' : title}
+            {editing ? said.editTitle : heading}
           </Text>
           {editing && finished ? (
             <Text role="body" size="sm" color="muted" numberOfLines={1}>
-              {menuTitle(title, finished.started_at, timeZone)}
+              {menuTitle(heading, finished.started_at, timeZone, text)}
             </Text>
           ) : null}
           {/* Recomputed from the list, so it follows an exercise added, moved or taken out. */}
@@ -681,7 +766,7 @@ export default function Session() {
             drops the accent, because there is nothing to save yet. */}
         {editing ? null : (
           <Button
-            label="Terminar"
+            label={said.finish}
             variant={recorded ? 'primary' : 'secondary'}
             onPress={() => setDeciding(true)}
             loading={closing}
@@ -692,12 +777,9 @@ export default function Session() {
 
       {editing ? (
         <View style={styles.past}>
-          <View style={[styles.notice, { backgroundColor: theme.color.background.surfaceMuted }]}>
-            <FoundationIcon name="info" size="sm" color={theme.color.icon.secondary} decorative />
-            <Text role="body" size="sm" color="secondary" style={styles.noticeText}>
-              Es un entreno pasado. Al guardar se recalculan tus récords, tu racha y tus totales.
-            </Text>
-          </View>
+          <Note size="md" boxed>
+            {said.pastNote}
+          </Note>
           {times ? (
             <View
               style={[
@@ -710,7 +792,7 @@ export default function Session() {
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Cambiar el horario"
+                accessibilityLabel={said.changeTime}
                 style={styles.pastFigure}
                 onPress={() =>
                   setTurning({
@@ -720,11 +802,15 @@ export default function Session() {
                 }
               >
                 <Text role="eyebrow" size="2xs" color="muted" uppercase>
-                  Horario
+                  {said.time}
                 </Text>
                 <View style={styles.inline}>
                   <Text role="poster" size="xl">
-                    {rangeLabel(clockOf(times.start, timeZone), clockOf(times.end, timeZone))}
+                    {rangeLabel(
+                      clockOf(times.start, timeZone),
+                      clockOf(times.end, timeZone),
+                      text.time,
+                    )}
                   </Text>
                   <FoundationIcon
                     name="edit"
@@ -737,10 +823,10 @@ export default function Session() {
               {(
                 [
                   [
-                    'Duración',
+                    said.duration,
                     trainedLabel((Date.parse(times.end) - Date.parse(times.start)) / 1000),
                   ],
-                  ['Volumen', `${volume.toLocaleString('es-CO', { maximumFractionDigits: 0 })} kg`],
+                  [said.volume, volumeLabel(volume, mass, locale)],
                 ] as const
               ).map(([label, value]) => (
                 <View
@@ -762,16 +848,19 @@ export default function Session() {
             </View>
           ) : null}
         </View>
-      ) : (
+      ) : loaded ? (
         <SessionScoreboard
           startedAt={startedAt}
           volumeKg={volume}
           done={progress.done}
           planned={progress.planned}
         />
-      )}
+      ) : null}
 
-      {failure ? <InlineAlert message={failure} /> : null}
+      {readFailed ? (
+        <RetryAlert message={said.readFailed} onRetry={retry} retrying={retrying} />
+      ) : null}
+      {notice ? <InlineAlert message={notice} /> : null}
 
       {/* `handled`: with the keyboard up, the tap on a tick used to only close it and
           had to be made twice. A tap on nothing still closes it. */}
@@ -796,6 +885,7 @@ export default function Session() {
             count={exercises.length}
             open={keyOf(exercise) === openKey}
             span={EXERCISE_SPAN}
+            measured={{ spans: exerciseSpans, gap: EXERCISE_GAP }}
             exiting={EXERCISE_EXIT}
             {...(reflowing && !dragging ? { layout: REFLOW } : {})}
             from={liftedFrom}
@@ -828,18 +918,20 @@ export default function Session() {
               }
               onExplain={explainer(exercise.movementId)}
               onRest={() => setAsking({ about: 'rest', position: exercise.position })}
-              pastLabel={editing ? 'ANTES' : 'ANTERIOR'}
+              pastLabel={editing ? said.pastBefore : said.pastPrevious}
+              unit={unit}
             />
           </DraggableRow>
         ))}
 
         {/* The routine editor's own picker. What it adds is not written to the plan:
             a set recorded against a movement the plan never had is simply unplanned. */}
-        {exercises.length === 0 && !editing && startedAt !== undefined ? (
+        {!loaded && !readFailed ? <SessionLoading label={said.loading} /> : null}
+        {!loaded ? null : exercises.length === 0 && !editing && startedAt !== undefined ? (
           <FirstExercise free={free} onAdd={addExercise} />
         ) : (
           <View style={styles.addExercise}>
-            <Button label="Añadir ejercicio" icon="add" variant="secondary" onPress={addExercise} />
+            <Button label={said.addExercise} icon="add" variant="secondary" onPress={addExercise} />
           </View>
         )}
       </ScrollView>
@@ -851,16 +943,19 @@ export default function Session() {
               <View style={[styles.changeDot, { backgroundColor: theme.color.icon.accent }]} />
             ) : null}
             <Text role="body" size="sm" color={changes > 0 ? 'secondary' : 'muted'}>
-              {changes === 0
-                ? 'Sin cambios todavía'
-                : `${String(changes)} ${changes === 1 ? 'cambio' : 'cambios'} · tus récords se recalculan al guardar`}
+              {changes === 0 ? said.noChanges : said.changes(changes)}
             </Text>
           </View>
           <View style={styles.editActions}>
-            <Button label="Descartar" variant="secondary" onPress={minimize} disabled={revising} />
+            <Button
+              label={said.discard}
+              variant="secondary"
+              onPress={minimize}
+              disabled={revising}
+            />
             <View style={styles.noticeText}>
               <Button
-                label="Guardar cambios"
+                label={said.saveChanges}
                 loading={revising}
                 disabled={changes === 0 || !recorded}
                 onPress={revise}
@@ -873,12 +968,12 @@ export default function Session() {
       <Sheet
         visible={turning !== undefined}
         onDismiss={() => setTurning(undefined)}
-        title="Horario del entreno"
+        title={said.timeSheet}
       >
         {turning ? (
           <View style={styles.decisions}>
             <TimeWheels start={turning.start} end={turning.end} onChange={setTurning} />
-            <Button label="Listo" onPress={turnedTimes} />
+            <Button label={said.done} onPress={turnedTimes} />
           </View>
         ) : null}
       </Sheet>
@@ -895,37 +990,31 @@ export default function Session() {
         />
       ) : null}
 
-      <Sheet
-        visible={deciding}
-        onDismiss={() => setDeciding(false)}
-        title="¿Qué hacemos con esta sesión?"
-      >
+      <Sheet visible={deciding} onDismiss={() => setDeciding(false)} title={said.decide}>
         <View style={styles.decisions}>
-          <Button label="Guardar entrenamiento" onPress={finish} disabled={!recorded} />
+          <Button label={said.saveWorkout} onPress={finish} disabled={!recorded} />
           <Text role="body" size="xs" color="muted">
-            {recorded
-              ? 'Se guarda como terminado y cuenta en tu semana.'
-              : 'Todavía no has marcado ninguna serie, así que no hay nada que guardar.'}
+            {recorded ? said.savesAsDone : said.nothingToSave}
           </Text>
 
-          <Button label="Descartar entrenamiento" variant="secondary" onPress={leave} />
+          <Button label={said.discardWorkout} variant="secondary" onPress={leave} />
 
-          <Button label="Regresar" variant="ghost" onPress={() => setDeciding(false)} />
+          <Button label={said.goBack} variant="ghost" onPress={() => setDeciding(false)} />
         </View>
       </Sheet>
 
       <Sheet
         visible={asking?.about === 'kind'}
         onDismiss={() => setAsking(undefined)}
-        title="Tipo de serie"
+        title={dictionary.training.routine.sheets['set-kind']}
       >
         <View style={styles.decisions}>
           {(['normal', 'warmup', 'to_failure', 'drop'] as const).map((kind: SetKind) => (
             <SheetChoice
               key={kind}
-              name={SET_KIND_NAMES[kind]}
+              name={sets.kinds[kind]}
               tone={SET_KIND_TONES[kind]}
-              detail={SET_KIND_DETAILS[kind]}
+              detail={sets.details[kind]}
               selected={askedSet?.kind === kind}
               onPress={() => {
                 if (asking?.about === 'kind') {
@@ -945,7 +1034,7 @@ export default function Session() {
       <Sheet
         visible={asking?.about === 'effort'}
         onDismiss={() => setAsking(undefined)}
-        title="Esfuerzo de la serie"
+        title={said.setEffort}
       >
         <RpeSheetBody
           value={askedSet?.rpe}
@@ -966,7 +1055,7 @@ export default function Session() {
       <Sheet
         visible={asking?.about === 'rest'}
         onDismiss={() => setAsking(undefined)}
-        title="Descanso entre series"
+        title={dictionary.training.routine.sheets.rest}
       >
         <RestSheetBody
           value={asked?.restSeconds ?? REST_OPENING_SECONDS}
@@ -980,14 +1069,14 @@ export default function Session() {
       <Sheet
         visible={asking?.about === 'menu' || asking?.about === 'chain'}
         onDismiss={() => setAsking(undefined)}
-        title={asking?.about === 'chain' ? 'Superserie' : (asked?.movement ?? 'Ejercicio')}
+        title={asking?.about === 'chain' ? said.superset : (asked?.movement ?? text.exercise)}
       >
         {asking?.about === 'menu' ? (
           <View style={styles.decisions}>
             {asked?.supersetGroup !== undefined ? (
               <SheetChoice
-                name="Quitar de la superserie"
-                detail="Deja de encadenarse con su vecino"
+                name={said.unchain}
+                detail={said.unchainDetail}
                 onPress={() => {
                   if (asked) restructure(unchainedExercise(exercises, asked.position))
                   setAsking(undefined)
@@ -995,12 +1084,8 @@ export default function Session() {
               />
             ) : (
               <SheetChoice
-                name="Hacer superserie"
-                detail={
-                  exercises.length < 2
-                    ? 'Necesitas otro ejercicio en la sesión'
-                    : 'Encadenarlo con otro ejercicio'
-                }
+                name={said.chain}
+                detail={exercises.length < 2 ? said.chainNeedsAnother : said.chainDetail}
                 disabled={exercises.length < 2}
                 onPress={() => {
                   if (asked) setAsking({ about: 'chain', position: asked.position })
@@ -1010,8 +1095,8 @@ export default function Session() {
             {/* No confirmation: it is one exercise, and the add button brings it back. */}
             <SheetChoice
               destructive
-              name="Eliminar ejercicio"
-              detail="Se quita de esta sesión con sus series"
+              name={said.removeExercise}
+              detail={said.removeExerciseDetail}
               onPress={() => {
                 if (asked) removeExercise(asked.position)
               }}
@@ -1020,7 +1105,7 @@ export default function Session() {
         ) : (
           <View style={styles.decisions}>
             <Text role="body" size="sm" color="muted">
-              Se hacen seguidos, sin descanso entre medias. El que elijas queda al lado de este.
+              {said.chainExplainer}
             </Text>
             {exercises
               .filter((mate) => mate.position !== asked?.position)
@@ -1050,6 +1135,27 @@ function keyOf(exercise: WorkingExercise): string {
   return exercise.key ?? `place-${exercise.position}`
 }
 
+/** The session in progress, kept on this phone and sent whole (`OP-EXE-005`). */
+function syncFor(
+  flow: ExecutionFlow,
+  executionId: string,
+  revision: number,
+): SessionSync<SessionCopy> {
+  return createSessionSync<SessionCopy>(
+    {
+      send: (at, copy) => flow.save(executionId, at, resultsFrom(copy.exercises, copy.unit)),
+      readRevision: () => flow.readExecution(executionId).then((one) => one.revision_number),
+      kindOf: saveFailureOf,
+      keep: (copy) => keepSessionCopy(executionId, copy),
+      later: (ms, run) => {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
+    },
+    revision,
+  )
+}
+
 /**
  * One exercise, open or shut, and every state in between.
  *
@@ -1074,6 +1180,7 @@ function Exercise({
   onExplain,
   onRest,
   pastLabel,
+  unit,
 }: {
   readonly exercise: WorkingExercise
   readonly picture: string | null
@@ -1085,7 +1192,7 @@ function Exercise({
   readonly onMenu: () => void
   readonly onEdit: (
     order: number,
-    change: Partial<{ loadKg: string; reps: string; done: boolean }>,
+    change: Partial<{ load: string; reps: string; done: boolean }>,
   ) => void
   readonly onAddSet: (button: View | null) => void
   readonly onRemoveSet: (order: number) => void
@@ -1097,7 +1204,13 @@ function Exercise({
   readonly onRest: () => void
   /** «ANTERIOR» while training; «ANTES» when correcting, over the set as recorded. */
   readonly pastLabel: string
+  /** The unit the loads are typed in. */
+  readonly unit: MassUnit
 }) {
+  const words = useText()
+  const text = words.session
+  const sets = words.training.sets
+  const said = text.live
   const theme = useTheme()
   const progress = useSharedValue(0)
   const drawerHeight = useSharedValue(0)
@@ -1163,7 +1276,7 @@ function Exercise({
       {/* A quiet pill, not a cyan line: it is a setting, and the rows below are the work. */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Descanso entre series: ${restPresetLabel(effectiveRest)}. Cambiar`}
+        accessibilityLabel={said.restPill(restPresetLabel(effectiveRest, sets))}
         onPress={onRest}
         hitSlop={8}
         style={({ pressed }) => [
@@ -1177,10 +1290,10 @@ function Exercise({
       >
         <FoundationIcon name="rest" customSize={14} color={theme.color.icon.secondary} decorative />
         <Text role="control" size="xs" color="muted">
-          Descanso
+          {said.rest}
         </Text>
         <Text role="control" size="xs">
-          {restPresetLabel(effectiveRest)}
+          {restPresetLabel(effectiveRest, sets)}
         </Text>
         <FoundationIcon
           name="expand"
@@ -1191,20 +1304,50 @@ function Exercise({
       </Pressable>
 
       <View style={styles.columns}>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colSet}>
-          SERIE
+        {/* One line each: with larger text «SERIE» and «REPS» broke in two, so a label
+            shrinks to its column instead. */}
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colSet}
+        >
+          {said.columnSet}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" numberOfLines={1} style={styles.colPrevious}>
+        <Text role="eyebrow" size="xs" color="muted" {...HEADER} style={styles.colPrevious}>
           {pastLabel}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colInput}>
-          KG
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colInput}
+        >
+          {unit.toUpperCase()}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colInput}>
-          REPS
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colInput}
+        >
+          {said.columnReps}
         </Text>
-        <Text role="eyebrow" size="xs" color="muted" align="center" style={styles.colRpe}>
-          RPE
+        <Text
+          role="eyebrow"
+          size="xs"
+          color="muted"
+          align="center"
+          {...HEADER}
+          style={styles.colRpe}
+        >
+          {said.columnRpe}
         </Text>
         <View style={styles.colTick} />
       </View>
@@ -1224,6 +1367,7 @@ function Exercise({
             onTick={() => onTick(set.order)}
             onEdit={(change) => onEdit(set.order, change)}
             onRemove={() => onRemoveSet(set.order)}
+            unit={unit}
           />
         ))}
       </LayoutAnimationConfig>
@@ -1232,7 +1376,7 @@ function Exercise({
       <Pressable
         ref={addButton}
         accessibilityRole="button"
-        accessibilityLabel={`Añadir una serie a ${exercise.movement}`}
+        accessibilityLabel={said.addSetTo(exercise.movement)}
         onPress={() => onAddSet(addButton.current)}
         style={({ pressed }) => [
           styles.addSet,
@@ -1241,7 +1385,7 @@ function Exercise({
       >
         <FoundationIcon name="add" customSize={12} color={theme.color.icon.accent} decorative />
         <Text role="control" size="sm" color="accent">
-          Añadir serie
+          {said.addSet}
         </Text>
       </Pressable>
     </>
@@ -1257,7 +1401,7 @@ function Exercise({
         <Pressable
           onPress={onExplain ?? onToggle}
           accessibilityRole={onExplain ? 'button' : undefined}
-          accessibilityLabel={onExplain ? `Cómo se hace ${exercise.movement}` : undefined}
+          accessibilityLabel={onExplain ? said.howTo(exercise.movement) : undefined}
           accessible={onExplain !== undefined}
           hitSlop={4}
         >
@@ -1284,15 +1428,15 @@ function Exercise({
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
           accessibilityLabel={
-            chain ? `${exercise.movement}, superserie ${chain.letter}` : exercise.movement
+            chain ? said.inSuperset(exercise.movement, chain.letter) : exercise.movement
           }
           onPress={onToggle}
           style={styles.headerToggle}
         >
           {/* The badge under the name, not beside it: beside, both were cut to nothing.
-              Stacked, it still fits the 44 points, so every shut row stays one place. */}
+              A name that does not fit takes a second line, and the card grows. */}
           <View style={styles.headerTitle}>
-            <Text role="control" size="md" numberOfLines={1}>
+            <Text role="control" size="md" numberOfLines={2}>
               {exercise.movement}
             </Text>
             {/* A dot and a quiet word, not a filled pill: the name is what the eye is for,
@@ -1301,7 +1445,7 @@ function Exercise({
               <View style={styles.chainMark}>
                 <View style={[styles.chainDot, { backgroundColor: chain.color }]} />
                 <Text role="body" size="xs" color="muted">
-                  {`Superserie ${chain.letter}`}
+                  {said.supersetLetter(chain.letter)}
                 </Text>
               </View>
             ) : null}
@@ -1318,7 +1462,7 @@ function Exercise({
               />
             ) : null}
             <Text role="control" size="xs" color={complete ? 'success' : 'muted'}>
-              {`${done} de ${working.length}`}
+              {said.progress(done, working.length)}
             </Text>
           </Animated.View>
           <Animated.View style={chevron}>
@@ -1330,7 +1474,7 @@ function Exercise({
           icon="more"
           size="sm"
           variant="plain"
-          accessibilityLabel={`Opciones de ${exercise.movement}`}
+          accessibilityLabel={said.options(exercise.movement)}
           onPress={onMenu}
         />
       </View>
@@ -1377,6 +1521,7 @@ function SetRow({
   onTick,
   onEdit,
   onRemove,
+  unit,
 }: {
   readonly set: WorkingSet
   readonly index: number
@@ -1385,9 +1530,14 @@ function SetRow({
   readonly onKind: () => void
   readonly onEffort: () => void
   readonly onTick: () => void
-  readonly onEdit: (change: Partial<{ loadKg: string; reps: string }>) => void
+  readonly onEdit: (change: Partial<{ load: string; reps: string }>) => void
   readonly onRemove: () => void
+  readonly unit: MassUnit
 }) {
+  const dictionary = useText()
+  const text = dictionary.session
+  const sets = dictionary.training.sets
+  const said = text.live
   const theme = useTheme()
   const offset = useSharedValue(0)
   const [open, setOpen] = useState(false)
@@ -1459,7 +1609,7 @@ function SetRow({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Eliminar la serie ${index + 1}`}
+          accessibilityLabel={said.removeSet(index + 1)}
           onPress={() => {
             // The same exit as the long throw: the row leaves the way it was pushed.
             offset.value = withTiming(-ROW_EXIT, { duration: 220 }, (finished) => {
@@ -1470,7 +1620,7 @@ function SetRow({
         >
           <FoundationIcon name="remove" size="xs" color={theme.color.text.primary} decorative />
           <Text role="control" size="sm" style={{ color: theme.color.text.primary }}>
-            Eliminar
+            {said.remove}
           </Text>
         </Pressable>
       </Animated.View>
@@ -1496,7 +1646,7 @@ function SetRow({
               looked like a label, and nobody guessed it opened the kinds. */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Serie ${index + 1}: ${SET_KIND_NAMES[set.kind]}. Cambiar el tipo`}
+            accessibilityLabel={said.setKindOf(index + 1, sets.kinds[set.kind])}
             onPress={open ? close : onKind}
             hitSlop={4}
             style={[
@@ -1531,29 +1681,29 @@ function SetRow({
             role="body"
             size="sm"
             color="secondary"
-            numberOfLines={1}
+            numberOfLines={2}
             style={styles.colPrevious}
           >
             {set.previous}
           </Text>
           {/* A done set steps back so the ones still to do lead; it stays editable. */}
           <Field
-            value={set.loadKg}
-            label={`Kilos de la serie ${index + 1}`}
+            value={set.load}
+            label={said.loadOf(index + 1, unit)}
             dimmed={done}
-            onChange={(loadKg) => onEdit({ loadKg })}
+            onChange={(load) => onEdit({ load })}
           />
           <Field
             value={set.reps}
-            label={`Repeticiones de la serie ${index + 1}`}
+            label={said.repsOf(index + 1)}
             dimmed={done}
             onChange={(reps) => onEdit({ reps })}
           />
           {/* Optional, and a button rather than a field: the scale opens explained. */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Esfuerzo de la serie ${index + 1}`}
-            accessibilityHint={rpeCopy(set.rpe)}
+            accessibilityLabel={said.effortOf(index + 1)}
+            accessibilityHint={rpeCopy(set.rpe, text.rpe)}
             onPress={onEffort}
             hitSlop={4}
             style={[
@@ -1576,7 +1726,7 @@ function SetRow({
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: done }}
-            accessibilityLabel={`Marcar la serie ${index + 1}`}
+            accessibilityLabel={said.tickOf(index + 1)}
             onPress={() => {
               if (open) return close()
               // The set is over; the keyboard would sit over the ones still to come.
@@ -1628,6 +1778,7 @@ function Field({
       keyboardType="decimal-pad"
       returnKeyType="done"
       selectTextOnFocus
+      maxFontSizeMultiplier={FIELD_MAX_FONT_SCALE}
       placeholderTextColor={theme.color.text.muted}
       style={[
         styles.field,
@@ -1657,6 +1808,7 @@ function Field({
  * button under a list that does not exist yet.
  */
 function FirstExercise({ free, onAdd }: { readonly free: boolean; readonly onAdd: () => void }) {
+  const said = useText().session.live
   const theme = useTheme()
   return (
     <View style={styles.first}>
@@ -1681,19 +1833,18 @@ function FirstExercise({ free, onAdd }: { readonly free: boolean; readonly onAdd
           <FoundationIcon name="freestyle" size="md" color={theme.color.icon.accent} decorative />
         </View>
         <Text role="control" size="lg" align="center">
-          Agrega tu primer ejercicio
+          {said.firstTitle}
         </Text>
         <Text role="body" size="sm" color="secondary" align="center">
-          Búscalo en la biblioteca y registra cada serie. Puedes sumar más ejercicios cuando
-          quieras.
+          {said.firstBody}
         </Text>
-        <Button label="Añadir ejercicio" icon="add" onPress={onAdd} style={styles.firstAdd} />
+        <Button label={said.addExercise} icon="add" onPress={onAdd} style={styles.firstAdd} />
       </View>
       {free ? (
         <View style={styles.firstNote}>
           <FoundationIcon name="locked" size="xs" color={theme.color.icon.secondary} decorative />
           <Text role="body" size="xs" color="muted" style={styles.firstNoteText}>
-            Es tuyo: ningún gimnasio lo ve si no lo compartes.
+            {said.firstPrivate}
           </Text>
         </View>
       ) : null}
@@ -1725,11 +1876,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     shadowRadius: 14,
   },
-  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44 },
+  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   headerTitle: { flex: 1, gap: 2 },
   chainMark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chainDot: { width: 6, height: 6, borderRadius: 3 },
-  headerToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 44 },
+  headerToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   // Below the row's 44, so the open card keeps a margin above it.
   preview: { width: 40, height: 40, borderRadius: 10 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -1758,12 +1909,12 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   // The same inset as a row, or every title sits four points off its column.
-  columns: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  columns: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   setWrap: { borderRadius: 12, overflow: 'hidden' },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     paddingVertical: 4,
     paddingHorizontal: 4,
     borderRadius: 12,
@@ -1789,19 +1940,19 @@ const styles = StyleSheet.create({
   dimmed: { opacity: DIMMED },
   tick: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   kindChip: {
-    height: 34,
+    height: ROW_CONTROL,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
-  // Narrowed to make room for RPE: 'SERIE' wants about 41pt at the eyebrow's size and
-  // tracking, and the number or letter under it rides the same column centred.
-  colSet: { width: 46, alignItems: 'center' },
-  // `ANTERIOR` at the eyebrow's tracking clipped at 76 once RPE took a column; the
-  // inputs have room to spare, so they give it back.
-  colPrevious: { width: 88 },
+  // The chip holds a number and its caret; its header shrinks to fit when it must.
+  colSet: { width: 40, alignItems: 'center' },
+  // Shares what is left with the two fields instead of a fixed 88: on a 360 dp phone the
+  // fixed width left the load field 25 dp, and «102,5» needs about 40 (TECH-408). It may
+  // take two lines, which the taller row has room for.
+  colPrevious: { flex: 1, minWidth: 40 },
   addSet: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1813,19 +1964,25 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     marginTop: 2,
   },
-  colInput: { flex: 1, textAlign: 'center' },
-  colTick: { width: 34, height: 34 },
-  colRpe: { width: 38, textAlign: 'center' },
+  colInput: { flex: 1, minWidth: FIELD_MIN_WIDTH, textAlign: 'center' },
+  colTick: { width: ROW_CONTROL, height: ROW_CONTROL },
+  colRpe: { width: 36, textAlign: 'center' },
   effort: {
-    height: 34,
+    height: ROW_CONTROL,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   // 16 rather than the 13 that was typed here: it is the only size in this file that
-  // never came from the scale, and it is the number somebody enters mid-set. The height
-  // stays 34 so the row keeps aligning with the tick beside it.
-  field: { height: 34, borderRadius: 10, fontSize: 16, paddingVertical: 0 },
+  // never came from the scale, and it is the number somebody enters mid-set. As tall as
+  // the tick beside it, and with little side padding so the number keeps the width.
+  field: {
+    height: ROW_CONTROL,
+    borderRadius: 10,
+    fontSize: 16,
+    paddingVertical: 0,
+    paddingHorizontal: 2,
+  },
   finish: { paddingHorizontal: 0, minWidth: 104 },
   decisions: { gap: 10, paddingBottom: 8 },
   addExercise: { gap: 8, paddingTop: 10 },

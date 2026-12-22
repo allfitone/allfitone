@@ -21,6 +21,7 @@ import type {
   SubscriptionDatabase,
   SubscriptionTransition,
   SubscriptionTransitionResult,
+  SubscriptionPayment,
 } from '../domain/subscriptions.js'
 import { asPerson, page } from './transaction.js'
 
@@ -44,8 +45,25 @@ type CheckoutRow = {
   currency_code: string
   billing_period: SubscriptionCheckout['billing_period']
   provider: SubscriptionCheckout['provider']
+  status: SubscriptionCheckout['status']
+  checkout_url: string | null
   started: boolean
   replayed: boolean
+}
+
+type CheckoutStateRow = {
+  status: SubscriptionCheckout['status']
+  checkout_url: string | null
+}
+
+type PaymentRow = {
+  payment_id: string
+  subscription_id: string
+  amount_minor: number | string
+  currency_code: string
+  result: SubscriptionPayment['result']
+  failure_code: string | null
+  occurred_at: Date | string
 }
 
 type SubscriptionRow = {
@@ -116,6 +134,30 @@ export function createSubscriptionDatabase(): SubscriptionDatabase {
           select * from payments.read_my_subscriptions(${input.personId}::uuid)
         `
         return rows.map(presentSubscription)
+      }),
+
+    listMyPayments: (input) =>
+      asPerson(sql, input.personId, input.requestId, async (transaction) => {
+        const rows = await transaction<PaymentRow[]>`
+          select * from payments.list_my_subscription_payments(
+            ${input.personId}::uuid, ${input.subscriptionId}::uuid,
+            ${input.limit + 1}::integer,
+            ${input.cursorOccurredAt ?? null}::timestamptz,
+            ${input.cursorPaymentId ?? null}::uuid
+          )
+        `
+        return page(rows, input.limit, presentPayment)
+      }),
+
+    readMyCheckout: (input) =>
+      asPerson(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<CheckoutStateRow[]>`
+          select status, checkout_url from payments.read_my_subscription_checkout(
+            ${input.personId}::uuid, ${input.subscriptionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the checkout')
+        return { status: row.status, checkout_url: row.checkout_url }
       }),
 
     cancel: (input) =>
@@ -200,6 +242,19 @@ function presentOffer(row: PlanOfferRow): OrganizationPlanOffer {
   }
 }
 
+// No gateway reference leaves here: she has no use for it, and the contract does not carry it.
+function presentPayment(row: PaymentRow): SubscriptionPayment {
+  return {
+    payment_id: row.payment_id,
+    subscription_id: row.subscription_id,
+    amount_minor: Number(row.amount_minor),
+    currency_code: row.currency_code,
+    result: row.result,
+    failure_code: row.failure_code,
+    occurred_at: new Date(row.occurred_at).toISOString(),
+  }
+}
+
 function presentSubscription(row: SubscriptionRow): Subscription {
   return {
     subscription_id: row.subscription_id,
@@ -251,6 +306,8 @@ function checkout(rows: CheckoutRow[]): SubscriptionCheckoutResult {
       currency_code: row.currency_code,
       billing_period: row.billing_period,
       provider: row.provider,
+      status: row.status,
+      checkout_url: row.checkout_url,
     },
     replayed: row.replayed,
   }

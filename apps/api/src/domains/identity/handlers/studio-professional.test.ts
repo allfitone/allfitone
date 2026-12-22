@@ -33,6 +33,10 @@ const CREDENTIAL_BODY = {
 function sessions(overrides: Partial<StudioSessionService> = {}): StudioSessionService {
   return {
     completeCode: async () => ({ opaqueToken: 'opaque' }),
+    signInWithPassword: async () => ({ opaqueToken: 'opaque' }),
+    register: async () => undefined,
+    verifyRegistration: async () => ({ opaqueToken: 'opaque' }),
+    requestPasswordReset: async () => undefined,
     readSession: async () => ({
       authenticated: true,
       registration_status: 'complete',

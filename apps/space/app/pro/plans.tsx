@@ -15,25 +15,16 @@
 
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
-import { Scrim } from '@allfitone/react-native/gradient'
+import { Scrim, Veil } from '@allfitone/react-native/gradient'
+import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
-import { LinearGradient } from 'expo-linear-gradient'
+import { ThemeProvider } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import {
-  Image,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { Image, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -57,21 +48,27 @@ import {
 import { LEGAL_URLS } from '../../src/client/legal'
 import { deviceStore, loadOffer, type StoreOffer } from '../../src/client/pro-store'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
+import { StatusBarOverPhoto } from '../../src/components/over-photo'
 import { ComparisonTable, UnlockCarousel } from '../../src/components/plan-comparison'
 import { useProPurchase } from '../../src/components/use-pro-purchase'
+import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
-const UNAVAILABLE = 'No pudimos cargar los planes. Revisa tu conexión e inténtalo de nuevo.'
-const NOT_ON_SALE = 'Pro todavía no está a la venta en esta tienda.'
-const PER: Record<string, string> = { month: '/mes', year: '/año' }
-const RENEWS: Record<string, string> = { month: 'cada mes', year: 'cada año' }
-const STORE: Record<string, string> = { app_store: 'la App Store', google_play: 'Google Play' }
 const HERO_HEIGHT = 430
 const FOOTER_HEIGHT = 176
 const COVERS = [cover0, cover1, cover2, cover3]
 
 export default function ProPlansRoute() {
   const flow = useMemo(() => createSpaceProFlow(), [])
-  return <ProPlans flow={flow} offerFor={loadOffer} />
+  // Dark in either theme: the page is built on dark photographs, and in the light theme
+  // its title went dark over them (TECH-373).
+  return (
+    <ThemeProvider theme="dark">
+      <StatusBarOverPhoto />
+      <ProPlans flow={flow} offerFor={loadOffer} />
+    </ThemeProvider>
+  )
 }
 
 /** The screen itself, given its flow and how the store describes a product. */
@@ -83,13 +80,16 @@ export function ProPlans({
   readonly offerFor: (productId: string) => Promise<StoreOffer | undefined>
 }) {
   const router = useRouter()
-  const theme = useTheme()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
+  const text = useText()
+  const words = text.plans.compare
   const [status, setStatus] = useState<ProStatus | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<ProPlanCatalogue | undefined>(undefined)
   const [offer, setOffer] = useState<StoreOffer | undefined>(undefined)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<'unavailable' | 'notOnSale' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const [footer, setFooter] = useState(0)
   const purchase = useProPurchase(flow, () => router.replace('/pro'))
 
   useFocusEffect(
@@ -105,35 +105,39 @@ export function ProPlans({
           const found = product ? await offerFor(product).catch(() => undefined) : undefined
           if (!active) return
           setOffer(found)
-          setFailure(found ? undefined : NOT_ON_SALE)
+          setFailure(found ? undefined : 'notOnSale')
         })
-        .catch(() => active && setFailure(UNAVAILABLE))
+        .catch(() => active && setFailure('unavailable'))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, offerFor]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, offerFor, attempt, settled]),
   )
 
   const pro = catalogue ? proPlanOf(catalogue) : undefined
   const free = catalogue ? freePlanOf(catalogue) : undefined
-  const rows = comparisonRows(free?.features ?? [], pro?.features ?? [])
+  const rows = comparisonRows(free?.features ?? [], pro?.features ?? [], text.plans)
   const period = pro?.billing_period ?? null
   const paying = status ? subscriptionOf(status) : undefined
   const [gym] = status && status.effective_source === 'organization' ? gymsOf(status) : []
   const canBuy = Boolean(offer && status && !paying && !gym)
-  const canvas = theme.color.background.canvas
   const label = paying
-    ? 'Ya eres Pro · Gestionar'
+    ? words.alreadyPro
     : gym
-      ? `Ya tienes Pro con ${gym.organization_name}`
+      ? words.proWithGym(gym.organization_name)
       : offer
-        ? `Hazte Pro · ${offer.displayPrice}${period ? (PER[period] ?? '') : ''}`
-        : 'Hazte Pro'
+        ? words.becomeProAt(`${offer.displayPrice}${period ? (words.per[period] ?? '') : ''}`)
+        : words.becomePro
   const note = paying
-    ? 'Tu plan se renueva solo. Lo cancelas cuando quieras desde la tienda.'
+    ? words.renewsAlone
     : gym
-      ? 'Mientras sigas con ellos no pagas nada más. Si terminas con el gimnasio, aquí podrás suscribirte.'
-      : `Se renueva ${period ? (RENEWS[period] ?? '') : ''} hasta que lo canceles en ${STORE[deviceStore] ?? 'la tienda'}.`
+      ? words.whileWithGym
+      : words.renewsUntil(
+          period ? words.renews[period] : undefined,
+          words.store[deviceStore] ?? words.theStore,
+        )
 
   return (
     <Screen edges={[]} padded={false} ambient={false}>
@@ -151,9 +155,9 @@ export function ProPlans({
           <Scrim height={HERO_HEIGHT + insets.top} coverage={1} onset={0.25} />
           <View style={styles.heroCopy}>
             {/* Solid, not tonal: a tonal seal disappears into the photo behind it. */}
-            <Badge label="Gratis y Pro" tone="accent" style={styles.seal} />
-            <View accessible accessibilityRole="header" accessibilityLabel="Tu progreso, sin techo">
-              {(['TU PROGRESO,', 'SIN', 'TECHO.'] as const).map((line, index) => (
+            <Badge label={words.seal} tone="accent" style={styles.seal} />
+            <View accessible accessibilityRole="header" accessibilityLabel={words.headline}>
+              {words.headlineLines.map((line, index) => (
                 <Animated.View
                   key={line}
                   entering={FadeInDown.delay(120 + index * 120)
@@ -172,15 +176,19 @@ export function ProPlans({
               ))}
             </View>
             <Text role="body" size="md" color="secondary">
-              Entrenar es gratis, siempre. Pro abre tu historial completo, el análisis de tu
-              progreso y la nutrición con IA.
+              {words.lede}
             </Text>
           </View>
         </View>
 
-        {failure ? (
+        {failure === 'unavailable' ? (
           <View style={styles.padded}>
-            <InlineAlert message={failure} tone={failure === NOT_ON_SALE ? 'info' : 'danger'} />
+            <RetryAlert message={words.unavailable} onRetry={retry} retrying={retrying} />
+          </View>
+        ) : failure ? (
+          // Not on sale in this store: a fact about the store, so there is nothing to retry.
+          <View style={styles.padded}>
+            <InlineAlert message={words[failure]} tone="info" />
           </View>
         ) : null}
         {purchase.failure ? (
@@ -194,69 +202,34 @@ export function ProPlans({
         <View style={[styles.padded, styles.sections]}>
           {catalogue ? <ComparisonTable rows={rows} selected="pro" /> : null}
 
-          <View
-            style={[
-              styles.free,
-              {
-                borderColor: `${theme.color.status.success}40`,
-                backgroundColor: `${theme.color.status.success}12`,
-              },
-            ]}
-          >
-            <FoundationIcon
-              name="permissions"
-              size="md"
-              color={theme.color.status.success}
-              decorative
-            />
-            <View style={styles.grow}>
-              <Text role="control" size="sm" color="success">
-                Tus datos nunca se cobran
-              </Text>
-              <Text role="body" size="sm" color="secondary">
-                Decidir qué compartes, verlo, descargarlo y borrarlo es gratis en los dos planes. Si
-                bajas a Gratis no pierdes nada: solo dejas de verlo.
-              </Text>
-            </View>
-          </View>
+          <InlineAlert
+            tone="success"
+            icon="permissions"
+            iconSize="md"
+            title={words.dataFreeTitle}
+            message={words.dataFreeBody}
+          />
 
           {gym ? null : (
-            <View
-              style={[
-                styles.gym,
-                {
-                  borderColor: theme.color.border.subtle,
-                  backgroundColor: theme.color.background.surface,
-                },
-              ]}
-            >
-              <FoundationIcon
-                name="organization"
-                size="md"
-                color={theme.color.icon.accent}
-                decorative
-              />
-              <Text role="body" size="sm" color="secondary" style={styles.grow}>
-                ¿Tu gimnasio usa Allfit? Pro te sale incluido mientras sigas con ellos.
-              </Text>
-            </View>
+            <Note size="md" icon="organization" boxed>
+              {words.gymIncludes}
+            </Note>
           )}
         </View>
       </ScrollView>
 
       <IconButton
         icon="close"
-        accessibilityLabel="Cerrar"
+        accessibilityLabel={words.close}
         onPress={() => router.back()}
         style={[styles.close, { top: insets.top + 6 }]}
       />
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
-        <LinearGradient
-          colors={[`${canvas}00`, canvas]}
-          locations={[0, 0.22]}
-          style={StyleSheet.absoluteFill}
-        />
+      <View
+        onLayout={(event) => setFooter(event.nativeEvent.layout.height)}
+        style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}
+      >
+        <Veil edge="bottom" extent={footer} hold={0.78} background="canvas" />
         <Button
           label={label}
           loading={purchase.busy}
@@ -273,31 +246,25 @@ export function ProPlans({
           {note}
         </Text>
         <View style={styles.links}>
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            label={words.restore}
+            variant="ghost"
+            size="sm"
             disabled={purchase.busy}
             onPress={() => void purchase.restore()}
-          >
-            <Text role="control" size="xs">
-              Restaurar compras
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
+          />
+          <Button
+            label={words.terms}
+            variant="ghost"
+            size="sm"
             onPress={() => void Linking.openURL(LEGAL_URLS.terms)}
-          >
-            <Text role="control" size="xs">
-              Términos
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
+          />
+          <Button
+            label={words.privacy}
+            variant="ghost"
+            size="sm"
             onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}
-          >
-            <Text role="control" size="xs">
-              Privacidad
-            </Text>
-          </Pressable>
+          />
         </View>
       </View>
     </Screen>
@@ -312,22 +279,6 @@ const styles = StyleSheet.create({
   seal: { alignSelf: 'flex-start' },
   padded: { paddingHorizontal: 24, marginBottom: 20 },
   sections: { gap: 22, marginTop: 30, marginBottom: 0 },
-  free: {
-    flexDirection: 'row',
-    gap: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-  },
-  gym: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-  },
-  grow: { flex: 1, gap: 4 },
   close: { position: 'absolute', left: 24 },
   footer: {
     position: 'absolute',
@@ -338,5 +289,5 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     gap: 10,
   },
-  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 },
+  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
 })

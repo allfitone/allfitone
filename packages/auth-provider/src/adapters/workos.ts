@@ -180,7 +180,8 @@ export function createWorkOSAuthProvider(config: WorkOSConfig): AuthProvider {
         // The hosted login screen. Omitting it makes the SDK throw, and the
         // alternatives (connectionId / organizationId) pin the flow to a single
         // enterprise connection, which is not what a shared directory wants.
-        provider: 'authkit',
+        // Google goes straight to Google, without the hosted screen.
+        provider: request.method === 'google' ? 'GoogleOAuth' : 'authkit',
         state: request.state,
         ...(request.maxAgeSeconds === undefined ? {} : { maxAge: request.maxAgeSeconds }),
       })

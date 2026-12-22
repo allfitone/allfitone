@@ -17,6 +17,10 @@
  *
  * **A search is a question.** One letter would page the whole directory under
  * another name, so the screen asks for two before it asks the server.
+ *
+ * **Waiting is not operating.** A gym created in Studio is `active` and takes no clients
+ * until Allfit activates it (TECH-403). Its row says «Pendiente de activación», and the
+ * filter finds it, although waiting is not a lifecycle state of its own.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -46,9 +50,27 @@ export function statusLabel(status: OrganizationStatus): string {
   return STATUS_LABELS[status]
 }
 
+/** A lifecycle state, or the gyms created in Studio that Allfit has not activated yet. */
+export type DirectoryStatusFilter = OrganizationStatus | 'awaiting_activation'
+
+const AWAITING_LABEL = 'Pendiente de activación'
+const AWAITING_MEANING =
+  'Se creó en Studio. Arma su catálogo, programas, sedes y equipo, pero no recibe clientes hasta que Allfit One lo active.'
+
+/** The waiting gyms right after the ones operating: they are about to be. */
+export const DIRECTORY_STATUS_FILTERS: readonly DirectoryStatusFilter[] = [
+  'active',
+  'awaiting_activation',
+  'suspended',
+  'unclaimed',
+  'closed',
+  'cancelled',
+]
+
 /** What the closed filter says, including when it filters nothing. */
-export function statusFilterLabel(status: OrganizationStatus | 'any'): string {
-  return status === 'any' ? 'Todos' : STATUS_LABELS[status]
+export function statusFilterLabel(status: DirectoryStatusFilter | 'any'): string {
+  if (status === 'any') return 'Todos'
+  return status === 'awaiting_activation' ? AWAITING_LABEL : STATUS_LABELS[status]
 }
 
 const STATUS_MEANINGS: Record<OrganizationStatus, string> = {
@@ -66,6 +88,20 @@ export function statusMeaning(status: OrganizationStatus): string {
 
 export type StatusTone = 'success' | 'warning' | 'secondary'
 
+/** A row's state as the badge says it: a waiting gym does not read as operating. */
+export function rowStatus(
+  organization: Pick<OrganizationSummary, 'status' | 'awaiting_activation'>,
+): { label: string; tone: StatusTone; meaning: string } {
+  if (organization.awaiting_activation) {
+    return { label: AWAITING_LABEL, tone: 'warning', meaning: AWAITING_MEANING }
+  }
+  return {
+    label: statusLabel(organization.status),
+    tone: statusTone(organization.status),
+    meaning: statusMeaning(organization.status),
+  }
+}
+
 /** Only the two states the team acts on stand out; the ended ones stay neutral. */
 export function statusTone(status: OrganizationStatus): StatusTone {
   if (status === 'active') return 'success'
@@ -79,14 +115,14 @@ export function peopleServedLabel(value: number): string {
 
 export interface DirectoryFilters {
   query: string
-  status: OrganizationStatus | 'any'
+  status: DirectoryStatusFilter | 'any'
 }
 
 export const EMPTY_DIRECTORY_FILTERS: DirectoryFilters = { query: '', status: 'any' }
 
 /** A notice links here with a state; anything outside the closed set opens unfiltered. */
 export function directoryFiltersFromStatus(status: string | null): DirectoryFilters {
-  const known = ORGANIZATION_STATUSES.find((candidate) => candidate === status)
+  const known = DIRECTORY_STATUS_FILTERS.find((candidate) => candidate === status)
   return known ? { query: '', status: known } : EMPTY_DIRECTORY_FILTERS
 }
 
@@ -112,10 +148,31 @@ export function directoryFilterIssueMessage(issue: DirectoryFilterIssue): string
 }
 
 /** The query the API expects, with the empty fields left out rather than sent blank. */
+/**
+ * The search the directory's address asks. It lives there so that going back
+ * from a gym's file lands on the list the operator left, not on a blank one.
+ * Whatever the address says is checked like a typed search before it is sent.
+ */
+export function directoryFiltersFromAddress(search: {
+  get(name: string): string | null
+}): DirectoryFilters {
+  const filters = {
+    query: (search.get('q') ?? '').trim(),
+    status: directoryFiltersFromStatus(search.get('status')).status,
+  }
+  return directoryFilterIssue(filters) ? { ...filters, query: '' } : filters
+}
+
+/** The address of a search: only what narrows, so the plain list keeps its plain address. */
+export function directoryAddress(filters: DirectoryFilters): string {
+  const search = new URLSearchParams(toDirectoryQuery(filters)).toString()
+  return search ? `/organizations?${search}` : '/organizations'
+}
+
 export function toDirectoryQuery(
   filters: DirectoryFilters,
   cursor?: string,
-): { q?: string; status?: OrganizationStatus; cursor?: string } {
+): { q?: string; status?: DirectoryStatusFilter; cursor?: string } {
   const query = filters.query.trim()
   return {
     ...(query === '' ? {} : { q: query }),

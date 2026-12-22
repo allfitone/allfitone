@@ -26,6 +26,7 @@ export default {
         'telemetry',
         'object-store',
         'store-billing',
+        'payment-gateway',
         'food-recognition',
         'weekly-summary',
         'ai-provider',

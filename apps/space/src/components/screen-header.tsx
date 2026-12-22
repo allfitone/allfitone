@@ -35,10 +35,10 @@
 
 import { Button } from '@allfitone/react-native/button'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+
+import { useText } from '../i18n/use-text'
 
 export function ScreenHeader({
   title,
@@ -61,25 +61,25 @@ export function ScreenHeader({
   readonly editable?: boolean | undefined
   readonly onEdit?: (() => void) | undefined
 }) {
-  const theme = useTheme()
   const ready = onConfirm !== undefined
+  const text = useText()
 
   return (
     <View style={styles.row}>
-      <IconButton icon="close" accessibilityLabel="Cerrar" onPress={onClose} />
+      <IconButton icon="close" accessibilityLabel={text.training.header.close} onPress={onClose} />
       <View style={styles.heading}>
         <View style={styles.titleRow}>
           <Text role="control" size="xl" accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
           {editable ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cambiar el nombre"
+            <IconButton
+              icon="edit"
+              variant="plain"
+              size="sm"
+              accessibilityLabel={text.training.header.rename}
               onPress={onEdit}
-            >
-              <FoundationIcon name="edit" size="sm" color={theme.color.icon.secondary} decorative />
-            </Pressable>
+            />
           ) : null}
         </View>
         <Text role="body" size="sm" color="muted">

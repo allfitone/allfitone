@@ -91,6 +91,56 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'How the access was authorised. `break_glass` is the exceptional path and is the only one subject to the per-case auditor disqualification.',
     enum: ['live', 'frozen', 'break_glass', 'organization_operational', 'support_metadata'],
   },
+  AccountErasure: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['categories'],
+    properties: {
+      categories: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/AccountErasureCategory',
+        },
+      },
+    },
+  },
+  AccountErasureCategory: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now.',
+    required: ['category', 'action', 'status', 'retained_until'],
+    properties: {
+      category: {
+        type: 'string',
+        enum: ['audit', 'body', 'health', 'identity_pii', 'nutrition', 'operational', 'training'],
+      },
+      action: {
+        type: 'string',
+        enum: ['delete', 'anonymize', 'retain_restricted'],
+      },
+      status: {
+        type: 'string',
+        enum: ['pending', 'executed', 'suspended'],
+      },
+      retained_until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  AccountErasureCreate: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The whole account; erasing single categories is not offered yet.',
+    required: ['scope'],
+    properties: {
+      scope: {
+        type: 'string',
+        enum: ['account'],
+      },
+    },
+  },
   AccountRecoveryCommand: {
     type: 'object',
     additionalProperties: false,
@@ -580,6 +630,27 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       status: {
         $ref: '#/components/schemas/ExecutionStatus',
+      },
+    },
+  },
+  AttentionAwaitingActivationNotice: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory.',
+    required: ['availability', 'count', 'oldest_requested_at'],
+    properties: {
+      availability: {
+        type: 'string',
+        enum: ['available', 'withheld'],
+      },
+      count: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      oldest_requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
       },
     },
   },
@@ -1626,6 +1697,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       suspension: {
         $ref: '#/components/schemas/OrganizationSuspension',
       },
+      activation: {
+        $ref: '#/components/schemas/OrganizationActivation',
+      },
     },
   },
   BackofficeOrganizationPage: {
@@ -1661,6 +1735,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'active_member_count',
       'site_count',
       'people_served',
+      'awaiting_activation',
     ],
     properties: {
       organization_id: {
@@ -1702,6 +1777,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 0,
         description: 'How many people the gym serves now. The file carries the states.',
+      },
+      awaiting_activation: {
+        type: 'boolean',
+        description: 'Created in Studio and not yet activated by Allfit (TECH-403).',
       },
     },
   },
@@ -7281,6 +7360,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  InterfaceTheme: {
+    type: 'string',
+    enum: ['dark', 'light'],
+  },
   IntervalResultReplace: {
     type: 'object',
     additionalProperties: false,
@@ -9479,6 +9562,31 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  OrganizationActivation: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates.',
+    required: ['organization_id', 'awaiting_activation', 'requested_at', 'activated_at'],
+    properties: {
+      organization_id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      awaiting_activation: {
+        type: 'boolean',
+      },
+      requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When it was created in Studio and began to wait.',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   OrganizationCapability: {
     type: 'object',
     additionalProperties: false,
@@ -9639,7 +9747,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       reason: {
         type: ['string', 'null'],
-        enum: ['no_published_pro_version', 'organization_not_active', null],
+        enum: [
+          'no_published_pro_version',
+          'organization_not_active',
+          'organization_awaiting_activation',
+          null,
+        ],
       },
     },
   },
@@ -16020,6 +16133,253 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceNotice: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'kind',
+      'category',
+      'subject',
+      'organization_id',
+      'occurred_at',
+      'read_at',
+      'awaiting',
+      'expires_at',
+      'names',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      kind: {
+        $ref: '#/components/schemas/SpaceNoticeKind',
+      },
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      subject: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['type', 'id'],
+        description: 'What the notice points to, so the app can open where it is resolved.',
+        properties: {
+          type: {
+            $ref: '#/components/schemas/SpaceNoticeSubjectType',
+          },
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+        },
+      },
+      organization_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      read_at: {
+        oneOf: [
+          {
+            type: 'string',
+            format: 'date-time',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      awaiting: {
+        type: 'boolean',
+        description: 'Whether its subject still waits on her decision, read from the subject.',
+      },
+      expires_at: {
+        description:
+          "The subject's own expiry while it awaits; null otherwise or when it has none.",
+        oneOf: [
+          {
+            type: 'string',
+            format: 'date-time',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      names: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['organization', 'professional', 'program'],
+        description: 'The names the sentence needs, and nothing about her.',
+        properties: {
+          organization: {
+            type: ['string', 'null'],
+          },
+          professional: {
+            type: ['string', 'null'],
+          },
+          program: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+    },
+  },
+  SpaceNoticeKind: {
+    type: 'string',
+    enum: [
+      'client_invitation',
+      'cover_proposed',
+      'professional_changed',
+      'relationship_ended',
+      'plan_paused',
+      'plan_resumed',
+      'plan_ended',
+      'program_assigned',
+      'correction_proposed',
+      'goal_proposed',
+      'password_changed',
+      'email_changed',
+    ],
+  },
+  SpaceNoticePage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items', 'next_cursor', 'awaiting_count', 'unread_count'],
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 30,
+        items: {
+          $ref: '#/components/schemas/SpaceNotice',
+        },
+      },
+      next_cursor: {
+        description: 'Null on the last page.',
+        oneOf: [
+          {
+            type: 'string',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      awaiting_count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      unread_count: {
+        type: 'integer',
+        minimum: 0,
+      },
+    },
+  },
+  SpaceNoticeSubjectType: {
+    type: 'string',
+    enum: [
+      'invitation',
+      'relationship_professional_assignment',
+      'service_relationship',
+      'plan_subscription',
+      'program_assignment',
+      'correction_proposal',
+      'nutrition_goal_version',
+      'password_change',
+      'identity_action_request',
+    ],
+  },
+  SpaceNotificationCategory: {
+    type: 'string',
+    enum: ['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'security'],
+  },
+  SpaceNotificationChannel: {
+    type: 'string',
+    description: 'V1 sends no SMS (ADR-050).',
+    enum: ['email', 'push'],
+  },
+  SpaceNotificationPreference: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['category', 'channel', 'enabled', 'locked', 'available'],
+    properties: {
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      channel: {
+        $ref: '#/components/schemas/SpaceNotificationChannel',
+      },
+      enabled: {
+        type: 'boolean',
+        description: 'A pair she never chose is enabled.',
+      },
+      locked: {
+        type: 'boolean',
+        description: 'True for security, which cannot be turned off.',
+      },
+      available: {
+        type: 'boolean',
+        description:
+          'Whether the channel can deliver: email needs a verified contact email, push a registered phone. An unavailable channel cannot be turned on.',
+      },
+    },
+  },
+  SpaceNotificationPreferenceChoice: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['category', 'channel', 'enabled'],
+    properties: {
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      channel: {
+        $ref: '#/components/schemas/SpaceNotificationChannel',
+      },
+      enabled: {
+        type: 'boolean',
+      },
+    },
+  },
+  SpaceNotificationPreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['preferences'],
+    properties: {
+      preferences: {
+        type: 'array',
+        description: 'Every category by every channel, in the order the screen draws them.',
+        minItems: 12,
+        maxItems: 12,
+        items: {
+          $ref: '#/components/schemas/SpaceNotificationPreference',
+        },
+      },
+    },
+  },
+  SpaceNotificationPreferencesPut: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['preferences'],
+    properties: {
+      preferences: {
+        type: 'array',
+        description: 'Every category and channel exactly once.',
+        minItems: 12,
+        maxItems: 12,
+        items: {
+          $ref: '#/components/schemas/SpaceNotificationPreferenceChoice',
+        },
+      },
+    },
+  },
   SpaceOnboardingAnswers: {
     type: 'object',
     additionalProperties: false,
@@ -16564,6 +16924,50 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpacePreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['mass_unit', 'distance_unit', 'locale'],
+    properties: {
+      mass_unit: {
+        description: 'Null until she chooses; the app then follows the phone.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['kg', 'lb'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      distance_unit: {
+        description: 'Null until she chooses; the app then follows the phone.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['km', 'mi'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      locale: {
+        description:
+          'Null until she chooses; the app then follows the phone, and email and push go out in Spanish.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['es', 'en'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
   SpaceProFeature: {
     type: 'object',
     additionalProperties: false,
@@ -16906,6 +17310,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'days',
       'cover_url',
       'nutrition',
+      'in_force',
     ],
     properties: {
       program_version_id: {
@@ -16913,6 +17318,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       title: {
         type: 'string',
+      },
+      in_force: {
+        type: 'boolean',
+        description:
+          "Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409.",
       },
       nutrition: {
         oneOf: [
@@ -17098,6 +17508,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           properties: {
             load_value: {
               type: ['number', 'null'],
+            },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
             },
             achieved_reps: {
               type: ['integer', 'null'],
@@ -17578,6 +17993,47 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpacePushDevice: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'platform', 'registered_at', 'last_seen_at'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      platform: {
+        $ref: '#/components/schemas/SpacePushPlatform',
+      },
+      registered_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      last_seen_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SpacePushDeviceRegistration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['token', 'platform'],
+    properties: {
+      token: {
+        type: 'string',
+        description: 'The Expo push token of this installation.',
+        minLength: 1,
+        maxLength: 512,
+      },
+      platform: {
+        $ref: '#/components/schemas/SpacePushPlatform',
+      },
+    },
+  },
+  SpacePushPlatform: {
+    type: 'string',
+    enum: ['ios', 'android'],
+  },
   SpaceRegistrationAccepted: {
     type: 'object',
     additionalProperties: false,
@@ -17849,6 +18305,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           properties: {
             load_value: {
               type: ['number', 'null'],
+            },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
             },
             achieved_reps: {
               type: ['integer', 'null'],
@@ -18919,6 +19380,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioGatewayConnectionStatus: {
+    description:
+      "Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'connected_at'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['none', 'connected', 'revoked'],
+      },
+      connected_at: {
+        description: 'When the live connection was made; null unless connected.',
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   StudioGuestQuota: {
     type: 'object',
     additionalProperties: false,
@@ -19348,6 +19827,35 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioPreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['theme'],
+    properties: {
+      theme: {
+        description:
+          'Null until the person chooses. The server invents no default: Studio shows its own.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/InterfaceTheme',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  StudioPreferencesPut: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['theme'],
+    properties: {
+      theme: {
+        $ref: '#/components/schemas/InterfaceTheme',
+      },
+    },
+  },
   StudioRegistrationStatus: {
     type: 'string',
     enum: ['complete', 'registration_incomplete'],
@@ -19425,6 +19933,23 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
           training: {
             $ref: '#/components/schemas/StudioTodayTraining',
+          },
+        },
+      },
+      indicators: {
+        description:
+          "How the organization is doing: only the indicators the caller's roles open. States, never work waiting.",
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          training_adherence: {
+            $ref: '#/components/schemas/StudioTodayTrainingAdherence',
+          },
+          relationship_changes: {
+            $ref: '#/components/schemas/StudioTodayRelationshipChanges',
+          },
+          professional_load: {
+            $ref: '#/components/schemas/StudioTodayProfessionalLoad',
           },
         },
       },
@@ -19508,6 +20033,79 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'object',
         additionalProperties: {
           type: 'string',
+        },
+      },
+    },
+  },
+  StudioTodayProfessionalLoad: {
+    description:
+      'The live relationships each coach holds today. Every member with the coach role in force is counted, the ones who hold nobody included; covering somebody is not holding. Most clients first.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'unassigned', 'items'],
+    properties: {
+      count: {
+        description: 'Every coach, listed or not.',
+        type: 'integer',
+        minimum: 0,
+      },
+      unassigned: {
+        description: 'Live relationships with no holder in effect.',
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        type: 'array',
+        maxItems: 12,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['membership_id', 'display_name', 'clients'],
+          properties: {
+            membership_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            clients: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
+      },
+    },
+  },
+  StudioTodayRelationshipChanges: {
+    description:
+      "Relationships begun and ended in each of the last six months of the viewer's timezone, this month last. Counts only.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['months'],
+    properties: {
+      months: {
+        type: 'array',
+        minItems: 6,
+        maxItems: 6,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['month', 'started', 'ended'],
+          properties: {
+            month: {
+              type: 'string',
+              pattern: '^\\d{4}-(?:0[1-9]|1[0-2])$',
+            },
+            started: {
+              type: 'integer',
+              minimum: 0,
+            },
+            ended: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
         },
       },
     },
@@ -19701,6 +20299,45 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioTodayTrainingAdherence: {
+    description:
+      "What the clients the caller attends who share `relationship_training` had due and logged, summed over eight closed weeks, oldest first. A week closes in the program's timezone and the eight end at the latest one closed for every client summed. Cancelled and paused sessions were never due; an annulled session is not logged, and neither is one the client hid from this relationship. A week with nothing due says 0 and 0, which is not a rate of zero. Only sums: no name and no figure of one person.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['clients', 'weeks'],
+    properties: {
+      clients: {
+        description: 'How many clients the sums cover.',
+        type: 'integer',
+        minimum: 0,
+      },
+      weeks: {
+        type: 'array',
+        minItems: 8,
+        maxItems: 8,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['week_starts_on', 'planned', 'logged'],
+          properties: {
+            week_starts_on: {
+              description: 'The Monday the week begins on.',
+              type: 'string',
+              format: 'date',
+            },
+            planned: {
+              type: 'integer',
+              minimum: 0,
+            },
+            logged: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
+      },
+    },
+  },
   Subscription: {
     description:
       'What the caller pays one organization. `blocked_since` is set while a suspension is in force and is the only thing here that says access is paused — the permissions themselves are untouched.',
@@ -19789,6 +20426,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'currency_code',
       'billing_period',
       'provider',
+      'status',
+      'checkout_url',
     ],
     properties: {
       subscription_id: {
@@ -19818,6 +20457,32 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       provider: {
         $ref: '#/components/schemas/GatewayProvider',
+      },
+      status: {
+        $ref: '#/components/schemas/SubscriptionStatus',
+      },
+      checkout_url: {
+        description:
+          "The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.",
+        type: ['string', 'null'],
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
+      },
+    },
+  },
+  SubscriptionCheckoutLink: {
+    description:
+      "The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['checkout_url'],
+    properties: {
+      checkout_url: {
+        type: 'string',
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
       },
     },
   },
@@ -19849,11 +20514,73 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SubscriptionPayment: {
+    description:
+      "One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through.",
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'payment_id',
+      'subscription_id',
+      'amount_minor',
+      'currency_code',
+      'result',
+      'failure_code',
+      'occurred_at',
+    ],
+    properties: {
+      payment_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      subscription_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      amount_minor: {
+        type: 'integer',
+        minimum: 0,
+      },
+      currency_code: {
+        type: 'string',
+        pattern: '^[A-Z]{3}$',
+      },
+      result: {
+        type: 'string',
+        enum: ['succeeded', 'failed'],
+      },
+      failure_code: {
+        description: "The gateway's reason, only when the charge failed.",
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 200,
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SubscriptionPaymentPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/SubscriptionPayment',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   SubscriptionStatus: {
     description:
-      '`active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.',
+      '`pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).',
     type: 'string',
-    enum: ['active', 'suspended', 'ended'],
+    enum: ['pending', 'active', 'suspended', 'expired', 'ended'],
   },
   SubscriptionTransition: {
     description:
@@ -19903,6 +20630,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'billing',
       'credential_verifications',
       'unclaimed_organizations',
+      'awaiting_activation',
       'repeated_failures',
     ],
     properties: {
@@ -19918,6 +20646,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       unclaimed_organizations: {
         $ref: '#/components/schemas/AttentionUnclaimedOrganizationNotice',
+      },
+      awaiting_activation: {
+        $ref: '#/components/schemas/AttentionAwaitingActivationNotice',
       },
       repeated_failures: {
         $ref: '#/components/schemas/AttentionFailureNotice',
@@ -21382,7 +22113,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 0,
         description:
-          'The referrals among them that the rewards count: an account created after the launch and three workouts or meals in its first 14 days. Zero for everybody before the launch.',
+          'The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch.',
       },
       language: {
         type: 'string',
@@ -21440,7 +22171,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 0,
         description:
-          'The referrals among them that the rewards count: an account created after the launch and three workouts or meals in its first 14 days. Zero for everybody before the launch.',
+          'The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch.',
       },
     },
   },

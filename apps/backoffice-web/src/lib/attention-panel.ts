@@ -21,11 +21,13 @@ export type AttentionVerificationNotice = AllfitV1Schemas['AttentionVerification
 export type AttentionUnclaimedOrganizationNotice =
   AllfitV1Schemas['AttentionUnclaimedOrganizationNotice']
 export type AttentionFailureNotice = AllfitV1Schemas['AttentionFailureNotice']
+export type AttentionAwaitingActivationNotice = AllfitV1Schemas['AttentionAwaitingActivationNotice']
 export type AttentionFailureGroup = AllfitV1Schemas['AttentionFailureGroup']
 
 export const ATTENTION_DESTINATIONS = {
   verifications: '/verifications',
   unclaimedOrganizations: '/organizations?status=unclaimed',
+  awaitingActivation: '/organizations?status=awaiting_activation',
   failures: '/diagnosis',
   // Who the billing count is; it names payers, so it asks for the case first.
   billing: '/people/billing',
@@ -101,6 +103,16 @@ export function unclaimedSummary(notice: AttentionUnclaimedOrganizationNotice): 
   )}`
 }
 
+/** TECH-403: gyms created in Studio take no clients until somebody here activates them. */
+export function awaitingActivationSummary(notice: AttentionAwaitingActivationNotice): string {
+  if (notice.availability === 'withheld') return WITHHELD_NOTE
+  const count = notice.count ?? 0
+  if (count === 0) return 'Ningún gimnasio creado en Studio espera activación.'
+  return count === 1
+    ? '1 gimnasio creado en Studio espera que lo actives para recibir clientes.'
+    : `${count} gimnasios creados en Studio esperan que los actives para recibir clientes.`
+}
+
 export function failureSummary(notice: AttentionFailureNotice): string {
   if (notice.availability === 'withheld') return WITHHELD_NOTE
   const groups = notice.groups?.length ?? 0
@@ -146,6 +158,7 @@ export function needsAction(panel: SupportAttentionPanel): {
   billing: boolean
   verifications: boolean
   unclaimedOrganizations: boolean
+  awaitingActivation: boolean
   failures: boolean
 } {
   const verifications = panel.credential_verifications
@@ -160,6 +173,8 @@ export function needsAction(panel: SupportAttentionPanel): {
     verifications:
       (verifications.pending_count ?? 0) > 0 || (verifications.renewals_due_count ?? 0) > 0,
     unclaimedOrganizations: (unclaimed.needs_follow_up_count ?? 0) > 0,
+    // Absent for the minutes between a deploy and its migration, when nothing waits.
+    awaitingActivation: (panel.awaiting_activation?.count ?? 0) > 0,
     failures: (failures.groups?.length ?? 0) > 0 || (failures.open_circuits?.length ?? 0) > 0,
   }
 }

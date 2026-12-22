@@ -9,6 +9,8 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { shortIdentifier } from './identifier'
+
 export type SupportOperation = AllfitV1Schemas['SupportOperation']
 export type SupportOperationState = AllfitV1Schemas['SupportOperationState']
 export type SupportOperationSourceKind = AllfitV1Schemas['SupportOperationSourceKind']
@@ -63,11 +65,11 @@ export function operationStateLabel(state: SupportOperationState): string {
 
 /** What each closed filter says, including when it filters nothing. */
 export function sourceFilterLabel(source: SupportOperationSourceKind | 'any'): string {
-  return source === 'any' ? 'Todo' : SOURCE_LABELS[source]
+  return source === 'any' ? 'Todos los tipos' : SOURCE_LABELS[source]
 }
 
 export function operationStateFilterLabel(state: SupportOperationState | 'any'): string {
-  return state === 'any' ? 'Todo' : STATE_LABELS[state]
+  return state === 'any' ? 'Todos los estados' : STATE_LABELS[state]
 }
 
 export type StateTone = 'success' | 'destructive' | 'warning' | 'secondary'
@@ -104,6 +106,9 @@ const JOB_LABELS: Record<string, string> = {
   platform_duty_lapse: 'Vencimiento de deberes',
   privacy_disposition: 'Eliminaciones de privacidad',
   correction_proposal_expiry: 'Vencimiento de propuestas de corrección',
+  pending_subscription_expiry: 'Vencimiento de suscripciones pendientes de pago',
+  subscription_reconciliation: 'Conciliación diaria de suscripciones',
+  gateway_token_refresh: 'Renovación de credenciales de pago de los gimnasios',
   media_disposal: 'Borrado de fotos eliminadas',
 }
 
@@ -147,6 +152,17 @@ export function silentJobs(jobs: readonly SupportJobHealthItem[], now = Date.now
   return jobs.filter((job) => isSilent(job, now)).map((job) => job.job_name)
 }
 
+const CIRCUIT_STATE_LABELS: Record<string, string> = {
+  closed: 'Entregando',
+  half_open: 'Probando de nuevo',
+  open: 'Cortado',
+}
+
+/** A breaker's state, said as what the channel is doing; one added later shows as it came. */
+export function circuitStateLabel(state: string): string {
+  return CIRCUIT_STATE_LABELS[state] ?? state
+}
+
 export function circuitTone(state: string): StateTone {
   if (state === 'open') return 'destructive'
   if (state === 'half_open') return 'warning'
@@ -168,15 +184,25 @@ export function circuitSummary(circuits: readonly SupportDeliveryCircuit[]): str
 
 const IDENTIFIER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Short enough for a row; the whole identifier travels in the element's title. */
-export function shortIdentifier(id: string): string {
-  return `${id.slice(0, 8)}…`
+/** What the operation is about: the kind of thing and which one. */
+/**
+ * The outbox names its aggregates in code («organization»). The ones the Backoffice
+ * shows have a word; one it does not know yet keeps its own name rather than none.
+ */
+const SUBJECT_KINDS: Readonly<Record<string, string>> = {
+  person: 'Persona',
+  organization: 'Gimnasio',
+  organization_site: 'Sede',
+  organization_membership: 'Miembro del equipo',
+  membership_role: 'Rol en el equipo',
+  organization_ownership_transfer: 'Traspaso del gimnasio',
+  invitation: 'Invitación',
 }
 
-/** What the operation is about: the kind of thing and which one. */
 export function subjectLine(operation: SupportOperation): string {
   if (!operation.subject_kind || !operation.subject_id) return 'Sin sujeto'
-  return `${operation.subject_kind} ${shortIdentifier(operation.subject_id)}`
+  const kind = SUBJECT_KINDS[operation.subject_kind] ?? operation.subject_kind
+  return `${kind} ${shortIdentifier(operation.subject_id)}`
 }
 
 /** Checked before the search travels, so a typo is refused instead of answering nothing. */

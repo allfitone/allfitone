@@ -25,25 +25,31 @@
 
 import { Button } from '@allfitone/react-native/button'
 import { CodeField } from '@allfitone/react-native/code-field'
-import { FoundationIcon } from '@allfitone/react-native/icons'
+import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, register, unreachable, verifyRegistration } from '../src/client'
+import { startPersonSession } from '../src/client/person-start-transport'
 import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { routeAfterAuthentication } from '../src/client/resume-route'
+import { useText } from '../src/i18n/use-text'
+import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
 const CODE_LENGTH = 6
+// The bottom inset is the whole navigation bar on Android, so the link row needs air
+// of its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
 
 export default function VerifyEmail() {
-  const theme = useTheme()
   const router = useRouter()
+  const text = useText()
+  const words = text.access.verify
   const { email = '', password = '' } = useLocalSearchParams<{
     email?: string
     password?: string
@@ -65,9 +71,9 @@ export default function VerifyEmail() {
       // resend endpoint to call.
       await register(email, password)
       setCode('')
-      setNotice('Te enviamos un código nuevo.')
+      setNotice(words.resent)
     } catch {
-      setFailure('No pudimos reenviar el código. Inténtalo otra vez.')
+      setFailure(words.resendFailed)
     } finally {
       setSubmitting(false)
     }
@@ -79,12 +85,11 @@ export default function VerifyEmail() {
     try {
       const session = await verifyRegistration(email, password, code)
       await storeSession({ ...session, email })
+      startPersonSession()
       router.replace(await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume()))
     } catch (cause) {
       setFailure(
-        cause instanceof ApiError && unreachable(cause)
-          ? 'No pudimos conectar. Revisa tu conexión e inténtalo otra vez.'
-          : 'El código no es válido o ya venció.',
+        cause instanceof ApiError && unreachable(cause) ? text.access.unreachable : words.refused,
       )
     } finally {
       setSubmitting(false)
@@ -93,21 +98,13 @@ export default function VerifyEmail() {
 
   return (
     <Screen edges={['top', 'bottom']} dots>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Volver"
+      <IconButton
+        icon="back"
+        variant="plain"
+        accessibilityLabel={text.common.back}
         onPress={() => router.back()}
-        hitSlop={8}
         style={styles.back}
-      >
-        <FoundationIcon
-          name="back"
-          color={theme.color.icon.primary}
-          size="lg"
-          strokeScale="compact"
-          decorative
-        />
-      </Pressable>
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -117,15 +114,15 @@ export default function VerifyEmail() {
         automaticallyAdjustKeyboardInsets
       >
         <Text role="display" size="4xl" uppercase accessibilityRole="header">
-          {'Revisa tu\ncorreo'}
+          {words.title}
         </Text>
         <Text role="body" size="md" color="secondary" style={styles.lede}>
-          Te enviamos un código de seis dígitos{email ? ` a ${email}` : ' a tu correo'}.
+          {words.sent(email)}
         </Text>
 
         <View style={styles.form}>
           <CodeField
-            label="Código"
+            label={words.code}
             value={code}
             onChangeText={(next) => {
               setNotice(undefined)
@@ -138,30 +135,13 @@ export default function VerifyEmail() {
             editable={!submitting}
           />
 
-          <View
-            style={[
-              styles.note,
-              {
-                backgroundColor: theme.color.accent.tonal,
-                borderColor: theme.color.accent.tonalBorder,
-                borderRadius: theme.semanticRadius.card,
-                padding: theme.semanticSpacing.cardInset,
-              },
-            ]}
-          >
-            <Text role="eyebrow" size="xs" color="accent">
-              Todavía no tienes Fitness ID
-            </Text>
-            <Text role="body" size="sm" color="secondary" style={styles.noteBody}>
-              Se activa cuando completes el registro. Crear la cuenta es solo el primer paso.
-            </Text>
-          </View>
+          <InlineAlert tone="info" title={words.noIdTitle} message={words.noIdBody} />
 
           {failure ? <InlineAlert message={failure} /> : null}
           {notice && !failure ? <InlineAlert message={notice} tone="success" /> : null}
 
           <Button
-            label="Verificar"
+            label={words.submit}
             disabled={!canSubmit}
             loading={submitting}
             onPress={() => {
@@ -169,34 +149,46 @@ export default function VerifyEmail() {
             }}
             style={styles.submit}
           />
+
+          {/* For someone who already has an account and will never get a code (TECH-381).
+              Shown to everyone, so the screen never says whether the address is taken. */}
+          <View style={styles.hint}>
+            <Text role="body" size="sm" color="secondary">
+              {words.hasAccount}
+            </Text>
+            <Button
+              label={text.access.signIn}
+              variant="ghost"
+              size="sm"
+              onPress={() => router.replace('/sign-in')}
+              style={styles.hintAction}
+            />
+          </View>
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
-      <Pressable
-        accessibilityRole="link"
-        disabled={submitting}
-        onPress={() => {
-          void resend()
-        }}
-        style={styles.link}
-      >
-        <Text role="body" size="sm" color="secondary" align="center">
-          ¿No te llegó?{' '}
-          <Text role="control" size="sm" color="accent">
-            Reenviar
-          </Text>
+      <View style={styles.link}>
+        <Text role="body" size="sm" color="secondary">
+          {words.notArrived}
         </Text>
-      </Pressable>
+        <Button
+          label={words.resend}
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={words.resendLabel}
+          disabled={submitting}
+          onPress={() => {
+            void resend()
+          }}
+        />
+      </View>
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
   back: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginLeft: -12,
   },
   scroll: {
@@ -214,18 +206,16 @@ const styles = StyleSheet.create({
     gap: 14,
     marginTop: 28,
   },
-  note: {
-    borderWidth: 1,
-    gap: 6,
-  },
-  noteBody: {
-    marginTop: 2,
-  },
   submit: {
     marginTop: 6,
   },
+  hint: { gap: 4, marginTop: 8 },
+  hintAction: { alignSelf: 'flex-start' },
   link: {
     minHeight: 44,
+    marginBottom: FOOTER_LIFT,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
   },
 })

@@ -5,12 +5,16 @@
 -- weeks. Plus the one thing that only shows up later — a session already closed
 -- can be done again without stealing what the first attempt earned.
 --
+-- And the copy is still the programme (TECH-382): asked by the catalogue's version,
+-- the person is already on it, and taking it a second time is refused instead of
+-- leaving two copies of one programme in progress.
+--
 -- The neighbour assertions were written first and watched failing with the
 -- ownership left as `global`: without it the copy is Allfit's and everybody reads
 -- it, which is exactly the state this migration exists to leave behind.
 begin;
 
-select plan(25);
+select plan(36);
 
 insert into identity.people (id, given_name, family_name)
 values
@@ -72,6 +76,39 @@ values
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000212', 2, 1, 3),
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000211', 3, 2, 1),
   ('019e6000-0000-7000-8000-000000000303', '019e6000-0000-7000-8000-000000000212', 4, 2, 3);
+
+-- Three later versions of it (TECH-407): one only rewrites the description, one also
+-- swaps a day's routine, one renames it. The description is in the fingerprint, so all
+-- three hash differently from what the person took.
+insert into planning.program_versions (id, program_id, version_number, title, notes, content_hash)
+values
+  ('019e6000-0000-7000-8000-000000000305', '019e6000-0000-7000-8000-000000000301', 2,
+   'Torso y pierna', 'Cuatro días, dicho de otra manera.', decode(repeat('65', 32), 'hex')),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000301', 3,
+   'Torso y pierna', 'Cuatro días, dicho de otra manera.', decode(repeat('66', 32), 'hex')),
+  ('019e6000-0000-7000-8000-000000000307', '019e6000-0000-7000-8000-000000000301', 4,
+   'Torso y pierna, otra vez', 'Cuatro días, dicho de otra manera.', decode(repeat('67', 32), 'hex'));
+insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)
+select later.id, template_version_id, position, week, day
+from planning.program_version_sessions
+cross join (values ('019e6000-0000-7000-8000-000000000305'::uuid),
+                   ('019e6000-0000-7000-8000-000000000307'::uuid)) as later(id)
+where program_version_id = '019e6000-0000-7000-8000-000000000303';
+insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)
+values
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 1, 1, 1),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 2, 1, 3),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000211', 3, 2, 1),
+  ('019e6000-0000-7000-8000-000000000306', '019e6000-0000-7000-8000-000000000212', 4, 2, 3);
+
+-- A second programme of Allfit, so there are two to order without taking one twice.
+insert into planning.programs (id, content_scope, status)
+values ('019e6000-0000-7000-8000-000000000302', 'global', 'published');
+insert into planning.program_versions (id, program_id, version_number, title, content_hash)
+values ('019e6000-0000-7000-8000-000000000304', '019e6000-0000-7000-8000-000000000302', 1,
+  'Solo tirón', decode(repeat('64', 32), 'hex'));
+insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)
+values ('019e6000-0000-7000-8000-000000000304', '019e6000-0000-7000-8000-000000000212', 1, 1, 1);
 select set_config('app.planning_publication', '', true);
 
 insert into planning.program_version_goals (program_version_id, goal_code)
@@ -80,6 +117,11 @@ values ('019e6000-0000-7000-8000-000000000303', 'build_muscle');
 set local role allfit_owner;
 
 select '019e6000-0000-7000-8000-000000000303' as global_version \gset
+
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', :'global_version'),
+  false,
+  'T-PLN-FORK-17 a programme nobody took is not in force');
 
 select planning.self_assign_program(
   '019e6000-0000-7000-8000-000000000001', :'global_version', 'America/Bogota',
@@ -92,6 +134,13 @@ select is(
       and content_scope = 'person'),
   1,
   'T-PLN-FORK-01 taking a global program leaves the person owning one');
+
+-- The assignment points at the copy, a version the catalogue never shows. Matching by
+-- version id is what left the detail offering «Tomar» for a programme in progress.
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', :'global_version'),
+  true,
+  'T-PLN-FORK-18 asked by the catalogue''s version, the programme just taken is in force');
 
 -- The whole point: not a single session may still point at Allfit's content, or a
 -- change there would reach into somebody's calendar.
@@ -271,27 +320,59 @@ select is(
   1,
   'T-PLN-FORK-10 and the repeat does not take what the first attempt earned');
 
+-- Two copies of one programme in progress would mean two calendars of the same sessions.
+select throws_ok(
+  $$ select planning.self_assign_program('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000303', 'America/Bogota', '72111111-1111-4111-8111-111111111151', extensions.uuid_generate_v7(), decode(repeat('d6', 32), 'hex')) $$,
+  '23505', null,
+  'T-PLN-FORK-19 taking a programme already in force is refused');
+
+-- A new description is not a new programme: the person still trains the same days.
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000305'),
+  true,
+  'T-PLN-FORK-22 a later version that only rewrites the description is still in force');
+select throws_ok(
+  $$ select planning.self_assign_program('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000305', 'America/Bogota', '72111111-1111-4111-8111-111111111153', extensions.uuid_generate_v7(), decode(repeat('dc', 32), 'hex')) $$,
+  '23505', null,
+  'T-PLN-FORK-23 so taking that version is refused too');
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000306'),
+  false,
+  'T-PLN-FORK-24 a version that trains a different routine on a day is not');
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000307'),
+  false,
+  'T-PLN-FORK-25 nor one under another name: only the description is left out');
+
+-- A later version does not retire the earlier ones, so the catalogue picks the latest:
+-- listing every published one showed each rewritten programme twice (TECH-407).
+select is(
+  (select array_agg(entry.program_version_id::text)
+   from planning.read_program_catalogue('019e6000-0000-7000-8000-000000000001') as entry
+   where entry.program_id = '019e6000-0000-7000-8000-000000000301'),
+  array['019e6000-0000-7000-8000-000000000307'],
+  'T-PLN-FORK-26 the catalogue offers a programme once, as its latest version');
+
 -- The order the person put them in, which is what decides the programme the tab
 -- opens on. A second programme goes in front, because taking one is choosing it.
--- The same programme again: taking one twice is legitimate and gives a second copy,
--- which is all this needs to have two things to order.
 select planning.self_assign_program(
-  '019e6000-0000-7000-8000-000000000001', :'global_version', 'America/Bogota',
-  '72111111-1111-4111-8111-111111111151', extensions.uuid_generate_v7(),
-  decode(repeat('d6', 32), 'hex')) as second_assignment \gset
+  '019e6000-0000-7000-8000-000000000001', '019e6000-0000-7000-8000-000000000304', 'America/Bogota',
+  '72111111-1111-4111-8111-111111111152', extensions.uuid_generate_v7(),
+  decode(repeat('d9', 32), 'hex')) as second_assignment \gset
 
 select is(
   (select assignment_id from planning.read_my_programs('019e6000-0000-7000-8000-000000000001') limit 1),
   :'second_assignment'::uuid,
   'T-PLN-FORK-11 the programme just taken is the one the tab opens on');
 
--- `IX-48` · la copia se lleva el estilo del original. Una sola respuesta aunque el
--- programa se tomara dos veces: las dos copias tienen que vestir igual que él.
+-- `IX-48` · la copia se lleva el estilo del original.
 select is(
-  (select distinct jsonb_build_object('kind', mine.routine_cover_kind,
-                                      'icon', mine.routine_cover_icon)
-   from planning.programs as mine
-   where mine.owner_person_id = '019e6000-0000-7000-8000-000000000001'),
+  (select jsonb_build_object('kind', mine.routine_cover_kind,
+                             'icon', mine.routine_cover_icon)
+   from planning.program_assignments as taken
+   join planning.program_versions as version on version.id = taken.program_version_id
+   join planning.programs as mine on mine.id = version.program_id
+   where taken.id = :'assignment'),
   '{"kind": "icon", "icon": "strength"}'::jsonb,
   'T-PLN-FORK-14 taking a programme copies how its routines look');
 
@@ -327,6 +408,29 @@ select throws_ok(
   $$ select planning.reorder_my_programs('019e6000-0000-7000-8000-000000000001', array['019e6000-0000-7000-8000-000000000001'::uuid], '72111111-1111-4111-8111-111111111171', extensions.uuid_generate_v7(), decode(repeat('d8', 32), 'hex')) $$,
   '22023', null, 'T-PLN-FORK-14 an order that does not cover every programme is refused');
 
+-- Removing the copy ends its assignment, and then the programme is free to take again.
+select version.program_id as first_copy
+from planning.program_assignments as taken
+join planning.program_versions as version on version.id = taken.program_version_id
+where taken.id = :'assignment' \gset
+select planning.remove_my_program(
+  '019e6000-0000-7000-8000-000000000001', :'first_copy'::uuid, false,
+  extensions.uuid_generate_v7(), extensions.uuid_generate_v7(),
+  decode(repeat('da', 32), 'hex'));
+
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', :'global_version'),
+  false,
+  'T-PLN-FORK-20 a programme whose copy was removed is no longer in force');
+
+select isnt(
+  planning.self_assign_program(
+    '019e6000-0000-7000-8000-000000000001', :'global_version', 'America/Bogota',
+    extensions.uuid_generate_v7(), extensions.uuid_generate_v7(),
+    decode(repeat('db', 32), 'hex')),
+  null,
+  'T-PLN-FORK-21 so it can be taken again');
+
 -- Held by id, not by owner. Filtering on `owner_person_id` would pass even if the
 -- fork had left the copy owned by nobody, which is the failure mode this pair is
 -- here to catch.
@@ -343,6 +447,13 @@ select is(
 select is(
   (select count(*) from planning.session_templates where id = :'copy_template'), 0::bigint,
   'T-PLN-FORK-RLS-02 nor a single template of it');
+
+-- It is in force for the owner (FORK-21). Denied twice: the function checks the actor,
+-- and row security hides the owner's assignments even without that check.
+select is(
+  planning.is_program_in_force('019e6000-0000-7000-8000-000000000001', :'global_version'),
+  false,
+  'T-PLN-FORK-RLS-03 nor whether the owner is following the programme');
 
 select * from finish();
 rollback;

@@ -68,6 +68,11 @@ export interface SpacePlanningService {
     input: Parameters<SpacePlanningDatabase['reorderMyPrograms']>[0],
   ): Promise<readonly ProgramAssignmentSummary[]>
   readCatalogue(input: { personId: string; requestId: string }): Promise<ProgramCatalogue>
+  /** What Hoy names: the person and the programme they follow, without the catalogue. */
+  readProfileAndAssignment(input: {
+    personId: string
+    requestId: string
+  }): Promise<Pick<ProgramCatalogue, 'profile' | 'current_assignment'>>
   readWeekProgress(input: {
     personId: string
     timezone: string
@@ -119,6 +124,14 @@ export function createSpacePlanningService(
         })),
         current_assignment: currentAssignment,
       }
+    },
+
+    async readProfileAndAssignment({ personId, requestId }) {
+      const [profile, currentAssignment] = await Promise.all([
+        database.readTrainingProfile({ personId, requestId }),
+        database.readCurrentAssignment({ personId, requestId }),
+      ])
+      return { profile, current_assignment: currentAssignment }
     },
 
     readTodaySession: (input) => database.readTodaySession(input),

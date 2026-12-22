@@ -43,6 +43,7 @@ import {
   groupLine,
   needsAction,
   unclaimedSummary,
+  awaitingActivationSummary,
   verificationSummary,
 } from '@/lib/attention-panel'
 import { sourceLabel } from '@/lib/support-diagnosis'
@@ -98,6 +99,8 @@ export function AttentionPanel() {
   const action = needsAction(panel)
   const verifications = panel.credential_verifications
   const unclaimed = panel.unclaimed_organizations
+  // Absent for the minutes between a deploy and its migration, when nothing waits.
+  const awaiting = panel.awaiting_activation as typeof panel.awaiting_activation | undefined
   const failures = panel.repeated_failures
 
   return (
@@ -173,6 +176,30 @@ export function AttentionPanel() {
           ) : null}
         </Notice>
 
+        {awaiting ? (
+          <Notice
+            kind="awaiting-activation"
+            availability={awaiting.availability}
+            title="Gimnasios que esperan activación"
+            summary={awaitingActivationSummary(awaiting)}
+            urgent={action.awaitingActivation}
+            destination={
+              awaiting.availability === 'available'
+                ? {
+                    href: ATTENTION_DESTINATIONS.awaitingActivation,
+                    label: 'Ver los gimnasios por activar',
+                  }
+                : undefined
+            }
+          >
+            {awaiting.oldest_requested_at ? (
+              <p data-attention-detail>
+                El que más lleva esperando se creó: {formatInstant(awaiting.oldest_requested_at)}
+              </p>
+            ) : null}
+          </Notice>
+        ) : null}
+
         <Notice
           kind="failures"
           availability={failures.availability}
@@ -228,7 +255,8 @@ const AVAILABILITY_BADGES: Record<
   'available' | 'withheld' | 'not_modelled',
   { label: string; variant: 'secondary' | 'warning' | 'success' }
 > = {
-  available: { label: 'Al día', variant: 'success' },
+  // «Al día» beside the billing notice read as «the payments are up to date».
+  available: { label: 'Dato actualizado', variant: 'success' },
   withheld: { label: 'No es de tus deberes', variant: 'secondary' },
   not_modelled: { label: 'Sin datos aún', variant: 'secondary' },
 }
@@ -264,7 +292,7 @@ function Notice({
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent data-card-body>
         <div data-attention-body>
           <p data-attention-summary>{summary}</p>
           {children}

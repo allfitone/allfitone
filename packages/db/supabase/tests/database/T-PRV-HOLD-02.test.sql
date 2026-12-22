@@ -175,12 +175,14 @@ $fn$;
 -- Criterion 1 — a hold names a person and kinds of data
 -- ---------------------------------------------------------------------------
 
+-- Every classification has an erasure policy since TECH-398 (training included), so the
+-- refusal is shown with a kind of data nothing names.
 select throws_ok(
   $$ select * from privacy.apply_legal_hold(
     '019af000-0000-7000-8000-000000000003', '019af000-0000-7000-8000-000000000023',
     'Historial de entrenamiento', 'judicial_order', 'JUZGADO-2026-300',
     clock_timestamp() + interval '90 days',
-    '019af000-0000-7000-8000-000000000005', array['training'],
+    '019af000-0000-7000-8000-000000000005', array['not_a_kind_of_data'],
     '019af000-0000-4000-8000-000000000900', '019af000-0000-7000-8000-000000000a00',
     decode(repeat('90', 32), 'hex')
   ) $$,

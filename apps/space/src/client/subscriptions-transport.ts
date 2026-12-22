@@ -13,9 +13,7 @@ import { authorizedGet, authorizedPost } from './index'
 import { authenticated } from './session'
 import {
   createSubscriptionFlow,
-  type PlanOfferPage,
   type RelationshipPage,
-  type SubscriptionCheckout,
   type SubscriptionFlow,
   type SubscriptionList,
   type SubscriptionTransition,
@@ -33,24 +31,8 @@ export function createSpaceSubscriptionFlow(): SubscriptionFlow {
         authenticated((token) =>
           authorizedGet<RelationshipPage>('/space/v1/relationships?limit=100', token),
         ),
-      readPlans: (organizationId) =>
-        authenticated((token) =>
-          authorizedGet<PlanOfferPage>(
-            `/space/v1/organizations/${organizationId}/plans?limit=100`,
-            token,
-          ),
-        ),
       readMySubscriptions: () =>
         authenticated((token) => authorizedGet<SubscriptionList>('/space/v1/subscriptions', token)),
-      subscribe: (command, planVersionId) =>
-        authenticated((token) =>
-          authorizedPost<SubscriptionCheckout>(
-            '/space/v1/subscriptions',
-            command,
-            { plan_version_id: planVersionId },
-            token,
-          ),
-        ),
       // No body: the subscription is in the path, and there is nothing to choose. The API
       // hashes the path so one key cannot cancel two.
       cancel: (command, subscriptionId) =>

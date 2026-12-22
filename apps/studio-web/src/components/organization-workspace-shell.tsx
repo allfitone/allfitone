@@ -1,7 +1,7 @@
 'use client'
 
 import { BrandLogo, ProductWordmark } from '@allfitone/react/brand'
-import { Badge } from '@allfitone/react/components/badge'
+import { buttonVariants } from '@allfitone/react/components/button'
 import {
   Select,
   SelectContent,
@@ -24,7 +24,9 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@allfitone/react/components/sidebar'
+import { Text } from '@allfitone/react/components/text'
 import {
+  WorkspaceActions,
   WorkspaceContent,
   WorkspaceHeader,
   WorkspaceHeading,
@@ -38,10 +40,9 @@ import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 import { LogoutForm } from './logout-form'
-import { organizationTypeLabel } from './membership-selector'
 import { useOrganizationContext } from './organization-context'
-import { membershipRoleSummary } from '@/lib/membership-roles'
 import { resolveWorkspaceRoute } from '@/lib/organization-navigation'
+import { useAccountTheme } from '@/lib/use-studio-theme'
 
 export function OrganizationWorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -57,9 +58,25 @@ export function OrganizationWorkspaceShell({ children }: { children: ReactNode }
       <WorkspaceMain data-organization-main>
         <WorkspaceHeader data-organization-header>
           <SidebarTrigger aria-label="Abrir o cerrar navegación" />
-          <WorkspaceHeading>
-            <WorkspaceTitle>{route.title}</WorkspaceTitle>
+          {/* The organization before the page, quiet, for when the rail hides its name. */}
+          <WorkspaceHeading data-organization-heading>
+            <span data-organization-crumb>{current.display_name}</span>
+            <WorkspaceTitle data-organization-title>{route.title}</WorkspaceTitle>
           </WorkspaceHeading>
+          <WorkspaceActions>
+            {/* Her account is hers, not the organization's, so it is not an entry of its menu. */}
+            <Link
+              href="/account"
+              aria-label="Mi cuenta"
+              title="Mi cuenta"
+              data-organization-account
+              data-slot="button"
+              data-variant="ghost"
+              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            >
+              <FoundationIcon name="person" decorative />
+            </Link>
+          </WorkspaceActions>
         </WorkspaceHeader>
         <WorkspaceContent data-organization-content>{children}</WorkspaceContent>
       </WorkspaceMain>
@@ -70,9 +87,13 @@ export function OrganizationWorkspaceShell({ children }: { children: ReactNode }
 function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathname: string }) {
   const { current, memberships, switchOrganization } = useOrganizationContext()
   const { setOpenMobile, state, isMobile } = useSidebar()
+  // The theme is chosen in her account; the workspace only asks what she chose.
+  useAccountTheme()
   // On the icon rail the wordmark does not fit. Swapping to the mark keeps the
   // brand legible instead of clipping the lockup mid-letter.
   const railed = state === 'collapsed' && !isMobile
+  const dashboardHref = `${basePath}/dashboard`
+  const dashboardActive = pathname === dashboardHref
   const organizationHref = `${basePath}/organization`
   const organizationActive = pathname.startsWith(organizationHref)
   const teamHref = `${basePath}/team`
@@ -152,7 +173,7 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
                             trigger's width, which is 166px in this rail, and
                             appending the roles took the label to 259px — so the
                             organization name was cut off to make room for a
-                            role the badges below already show. */}
+                            role nobody picks an organization by. */}
                         {membership.display_name}
                       </SelectItem>
                     ))}
@@ -160,14 +181,14 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
                 </Select>
               </div>
             ) : (
-              <SidebarGroupLabel data-sidebar-organization-name>
-                {current.display_name}
-              </SidebarGroupLabel>
+              // A name, set as one: the group label is small capitals for a heading
+              // over a list, and it made the organization read as a caption.
+              <div data-sidebar-organization-name>
+                <Text role="control" size="md" color="primary">
+                  {current.display_name}
+                </Text>
+              </div>
             )}
-            <p data-sidebar-organization-meta>
-              <Badge variant="secondary">{organizationTypeLabel(current.type_code)}</Badge>
-              <Badge variant="secondary">{membershipRoleSummary(current.roles)}</Badge>
-            </p>
           </div>
         ) : null}
       </SidebarHeader>
@@ -186,6 +207,17 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
                 >
                   <FoundationIcon name="overview" decorative />
                   <span>Inicio</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {/* Under Inicio: it is the same audited read, laid out as figures. */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={<Link href={dashboardHref} onClick={closeMobileNavigation} />}
+                  isActive={dashboardActive}
+                  aria-current={dashboardActive ? 'page' : undefined}
+                >
+                  <FoundationIcon name="progress" decorative />
+                  <span>Dashboard</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
@@ -229,8 +261,8 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
                   isActive={contentActive}
                   aria-current={contentActive ? 'page' : undefined}
                 >
-                  <FoundationIcon name="overview" decorative />
-                  <span>Contenido</span>
+                  <FoundationIcon name="library" decorative />
+                  <span>Biblioteca</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {/* Shown to everybody; the screen itself says no when the role has no
@@ -264,17 +296,14 @@ function OrganizationSidebar({ basePath, pathname }: { basePath: string; pathnam
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton render={<Link href="/account" onClick={closeMobileNavigation} />}>
-              <FoundationIcon name="person" decorative />
-              <span>Mi cuenta</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        {!railed ? <LogoutForm variant="outline" /> : null}
-      </SidebarFooter>
+      {/* The rail has no room for the label of the way out. */}
+      {!railed ? (
+        <SidebarFooter>
+          <div data-sidebar-foot-logout>
+            <LogoutForm variant="outline" />
+          </div>
+        </SidebarFooter>
+      ) : null}
     </Sidebar>
   )
 }

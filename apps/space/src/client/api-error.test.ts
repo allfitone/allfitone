@@ -68,6 +68,39 @@ describe('apiErrorFrom', () => {
     ])
   })
 
+  // TECH-410: the routes answer it in either envelope, and the app must hear both.
+  test('T-SPC-UNIT-823 an erased account is told apart from any other refusal', async () => {
+    const legacy = await apiErrorFrom(problem({ error: { code: 'account-closed' } }))
+    const rfc = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/account-closed', status: 403 }),
+    )
+    const other = await apiErrorFrom(problem({ error: { code: 'registration-incomplete' } }))
+    expect([legacy.failure, rfc.failure, other.failure]).toEqual([
+      'account-closed',
+      'account-closed',
+      'forbidden',
+    ])
+  })
+
+  // TECH-398: these come as RFC 9457 problems, the code in `type`, not in `error.code`.
+  test('T-SPC-UNIT-815 an erasure refused for an owner or an admin says which', async () => {
+    const problem = (code: string) =>
+      apiErrorFrom(
+        new Response(
+          JSON.stringify({ type: `https://errors.allfit.invalid/${code}`, status: 409 }),
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      )
+    const owner = await problem('account-owns-organization')
+    const admin = await problem('account-has-platform-role')
+    const unknown = await problem('something-else')
+    expect([owner.failure, admin.failure, unknown.failure]).toEqual([
+      'account-owns-organization',
+      'account-has-platform-role',
+      'conflict',
+    ])
+  })
+
   test('T-SPC-UNIT-PWD-01 a password change tells a wrong current password from a refused new one', async () => {
     const wrong = await apiErrorFrom(
       problem({ type: 'https://errors.allfit.invalid/wrong-password', status: 422 }, 422),

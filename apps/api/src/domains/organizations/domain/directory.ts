@@ -20,6 +20,14 @@ export const ORGANIZATION_LIFECYCLE_STATUSES: readonly OrganizationLifecycleStat
   'cancelled',
 ]
 
+/** A lifecycle state, or the gyms created in Studio that wait for Allfit (TECH-403). */
+export type OrganizationDirectoryFilter = OrganizationLifecycleStatus | 'awaiting_activation'
+
+export const ORGANIZATION_DIRECTORY_FILTERS: readonly OrganizationDirectoryFilter[] = [
+  ...ORGANIZATION_LIFECYCLE_STATUSES,
+  'awaiting_activation',
+]
+
 export interface DirectoryReader {
   actorPersonId: string
   actorSessionId: string
@@ -34,7 +42,7 @@ export interface OrganizationDirectoryCursor {
 export interface OrganizationDirectoryQuery {
   requestId: string
   query?: string | undefined
-  status?: OrganizationLifecycleStatus | undefined
+  status?: OrganizationDirectoryFilter | undefined
   limit: number
   cursor?: OrganizationDirectoryCursor | undefined
 }

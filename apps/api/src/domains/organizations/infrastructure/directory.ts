@@ -25,6 +25,7 @@ type DirectoryRow = {
   active_member_count: number
   site_count: number
   people_served: number
+  awaiting_activation?: boolean
 }
 
 export function createOrganizationDirectoryDatabase(): OrganizationDirectoryDatabase {
@@ -57,6 +58,8 @@ export function createOrganizationDirectoryDatabase(): OrganizationDirectoryData
             active_member_count: row.active_member_count,
             site_count: row.site_count,
             people_served: row.people_served,
+            // Before the TECH-403 migration the column is absent, and nothing waits.
+            awaiting_activation: row.awaiting_activation ?? false,
           })),
           hasMore,
           ...(hasMore && last

@@ -31,6 +31,7 @@ import {
   organizationWithLongSite,
   organizationWithoutSites,
   error,
+  assignmentPrescription,
   installStudioApiMock,
   proposedCorrections,
   problem,
@@ -110,29 +111,106 @@ async function settledByHeading(page: Page): Promise<void> {
 }
 
 /**
+ * The organization's sites, in whichever presentation the room allows: a table
+ * where it fits, a list of stacked rows where it does not. Every screen here is
+ * swept at the mobile viewport as well as its own, so a locator naming one of
+ * the two finds nothing on half the runs — which is how the register landing on
+ * `getByRole('table')` broke the phone sweep of a screen it was not about.
+ */
+function sitesRegister(page: Page) {
+  const name = 'Sedes de la organización'
+  return page.getByRole('table', { name }).or(page.getByRole('list', { name }))
+}
+
+/**
+ * A screen that opens with a dialog over it. The page's `h1` is behind a modal
+ * then, out of the accessibility tree, so the dialog is what says it arrived.
+ */
+function settledByDialog(name: string): (page: Page) => Promise<void> {
+  return async (page) => {
+    await expect(page.getByRole('dialog', { name })).toBeVisible()
+  }
+}
+
+/** Opens what the first subscription in a state takes, in its row or in its card. */
+async function openSubscriptionMenu(page: Page, state: 'Al día' | 'En pausa'): Promise<void> {
+  await page
+    .locator(':is([data-billing-row], [data-billing-card])')
+    .filter({ hasText: state })
+    .first()
+    .locator('[data-billing-menu]')
+    .click()
+}
+
+// Scoped to the dialog: the list behind it has a discipline filter of its own.
+function newMovementForm(page: Page) {
+  return page.getByRole('dialog', { name: 'Nuevo movimiento' })
+}
+
+/**
  * The panel renders whatever it was given, so an h1 is no evidence that the one
  * read it exists for arrived — the `h1` is the organization's name, in the
  * shell, and it is there before anything is asked. The invitations register was
  * swept against its own failure state for exactly this reason: it had a
  * heading.
  *
- * Six cards and not seven: the team is a state, rendered as a line.
+ * Six notices and not seven: the team is a state, drawn on the dashboard and
+ * never as a notice. The charts live there too, so the home has none.
  */
 async function settledByToday(page: Page): Promise<void> {
   await settledByHeading(page)
-  await expect(page.getByRole('heading', { name: /Personas sin profesional/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /personas sin profesional/i })).toBeVisible()
   await expect(page.locator('[data-today-notice]')).toHaveCount(6)
+  await expect(page.locator('[data-today-metrics]')).toBeVisible()
 }
 
-/** Arranges a screen and waits until it is really on the page. */
-export async function openScreen(page: Page, screen: Screen, viewport: Viewport): Promise<void> {
+/*
+ * The dashboard's indicators arrive in a download of their own, and a plot
+ * draws only once it knows its width. A sweep before either audits a placeholder.
+ */
+async function settledByDashboard(page: Page, panels: number): Promise<void> {
+  await settledByHeading(page)
+  await expect(page.locator('[data-today-panel="dashboard"]')).toBeVisible()
+  await settledByIndicators(page, panels)
+}
+
+async function settledByIndicators(page: Page, panels: number): Promise<void> {
+  await expect(page.locator('[data-today-indicator]')).toHaveCount(panels)
+  for (const plot of await page.locator('[data-slot="chart-plot"]').all()) {
+    await expect(plot.locator('svg').first()).toBeVisible()
+  }
+}
+
+/** The theme a screen is swept in. Left out, it is what a new account gets: dark. */
+export type ScreenTheme = 'dark' | 'light'
+
+const THEME_STORAGE_KEY = 'allfit-studio-theme:v1'
+
+/**
+ * Arranges a screen and waits until it is really on the page.
+ *
+ * A theme is said twice, as it is for a person who chose it: by her account,
+ * and by the browser that remembers the account's last answer. Only the
+ * workspace menu asks the account, so a screen without it shows what the
+ * browser kept.
+ */
+export async function openScreen(
+  page: Page,
+  screen: Screen,
+  viewport: Viewport,
+  theme?: ScreenTheme,
+): Promise<void> {
   await page.setViewportSize(screen.viewport ?? { width: viewport.width, height: viewport.height })
   await screen.setup?.(page)
-  await installStudioApiMock(
-    page,
-    screen.fixture(),
-    screen.consent ? { consent: screen.consent } : {},
-  )
+  const fixture = screen.fixture()
+  if (theme) {
+    fixture.preferences = { theme }
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+      key: THEME_STORAGE_KEY,
+      value: theme,
+    })
+  }
+  await installStudioApiMock(page, fixture, screen.consent ? { consent: screen.consent } : {})
   await page.goto(screen.path)
   await (screen.settled ?? settledByHeading)(page)
   await screen.reveal?.(page)
@@ -164,10 +242,19 @@ const trainingProfilePath = `${clientCardPath}/profile`
 const executionsPath = `${clientCardPath}/executions`
 const progressPath = `${clientCardPath}/progress`
 const programsPath = `${clientCardPath}/programs`
+const prescriptionPath = `${programsPath}/${assignmentPrescription.assignment_id}/prescription`
 const executionDetailPath = `${executionsPath}/${clientExecutions[0]?.id ?? ''}`
 
-/** Una propuesta de este profesional esperando respuesta sobre la primera serie. */
+/**
+ * Una propuesta de este profesional esperando respuesta sobre la primera serie.
+ *
+ * The screen only treats a proposal as waiting until it expires, against the
+ * browser's clock, so a fixed expiry turned this screen into a different one on
+ * the day it passed. It is placed relative to the run, halfway through its term.
+ */
 function waitingProposal() {
+  const day = 86_400_000
+  const now = Date.now()
   return {
     id: '01991600-7000-7000-8000-00000000e801',
     client: { person_id: clientCard.person_id, name: 'Camila Cliente' },
@@ -177,8 +264,8 @@ function waitingProposal() {
     reason: 'Conté nueve repeticiones, no ocho.',
     status: 'pending',
     cancel_reason: null,
-    created_at: '2026-11-15T16:00:00.000Z',
-    expires_at: '2026-12-15T16:00:00.000Z',
+    created_at: new Date(now - 15 * day).toISOString(),
+    expires_at: new Date(now + 15 * day).toISOString(),
     settled_at: null,
   }
 }
@@ -653,12 +740,14 @@ export const SCREENS: Screen[] = [
   {
     // Every other screen renders the collapsed privacy control because the mock
     // seeds a denied decision. The open panel is what a first-time visitor
-    // actually meets, and until now nothing had measured it.
+    // actually meets, and until now nothing had measured it. On the landing it
+    // asks after the first scroll.
     stories: 'privacy · the consent panel on a first visit',
     path: '/es',
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Analítica opcional')).toBeVisible()
     },
   },
@@ -675,8 +764,20 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ signedOut: true }),
     consent: 'undecided',
     settled: async (page) => {
+      await page.mouse.wheel(0, 120)
       await expect(page.getByText('Optional analytics')).toBeVisible()
     },
+  },
+  // The way in for a browser without a session, in both of the landing's languages.
+  {
+    stories: 'entry · sign-in screen',
+    path: '/es/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
+  },
+  {
+    stories: 'entry · sign-in screen in English',
+    path: '/en/sign-in',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
   },
   {
     stories: 'entry · personal activation',
@@ -961,9 +1062,9 @@ export const SCREENS: Screen[] = [
     settled: settledByToday,
   },
   {
-    // Six notices stacked below 640px, where each row puts its subject over its
-    // reason. One notice cannot show whether the rhythm still holds a row
-    // together and apart from the next.
+    // Below 640px the board is one column and the scoreboard counts two to a
+    // line. Six notices are what shows whether a row still holds together there:
+    // a masked contact beside its badges, a week's marks beside a long name.
     stories: 'HU-081 · everything that needs attention today, on a phone',
     path: workspace,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
@@ -989,14 +1090,14 @@ export const SCREENS: Screen[] = [
       }),
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByRole('heading', { name: /Tus clientes esta semana/ })).toBeVisible()
+      await expect(page.getByRole('heading', { name: /por revisar esta semana/ })).toBeVisible()
       await expect(page.locator('[data-today-notice]')).toHaveCount(1)
     },
   },
   {
-    // Nothing waiting is said rather than left blank, and the team line is
-    // still under it: `team` is a state and never makes the day non-empty, so a
-    // panel that counted its own cards to decide this would get it wrong here.
+    // Nothing waiting is said on the scoreboard rather than left blank, and the
+    // team is still under it: `team` is a state and never makes the day non-empty,
+    // so a panel that counted its own cards to decide this would get it wrong here.
     stories: 'HU-081 · nothing waiting, which is said rather than left blank',
     path: workspace,
     fixture: () =>
@@ -1039,6 +1140,31 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('No pudimos cargar lo que necesita tu atención')).toBeVisible()
     },
   },
+  // --- `/organizations/[id]/dashboard` · HU-081 how the organization is doing ---
+  {
+    stories: 'HU-081 · the dashboard with every indicator and the team',
+    path: `${workspace}/dashboard`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: async (page) => settledByDashboard(page, 3),
+  },
+  {
+    stories: 'HU-081 · the dashboard on a phone',
+    path: `${workspace}/dashboard`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    settled: async (page) => settledByDashboard(page, 3),
+  },
+  {
+    // Panels with nothing to plot say so in words, beside the team.
+    stories: 'HU-081 · the dashboard of an organization with nobody yet',
+    path: `${workspace}/dashboard`,
+    fixture: () =>
+      createStudioApiFixture({
+        memberships: [activeMembership],
+        today: { ...studioTodayEmpty, organization_id: activeMembership.organization_id },
+      }),
+    settled: async (page) => settledByDashboard(page, 2),
+  },
   // --- `/organizations/[id]/clients` · HU-024 ---
   {
     // Both kinds of entry on one screen: two people who accepted and one who
@@ -1061,7 +1187,8 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/clients`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Invitados' }).click()
+      await page.getByRole('combobox', { name: 'Filtrar clientes por estado' }).click()
+      await page.getByRole('option', { name: 'Invitados', exact: true }).click()
       await expect(page.getByText(/correo-institucional-muy-largo/)).toBeVisible()
     },
   },
@@ -1089,7 +1216,8 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/clients`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Invitados', exact: true }).click()
+      await page.getByRole('combobox', { name: 'Filtrar clientes por estado' }).click()
+      await page.getByRole('option', { name: 'Invitados', exact: true }).click()
       await expect(page.locator('#client-directory-search')).toBeDisabled()
     },
   },
@@ -2061,13 +2189,51 @@ export const SCREENS: Screen[] = [
       await expect(page.locator('[data-client-observation-correction-moved]')).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/clients/correction-proposals` · HU-060 ---
+  // --- `.../programs/[assignmentId]/prescription` · HU-049 ---
+  {
+    // Dos rutinas y las cuatro familias de paso a la vez: lo que la rutina pide
+    // y lo ajustado, uno junto al otro. Es la pantalla con más pares de datos
+    // por fila del producto, y donde un ancho de móvil aprieta primero.
+    stories: 'HU-049 · la prescripción que le dimos',
+    path: prescriptionPath,
+    fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    settled: async (page) => {
+      await settledByHeading(page)
+      await expect(page.getByText('La rutina pide 40 kg')).toBeVisible()
+    },
+  },
+  {
+    // El diálogo que ajusta: el selector de objetivo, el valor con su unidad, y
+    // arriba la frase de que la rutina del gimnasio no cambia.
+    stories: 'HU-049 · ajustar un objetivo para ella',
+    path: prescriptionPath,
+    fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    reveal: async (page) => {
+      await page.locator('[data-client-prescription-adjust-open]').first().click()
+      await expect(page.getByLabel('Series')).toBeVisible()
+    },
+  },
+  {
+    // El cuarto criterio llegando del servidor: el gimnasio ya no administra el
+    // programa, así que se lee y no se ajusta.
+    stories: 'HU-049 · el gimnasio ya no administra este programa',
+    path: prescriptionPath,
+    fixture: () =>
+      createStudioApiFixture({ memberships: [holderMembership], prescriptionOutcome: 'conflict' }),
+    reveal: async (page) => {
+      await page.locator('[data-client-prescription-adjust-open]').first().click()
+      await page.getByLabel('Series').fill('5')
+      await page.getByRole('button', { name: 'Guardar el ajuste' }).click()
+      await expect(page.locator('[data-client-prescription-write-failure]')).toBeVisible()
+    },
+  },
+  // --- `/organizations/[id]/clients?tab=proposals` · HU-060 ---
   {
     // Las cinco respuestas que una propuesta puede tener, a la vez: es la única
     // forma de ver que los cinco estados se distinguen entre sí, y la fila más
     // larga de la pantalla es la que cita el motivo que ella leyó.
     stories: 'HU-060 · ver mis propuestas de corrección',
-    path: `${workspace}/clients/correction-proposals`,
+    path: `${workspace}/clients?tab=proposals`,
     fixture: () =>
       createStudioApiFixture({
         memberships: [holderMembership],
@@ -2082,7 +2248,7 @@ export const SCREENS: Screen[] = [
     // Sin ninguna propuesta: dice dónde se proponen, en vez de leerse como un
     // error. Es el estado que un administrador que no atiende a nadie ve siempre.
     stories: 'HU-060 · todavía no has propuesto ninguna',
-    path: `${workspace}/clients/correction-proposals`,
+    path: `${workspace}/clients?tab=proposals`,
     fixture: () =>
       createStudioApiFixture({ memberships: [holderMembership], proposedCorrections: [] }),
     settled: async (page) => {
@@ -2149,6 +2315,10 @@ export const SCREENS: Screen[] = [
     stories: 'HU-046 · lo que pasa al asignar',
     path: programsPath,
     fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
+    // Pinned before the start day the form fills, so the day is never in the past.
+    setup: async (page) => {
+      await page.clock.setFixedTime(new Date('2026-11-20T15:00:00.000Z'))
+    },
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()
@@ -2195,7 +2365,7 @@ export const SCREENS: Screen[] = [
     // halves share an instant. If a date column and a sentence crowd each
     // other, this is where it shows.
     stories: 'HU-026 · what a relationship has been through',
-    path: `${workspace}/clients/${relationshipId}/history`,
+    path: `${workspace}/clients/${relationshipId}?tab=history`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
@@ -2206,7 +2376,7 @@ export const SCREENS: Screen[] = [
     // Nothing has happened yet. The empty state has to say what will appear
     // here, because «no hay nada» alone reads as a screen that failed.
     stories: 'HU-026 · a relationship with nothing to tell yet',
-    path: `${workspace}/clients/${relationshipId}/history`,
+    path: `${workspace}/clients/${relationshipId}?tab=history`,
     fixture: () =>
       createStudioApiFixture({ memberships: [activeMembership], relationshipHistory: [] }),
     settled: async (page) => {
@@ -2218,7 +2388,7 @@ export const SCREENS: Screen[] = [
     // A coach sees a shorter history and is told so above it, so the notice and
     // the list have to sit together without the warning swamping the content.
     stories: 'HU-026 · the history a coach reads, with the notice that it is partial',
-    path: `/organizations/${secondActiveMembership.organization_id}/clients/${relationshipId}/history`,
+    path: `/organizations/${secondActiveMembership.organization_id}/clients/${relationshipId}?tab=history`,
     fixture: () => createStudioApiFixture({ memberships: [secondActiveMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
@@ -2259,13 +2429,13 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('No pudimos cargar el estado del vínculo')).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/clients/authorizations` · HU-035 ---
+  // --- `/organizations/[id]/clients?tab=authorizations` · HU-035 ---
   {
     // What every client authorized, across the directory. The widest row is a
     // person's name beside a category name, so this is where a register with
     // five columns has to decide between a table and cards.
     stories: 'HU-035 · what each person authorized us to see',
-    path: `${workspace}/clients/authorizations`,
+    path: `${workspace}/clients?tab=authorizations`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
@@ -2275,7 +2445,7 @@ export const SCREENS: Screen[] = [
   {
     // The same register as cards, which is what a phone gets.
     stories: 'HU-035 · what each person authorized, as cards',
-    path: `${workspace}/clients/authorizations`,
+    path: `${workspace}/clients?tab=authorizations`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     settled: async (page) => {
@@ -2283,13 +2453,13 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('Contexto de salud')).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/clients/information-categories` · HU-034 ---
+  // --- `/organizations/[id]/clients?tab=categories` · HU-034 ---
   {
     // Seven cards of reference material, each with its own one-line limit. The
     // widest text on the page is a summary, so this is where a card's title and
     // its code badge compete for the same row on a phone.
     stories: 'HU-034 · what each category of information covers',
-    path: `${workspace}/clients/information-categories`,
+    path: `${workspace}/clients?tab=categories`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
@@ -2300,7 +2470,7 @@ export const SCREENS: Screen[] = [
     // One card open. The client wording is quoted behind a rule, and it is the
     // longest prose the screen ever shows — four lines on a phone.
     stories: 'HU-034 · the wording the client will read',
-    path: `${workspace}/clients/information-categories`,
+    path: `${workspace}/clients?tab=categories`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
       await page
@@ -2442,11 +2612,10 @@ export const SCREENS: Screen[] = [
   // --- `/organizations/[id]/content` · HU-044 ---
   {
     /*
-     * The first screen of the content block, and the shape nine more inherit.
-     * The default tab carries the three living states at once — published with
-     * a retired version, a draft with nothing published, and an adaptation —
-     * which is what makes the state line worth auditing: it has to read as
-     * three different things in one column.
+     * The first screen of the content block, and the shape the other registers
+     * copy. The default tab carries the three living states at once — published
+     * with a retired version, a draft with nothing published, and an adaptation
+     * — so the toolbar, a card with a menu and a card without are all on it.
      */
     stories: 'HU-044 · the content a gym has made',
     path: `${workspace}/content`,
@@ -2454,28 +2623,51 @@ export const SCREENS: Screen[] = [
     settled: async (page) => {
       await settledByHeading(page)
       await expect(page.getByRole('tab', { name: 'Plantillas' })).toBeVisible()
-      await expect(page.getByText(/1 versión publicada · 1 retirada/)).toBeVisible()
+      await expect(page.getByText('Publicada v2')).toBeVisible()
     },
   },
   {
-    // The versions open, which is the widest a card gets and the only place a
+    // The menu open: the draft and each version apart, and the only place a
     // retired version is named.
     stories: 'HU-044 · the versions of a template',
     path: `${workspace}/content`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page
-        .locator('[data-content-register-item]', { hasText: 'Fuerza tren superior' })
-        .getByRole('button', { name: /Ver versiones/ })
-        .click()
-      /*
-       * Scoped to the version row, and exact: the state line above says «1
-       * retirada», and `getByText` matches a substring without regard to case,
-       * so an unscoped assertion resolved to two elements.
-       */
-      await expect(
-        page.locator('[data-content-version-list] > li', { hasText: 'Retirada' }),
-      ).toBeVisible()
+      await page.getByRole('button', { name: 'Versiones de Fuerza tren superior' }).click()
+      await expect(page.getByRole('menuitem', { name: /retirada/ })).toBeVisible()
+    },
+  },
+  {
+    // The other view of the same list: a table, where the row with a menu must
+    // not stand taller than its neighbours.
+    stories: 'HU-044 · the list read as rows',
+    path: `${workspace}/content`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: DESKTOP,
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Filas' }).click()
+      await expect(page.getByRole('table', { name: 'Plantillas' })).toBeVisible()
+    },
+  },
+  {
+    // Filters that leave nothing: said as a search with no match, with the way
+    // out, and never as a gym with no content.
+    stories: 'HU-044 · filters that leave nothing',
+    path: `${workspace}/content`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('searchbox', { name: 'Buscar plantillas' }).fill('pliometría')
+      await expect(page.getByText('Ninguna plantilla coincide')).toBeVisible()
+    },
+  },
+  {
+    // The programs tab by its address, which is how a link back arrives.
+    stories: 'HU-044 · the programs of a gym',
+    path: `${workspace}/content?tab=programs`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: async (page) => {
+      await settledByHeading(page)
+      await expect(page.getByText('Publicado v2')).toBeVisible()
     },
   },
   {
@@ -2506,7 +2698,7 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
       await page.getByRole('tab', { name: 'Movimientos' }).click()
-      await page.getByRole('checkbox', { name: 'Incluir los archivados' }).click()
+      await page.getByRole('switch', { name: 'Incluir los archivados' }).click()
       await expect(page.getByText('Zancada lateral con banda')).toBeVisible()
     },
   },
@@ -2520,12 +2712,13 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText(/Ningún movimiento coincide/)).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/content/templates/new` · HU-036 ---
+  // --- the creation dialog of a template, opened by its old address · HU-036 ---
   {
-    // Submitted empty, so both field errors are on the page with the open form.
+    // Submitted empty, so both field errors are in the dialog with the open form.
     stories: 'HU-036 · a new template, and what it still needs',
     path: `${workspace}/content/templates/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nueva plantilla'),
     reveal: async (page) => {
       await page.getByRole('button', { name: 'Crear plantilla' }).click()
       await expect(page.getByText('Escribe el nombre de la plantilla.')).toBeVisible()
@@ -2538,7 +2731,7 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/content/templates/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership], disciplines: [] }),
     settled: async (page) => {
-      await settledByHeading(page)
+      await settledByDialog('Nueva plantilla')(page)
       await expect(page.getByText('Todavía no hay disciplinas publicadas')).toBeVisible()
     },
   },
@@ -2550,34 +2743,85 @@ export const SCREENS: Screen[] = [
         memberships: [activeMembership],
         templateCreateOutcome: 'not-found',
       }),
+    settled: settledByDialog('Nueva plantilla'),
     reveal: async (page) => {
-      await page.getByLabel('Disciplina').click()
+      // Scoped to the dialog: the list behind it has a discipline filter of its own.
+      const form = page.getByRole('dialog', { name: 'Nueva plantilla' })
+      await form.getByLabel('Disciplina').click()
       await page.getByRole('option', { name: 'Fuerza' }).click()
-      await page.getByLabel('Nombre').fill('Fuerza tren inferior')
+      await form.getByLabel('Nombre').fill('Fuerza tren inferior')
       await page.getByRole('button', { name: 'Crear plantilla' }).click()
       await expect(page.getByText(/Tu rol ya no crea contenido/)).toBeVisible()
     },
   },
   // --- `/organizations/[id]/content/templates/[templateId]` · HU-037 ---
   {
-    // A strength step with its three sets: the widest the form gets.
+    // As it opens: every step a line, with what it asks for.
     stories: 'HU-037 · a draft with its steps',
     path: `${workspace}/content/templates/${publishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByText('Sentadilla trasera')).toBeVisible()
+      await expect(page.getByText('3 series · 8 reps · 40 kg')).toBeVisible()
     },
   },
   {
-    // Four set fields in a row become one column, and the step's buttons wrap.
-    stories: 'HU-037 · a draft with its steps on a phone',
+    stories: 'HU-037 · a draft with its steps as lines on a phone',
     path: `${workspace}/content/templates/${publishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByText('Sentadilla trasera')).toBeVisible()
+      await expect(page.getByText('3 series · 8 reps · 40 kg')).toBeVisible()
+    },
+  },
+  {
+    // A strength step with its three sets: the widest the form gets.
+    stories: 'HU-037 · a step open, with its sets',
+    path: `${workspace}/content/templates/${publishedTemplate.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page
+        .getByRole('list', { name: 'Pasos' })
+        .getByRole('heading')
+        .getByRole('button')
+        .first()
+        .click()
+      await expect(page.getByLabel('Repeticiones').first()).toBeVisible()
+    },
+  },
+  {
+    // Six columns have no room: a set becomes its type over its three numbers.
+    stories: 'HU-037 · a step open on a phone',
+    path: `${workspace}/content/templates/${publishedTemplate.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    reveal: async (page) => {
+      await page
+        .getByRole('list', { name: 'Pasos' })
+        .getByRole('heading')
+        .getByRole('button')
+        .first()
+        .click()
+      await expect(page.getByLabel('Repeticiones').first()).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-037 · what can be done with a step',
+    path: `${workspace}/content/templates/${publishedTemplate.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Opciones del paso 1' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Quitar el paso' })).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-037 · what the activity type is for',
+    path: `${workspace}/content/templates/${publishedTemplate.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Para qué sirve el tipo de actividad' }).click()
+      await expect(page.getByText(/Decide qué objetivos lleva cada paso/)).toBeVisible()
     },
   },
   {
@@ -2612,8 +2856,14 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/content/templates/${publishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
+      await page
+        .getByRole('list', { name: 'Pasos' })
+        .getByRole('heading')
+        .getByRole('button')
+        .first()
+        .click()
       await page.getByLabel('Esfuerzo (RPE)').first().fill('12')
-      await page.getByRole('button', { name: 'Guardar borrador' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText('Este paso todavía no se puede guardar')).toBeVisible()
     },
   },
@@ -2625,7 +2875,7 @@ export const SCREENS: Screen[] = [
       createStudioApiFixture({ memberships: [activeMembership], draftSaveOutcome: 'stale' }),
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Mi versión')
-      await page.getByRole('button', { name: 'Guardar borrador' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText(/Alguien guardó este borrador/)).toBeVisible()
     },
   },
@@ -2647,7 +2897,7 @@ export const SCREENS: Screen[] = [
     },
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Otro nombre')
-      await page.getByRole('button', { name: 'Guardar borrador' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText('El servidor no aceptó el borrador')).toBeVisible()
     },
   },
@@ -2657,7 +2907,8 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/content/templates/${publishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Cambiar el movimiento' }).click()
+      await page.getByRole('button', { name: 'Opciones del paso 1' }).click()
+      await page.getByRole('menuitem', { name: 'Cambiar el movimiento' }).click()
       await expect(
         page.getByRole('dialog', { name: 'Elegir un movimiento' }).getByText('Press de banca'),
       ).toBeVisible()
@@ -2674,10 +2925,21 @@ export const SCREENS: Screen[] = [
   },
   // --- `/organizations/[id]/content/templates/[templateId]`, publishing · HU-038 ---
   {
+    // Criteria 1 and 2, read before the click that makes them true.
+    stories: 'HU-038 · the question publishing asks',
+    path: `${workspace}/content/templates/${publishedTemplate.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
+      await expect(page.getByText(/Una versión publicada no se edita nunca/)).toBeVisible()
+    },
+  },
+  {
     stories: 'HU-038 · a version just published',
     path: `${workspace}/content/templates/${publishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
       await page.getByRole('button', { name: 'Publicar versión' }).click()
       await expect(page.getByText(/Publicada la versión 3/)).toBeVisible()
     },
@@ -2688,6 +2950,7 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/content/templates/${unpublishedTemplate.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
       await page.getByRole('button', { name: 'Publicar versión' }).click()
       await expect(page.getByText('Al borrador le falta esto para publicarse')).toBeVisible()
     },
@@ -2698,14 +2961,17 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Fuerza tren superior · bloque 2')
+      // Why the button is off is said on it, to whoever points at it.
+      await page.locator('[data-template-publish-action]').hover()
       await expect(page.getByText(/Guarda el borrador antes de publicar/)).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/content/programs/new` · HU-041 ---
+  // --- the creation dialog of a program, opened by its old address · HU-041 ---
   {
     stories: 'HU-041 · a new program, and the name it still needs',
     path: `${workspace}/content/programs/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo programa'),
     reveal: async (page) => {
       await page.getByRole('button', { name: 'Crear programa' }).click()
       await expect(page.getByText('Escribe el nombre del programa.')).toBeVisible()
@@ -2713,7 +2979,7 @@ export const SCREENS: Screen[] = [
   },
   // --- `/organizations/[id]/content/programs/[programId]` · HU-041 ---
   {
-    // Two weeks, and the retired version the draft keeps, said twice.
+    // Two weeks as a calendar, and the retired version the draft keeps, said twice.
     stories: 'HU-041 · a program by week, with a retired version kept',
     path: `${workspace}/content/programs/${draftedProgram.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
@@ -2723,7 +2989,7 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    // Each session's two selects become one column, and its button wraps.
+    // Seven columns have no room: a week is the list of its sessions.
     stories: 'HU-041 · a program by week on a phone',
     path: `${workspace}/content/programs/${draftedProgram.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
@@ -2734,19 +3000,47 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    /*
-     * Criterion 1: the version named by number once a template is chosen. The
-     * list is closed again before the audit: an open Select carries the Design
-     * System's focus guards, which axe reports as `aria-hidden-focus`.
-     */
+    // Criterion 1: an empty day asks for the template and names its version by number.
     stories: 'HU-041 · choosing the exact version a session uses',
     path: `${workspace}/content/programs/${draftedProgram.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    // A day's own button is the grid's: a phone adds through the week's, swept below.
+    viewport: DESKTOP,
     reveal: async (page) => {
-      const card = page.locator('[data-program-add-session]')
-      await card.getByLabel('Plantilla', { exact: true }).click()
-      await page.getByRole('option', { name: 'Fuerza tren superior' }).click()
-      await expect(card.getByLabel('Versión', { exact: true })).toContainText('Versión 2')
+      await page.getByRole('button', { name: 'Agregar una sesión el día 2 de la semana 1' }).click()
+      const form = page.getByRole('dialog', { name: 'Agregar una sesión' })
+      await expect(form.getByLabel('Versión', { exact: true })).toContainText('Versión 2')
+    },
+  },
+  {
+    // What a session offers: another day, the version it is fixed to, taking it out.
+    stories: 'HU-041 · a session opened to move it or take it out',
+    path: `${workspace}/content/programs/${draftedProgram.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.locator('[data-program-session]').first().getByRole('button').click()
+      await expect(page.getByRole('link', { name: 'Ver la versión 2' })).toBeVisible()
+    },
+  },
+  {
+    // The week's own button, where the day is one more thing to choose.
+    stories: 'HU-041 · adding a session to a week on a phone',
+    path: `${workspace}/content/programs/${draftedProgram.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Agregar sesión' }).first().click()
+      const form = page.getByRole('dialog', { name: 'Agregar una sesión' })
+      await expect(form.getByLabel('Día', { exact: true })).toContainText('Día 5')
+    },
+  },
+  {
+    stories: 'HU-041 · a week added and still empty',
+    path: `${workspace}/content/programs/${draftedProgram.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Agregar semana' }).click()
+      await expect(page.getByRole('heading', { name: 'Semana 3', exact: true })).toBeVisible()
     },
   },
   {
@@ -2780,7 +3074,7 @@ export const SCREENS: Screen[] = [
       createStudioApiFixture({ memberships: [activeMembership], programDraftSaveOutcome: 'stale' }),
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Mi versión del programa')
-      await page.getByRole('button', { name: 'Guardar borrador' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText(/Alguien guardó este borrador/)).toBeVisible()
     },
   },
@@ -2802,17 +3096,27 @@ export const SCREENS: Screen[] = [
     },
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Otro nombre')
-      await page.getByRole('button', { name: 'Guardar borrador' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText('El servidor no aceptó el borrador')).toBeVisible()
     },
   },
   // --- `/organizations/[id]/content/programs/[programId]`, publishing · HU-042 ---
   {
-    // The retired version is warned about in the card that just published it.
+    // Criteria 2 and 3, and the retired version the draft keeps, before it is done.
+    stories: 'HU-042 · the question publishing a program asks',
+    path: `${workspace}/content/programs/${draftedProgram.id}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
+      await expect(page.getByText('Vas a publicar versiones retiradas')).toBeVisible()
+    },
+  },
+  {
     stories: 'HU-042 · a program version just published',
     path: `${workspace}/content/programs/${draftedProgram.id}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
       await page.getByRole('button', { name: 'Publicar versión' }).click()
       await expect(page.getByText(/Publicada la versión 1/)).toBeVisible()
     },
@@ -2835,6 +3139,7 @@ export const SCREENS: Screen[] = [
       return fixture
     },
     reveal: async (page) => {
+      await page.getByRole('button', { name: 'Publicar', exact: true }).click()
       await page.getByRole('button', { name: 'Publicar versión' }).click()
       await expect(page.getByText('Al borrador le falta esto para publicarse')).toBeVisible()
     },
@@ -2845,6 +3150,8 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
       await page.getByLabel('Nombre').fill('Hipertrofia · bloque 2')
+      // Why the button is off is said on it, to whoever points at it.
+      await page.locator('[data-program-publish-action]').hover()
       await expect(page.getByText(/Guarda el borrador antes de publicar/)).toBeVisible()
     },
   },
@@ -3074,11 +3381,12 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('No encontramos este programa')).toBeVisible()
     },
   },
-  // --- `/organizations/[id]/content/movements/new` · HU-064 ---
+  // --- the creation dialog of a movement, opened by its old address · HU-064 ---
   {
     stories: 'HU-064 · a new movement, and what it still needs',
     path: `${workspace}/content/movements/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo movimiento'),
     reveal: async (page) => {
       await page.getByRole('button', { name: 'Crear movimiento' }).click()
       await expect(page.getByText('Escribe el nombre del movimiento.')).toBeVisible()
@@ -3090,13 +3398,14 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/content/movements/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
+    settled: settledByDialog('Nuevo movimiento'),
     reveal: async (page) => {
-      await page.getByLabel('Disciplina', { exact: true }).click()
+      await newMovementForm(page).getByLabel('Disciplina', { exact: true }).click()
       await page.getByRole('option', { name: 'Fuerza', exact: true }).click()
       await page.getByRole('button', { name: 'Elegir un movimiento del catálogo' }).click()
       await page
         .getByRole('dialog', { name: 'Elegir un movimiento' })
-        .getByRole('button', { name: 'Press de banca' })
+        .getByRole('option', { name: 'Press de banca' })
         .click()
       await expect(page.getByLabel('Nota de la variante')).toBeVisible()
     },
@@ -3105,8 +3414,9 @@ export const SCREENS: Screen[] = [
     stories: 'HU-064 · choosing the global movement a variant is of',
     path: `${workspace}/content/movements/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo movimiento'),
     reveal: async (page) => {
-      await page.getByLabel('Disciplina', { exact: true }).click()
+      await newMovementForm(page).getByLabel('Disciplina', { exact: true }).click()
       await page.getByRole('option', { name: 'Fuerza', exact: true }).click()
       await page.getByRole('button', { name: 'Elegir un movimiento del catálogo' }).click()
       await expect(
@@ -3119,8 +3429,9 @@ export const SCREENS: Screen[] = [
     stories: 'HU-064 · a name the organization already uses',
     path: `${workspace}/content/movements/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo movimiento'),
     reveal: async (page) => {
-      await page.getByLabel('Disciplina', { exact: true }).click()
+      await newMovementForm(page).getByLabel('Disciplina', { exact: true }).click()
       await page.getByRole('option', { name: 'Fuerza', exact: true }).click()
       await page.getByLabel('Nombre', { exact: true }).fill('Remo con mancuerna a una mano')
       await page.getByRole('button', { name: 'Crear movimiento' }).click()
@@ -3151,14 +3462,38 @@ export const SCREENS: Screen[] = [
   },
   // --- `/organizations/[id]/content/movements/[movementId]`, editing · HU-065 ---
   {
-    // The summary, then the edit form under it: the longest the page gets.
+    // The name and its actions, then the form under them: the longest the page gets.
     stories: 'HU-065 · a movement of ours to correct, on a phone',
     path: `${workspace}/content/movements/${STRENGTH_OWN_MOVEMENT_ID}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeVisible()
+    },
+  },
+  {
+    // Criterion 1, said to whoever asks what an edit changes.
+    stories: 'HU-065 · what editing a movement changes, asked for',
+    path: `${workspace}/content/movements/${STRENGTH_OWN_MOVEMENT_ID}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Qué cambia al editar el movimiento' }).click()
+      await expect(page.getByText(/Editarlo no cambia el historial/)).toBeVisible()
+    },
+  },
+  {
+    // A variant chosen: the form at its fullest, with the change waiting to be saved.
+    stories: 'HU-065 · a movement of ours made a variant, not saved yet',
+    path: `${workspace}/content/movements/${STRENGTH_OWN_MOVEMENT_ID}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Elegir un movimiento del catálogo' }).click()
+      await page
+        .getByRole('dialog', { name: 'Elegir un movimiento' })
+        .getByRole('option', { name: 'Press de banca' })
+        .click()
+      await expect(page.getByText('Hay cambios sin guardar.')).toBeVisible()
     },
   },
   {
@@ -3174,7 +3509,7 @@ export const SCREENS: Screen[] = [
     },
     reveal: async (page) => {
       await page.getByLabel('Nombre', { exact: true }).fill('Remo con kettlebell')
-      await page.getByRole('button', { name: 'Guardar cambios' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText(/el nombre solo admite cambios de mayúsculas/)).toBeVisible()
     },
   },
@@ -3185,7 +3520,7 @@ export const SCREENS: Screen[] = [
       createStudioApiFixture({ memberships: [activeMembership], movementEditOutcome: 'stale' }),
     reveal: async (page) => {
       await page.getByLabel('Otros nombres').fill('Remo unilateral')
-      await page.getByRole('button', { name: 'Guardar cambios' }).click()
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click()
       await expect(page.getByText(/Alguien cambió este movimiento/)).toBeVisible()
     },
   },
@@ -3268,6 +3603,26 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // The other view of the same list, by the address a link back arrives with.
+    stories: 'HU-077 · the plans read as rows',
+    path: `${workspace}/billing?tab=plans`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: DESKTOP,
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Filas' }).click()
+      await expect(page.getByRole('table', { name: 'Planes' })).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-077 · a search that leaves no plan',
+    path: `${workspace}/billing?tab=plans`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.getByRole('searchbox', { name: 'Buscar planes' }).fill('pilates')
+      await expect(page.getByText('Ningún plan coincide')).toBeVisible()
+    },
+  },
+  {
     // HU-078 criterion 2 as well: no subscriptions tab, and the reason why.
     stories: 'HU-077 · the plans, for a role that does not see who pays',
     path: `${workspace}/billing`,
@@ -3324,22 +3679,61 @@ export const SCREENS: Screen[] = [
   },
   // --- `/organizations/[id]/billing/plans/...`, create and rename · HU-074 ---
   {
-    stories: 'HU-074 · a new plan, the name asked for',
+    // The form's old address opens the dialog over the plans.
+    stories: 'HU-074 · a new plan, the name and the price asked for',
     path: `${workspace}/billing/plans/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo plan'),
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Crear plan' }).click()
-      await expect(page.getByText('Escribe el nombre del plan.')).toBeVisible()
+      const dialog = page.getByRole('dialog', { name: 'Nuevo plan' })
+      await dialog.getByRole('button', { name: 'Crear y publicar' }).click()
+      await expect(dialog.getByText('Escribe el nombre del plan.')).toBeVisible()
+      await expect(dialog.getByText('Escribe el precio en pesos.')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-074 · a new plan filled in, on a phone',
+    path: `${workspace}/billing/plans/new`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    settled: settledByDialog('Nuevo plan'),
+    reveal: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'Nuevo plan' })
+      await dialog.getByLabel('Nombre').fill('Dos veces por semana')
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('70000')
+      await expect(dialog.locator('[data-plan-price-preview]')).toContainText('70.000')
     },
   },
   {
     stories: 'HU-074 · a name the organization already uses',
     path: `${workspace}/billing/plans/new`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    settled: settledByDialog('Nuevo plan'),
     reveal: async (page) => {
-      await page.getByLabel('Nombre').fill('mensual ilimitado')
-      await page.getByRole('button', { name: 'Crear plan' }).click()
-      await expect(page.getByText(/Ya hay un plan con ese nombre/)).toBeVisible()
+      const dialog = page.getByRole('dialog', { name: 'Nuevo plan' })
+      await dialog.getByLabel('Nombre').fill('mensual ilimitado')
+      await dialog.getByRole('button', { name: 'Guardar sin precio' }).click()
+      await expect(dialog.getByText(/Ya hay un plan con ese nombre/)).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-074 · a plan created whose price was refused',
+    path: `${workspace}/billing/plans/new`,
+    fixture: () => {
+      const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+      fixture.intercept = (request) =>
+        request.method === 'POST' && request.path.endsWith('/versions')
+          ? { status: 409, body: error('conflict') }
+          : undefined
+      return fixture
+    },
+    settled: settledByDialog('Nuevo plan'),
+    reveal: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'Nuevo plan' })
+      await dialog.getByLabel('Nombre').fill('Dos veces por semana')
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('70000')
+      await dialog.getByRole('button', { name: 'Crear y publicar' }).click()
+      await expect(dialog).toContainText('El plan se creó, pero su precio no se publicó')
     },
   },
   {
@@ -3358,7 +3752,30 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
+      await expect(page.getByRole('button', { name: 'Cambiar el precio' })).toBeVisible()
+    },
+  },
+  {
+    // The bar with its three actions at once, which is its widest state.
+    stories: 'HU-074 · a plan with its name changed and not yet saved, on a phone',
+    path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    reveal: async (page) => {
+      await page.getByLabel('Nombre').fill('Mensual sin límite')
       await expect(page.getByRole('button', { name: 'Guardar el nombre' })).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-074 · a plan on its own page, for a role that only reads it',
+    path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
+    fixture: () =>
+      createStudioApiFixture({ memberships: [{ ...activeMembership, roles: ['coach'] }] }),
+    settled: async (page) => {
+      await settledByHeading(page)
+      await expect(
+        page.getByText('Cambiar un plan corresponde a quienes administran los cobros.'),
+      ).toBeVisible()
     },
   },
   {
@@ -3386,9 +3803,10 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page.getByLabel('Precio en pesos colombianos (COP)').fill('130000')
-      await page.getByRole('button', { name: 'Publicar este precio' }).click()
-      await expect(page.getByRole('alertdialog')).toContainText('Se retira el precio')
+      await page.getByRole('button', { name: 'Cambiar el precio' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Cambiar el precio' })
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('130000')
+      await expect(dialog).toContainText('Se retira el precio')
     },
   },
   {
@@ -3397,22 +3815,35 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     reveal: async (page) => {
-      await page.getByLabel('Precio en pesos colombianos (COP)').fill('90000')
-      await page.getByRole('radio', { name: 'Remoto' }).click()
-      await page.getByRole('button', { name: 'Publicar este precio' }).click()
-      await expect(page.getByRole('alertdialog')).toContainText('todavía no está disponible')
+      await page.getByRole('button', { name: 'Publicar un precio' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Publicar un precio' })
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('90000')
+      await dialog.getByRole('radio', { name: 'Remoto' }).click()
+      await expect(dialog).toContainText('todavía no está disponible')
     },
   },
   {
-    stories: 'HU-075 · the price on sale, and centavos, refused on the form',
+    stories: 'HU-075 · the price on sale, refused on the form',
     path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Publicar este precio' }).click()
-      await expect(page.getByText('Ese precio ya es el que está a la venta.')).toBeVisible()
-      await page.getByLabel('Precio en pesos colombianos (COP)').fill('120000,50')
-      await page.getByRole('button', { name: 'Publicar este precio' }).click()
-      await expect(page.getByText(/pesos enteros, sin centavos/)).toBeVisible()
+      await page.getByRole('button', { name: 'Cambiar el precio' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Cambiar el precio' })
+      await dialog.getByRole('button', { name: 'Publicar este precio' }).click()
+      await expect(dialog.getByText('Ese precio ya es el que está a la venta.')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-075 · centavos, refused on the form',
+    path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    viewport: MOBILE,
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Cambiar el precio' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Cambiar el precio' })
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('120000,50')
+      await dialog.getByRole('button', { name: 'Publicar este precio' }).click()
+      await expect(dialog.getByText(/pesos enteros, sin centavos/)).toBeVisible()
     },
   },
   {
@@ -3427,20 +3858,31 @@ export const SCREENS: Screen[] = [
       return fixture
     },
     reveal: async (page) => {
-      await page.getByLabel('Precio en pesos colombianos (COP)').fill('130000')
-      await page.getByRole('button', { name: 'Publicar este precio' }).click()
-      await page.getByRole('button', { name: 'Publicar ahora' }).click()
-      await expect(page.getByRole('alertdialog')).toContainText('No se publicó')
+      await page.getByRole('button', { name: 'Cambiar el precio' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Cambiar el precio' })
+      await dialog.getByLabel('Precio en pesos colombianos (COP)').fill('130000')
+      await dialog.getByRole('button', { name: 'Publicar este precio' }).click()
+      await expect(dialog).toContainText('No se publicó')
     },
   },
   // --- `/organizations/[id]/billing/plans/[planId]`, retire a price · HU-076 ---
+  {
+    stories: 'HU-076 · the menu that holds retiring',
+    path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
+    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
+    reveal: async (page) => {
+      await page.locator('[data-plan-menu]').click()
+      await expect(page.getByRole('menuitem', { name: 'Retirar el precio' })).toBeVisible()
+    },
+  },
   {
     stories: 'HU-076 · both halves of retiring, before the click',
     path: `${workspace}/billing/plans/${MONTHLY_PLAN_ID}`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Retirar este precio' }).click()
+      await page.locator('[data-plan-menu]').click()
+      await page.getByRole('menuitem', { name: 'Retirar el precio' }).click()
       await expect(page.getByRole('alertdialog')).toContainText('no se cancela, no se suspende')
     },
   },
@@ -3450,7 +3892,7 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByText('Ahora no tiene ningún precio a la venta.')).toBeVisible()
+      await expect(page.getByText('No tiene ningún precio a la venta ahora.')).toBeVisible()
     },
   },
   {
@@ -3465,7 +3907,8 @@ export const SCREENS: Screen[] = [
       return fixture
     },
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Retirar este precio' }).click()
+      await page.locator('[data-plan-menu]').click()
+      await page.getByRole('menuitem', { name: 'Retirar el precio' }).click()
       await page.getByRole('button', { name: 'Retirar ahora' }).click()
       await expect(page.getByRole('alertdialog')).toContainText('No se retiró')
     },
@@ -3511,6 +3954,25 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    stories: 'HU-078 · a name nobody has',
+    path: `${workspace}/billing`,
+    fixture: withEverySubscriptionState,
+    reveal: async (page) => {
+      await page.getByLabel('Buscar persona').fill('zzz')
+      await expect(page.getByText('Ninguna persona coincide')).toBeVisible()
+    },
+  },
+  {
+    // Rows on a desktop, cards on a phone: the menu opens over both.
+    stories: 'HU-078 · what a subscription takes, in its menu',
+    path: `${workspace}/billing`,
+    fixture: withEverySubscriptionState,
+    reveal: async (page) => {
+      await openSubscriptionMenu(page, 'Al día')
+      await expect(page.getByRole('menuitem', { name: 'Pausar el plan' })).toBeVisible()
+    },
+  },
+  {
     stories: 'HU-078 · who pays could not be read',
     path: `${workspace}/billing`,
     fixture: () => {
@@ -3532,8 +3994,9 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/billing`,
     fixture: withEverySubscriptionState,
     reveal: async (page) => {
-      await page.locator('[data-billing-action="suspend"]').first().click()
-      await expect(page.getByRole('dialog')).toContainText('Lo que no cambia')
+      await openSubscriptionMenu(page, 'Al día')
+      await page.getByRole('menuitem', { name: 'Pausar el plan' }).click()
+      await expect(page.getByRole('dialog')).toContainText('Qué no cambia')
     },
   },
   {
@@ -3542,7 +4005,8 @@ export const SCREENS: Screen[] = [
     fixture: withEverySubscriptionState,
     viewport: MOBILE,
     reveal: async (page) => {
-      await page.locator('[data-billing-action="reactivate"]').first().click()
+      await openSubscriptionMenu(page, 'En pausa')
+      await page.getByRole('menuitem', { name: 'Reactivar el plan' }).click()
       await expect(page.getByRole('dialog')).toContainText('Lo que cambió durante la pausa')
     },
   },
@@ -3556,7 +4020,8 @@ export const SCREENS: Screen[] = [
         subscriptionOutcome: 'no-cause',
       }),
     reveal: async (page) => {
-      await page.locator('[data-billing-action="reactivate"]').click()
+      await openSubscriptionMenu(page, 'En pausa')
+      await page.getByRole('menuitem', { name: 'Reactivar el plan' }).click()
       await page.getByRole('button', { name: 'Reactivar y avisar' }).click()
       await expect(page.locator('[data-billing-error]')).toBeVisible()
     },
@@ -3567,7 +4032,8 @@ export const SCREENS: Screen[] = [
     path: `${workspace}/billing`,
     fixture: withEverySubscriptionState,
     reveal: async (page) => {
-      await page.locator('[data-billing-action="end"]').first().click()
+      await openSubscriptionMenu(page, 'Al día')
+      await page.getByRole('menuitem', { name: 'Terminar el plan' }).click()
       await expect(page.getByRole('dialog')).toContainText('Sigue en pie la relación')
     },
   },
@@ -3577,7 +4043,8 @@ export const SCREENS: Screen[] = [
     fixture: withEverySubscriptionState,
     viewport: MOBILE,
     reveal: async (page) => {
-      await page.locator('[data-billing-action="end"]').nth(1).click()
+      await openSubscriptionMenu(page, 'En pausa')
+      await page.getByRole('menuitem', { name: 'Terminar el plan' }).click()
       await expect(page.getByRole('dialog')).toContainText('levanta la pausa')
     },
   },
@@ -3589,19 +4056,21 @@ export const SCREENS: Screen[] = [
     settled: async (page) => {
       await settledByHeading(page)
       await expect(page.getByText('Allfit Gym SAS')).toBeVisible()
-      await expect(page.getByRole('list', { name: 'Sedes de la organización' })).toBeVisible()
+      await expect(sitesRegister(page)).toBeVisible()
     },
   },
   {
-    // Label-above-value pairs and the site rows both reflow here: the facts
-    // drop from two columns to one, and each site stacks its address.
+    // The same register in its other presentation, which is why both are
+    // swept: with the room the sites are a table, and on a phone they are a
+    // list that stacks each address under its name. The facts above them
+    // reflow here too, from a row of columns to one.
     stories: 'HU-011 · the organization and its sites on a phone',
     path: `${workspace}/organization`,
     fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
     viewport: MOBILE,
     settled: async (page) => {
       await settledByHeading(page)
-      await expect(page.getByRole('list', { name: 'Sedes de la organización' })).toBeVisible()
+      await expect(sitesRegister(page)).toBeVisible()
     },
   },
   {
@@ -3838,7 +4307,7 @@ export const SCREENS: Screen[] = [
     path: '/account',
     fixture: withProfile,
     reveal: async (page) => {
-      await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
     },
   },
   {
@@ -3911,8 +4380,8 @@ export const SCREENS: Screen[] = [
       })
     },
     reveal: async (page) => {
-      await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
-      await page.getByRole('button', { name: 'Retirar' }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
+      await page.getByRole('button', { name: 'Retirar', exact: true }).click()
       await page.getByRole('button', { name: 'Retirar credencial' }).click()
       await expect(page.getByText('No pudimos actualizar tu cuenta')).toBeVisible()
     },
@@ -3935,7 +4404,7 @@ export const SCREENS: Screen[] = [
             : undefined,
       }),
     reveal: async (page) => {
-      await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
       await page.getByRole('button', { name: 'Crear revisión' }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByRole('button', { name: 'Crear revisión' }).click()
@@ -3950,8 +4419,8 @@ export const SCREENS: Screen[] = [
     path: '/account',
     fixture: withProfile,
     reveal: async (page) => {
-      await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
-      await page.getByRole('button', { name: 'Retirar' }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
+      await page.getByRole('button', { name: 'Retirar', exact: true }).click()
       await expect(page.getByText('¿Retirar esta credencial?')).toBeVisible()
     },
   },
@@ -3960,7 +4429,7 @@ export const SCREENS: Screen[] = [
     path: '/account',
     fixture: withProfileAndNoCredentials,
     reveal: async (page) => {
-      await page.getByRole('tab', { name: 'Credenciales', exact: true }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
       await expect(page.getByText('Aún no has declarado credenciales')).toBeVisible()
     },
   },
@@ -3984,10 +4453,11 @@ export const SCREENS: Screen[] = [
     path: '/account',
     fixture: withoutProfile,
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Configurar perfil profesional' }).click()
-      await expect(
-        page.getByRole('heading', { name: 'Configura tu perfil profesional' }),
-      ).toBeVisible()
+      // The invitation lives in the profile tab now, and the form replaces it
+      // inside that same tab: the page keeps its one heading throughout.
+      await page.getByRole('tab', { name: 'Perfil' }).click()
+      await page.getByRole('button', { name: 'Crear mi perfil profesional' }).click()
+      await expect(page.getByRole('heading', { name: 'Tu presentación' })).toBeVisible()
     },
   },
   // The two waits on this route. Neither was in the inventory, so neither had
@@ -4018,7 +4488,8 @@ export const SCREENS: Screen[] = [
       }),
     hasHeading: false,
     reveal: async (page) => {
-      await page.getByRole('button', { name: 'Configurar perfil profesional' }).click()
+      await page.getByRole('tab', { name: 'Perfil' }).click()
+      await page.getByRole('button', { name: 'Crear mi perfil profesional' }).click()
       await expect(page.getByText('Reuniendo especialidades y tipos de credencial…')).toBeVisible()
       // One status at a time: the refresh line fired during the first load too.
       await expect(page.getByText('Actualizando tu cuenta…')).toBeHidden()
@@ -4102,7 +4573,7 @@ export const SCREENS: Screen[] = [
     // Reached by opening either invitation URL: `/new` redirects here, because
     // there is no form to show a role that cannot propose one.
     stories: 'HU-015 · invitations a coach may not read',
-    path: `/organizations/${secondActiveMembership.organization_id}/team/invitations`,
+    path: `/organizations/${secondActiveMembership.organization_id}/team?tab=invitations`,
     fixture: asCoach,
     settled: async (page) => {
       await settledByHeading(page)
@@ -4120,7 +4591,7 @@ export const SCREENS: Screen[] = [
   },
   {
     stories: 'HU-015 · the invitation register while it loads',
-    path: `${workspace}/team/invitations`,
+    path: `${workspace}/team?tab=invitations`,
     fixture: stallingFor([activeMembership], /\/organizations\/[^/]+\/invitations$/),
     settled: async (page) => {
       await settledByHeading(page)
@@ -4136,10 +4607,10 @@ export const SCREENS: Screen[] = [
       await expect(page.getByText('No pudimos cargar el equipo')).toBeVisible()
     },
   },
-  { stories: 'HU-018 · role catalog', path: `${workspace}/team/roles`, fixture: memberOfTwo },
+  { stories: 'HU-018 · role catalog', path: `${workspace}/team?tab=roles`, fixture: memberOfTwo },
   {
     stories: 'HU-018 · the role catalog could not be read',
-    path: `${workspace}/team/roles`,
+    path: `${workspace}/team?tab=roles`,
     fixture: failingFor([activeMembership], /\/organizations\/[^/]+\/roles$/),
     settled: async (page) => {
       await settledByHeading(page)
@@ -4148,7 +4619,7 @@ export const SCREENS: Screen[] = [
   },
   {
     stories: 'HU-016 · confirming an invitation revocation',
-    path: `${workspace}/team/invitations`,
+    path: `${workspace}/team?tab=invitations`,
     fixture: withIssuedInvitations,
     reveal: async (page) => {
       await page.getByRole('button', { name: 'Revocar' }).first().click()
@@ -4157,7 +4628,7 @@ export const SCREENS: Screen[] = [
   },
   {
     stories: 'HU-015 · the invitation register could not be read',
-    path: `${workspace}/team/invitations`,
+    path: `${workspace}/team?tab=invitations`,
     fixture: failingFor([activeMembership], /\/organizations\/[^/]+\/invitations$/),
     settled: async (page) => {
       await settledByHeading(page)
@@ -4166,7 +4637,7 @@ export const SCREENS: Screen[] = [
   },
   {
     stories: 'HU-018 · the role catalog was refused',
-    path: `${workspace}/team/roles`,
+    path: `${workspace}/team?tab=roles`,
     fixture: () =>
       createStudioApiFixture({
         memberships: [activeMembership],
@@ -4180,21 +4651,26 @@ export const SCREENS: Screen[] = [
   },
   {
     stories: 'HU-015 / HU-016 · issued invitations',
-    path: `${workspace}/team/invitations`,
+    path: `${workspace}/team?tab=invitations`,
     fixture: withIssuedInvitations,
   },
   {
     // Six columns never fit a phone, so the register renders as cards —
     // separate markup, like the directory's, not one behind a toggle.
     stories: 'HU-015 / HU-016 · issued invitations as cards',
-    path: `${workspace}/team/invitations`,
+    path: `${workspace}/team?tab=invitations`,
     fixture: withIssuedInvitations,
     viewport: MOBILE,
   },
   {
+    // A dialog over the invitations since the form's two fields stopped
+    // earning a screen; the old address redirects here and opens it.
     stories: 'HU-014 · invite a teammate',
-    path: `${workspace}/team/invitations/new`,
+    path: `${workspace}/team?tab=invitations&new=1`,
     fixture: memberOfTwo,
+    settled: async (page) => {
+      await expect(page.getByRole('dialog', { name: 'Nueva invitación' })).toBeVisible()
+    },
   },
 
   // --- the two screens the framework used to answer for us -------------------

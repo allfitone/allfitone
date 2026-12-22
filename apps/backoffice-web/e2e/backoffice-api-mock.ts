@@ -535,9 +535,17 @@ export interface DirectoryOrganizationFixture {
   active_member_count: number
   site_count: number
   people_served: number
+  awaiting_activation: boolean
 }
 
-const DIRECTORY_STATUSES: readonly string[] = ['unclaimed', 'active', 'closed', 'cancelled']
+// `awaiting_activation` is a filter, not a state: those gyms are `active` (TECH-403).
+const DIRECTORY_STATUSES: readonly string[] = [
+  'unclaimed',
+  'active',
+  'closed',
+  'cancelled',
+  'awaiting_activation',
+]
 let directorySequence = 0
 
 /** The lifecycle dates follow the state, the way the table's check constraint requires. */
@@ -560,6 +568,7 @@ export function directoryOrganization(
     active_member_count: status === 'active' ? 1 : 0,
     site_count: 1,
     people_served: 3,
+    awaiting_activation: false,
     ...overrides,
   }
 }
@@ -697,10 +706,33 @@ export interface OrganizationFileRecordFixture {
   payment_method: { connected: boolean; provider: string | null; connected_at: string | null }
   premium: {
     gives_pro: boolean
-    reason: 'no_published_pro_version' | 'organization_not_active' | null
+    reason:
+      | 'no_published_pro_version'
+      | 'organization_not_active'
+      | 'organization_awaiting_activation'
+      | null
   }
   guest_quota: GuestQuotaFixture
   suspension: SuspensionFixture
+  activation: ActivationFixture
+}
+
+/** TECH-403: whether a gym created in Studio still waits for Allfit before it takes clients. */
+export interface ActivationFixture {
+  organization_id: string
+  awaiting_activation: boolean
+  requested_at: string | null
+  activated_at: string | null
+}
+
+/** A gym that never waited: one Allfit created, or one older than the rule. */
+function activationRecord(organizationId: string): ActivationFixture {
+  return {
+    organization_id: organizationId,
+    awaiting_activation: false,
+    requested_at: null,
+    activated_at: null,
+  }
 }
 
 export interface GuestQuotaFixture {
@@ -839,6 +871,7 @@ export function organizationFileRecord(
     premium: { gives_pro: true, reason: null },
     guest_quota: guestQuotaRecord(`019a9200-0000-7000-8000-${suffix}`),
     suspension: suspensionRecord(`019a9200-0000-7000-8000-${suffix}`),
+    activation: activationRecord(`019a9200-0000-7000-8000-${suffix}`),
     ...overrides,
   }
 }
@@ -1301,6 +1334,11 @@ export interface AttentionPanelFixture {
     oldest_created_at: string | null
     needs_follow_up_count: number | null
   }
+  awaiting_activation: {
+    availability: NoticeAvailability
+    count: number | null
+    oldest_requested_at: string | null
+  }
   repeated_failures: {
     availability: NoticeAvailability
     window_hours: 24
@@ -1413,6 +1451,11 @@ export function attentionPanelRecord(
       count: 2,
       oldest_created_at: new Date(Date.now() - 10 * 86_400_000).toISOString(),
       needs_follow_up_count: 1,
+    },
+    awaiting_activation: {
+      availability: 'available',
+      count: 0,
+      oldest_requested_at: null,
     },
     repeated_failures: {
       availability: 'available',
@@ -2034,6 +2077,10 @@ export async function mockBackofficeApi(
     }
     if (request.method === 'POST' && SUSPENSION_PATH.test(request.path)) {
       await routeSuspension(route, request, fixture)
+      return
+    }
+    if (request.method === 'POST' && ACTIVATION_PATH.test(request.path)) {
+      await routeActivation(route, request, fixture)
       return
     }
     if (request.method === 'GET' && /^\/backoffice\/v1\/organizations\/[^/]+$/.test(request.path)) {
@@ -2935,7 +2982,9 @@ async function routeOrganizationDirectory(
     .filter(
       (row) =>
         (search === null || sortKey(row).includes(search.toLowerCase())) &&
-        (status === null || row.status === status),
+        (status === null ||
+          row.status === status ||
+          (status === 'awaiting_activation' && row.awaiting_activation)),
     )
     .sort((left, right) =>
       sortKey(left) === sortKey(right)
@@ -3792,12 +3841,51 @@ async function routeOrganizationFile(
     return
   }
   const organizationId = request.path.split('/').filter(Boolean)[3]
-  const record = state.files.find((file) => file.organization.organization_id === organizationId)
+  const handover = fixture.organizationHandover?.handovers.find(
+    (row) => row.organization_id === organizationId,
+  )
+  const record =
+    state.files.find((file) => file.organization.organization_id === organizationId) ??
+    (handover ? fileFromHandover(handover) : undefined)
   if (!record) {
     await fulfillProblem(route, 404, 'not-found')
     return
   }
   await fulfill(route, 200, record)
+}
+
+/**
+ * One organization, two reads: a gym created for a sale has a file as well as a
+ * handover, read from the same rows, so its file follows a cancellation.
+ */
+function fileFromHandover(handover: HandoverRecordFixture): OrganizationFileRecordFixture {
+  const id = handover.organization_id
+  return organizationFileRecord({
+    organization: {
+      organization_id: id,
+      display_name: handover.display_name,
+      type_code: handover.type_code,
+      type_name: handover.type_name,
+      status: handover.status,
+      party_kind: handover.party_kind,
+      legal_name: handover.legal_name,
+      created_at: handover.created_at,
+      claimed_at: handover.claimed_at,
+      cancelled_at: handover.cancelled_at,
+    },
+    sites: handover.site ? [{ ...handover.site, status: 'active' }] : [],
+    people_served: 0,
+    relationship_counts: { active: 0, terminated: 0 },
+    plans: [],
+    payment_method: { connected: false, provider: null, connected_at: null },
+    premium: {
+      gives_pro: false,
+      reason: handover.status === 'active' ? null : 'organization_not_active',
+    },
+    guest_quota: guestQuotaRecord(id),
+    suspension: suspensionRecord(id),
+    activation: activationRecord(id),
+  })
 }
 
 const SUSPENSION_PATH = new RegExp('^/backoffice/v1/organizations/[^/]+/(suspension|reactivation)$')
@@ -3869,6 +3957,32 @@ async function routeSuspension(
     record.organization.status = 'active'
   }
   await fulfill(route, 200, record.suspension)
+}
+
+const ACTIVATION_PATH = new RegExp('^/backoffice/v1/organizations/[^/]+/activation$')
+
+/** Activating lets the gym take clients from then on; a gym that never waited stays as it is. */
+async function routeActivation(
+  route: Route,
+  request: MockRequest,
+  fixture: BackofficeFixture,
+): Promise<void> {
+  const organizationId = request.path.split('/').filter(Boolean)[3]
+  const files = fixture.organizationFiles ?? { files: [] }
+  const record = files.files.find((file) => file.organization.organization_id === organizationId)
+  if (!record) {
+    await fulfillProblem(route, 404, 'not-found')
+    return
+  }
+  if (record.activation.awaiting_activation) {
+    record.activation = {
+      ...record.activation,
+      awaiting_activation: false,
+      activated_at: new Date().toISOString(),
+    }
+    record.premium = { gives_pro: true, reason: null }
+  }
+  await fulfill(route, 200, record.activation)
 }
 
 async function routeGuestQuota(
@@ -4353,6 +4467,10 @@ async function routeOrganizationHandover(
     if (record.invitation) {
       record.invitation.status = 'completed'
       record.invitation.intent_status = 'accepted'
+    }
+    // As the API does: once a natural person claims it, the address is theirs and withheld.
+    if (record.party_kind === 'natural_person' && record.site) {
+      record.site = { ...record.site, address: null, address_withheld: true }
     }
   }
 

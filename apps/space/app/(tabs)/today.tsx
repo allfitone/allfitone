@@ -28,7 +28,6 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
-import { GlassPanel } from '@allfitone/react-native/glass'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
@@ -36,8 +35,15 @@ import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import Animated, {
   useAnimatedReaction,
   useAnimatedScrollHandler,
@@ -45,12 +51,14 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { FoundationIcon, type IconName } from '@allfitone/react-native/icons'
+import { FoundationIcon } from '@allfitone/react-native/icons'
 import { semanticSpacing } from '@allfitone/react-native/tokens'
 
 import { ApiError } from '../../src/client'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { keepIfSame } from '../../src/client/same-answer'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
 import { ENTRANCE_MS } from '../../src/components/tab-entrance'
 import type { Today as TodayPayload } from '../../src/client/execution'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
@@ -60,13 +68,15 @@ import {
   type ProgramSummary,
   type TrainingProfile,
 } from '../../src/client/program-catalogue'
-import { longDateLabel, trainedLabel } from '../../src/client/week'
+import { trainedParts, type FigurePart } from '../../src/client/week'
 import { weekGroups, type HistoryItem } from '../../src/client/history'
 import { deviceTimezone } from '../../src/client/timezone'
-import { freeOfferCaption, openSessionBar } from '../../src/client/free-training'
+import { openSessionBar } from '../../src/client/free-training'
+import { createStartedSessions } from '../../src/client/started-sessions'
+import { programmeOf } from '../../src/client/today-programme'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
-import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
-import type { MyRoutine } from '../../src/client/content'
+import { readMuscleTerms } from '../../src/client/exercise-library'
+import type { MuscleTerm, MyRoutine } from '../../src/client/content'
 import type { WeekPlan } from '../../src/client/programs'
 import { routineFigures, routineOfVersion } from '../../src/client/library'
 import {
@@ -79,38 +89,36 @@ import {
   sessionInProgress,
   startable,
   startLabel,
+  tonnageFigure,
   weekDays,
   type RoutineCard,
   type WeekDay,
 } from '../../src/client/week-plan'
 import { elapsedLabel } from '../../src/client/session-form'
+import { forgetSessionCopy } from '../../src/client/session-copies'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
 import { PendingInvitationCard } from '../../src/components/gym-ui'
 import { HomeCard } from '../../src/components/home-card'
+import { CarouselLoading, TodayLoading } from '../../src/components/loading-shapes'
+import { NoticesBell } from '../../src/components/notices-ui'
 import { OfferRow } from '../../src/components/offer-row'
 import { PHOTO_COVER } from '../../src/client/routine-cover'
+import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { ProgramPoster } from '../../src/components/program-poster'
-import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import type { Locale } from '../../src/i18n'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import type { MassUnit } from '../../src/units/units'
+import { useUnits } from '../../src/units/use-units'
 
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
 /** How many of the latest sessions Hoy shows before «Ver todo». */
 const HOME_HISTORY = 4
 
 /** Today's calendar date in the person's zone, which is how history rows are dated. */
 const localToday = (timezone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
-const READ_FAILED = 'No pudimos cargar tu día. Inténtalo otra vez.'
-const START_FAILED = 'No pudimos empezar la sesión. Inténtalo otra vez.'
-const DISCARD_FAILED = 'No pudimos descartar el entrenamiento. Inténtalo otra vez.'
 
-/** What a destination that does not exist yet answers, instead of a blank screen. */
-const PENDING: Record<string, string> = {
-  routines: 'Tus rutinas llegan con tu contenido personal.',
-  food: 'Comida llega con el registro de nutrición.',
-  progress: 'Tu progreso llega con el historial.',
-  notices: 'Tus avisos llegan con las notificaciones.',
-}
+type Failure = 'expired' | 'read' | 'week' | 'start' | 'discard'
 
 /** El margen de la pantalla cuando hay programa. El carrusel lo sangra para asomar. */
 const GUTTER = 24
@@ -127,17 +135,22 @@ const PEEK = 30
 
 /** Lo que separa una tarjeta de la siguiente. */
 const CARD_GAP = 12
+/** What the in-progress session's bar adds above the tab bar. */
+const SESSION_BAR = 72
 
 /** Y lo más ancha que se deja, para que en una tableta no se estire sin fin. */
 const CARD_MAX = 420
 
 export default function Today() {
   const router = useRouter()
+  const text = useText()
+  const words = text.training.today
   const insets = useSafeAreaInsets()
   const programs = useMemo(() => createSpaceProgramFlow(), [])
   const content = useMemo(() => createSpaceContentFlow(), [])
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
+  const started = useMemo(() => createStartedSessions(), [])
 
   const [today, setToday] = useState<TodayPayload | undefined>(undefined)
   /** The latest finished sessions for the history section; undefined until read. */
@@ -147,11 +160,14 @@ export default function Today() {
   // sesiones hay y la biblioteca con qué portada se dibuja cada una.
   const [plan, setPlan] = useState<WeekPlan | undefined>(undefined)
   const [routines, setRoutines] = useState<readonly MyRoutine[]>([])
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
-  const [pending, setPending] = useState<string | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const ended = useSessionEnded()
   const [starting, setStarting] = useState<string | undefined>(undefined)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<Failure | undefined>(undefined)
+  /** Bumped by «Reintentar»: a new value is a new focus effect, which reads again. */
+  const [attempt, setAttempt] = useState(0)
+  const [retrying, setRetrying] = useState(false)
   /**
    * Si el catálogo está plegado o extendido, que es lo único que «Ver todos» cambia.
    *
@@ -184,35 +200,51 @@ export default function Today() {
       function read() {
         // Asked alongside today and not after it: most people have a programme, and
         // waiting for today to say so cost a round trip. Without one, they go unused.
-        const withProgramme = Promise.all([
-          programs.readWeekPlan(timezone),
-          content.readMyRoutines(),
-          readExerciseLibrary(content),
-        ])
+        //
+        // Each on its own and not in one `Promise.all`: the routines and the muscles only
+        // dress the cards, and when the routines — the slow read — failed, they took the
+        // week with them, so a person following a programme saw no session at all
+        // (TECH-395). The week alone decides the carousel.
+        const weekAskedAt = Date.now()
+        const week = programs.readWeekPlan(timezone)
+        const mine = content.readMyRoutines()
+        // The muscles alone and not the whole library: the cards light them up, and the
+        // library's four pages of movements cost seconds each in production (TECH-394).
+        const covers = readMuscleTerms(content)
         const history = training.listHistory({ timezone, limit: HOME_HISTORY })
-        withProgramme.catch(() => undefined)
-        history.catch(() => undefined)
+        for (const pending of [week, mine, covers, history]) pending.catch(() => undefined)
 
         training
           .readToday(timezone)
           .then((current) => {
             if (!active) return
             setToday((held) => keepIfSame(held, current))
+            // A fresh answer retires an old failure to read; one about an action stays.
+            setFailure((held) => (held === 'read' || held === 'week' ? undefined : held))
             // The catalogue is only read when there is a choice to make: somebody with a
             // program does not need twenty-four of them fetched behind their session.
             if (current.current_assignment === null) return programs.readCatalogue()
-            void withProgramme
-              .then(([week, mine, read]) => {
+            void week
+              .then((plan) => {
                 if (!active) return
-                setPlan((held) => keepIfSame(held, week))
-                setRoutines((held) => keepIfSame(held, mine))
-                setLibrary(read)
+                setPlan((held) => keepIfSame(held, plan))
+                started.settle(weekAskedAt)
               })
+              .catch((cause: unknown) => {
+                if (!active) return
+                const expired = cause instanceof ApiError && cause.failure === 'unauthenticated'
+                if (expired) setSessionExpired(true)
+                setFailure(expired ? 'expired' : 'week')
+              })
+            void mine
+              .then((list) => active && setRoutines((held) => keepIfSame(held, list)))
               .catch(() => undefined)
+            void covers.then((read) => active && setMuscles(read)).catch(() => undefined)
             // Apart from the rest: a history that fails to load must not take the week with it.
+            // Nor read as empty: what is drawn stays, and with nothing drawn the section waits.
             void history
               .then((page) => active && setRecent((held) => keepIfSame(held, page.data)))
-              .catch(() => active && setRecent([]))
+              .catch(() => undefined)
             return undefined
           })
           .then((available) => {
@@ -222,10 +254,13 @@ export default function Today() {
             if (!active) return
             if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
               setSessionExpired(true)
-              setFailure(EXPIRED)
+              setFailure('expired')
               return
             }
-            setFailure(READ_FAILED)
+            setFailure('read')
+          })
+          .finally(() => {
+            if (active) setRetrying(false)
           })
       }
 
@@ -233,8 +268,15 @@ export default function Today() {
         active = false
         clearTimeout(timer)
       }
-    }, [content, programs, training, timezone]),
+      // `attempt` is read by nothing inside: it is here so «Reintentar» runs this again.
+    }, [content, programs, started, training, timezone, attempt]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setAttempt((count) => count + 1)
+  }
 
   const profile: TrainingProfile = today?.profile ??
     catalogue?.profile ?? {
@@ -248,13 +290,14 @@ export default function Today() {
     () => catalogueList(catalogue?.programs ?? [], profile, expanded),
     [catalogue?.programs, profile, expanded],
   )
-  // Con mayúscula inicial: `longDateLabel` la escribe en minúscula porque en una frase
-  // va así, y aquí es una línea suelta debajo del saludo.
+  // A line on its own under the greeting, so it opens with a capital.
   const date = useMemo(() => {
-    const written = longDateLabel(new Date())
-    return `${written.slice(0, 1).toUpperCase()}${written.slice(1)}`
-  }, [])
+    const now = new Date()
+    return words.date(now.getDay(), now.getDate(), now.getMonth())
+  }, [words])
   const assigned = today?.current_assignment ?? null
+  // Only a read answer can say there is no programme; while it is on its way, there may be.
+  const unassigned = programmeOf(today) === 'none'
   /**
    * Las tarjetas del carrusel: la semana, cada una con la rutina que es.
    *
@@ -272,6 +315,7 @@ export default function Today() {
       ? { executionId: inProgress.routine.open_execution_id, title: inProgress.routine.title }
       : undefined,
     openFree,
+    text.session.freeSession,
   )
   const [startingFree, setStartingFree] = useState(false)
   const [discarding, setDiscarding] = useState(false)
@@ -285,33 +329,45 @@ export default function Today() {
     setLeaving(true)
     training
       .abandon(executionId)
-      .then(() => Promise.all([training.readToday(timezone), programs.readWeekPlan(timezone)]))
+      .then(() => {
+        forgetSessionCopy(executionId)
+        return Promise.all([training.readToday(timezone), programs.readWeekPlan(timezone)])
+      })
       .then(([current, week]) => {
         setToday(current)
         setPlan(week)
         setDiscarding(false)
       })
-      .catch(() => setFailure(DISCARD_FAILED))
+      .catch(() => setFailure('discard'))
       .finally(() => setLeaving(false))
   }
 
   /** Empezar la rutina de una tarjeta, o volver a la que quedó abierta. */
   const start = useCallback(
     (card: RoutineCard) => {
-      if (!startable(card.state)) return
+      if (!startable(card.state) || starting) return
       const open = card.routine.open_execution_id
       if (open) {
         router.push(`/session/${open}`)
         return
       }
-      setStarting(card.routine.planned_session_id)
-      training
-        .start(card.routine.planned_session_id, timezone)
+      const planned = card.routine.planned_session_id
+      setStarting(planned)
+      started
+        .open(planned, (id) => training.readExecution(id).then((one) => one.execution_status))
+        .then(
+          (again) =>
+            again ??
+            training.start(planned, timezone).then((id) => {
+              started.remember(planned, id)
+              return id
+            }),
+        )
         .then((id) => router.push(`/session/${id}`))
-        .catch(() => setFailure(START_FAILED))
+        .catch(() => setFailure('start'))
         .finally(() => setStarting(undefined))
     },
-    [router, training, timezone],
+    [router, started, starting, training, timezone],
   )
   /** Training off the plan: back to the free session left open, or a new empty one. */
   const trainFree = useCallback(() => {
@@ -324,7 +380,7 @@ export default function Today() {
     training
       .startFree(timezone)
       .then((id) => router.push(`/session/${id}`))
-      .catch(() => setFailure(START_FAILED))
+      .catch(() => setFailure('start'))
       .finally(() => setStartingFree(false))
   }, [openFree, router, startingFree, training, timezone])
   const openRoutine = useCallback(
@@ -333,7 +389,10 @@ export default function Today() {
   )
 
   return (
-    <Screen edges={assigned ? [] : ['top', 'bottom']} style={assigned ? styles.bare : undefined}>
+    <Screen
+      edges={unassigned ? ['top', 'bottom'] : []}
+      style={unassigned ? undefined : styles.bare}
+    >
       {/* Sin la fotografía de fondo que llevaba antes. `FIN-2b` no la tiene, y con el
           carrusel ya no hace falta: la imagen de esta pantalla es la portada de cada
           rutina, que sí dice cuál es. Una encima de otra eran dos fotografías peleando
@@ -346,44 +405,46 @@ export default function Today() {
       <View
         style={[
           styles.header,
-          assigned
-            ? { paddingHorizontal: 24, paddingTop: insets.top + semanticSpacing.screenTop }
-            : null,
+          unassigned
+            ? null
+            : { paddingHorizontal: 24, paddingTop: insets.top + semanticSpacing.screenTop },
         ]}
       >
         <View style={styles.greeting}>
           {/* En caja baja y en la cara de texto, no en la condensada en versalitas:
               es un saludo, y `FIN-2b` lo escribe como se escribe un saludo. */}
           <Text role="control" size="xl" accessibilityRole="header">
-            {profile.given_name ? `Hola, ${profile.given_name}` : 'Hola'}
+            {words.hello(profile.given_name)}
           </Text>
           {/* La fecha cuando hay algo que hacer hoy, y qué toca hacer cuando no lo hay:
               el primer día la fecha no dice nada y la frase sí. Y a un cuerpo mayor,
               porque una fecha se comprueba de reojo y una instrucción se lee. */}
-          {assigned ? (
+          {unassigned ? (
+            <Text role="body" size="md" color="secondary">
+              {words.choosePlan}
+            </Text>
+          ) : (
             <Text role="body" size="sm" color="muted">
               {date}
             </Text>
-          ) : (
-            <Text role="body" size="md" color="secondary">
-              Empecemos por elegir tu plan
-            </Text>
           )}
         </View>
-        <Bell onPress={() => setPending(PENDING.notices)} />
+        <NoticesBell />
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          assigned ? { paddingHorizontal: 24, paddingTop: 20 } : null,
-          bar ? styles.underInProgress : null,
+          unassigned ? null : { paddingHorizontal: 24, paddingTop: 20 },
+          // Clear of the floating bar, which stands on Android's navigation bar: without
+          // the inset, the last history row stayed under it (TECH-407).
+          { paddingBottom: contentAboveDock(insets.bottom, Platform.OS) + (bar ? SESSION_BAR : 0) },
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Above everything: only she can answer it, and it expires. */}
         {/* Without a programme the list starts flush under the greeting, so it gets air. */}
-        <PendingInvitationCard style={assigned ? null : styles.invitation} />
+        <PendingInvitationCard style={unassigned ? styles.invitation : null} />
 
         {/* `FIN-2b`. El carrusel es la semana: una tarjeta por sesión, con la portada
             que su programa le puso, y la de hoy marcada. Sustituye al titular único de
@@ -392,59 +453,61 @@ export default function Today() {
           <Carousel
             week={week}
             routines={routines}
-            library={library}
+            muscles={muscles}
             today={todayIs}
             starting={starting}
             onOpen={openRoutine}
             onStart={start}
           />
         ) : null}
+        {assigned && plan === undefined && !failure ? (
+          <CarouselLoading label={words.loading} />
+        ) : null}
 
         {assigned && plan !== undefined && week.length === 0 ? (
           <View style={styles.heading}>
             <Text role="display" size="2xl" uppercase accessibilityRole="header">
-              Semana libre
+              {words.freeWeek}
             </Text>
             <Text role="body" size="sm" color="secondary">
-              Tu programa no pide nada esta semana.
+              {words.freeWeekNote}
             </Text>
           </View>
         ) : null}
 
         {/* El rótulo y «Ver todos» en la misma línea, que es lo que dice que la lista
             de abajo es lo que se extiende: no hay otra pantalla detrás del enlace. */}
-        {!assigned && catalogue ? (
+        {unassigned && catalogue ? (
           <View style={styles.heading}>
             <View style={styles.sectionHead}>
               <Text role="display" size="3xl" uppercase accessibilityRole="header">
-                Elige tu programa
+                {words.chooseProgram}
               </Text>
               {expanded || offered.hidden > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    expanded ? 'Ver solo los sugeridos' : 'Ver todos los programas de Allfit'
-                  }
-                  hitSlop={8}
+                <Button
+                  label={expanded ? words.seeLess : words.seeAll}
+                  variant="ghost"
+                  size="sm"
+                  accessibilityLabel={expanded ? words.seeSuggested : words.seeAllPrograms}
                   onPress={() => setExpanded(!expanded)}
-                >
-                  <Text role="control" size="sm" color="accent">
-                    {expanded ? 'Ver menos' : 'Ver todos'}
-                  </Text>
-                </Pressable>
+                />
               ) : null}
             </View>
             <Text role="body" size="sm" color="secondary">
-              {expanded
-                ? 'El catálogo completo, los que mejor encajan contigo primero.'
-                : 'Todavía no tienes ninguno. Estos encajan con lo que nos contaste.'}
+              {expanded ? words.catalogueExpanded : words.catalogueFolded}
             </Text>
           </View>
         ) : null}
 
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure === 'read' || failure === 'week' ? (
+          <RetryAlert message={words.failure[failure]} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && ended ? null : failure ? (
+          <InlineAlert
+            message={failure === 'expired' ? text.training.expired : words.failure[failure]}
+          />
+        ) : null}
 
-        {!assigned && offered.cards.length > 0 ? (
+        {unassigned && offered.cards.length > 0 ? (
           <View style={styles.posters}>
             {offered.cards.map((card) => (
               <ProgramPoster
@@ -458,15 +521,12 @@ export default function Today() {
           </View>
         ) : null}
 
-        {sessionExpired ? (
-          <Button label="Iniciar sesión" onPress={() => router.replace('/sign-in')} />
+        {/* The app-wide notice offers it when the renewal was refused; this one is for the rest. */}
+        {sessionExpired && !ended ? (
+          <Button label={words.signIn} onPress={() => router.replace('/sign-in')} />
         ) : null}
 
-        {today === undefined && !failure ? (
-          <Text role="body" size="sm" color="muted">
-            Cargando tu día…
-          </Text>
-        ) : null}
+        {today === undefined && !failure ? <TodayLoading label={words.loading} /> : null}
 
         {assigned && today ? <Week week={today.week} days={days} /> : null}
 
@@ -475,11 +535,11 @@ export default function Today() {
             lleva la misma forma que «Entrenamiento libre» en la pantalla con programa:
             las dos son lo mismo —algo que se puede hacer ahora, con sitio para decir
             qué pasa si se hace— y dos formas distintas serían dos promesas distintas. */}
-        {!assigned ? (
+        {unassigned ? (
           <OfferRow
             icon="create"
-            label="Crear el mío"
-            caption="Arma tu propio programa, día por día"
+            label={text.training.programs.createMine}
+            caption={text.training.programs.createMineCaption}
             tone="quiet"
             onPress={() => router.push('/programs/new')}
           />
@@ -490,46 +550,46 @@ export default function Today() {
             y no una pestaña, así que se queda, con su sitio propio encima del
             historial. Sin programa también: no tener plan no impide entrenar
             (`HU-SP-089` criterio 4). */}
-        <OfferRow
-          icon="freestyle"
-          label="Entrenamiento libre"
-          caption={freeOfferCaption(openFree)}
-          captionColor={openFree ? 'accent' : 'muted'}
-          tone="quiet"
-          onPress={trainFree}
-        />
+        {/* Not before today answers: it is what says whether a free session is already
+            open, and without it a tap would start a second one. */}
+        {today ? (
+          <OfferRow
+            icon="freestyle"
+            label={words.free}
+            caption={openFree ? words.freeWaiting : words.freeOffer}
+            captionColor={openFree ? 'accent' : 'muted'}
+            tone="quiet"
+            onPress={trainFree}
+          />
+        ) : null}
 
         {assigned && today && recent ? (
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text role="control" size="md">
-                Historial
+                {words.history}
               </Text>
               {recent.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ver todo el historial"
+                <Button
+                  label={words.seeEverything}
+                  variant="ghost"
+                  size="sm"
+                  accessibilityLabel={words.seeHistory}
                   onPress={() => router.push('/history')}
-                >
-                  <Text role="control" size="xs" color="accent">
-                    Ver todo
-                  </Text>
-                </Pressable>
+                />
               ) : null}
             </View>
             {recent.length > 0 ? (
               // Grouped by week, each week its own panel: H-2 draws the break between
               // them, so «semana pasada» reads as a heading and not as another row.
-              weekGroups(recent, localToday(timezone)).map((group) => (
+              weekGroups(recent, localToday(timezone), text.session).map((group) => (
                 <View key={group.weekStartsOn} style={styles.historyGroup}>
                   <HistoryGroupHeader label={group.label} />
                   <HistoryPanel>
-                    {group.items.map((item, index) => (
+                    {group.items.map((item) => (
                       <HistoryRow
                         key={item.executed_session_id}
                         item={item}
-                        first={index === 0}
-                        size="home"
                         onPress={() =>
                           router.push({
                             pathname: '/history/[executionId]',
@@ -545,24 +605,19 @@ export default function Today() {
               // The section stays rather than disappearing: an absent section reads as
               // a screen that is still loading, and "nothing yet" is an answer.
               <Text role="body" size="sm" color="muted">
-                Todavía no has terminado ninguna sesión. La primera aparece aquí.
+                {words.noHistory}
               </Text>
             )}
           </View>
-        ) : null}
-
-        {pending ? (
-          <Text role="body" size="sm" color="muted">
-            {pending}
-          </Text>
         ) : null}
       </ScrollView>
 
       {bar ? (
         <InProgress
           executionId={bar.executionId}
-          title={bar.title}
-          bottom={Math.max(insets.bottom, 12) + DOCK_HEIGHT + 10}
+          // A free session has no title of its own; a planned one carries its routine's.
+          title={inProgress ? bar.title : words.free}
+          bottom={aboveDock(insets.bottom, Platform.OS, 10)}
           read={training.readExecution}
           onResume={() =>
             inProgress ? start(inProgress) : router.push(`/session/${bar.executionId}`)
@@ -571,21 +626,24 @@ export default function Today() {
         />
       ) : null}
 
-      <Sheet
-        visible={discarding}
-        onDismiss={() => setDiscarding(false)}
-        title="¿Descartar este entrenamiento?"
-      >
+      <Sheet visible={discarding} onDismiss={() => setDiscarding(false)} title={words.discardTitle}>
         <View style={styles.decisions}>
+          <Text role="body" size="md" color="secondary">
+            {words.discardBody}
+          </Text>
           <Button
-            label="Descartar entrenamiento"
-            variant="secondary"
+            label={words.discard}
+            variant="danger"
             loading={leaving}
             onPress={() => {
               if (bar) discard(bar.executionId)
             }}
           />
-          <Button label="Seguir entrenando" variant="ghost" onPress={() => setDiscarding(false)} />
+          <Button
+            label={words.keepTraining}
+            variant="secondary"
+            onPress={() => setDiscarding(false)}
+          />
         </View>
       </Sheet>
     </Screen>
@@ -614,6 +672,7 @@ function InProgress({
   readonly onDiscard: () => void
 }) {
   const theme = useTheme()
+  const words = useText().training.today
   const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
   const [seconds, setSeconds] = useState(0)
 
@@ -652,32 +711,27 @@ function InProgress({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Volver a ${title}, en curso`}
+        accessibilityLabel={words.resume(title)}
         onPress={onResume}
         style={styles.inProgressResume}
       >
         <View style={[styles.live, { backgroundColor: theme.color.icon.accent }]} />
         <View style={styles.inProgressText}>
           <Text role="eyebrow" size="2xs" color="accent">
-            EN CURSO
+            {words.inProgress}
           </Text>
           <Text role="control" size="sm" numberOfLines={1}>
             {title}
           </Text>
         </View>
         {startedAt === undefined ? null : (
-          <Text role="data" size="md" accessibilityLabel={`Llevas ${elapsedLabel(seconds)}`}>
+          <Text role="data" size="md" accessibilityLabel={words.elapsed(elapsedLabel(seconds))}>
             {elapsedLabel(seconds)}
           </Text>
         )}
         <FoundationIcon name="collapse" size="sm" color={theme.color.icon.primary} decorative />
       </Pressable>
-      <IconButton
-        icon="close"
-        size="sm"
-        accessibilityLabel="Descartar entrenamiento"
-        onPress={onDiscard}
-      />
+      <IconButton icon="remove" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />
     </View>
   )
 }
@@ -714,7 +768,7 @@ function open(router: ReturnType<typeof useRouter>, program: ProgramSummary) {
 const Carousel = memo(function Carousel({
   week,
   routines,
-  library,
+  muscles,
   today,
   starting,
   onOpen,
@@ -722,13 +776,16 @@ const Carousel = memo(function Carousel({
 }: {
   readonly week: readonly RoutineCard[]
   readonly routines: readonly MyRoutine[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly today: number
   readonly starting: string | undefined
   readonly onOpen: (templateId: string) => void
   readonly onStart: (card: RoutineCard) => void
 }) {
   const theme = useTheme()
+  const text = useText()
+  const locale = useLocale()
+  const { mass } = useUnits()
   const { width } = useWindowDimensions()
   const card = Math.min(CARD_MAX, width - DECK_GUTTER - PEEK)
   const step = card + CARD_GAP
@@ -766,7 +823,7 @@ const Carousel = memo(function Carousel({
     },
   )
   // The card in front says why it does not start; the others say it when they lead.
-  const notice = heldNotice(week[leadingIndex])
+  const notice = heldNotice(week[leadingIndex], text.training.week)
 
   return (
     <View style={styles.carousel}>
@@ -788,11 +845,14 @@ const Carousel = memo(function Carousel({
               key={one.routine.planned_session_id}
               width={card}
               title={one.routine.title}
-              figures={routineFigures({
-                exercise_count: one.routine.exercise_count,
-                set_count: one.routine.set_count,
-              })}
-              chip={dayChip(one.routine.program_day, today)}
+              figures={routineFigures(
+                {
+                  exercise_count: one.routine.exercise_count,
+                  set_count: one.routine.set_count,
+                },
+                text.training.library,
+              )}
+              chip={dayChip(one.routine.program_day, today, text.training.week)}
               load={routine?.muscle_sets}
               // Sin estilo elegido, la fotografía: es la que llena la tarjeta y la que
               // hace que una rutina se reconozca antes de leer su nombre. El servidor
@@ -801,14 +861,20 @@ const Carousel = memo(function Carousel({
               cover={routine?.cover ?? PHOTO_COVER}
               coverUrl={routine?.cover_url}
               worked={routine?.muscles ?? []}
-              library={library}
+              muscles={muscles}
               // El reverso. Lo que no se respondió no viaja, y la tarjeta que se queda
               // sin las dos cosas tampoco ofrece el botón de girar.
-              lastTime={lastTimeShown(one.routine.last_time, new Date())}
+              lastTime={lastTimeShown(
+                one.routine.last_time,
+                new Date(),
+                mass,
+                locale,
+                text.training.week,
+              )}
               actions={{
                 onOpen: () => routine && onOpen(routine.template_id),
                 onStart: () => onStart(one),
-                startLabel: startLabel(one.state),
+                startLabel: startLabel(one.state, text.training.week),
                 starting: starting === one.routine.planned_session_id,
                 held: !startable(one.state),
               }}
@@ -823,7 +889,7 @@ const Carousel = memo(function Carousel({
           active={leadingIndex}
           at={at}
           color={theme.color.icon.accent}
-          accessibilityLabel={`Rutina ${String(leadingIndex + 1)} de ${String(week.length)}`}
+          accessibilityLabel={text.training.today.routineOf(leadingIndex + 1, week.length)}
         />
       ) : null}
 
@@ -840,6 +906,9 @@ function Week({
   readonly days: readonly WeekDay[]
 }) {
   const theme = useTheme()
+  const words = useText().training.today
+  const locale = useLocale()
+  const { mass } = useUnits()
   const planned = Math.max(week.sessions_planned, 1)
   const done = Math.min(week.sessions_completed, planned)
   // The week's own work sets. Adding up `history` counted the latest sessions of any
@@ -850,14 +919,14 @@ function Week({
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <Text role="control" size="md">
-          Esta semana
+          {words.thisWeek}
         </Text>
         <Text
-          role="control"
-          size="xs"
-          color={week.sessions_planned > 0 && done === planned ? 'success' : 'muted'}
+          role="body"
+          size="sm"
+          color={week.sessions_planned > 0 && done === planned ? 'success' : 'secondary'}
         >
-          {`${week.sessions_completed} de ${week.sessions_planned}`}
+          {words.of(week.sessions_completed, week.sessions_planned)}
         </Text>
       </View>
       <View style={styles.bars}>
@@ -882,14 +951,14 @@ function Week({
           miran de un vistazo, y en una fila de texto la unidad se lee como parte del
           número de al lado. */}
       <View style={styles.figures}>
-        <Figure icon="time" value={trainedLabel(week.trained_seconds)} unit="Entrenando" />
+        <Figure parts={trainedParts(week.trained_seconds)} unit={words.training} />
         {/* Las series de verdad en lugar de las calorías que el lienzo dibuja: no hay
             tablas de nutrición, así que aquello sólo podía ser un cero o una
             estimación, y esto es lo que la semana registró. */}
-        <Figure icon="checklist" value={String(sets)} unit={sets === 1 ? 'Serie' : 'Series'} />
+        <Figure parts={[{ value: String(sets) }]} unit={words.sets(sets)} />
         {/* El peso que levantaste, no el que pesas. Lo segundo es una medida del
             cuerpo y vive en tu progreso; esta fila resume lo que hiciste. */}
-        <Figure icon="weight" value={liftedLabel(week.tonnage_kg)} unit="Levantado" />
+        <Figure parts={liftedParts(week.tonnage_kg, mass, locale)} unit={words.lifted} />
       </View>
     </View>
   )
@@ -902,22 +971,14 @@ function Week({
  * cifras que hay que leer despacio para saber si fue mucho. Nulo es que no se registró
  * carga, y eso es una raya y no un cero: cero diría que se entrenó sin mover nada.
  */
-function liftedLabel(kilos: number | null): string {
-  if (kilos === null || kilos <= 0) return '—'
-  if (kilos >= 1000) return `${(kilos / 1000).toFixed(1).replace('.', ',')} t`
-  return `${String(Math.round(kilos))} kg`
+function liftedParts(kilos: number | null, mass: MassUnit, locale: Locale): readonly FigurePart[] {
+  if (kilos === null || kilos <= 0) return [{ value: '—' }]
+  const tonnage = tonnageFigure(kilos, mass, locale)
+  return [{ value: tonnage.value, unit: tonnage.unit }]
 }
 
 /** Una cifra de la semana: el glifo arriba, el número, y de qué es. */
-function Figure({
-  icon,
-  value,
-  unit,
-}: {
-  readonly icon: IconName
-  readonly value: string
-  readonly unit: string
-}) {
+function Figure({ parts, unit }: { readonly parts: readonly FigurePart[]; readonly unit: string }) {
   const theme = useTheme()
 
   return (
@@ -930,32 +991,40 @@ function Figure({
         },
       ]}
     >
-      <FoundationIcon name={icon} size="sm" color={theme.color.icon.accent} decorative />
-      {/* En la cara de texto y no en la condensada: «0m» y «67 kg» en condensada salen
-          con las letras encima unas de otras, y una cifra que hay que descifrar no es
-          una cifra de un vistazo. */}
-      <Text role="control" size="xl" numberOfLines={1}>
-        {value}
-      </Text>
-      <Text role="body" size="xs" color="muted" numberOfLines={1}>
+      {/* What it is first, then the figure, and no glyph: the glyph only repeated the
+          word (option D, prototype 67, approved 1 Dec 2026). */}
+      {/* Shrinks before it is cut: «Entrenando» did not fit a third of the row at 1.15×. */}
+      <Text
+        role="body"
+        size="xs"
+        color="muted"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
         {unit}
       </Text>
+      {/* The number in the straight data face, its unit small in the body face (prototype
+          66, approved 1 Dec 2026); the italic poster crowded «0m», this face does not. */}
+      <Text
+        role="data"
+        size="3xl"
+        numberOfLines={1}
+        accessibilityLabel={parts.map((part) => `${part.value}${part.unit ?? ''}`).join(' ')}
+      >
+        {parts.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 ? ' ' : ''}
+            {part.value}
+            {part.unit ? (
+              <Text role="body" size="sm" color="secondary">
+                {`\u2009${part.unit}`}
+              </Text>
+            ) : null}
+          </Fragment>
+        ))}
+      </Text>
     </View>
-  )
-}
-
-/** Glass, not a solid chip: it sits on a photograph, where a solid one reads as a sticker. */
-function Bell({ onPress }: { readonly onPress: () => void }) {
-  const theme = useTheme()
-
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Tus avisos" onPress={onPress}>
-      {/* The chip material, not the chrome one: this sits on a photograph, and at
-          the dock's opacity it would read as a sticker stuck over it. */}
-      <GlassPanel material="chip" style={styles.bell}>
-        <FoundationIcon name="notification" size="sm" color={theme.color.icon.primary} decorative />
-      </GlassPanel>
-    </Pressable>
   )
 }
 
@@ -970,9 +1039,8 @@ const styles = StyleSheet.create({
   // Sangra el margen de la pantalla y lo devuelve por dentro: así la primera tarjeta
   // queda alineada con el texto y la última no se pega al borde.
   // The dock floats over the scroll, so the last section has to clear it.
-  content: { gap: 20, paddingBottom: DOCK_HEIGHT + 40 },
+  content: { gap: 20 },
   // The bar's own height and gap, so the history's last row is not left beneath it.
-  underInProgress: { paddingBottom: DOCK_HEIGHT + 40 + 72 },
   inProgress: {
     position: 'absolute',
     left: 16,
@@ -991,7 +1059,6 @@ const styles = StyleSheet.create({
   decisions: { gap: 12 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   greeting: { flex: 1, gap: 4 },
-  bell: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   heading: { gap: 8 },
   invitation: { marginTop: 16 },
   // The photograph carries the space above it, so the session sits well down the frame.
@@ -1005,6 +1072,13 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 6 },
   bar: { flex: 1, height: 7, borderRadius: 3.5 },
   figures: { flexDirection: 'row', gap: 10 },
-  figure: { flex: 1, gap: 6, borderWidth: 1, borderRadius: 20, padding: 12 },
+  figure: {
+    flex: 1,
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+  },
   historyGroup: { gap: 10 },
 })

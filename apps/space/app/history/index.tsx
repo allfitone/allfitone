@@ -19,12 +19,12 @@
  * page at a time and the next page is asked for as the end comes into view.
  */
 
+import { Button } from '@allfitone/react-native/button'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { Chip } from '@allfitone/react-native/chip'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { OfferRow } from '@allfitone/react-native/offer-row'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
 import { useTheme } from '@allfitone/react-native/theme'
@@ -51,13 +51,21 @@ import { deviceTimezone } from '../../src/client/timezone'
 import { trainedLabel } from '../../src/client/week'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
-import { shortDate } from '../../src/client/pro'
+import { volumeFigure } from '../../src/client/history'
+import type { Dictionary } from '../../src/i18n'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 const PAGE = 20
 const SEARCH_PAUSE_MS = 300
-const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const
 
-const READ_FAILED = 'No pudimos cargar tu historial. Inténtalo otra vez.'
+/** «3 oct» or «Oct 3»: the first day the plan still shows, in the phone's zone. */
+function keptDate(day: string, words: Dictionary['session']): string {
+  const date = new Date(`${day}T12:00:00`)
+  return words.finished.dayMonth(date.getDate(), words.calendar.monthsShort[date.getMonth()] ?? '')
+}
 
 /** Today in the person's zone, and the first day of its month. */
 function localToday(timezone: string): string {
@@ -71,6 +79,9 @@ interface Filters {
 const NO_FILTERS: Filters = { withRecord: false }
 
 export default function HistoryScreen() {
+  const text = useText()
+  const words = text.session
+  const said = words.history
   const router = useRouter()
   const theme = useTheme()
   const timezone = deviceTimezone()
@@ -90,6 +101,7 @@ export default function HistoryScreen() {
   /** A day picked on the calendar: the card and the list narrow to it. */
   const [day, setDay] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   // The first day the plan shows, when older sessions are kept behind it.
   const [keptBefore, setKeptBefore] = useState<string | null>(null)
   const features = usePlan()
@@ -130,11 +142,13 @@ export default function HistoryScreen() {
         }
         setSummary(read)
       })
-      .catch(() => active && setFailure(READ_FAILED))
+      .catch(() => active && setFailure(said.readFailed))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [flow, month, timezone, seen])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, month, timezone, seen, attempt, settled])
 
   const request = (after: string | null): HistoryFilters => ({
     timezone,
@@ -158,9 +172,10 @@ export default function HistoryScreen() {
         setCursor(page.page.has_more ? page.page.next_cursor : null)
         setKeptBefore(page.window.has_hidden ? page.window.visible_from : null)
       })
-      .catch(() => asked.current === id && setFailure(READ_FAILED))
+      .catch(() => asked.current === id && setFailure(said.readFailed))
+      .finally(settled)
     // `request` reads exactly these, so the list is asked again when any of them changes.
-  }, [flow, month, day, filters, query, timezone, seen])
+  }, [flow, month, day, filters, query, timezone, seen, attempt, settled])
 
   const loadMore = () => {
     if (!cursor || loadingMore || !items) return
@@ -173,7 +188,7 @@ export default function HistoryScreen() {
         setItems([...items, ...page.data])
         setCursor(page.page.has_more ? page.page.next_cursor : null)
       })
-      .catch(() => asked.current === id && setFailure(READ_FAILED))
+      .catch(() => asked.current === id && setFailure(said.readFailed))
       .finally(() => setLoadingMore(false))
   }
 
@@ -188,9 +203,9 @@ export default function HistoryScreen() {
     setPickerYear(Number(month.slice(0, 4)))
     setChoosingMonth(true)
   }
-  const grid = monthGrid(pickerYear, summary?.months_available ?? [], firstOfMonth(today))
+  const grid = monthGrid(pickerYear, summary?.months_available ?? [], firstOfMonth(today), words)
 
-  const groups = items ? weekGroups(items, today) : []
+  const groups = items ? weekGroups(items, today, words) : []
   const weekOf = new Map((summary?.weeks ?? []).map((week) => [week.week_starts_on, week]))
   const filtered = filters.withRecord || query.length > 0
 
@@ -202,19 +217,19 @@ export default function HistoryScreen() {
         <View style={styles.top}>
           <IconButton
             icon="back"
-            accessibilityLabel="Volver"
+            accessibilityLabel={text.common.back}
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))}
           />
           <Text role="control" size="xl" accessibilityRole="header" style={styles.title}>
-            Historial
+            {said.title}
           </Text>
-          <IconButton icon="calendar" accessibilityLabel="Elegir mes" onPress={openMonths} />
+          <IconButton icon="calendar" accessibilityLabel={said.pickMonth} onPress={openMonths} />
         </View>
 
         <TextField
-          label="Buscar en el historial"
+          label={said.search}
           hideLabel
-          placeholder="Busca una rutina o un ejercicio"
+          placeholder={said.searchHint}
           value={typed}
           onChangeText={setTyped}
           autoCapitalize="none"
@@ -224,14 +239,14 @@ export default function HistoryScreen() {
 
         <View style={styles.chips}>
           <Chip
-            label={monthName(month)}
+            label={monthName(month, words)}
             icon="expand"
             selected
             onPress={openMonths}
-            accessibilityLabel={`Mes: ${monthName(month)}. Cambiar`}
+            accessibilityLabel={said.monthChip(monthName(month, words))}
           />
           <Chip
-            label="Con récord"
+            label={said.withRecord}
             icon="record"
             selected={filters.withRecord}
             onPress={() => setFilters({ withRecord: !filters.withRecord })}
@@ -255,13 +270,13 @@ export default function HistoryScreen() {
                 onPick={(chosen) => setDay(chosen === day ? null : chosen)}
               />
             ) : null}
-            {failure ? <InlineAlert message={failure} /> : null}
+            {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
           </View>
         }
         renderItem={({ item: group }) => {
           const week = weekOf.get(group.weekStartsOn)
           // A picked day is not its week: the week's tally would count what is not shown.
-          const tally = week && !day ? weekTally(week) : undefined
+          const tally = week && !day ? weekTally(week, words) : undefined
           return (
             <View style={styles.group}>
               <HistoryGroupHeader
@@ -272,12 +287,10 @@ export default function HistoryScreen() {
                 }
               />
               <HistoryPanel>
-                {group.items.map((item, index) => (
+                {group.items.map((item) => (
                   <HistoryRow
                     key={item.executed_session_id}
                     item={item}
-                    first={index === 0}
-                    size="list"
                     onPress={() =>
                       router.push({
                         pathname: '/history/[executionId]',
@@ -291,13 +304,14 @@ export default function HistoryScreen() {
           )
         }}
         ListEmptyComponent={
+          // A failed read is said above with «Reintentar»: a spinner here would say it is coming.
           items === undefined ? (
-            <ActivityIndicator color={theme.color.icon.accent} style={styles.loading} />
+            failure ? null : (
+              <ActivityIndicator color={theme.color.icon.accent} style={styles.loading} />
+            )
           ) : (
             <Text role="body" size="sm" color="muted" style={styles.empty}>
-              {filtered
-                ? 'Nada de este mes coincide con lo que buscas.'
-                : `${monthName(month)} todavía no tiene entrenos terminados.`}
+              {filtered ? said.noMatch : said.emptyMonth(monthName(month, words))}
             </Text>
           )
         }
@@ -305,37 +319,28 @@ export default function HistoryScreen() {
           loadingMore ? (
             <ActivityIndicator color={theme.color.icon.accent} style={styles.loading} />
           ) : !cursor && keptBefore ? (
-            <Pressable
-              accessibilityRole="button"
+            <OfferRow
+              tone="tonal"
+              icon="locked"
+              label={said.keptBefore(keptDate(keptBefore, words))}
+              caption={said.keptCaption}
               onPress={() => upgrade.offer('training_history_months')}
-              style={[
-                styles.kept,
-                {
-                  borderColor: theme.color.accent.tonalBorder,
-                  backgroundColor: theme.color.accent.tonal,
-                },
-              ]}
-            >
-              <FoundationIcon name="locked" size="md" color={theme.color.icon.accent} decorative />
-              <View style={styles.keptCopy}>
-                <Text role="control" size="sm">
-                  {`Lo anterior al ${shortDate(`${keptBefore}T12:00:00`)} sigue guardado`}
-                </Text>
-                <Text role="body" size="xs" color="secondary">
-                  Con Pro lo vuelves a ver, desde tu primer entreno.
-                </Text>
-              </View>
-            </Pressable>
+              style={styles.kept}
+            />
           ) : null
         }
       />
 
-      <Sheet visible={choosingMonth} onDismiss={() => setChoosingMonth(false)} title="Elige un mes">
+      <Sheet
+        visible={choosingMonth}
+        onDismiss={() => setChoosingMonth(false)}
+        title={said.chooseMonth}
+      >
         <View style={styles.picker}>
           <View style={styles.yearBar}>
             <IconButton
               icon="back"
-              accessibilityLabel="Año anterior"
+              accessibilityLabel={said.previousYear}
               disabled={grid.previous === null}
               onPress={() => grid.previous !== null && setPickerYear(grid.previous)}
             />
@@ -344,7 +349,7 @@ export default function HistoryScreen() {
             </Text>
             <IconButton
               icon="next"
-              accessibilityLabel="Año siguiente"
+              accessibilityLabel={said.nextYear}
               disabled={grid.next === null}
               onPress={() => grid.next !== null && setPickerYear(grid.next)}
             />
@@ -353,33 +358,16 @@ export default function HistoryScreen() {
             {grid.months.map((choice) => {
               const selected = choice.month === month
               return (
-                <Pressable
+                <Chip
                   key={choice.month}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${monthName(choice.month)} ${String(pickerYear)}`}
-                  accessibilityState={{ selected, disabled: !choice.available }}
+                  label={choice.label}
+                  variant="bare"
+                  selected={selected}
+                  accessibilityLabel={`${monthName(choice.month, words)} ${String(pickerYear)}`}
                   disabled={!choice.available}
                   onPress={() => pickMonth(choice.month)}
-                  style={[
-                    styles.monthCell,
-                    {
-                      backgroundColor: selected
-                        ? theme.color.icon.accent
-                        : choice.available
-                          ? theme.color.background.surfaceMuted
-                          : 'transparent',
-                      borderColor: choice.current ? theme.color.text.secondary : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text
-                    role="control"
-                    size="sm"
-                    color={selected ? 'inverse' : choice.available ? 'primary' : 'disabled'}
-                  >
-                    {choice.label}
-                  </Text>
-                </Pressable>
+                  style={styles.monthCell}
+                />
               )
             })}
           </View>
@@ -402,21 +390,26 @@ function MonthCard({
   readonly picked: string | null
   readonly onPick: (day: string) => void
 }) {
+  const locale = useLocale()
+  const words = useText().session
+  const said = words.history
+  const { mass } = useUnits()
   const theme = useTheme()
   const chosen: HistoryDay | undefined = summary.days.find((entry) => entry.trained_on === picked)
   const weeks = monthCalendar(summary.month, summary.days, today)
   const streak = longestStreak(summary.days)
   // With a day picked, every figure is that day's.
   const scope = chosen ?? summary
-  const kilos = ((chosen ? chosen.volume_kg : summary.total_volume_kg) ?? 0).toLocaleString(
-    'es-CO',
-    { maximumFractionDigits: 0 },
+  const kilos = volumeFigure(
+    (chosen ? chosen.volume_kg : summary.total_volume_kg) ?? 0,
+    mass,
+    locale,
   )
   const figures: readonly (readonly [string, string, boolean])[] = [
-    [trainedLabel(scope.trained_seconds), 'Entrenando', false],
-    [String(scope.work_sets), 'Series', false],
-    [kilos, 'Kg levantados', false],
-    [String(scope.records), 'Récords', true],
+    [trainedLabel(scope.trained_seconds), said.training, false],
+    [String(scope.work_sets), said.sets, false],
+    [kilos, said.lifted(mass), false],
+    [String(scope.records), said.records, true],
   ]
 
   return (
@@ -430,18 +423,16 @@ function MonthCard({
         <View style={styles.cardCount}>
           <View style={styles.scopeLine}>
             <Text role="eyebrow" size="xs" color="accent" uppercase>
-              {chosen ? dayLabel(chosen.trained_on) : monthName(summary.month)}
+              {chosen ? dayLabel(chosen.trained_on, words) : monthName(summary.month, words)}
             </Text>
             {chosen ? (
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                label={said.wholeMonth}
+                icon="close"
+                variant="ghost"
+                size="sm"
                 onPress={() => onPick(chosen.trained_on)}
-                hitSlop={10}
-              >
-                <Text role="control" size="xs" color="accent">
-                  ✕ Ver todo el mes
-                </Text>
-              </Pressable>
+              />
             ) : null}
           </View>
           <View style={styles.countLine}>
@@ -451,25 +442,23 @@ function MonthCard({
             </Text>
             <Text role="control" size="sm" color="secondary" style={styles.countUnit}>
               {chosen
-                ? chosen.sessions === 1
-                  ? 'Entreno'
-                  : 'Entrenos'
-                : daysTrainedUnit(summary.days.length)}
+                ? said.workouts(chosen.sessions)
+                : daysTrainedUnit(summary.days.length, words)}
             </Text>
           </View>
         </View>
         {streak > 1 && !chosen ? (
           <Text role="eyebrow" size="2xs" color="muted" uppercase style={styles.streak}>
-            {`Racha más larga · ${String(streak)} días`}
+            {said.longestStreak(streak)}
           </Text>
         ) : null}
       </View>
 
       <View style={styles.calendar}>
         <View style={styles.calendarRow}>
-          {WEEKDAYS.map((weekday) => (
+          {words.calendar.initials.map((weekday, column) => (
             <Text
-              key={weekday}
+              key={String(column)}
               role="eyebrow"
               size="2xs"
               color="muted"
@@ -489,7 +478,7 @@ function MonthCard({
                   disabled={!cell.trained}
                   accessible={cell.trained}
                   accessibilityRole="button"
-                  accessibilityLabel={`${dayLabel(cell.date)}${cell.record ? ', con récord' : ''}`}
+                  accessibilityLabel={`${dayLabel(cell.date, words)}${cell.record ? said.withRecordDay : ''}`}
                   accessibilityState={{ selected: cell.date === picked }}
                   onPress={() => onPick(cell.date)}
                   style={[
@@ -542,7 +531,7 @@ function MonthCard({
               ]}
             />
             <Text role="body" size="xs" color="muted">
-              Récord
+              {said.record}
             </Text>
           </View>
         </View>
@@ -566,16 +555,7 @@ function MonthCard({
 }
 
 const styles = StyleSheet.create({
-  kept: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    marginTop: 12,
-  },
-  keptCopy: { flex: 1, gap: 2 },
+  kept: { marginTop: 12 },
   header: { gap: 14, paddingTop: 8, paddingBottom: 14, paddingHorizontal: 20 },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   listHead: { gap: 14 },
@@ -593,14 +573,7 @@ const styles = StyleSheet.create({
   picker: { gap: 14, paddingBottom: 8 },
   yearBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  monthCell: {
-    width: '31.5%',
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  monthCell: { width: '31.5%' },
   calendar: { gap: 5 },
   calendarRow: { flexDirection: 'row', gap: 5 },
   cell: { flex: 1 },

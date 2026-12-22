@@ -11,19 +11,45 @@
   /* One measure for reading, one for the workspace canvas. Without them the
      product stretches a single sentence across 1400px on a wide display.
 
-     The canvas is 64rem because that is what the content it holds turned out to
-     want: the overview had already been pulled back to it on its own, since at
-     82rem its rows put a name at one edge and a badge at the other. Leaving the
-     two at different widths made the page jump 144px per side on every move
-     between sections. A workspace has one canvas. */
+     **A workspace has one canvas**, and this is it. Two of them were tried and
+     did not survive contact: the reading screens sat at 64rem while the home,
+     the library and the billing register took 100rem, so on a 1920px display
+     moving between two sidebar entries shifted the whole page 288px per side.
+     A jump that size reads as a different product, not a different section.
+
+     100rem rather than 64rem because the screens that had already earned the
+     room are the ones whose content answers for it, and the narrow ones lose
+     nothing by matching: their lists become tables sooner and their figures
+     share a row. What the width must never buy is a longer row — the overview
+     was pulled back from 82rem precisely because its rows put a name at one
+     edge and a badge at the other. So anything inside that would stretch
+     instead of re-flowing carries its own limit, which is what the prose rule
+     under the canvases below applies. */
   --studio-measure: 58rem;
-  --studio-canvas: 64rem;
+  --studio-canvas: 100rem;
+
+  /* What a register of rows is allowed to span. A row holds a name at one end
+     and a badge or an action at the other, so given the whole canvas its two
+     ends stop reading as one row — the failure that pulled the overview back
+     from 82rem. The library answers the same width by packing cards of their
+     own size to the left and leaving the rest, and a capped register is that
+     answer for a list: the strip of figures above it takes the same measure,
+     so their right edges line up. Tables are exempt, since a column absorbs
+     the room. */
+  --studio-row-measure: 48rem;
 
   /* The privacy control floats over the bottom-right corner: 16px of offset and
      a 44px target. Content that ends underneath it cannot be scrolled clear,
      and on a phone the credential card's "Retirar" lost 86x29px of its target
      to it — a tap there opened the analytics panel instead. */
   --studio-floating-control-space: 76px;
+}
+
+/* The Design System lifts a hovered button in dark with a 42px cyan halo; cyan is
+   for action, focus and selection (DT-009), so dark takes light's soft shadow. */
+:root,
+[data-afo-theme='dark'] {
+  --afo-control-shadow-hover: var(--afo-shadow-sm);
 }
 
 /* ---------------------------------------------------------------- canvases */
@@ -44,7 +70,6 @@
 [data-studio-stage],
 [data-organization-content],
 [data-profile-content],
-[data-team-section-content],
 [data-organization-shell],
 [data-organization-context-root],
 [data-profile-canvas],
@@ -103,7 +128,8 @@
    the grid the button was a row of its own and stretched to the full 1024px
    canvas, which is what made the credentials tab read as a different width from
    its two siblings even though all three measure 208-1232. */
-[data-profile-section-heading] {
+[data-profile-section-heading],
+[data-workspace-section-heading] {
   display: flex;
   min-width: 0;
   align-items: flex-start;
@@ -112,10 +138,55 @@
 }
 
 [data-profile-section-heading-text],
+[data-workspace-section-heading-text],
 [data-ready-later-heading] {
   display: grid;
   min-width: 0;
   gap: var(--afo-space-2);
+}
+
+/* A region of a workspace read screen, set apart by a hairline and space
+   rather than by a box: the page is a spread, not a stack of widgets. The
+   organization screen's two cards were the first found; the client's link
+   screen stacked three more and its history a fourth, which is why this says
+   nothing about being the last.
+
+   Not `data-studio-section`, which the public landing already owns with a
+   168px marketing padding — this rule reached its sections too. */
+[data-workspace-section] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-5);
+}
+
+/* What a region holds under its heading, when it holds more than one thing.
+   The organization's regions each hold a single list and need none of this;
+   the client's link holds a name and a set of facts, and they stand closer to
+   each other than either stands to the heading. */
+[data-workspace-section-body] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
+/* The closure block is the organization page's third region, so it takes the
+   rule above it. It is named here rather than given the attribute because it
+   keeps a tighter rhythm of its own, and inheriting this one's grid would
+   depend on which rule the file happens to declare last. */
+[data-workspace-section] + [data-workspace-section],
+[data-workspace-section] + [data-relationship-termination],
+[data-workspace-section] + [data-organization-closure] {
+  padding-block-start: var(--afo-space-6);
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+/* 24px, so the space above a section's hairline matches the padding below it
+   and the rhythm is the one «Mi cuenta» and the site withdrawal panel already
+   use. The shared 20px rung above would have left the rule 4px off centre. */
+[data-organization-details] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-6);
 }
 
 /* Two stacked actions that the Design System's own container does not space:
@@ -133,7 +204,6 @@
 [data-client-invitation-actions],
 [data-credential-actions],
 [data-card-footer-actions],
-[data-billing-actions],
 [data-profile-form-actions],
 [data-client-card-doors],
 [data-historical-case-actions] {
@@ -175,16 +245,17 @@
   gap: var(--afo-space-2);
 }
 
-[data-sidebar-organization-meta] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--afo-space-2);
-  padding-inline: var(--afo-space-2);
-}
-
 [data-sidebar-organization-name],
 [data-sidebar-organization-label] {
   min-width: 0;
+}
+
+/* The name starts in the column the menu's icons stand in, and a long one
+   takes a second line rather than lose its end. */
+[data-sidebar-organization-name] {
+  padding-block: var(--afo-space-2);
+  padding-inline: var(--afo-space-3);
+  overflow-wrap: anywhere;
 }
 
 /* The trigger sizes to its content, so a 39-character organization name made it
@@ -210,20 +281,72 @@
   width: auto;
 }
 
+/* ------------------------------------------------------------ page header
+
+   The compact scale (prototype 99): the Design System's title is 24px of
+   display capitals, and «INICIO» outweighed the page it named. Body type,
+   sentence case, after the organization. */
+
+[data-organization-header] {
+  min-height: 3.25rem;
+}
+
+[data-organization-heading] {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--afo-space-2);
+}
+
+/* Primary text, not muted: the glass header shows the page through it, and
+   muted text fell to 2.59:1 over a dark field. Size and weight carry the rank. */
+[data-organization-crumb] {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--afo-color-text-primary);
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-organization-crumb]::after {
+  content: '/';
+  margin-inline-start: var(--afo-space-2);
+  color: var(--afo-color-border-default);
+}
+
+[data-organization-title] {
+  font-family: var(--afo-font-family-body);
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: var(--afo-line-height-tight);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* On a phone the page alone: there is no room for both. */
+@media (max-width: 40rem) {
+  [data-organization-crumb] {
+    display: none;
+  }
+}
+
 /* --------------------------------------------------------------- sequences */
 
 [data-studio-form],
 [data-invitation-waiting],
 [data-team-page],
+[data-team-panel],
 [data-content-page],
 [data-content-panel],
 [data-client-page],
+[data-client-panel],
 [data-billing-page],
 [data-billing-panel],
-[data-authorized-scope-page],
-[data-correction-proposal-page],
+[data-client-prescription-screen],
 [data-client-invite-page],
-[data-team-section],
 [data-profile-section],
 [data-profile-state],
 [data-organization-state],
@@ -241,13 +364,11 @@
 [data-content-register],
 [data-template-steps],
 [data-program-weeks],
-/* Wider than the gap inside a session, so each one reads as its own group. */
-[data-program-sessions],
 [data-category-register],
 [data-today-panel],
-[data-organization-details],
 [data-profile-presentation],
 [data-account-map],
+[data-relationship-screen],
 [data-relationship-state],
 [data-relationship-history],
 [data-client-card-screen],
@@ -539,15 +660,11 @@
 
 [data-team-role-badges],
 [data-ready-confirmations],
-[data-team-section-navigation],
 [data-today-row-marks],
 [data-membership-roles],
 [data-role-disclosure],
 [data-content-disclosure],
-[data-template-step-actions],
-[data-program-session-actions],
 [data-movement-variant-actions],
-[data-movement-library-actions],
 [data-category-disclosure] {
   display: flex;
   flex-wrap: wrap;
@@ -601,8 +718,7 @@
    arrives, and the `min()` keeps the track from outgrowing a narrow card. */
 [data-credential-details],
 [data-version-details],
-[data-template-target-fields],
-[data-program-session-fields] {
+[data-template-target-fields] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
   gap: var(--afo-space-4);
@@ -629,7 +745,9 @@
 [data-ownership-invitation-summary] dt,
 [data-team-member-facts] dt,
 [data-client-facts] dt,
-[data-billing-facts] dt,
+[data-billing-figure] dt,
+[data-plan-section-title],
+[data-billing-consequence] h3,
 [data-authorized-scope-facts] dt,
 [data-relationship-facts] dt,
 [data-credential-details] dt,
@@ -655,17 +773,18 @@
 /* The card is the table row stacked, so every value keeps the name its column
    had. The label track sizes to its widest word, which lines the values up
    down the card instead of leaving each one to start wherever its label ends. */
-/* CardContent pads sideways and nothing else, so the action sat against the
-   last fact. The gap belongs to Studio's own element, not to the component. */
-[data-team-member-card] [data-team-invitation-actions],
-[data-billing-card] [data-billing-actions],
+/* CardContent pads sideways and nothing else, so the action sits against the
+   last fact. The gap belongs to Studio's own element, not to the component.
+   The selector used to name the card as well, which read as if the member card
+   were the one that needed it; moving that card's menu to its header took the
+   rule away from the invitation card, which was the one using it. */
+[data-team-invitation-actions],
 [data-historical-case-actions] {
   margin-block-start: var(--afo-space-4);
 }
 
 [data-team-member-facts],
 [data-client-facts],
-[data-billing-facts],
 [data-authorized-scope-facts],
 [data-relationship-facts],
 [data-client-card-facts],
@@ -683,11 +802,8 @@
 
 /* ---------------------------------------------------------------- overview */
 
-/* One column. A two-column grid left the whole right half empty whenever the
-   organization had a single card to show, which is the common case.
-
-   No width of its own any more: the canvas is now the width this panel had
-   asked for, so the exception it used to carry is the rule. */
+/* One column for the panel's three ranks; the board inside it is the part that
+   takes two. No width of its own: the canvas is the width this panel asks for. */
 [data-today-panel] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -704,33 +820,22 @@
 }
 
 /* Two or more stats take the canvas, so the strip's right edge lines up with
-   the cards below it instead of stopping 576px short of them. The cap above
-   still applies to a lone stat, and one number centred in 1024px is what the
-   cap was put there to prevent. */
+   the register below it instead of stopping short of it. The cap above still
+   applies to a lone stat, and one number centred in a canvas is what the cap
+   was put there to prevent. */
 [data-organization-signals][data-signals-multiple],
 [data-profile-signals][data-signals-multiple] {
   min-width: 100%;
 }
 
-/* Two notices, which is what a coach who also administers usually has waiting.
-   A placeholder per notice, not one per row: the count inside each is exactly
-   what has not arrived yet. */
-[data-today-notice-placeholder] {
-  height: 9rem;
-}
-
 [data-today-rows],
 [data-organization-site-list],
 [data-team-directory-card-list],
-[data-client-directory-card-list],
 [data-billing-card-list],
-[data-authorized-scope-card-list],
 [data-relationship-substitution-list],
 [data-relationship-grant-cards],
 [data-relationship-history-list],
 [data-content-version-list],
-[data-movement-picker-results],
-[data-program-session],
 [data-movement-variant-fields],
 [data-role-capability-list],
 [data-client-card-section-list],
@@ -751,25 +856,47 @@
 [data-client-nutrition-day-list],
 [data-client-nutrition-summary-list],
 [data-correction-proposal-list],
-[data-correction-proposal-loading] {
+[data-correction-proposal-loading],
+[data-client-prescription-step-list],
+[data-client-prescription-loading],
+[data-client-prescription-form] {
   display: grid;
   gap: var(--afo-space-3);
 }
 
-[data-organization-site-list] > li,
-[data-relationship-substitution-list] > li,
+/* The rows that hold a name at one end and a badge or an action at the other,
+   so they are the ones the canvas cannot simply be given to — see
+   `--studio-row-measure`. Capped on the row rather than on the list, because
+   one of these is not in a list at all.
+
+   The organization's sites left first, and the client's substitutions have now
+   left too: a register that answers the canvas with columns and a heading row
+   does not need the cap, and the cap is what made each of those sections stop
+   short of the hairline above it. A substitution's state badge sat at the end
+   of a 48rem row, which is the middle of the canvas, reading as a label
+   belonging to nothing. These three still take it, and each becomes a
+   candidate for the same treatment when its screen is next worked on. */
 [data-content-version-list] > li,
-[data-movement-picker-results] > li,
 [data-role-capability-list] > li,
 [data-historical-case-picker-results] > li,
 [data-historical-case-chosen] {
+  display: flex;
+  min-width: 0;
+  max-width: var(--studio-row-measure);
+  align-items: center;
+  gap: var(--afo-space-3);
+}
+
+/* The same row without the cap: the badge lands at the section's edge, under
+   the action in the heading above it, instead of halfway across. */
+[data-relationship-substitution-list] > li {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--afo-space-3);
 }
 
-[data-today-row-subject],
+[data-today-row-text],
 [data-organization-site-identity],
 [data-relationship-substitution-identity],
 [data-relationship-grant-identity],
@@ -820,72 +947,555 @@
   }
 }
 
-/* Why the row is here, kept out of the subject's way. A masked contact or a
-   long name takes the leftover width; this keeps its own words whole. */
-[data-today-row-detail] {
-  flex: none;
+/* -------------------------------------------------------------- today panel
+
+   The home: a head, two figures, then what needs attention as an inbox grouped
+   by who waits. The dashboard reuses the head and the figures and draws the
+   charts and the team under them. */
+
+[data-today-panel='home'],
+[data-today-panel='dashboard'] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-5);
+}
+
+[data-today-top] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--afo-space-4);
+}
+
+[data-today-lead] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-0-5);
+}
+
+[data-today-day] {
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+/* The page's lead line, in body type: at 36px of display it outweighed
+   everything under it. Only the figures keep the display face. */
+[data-today-hello] {
+  font-family: var(--afo-font-family-body);
+  font-size: var(--afo-font-size-2xl);
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: var(--afo-line-height-tight);
+  text-wrap: balance;
+}
+
+/* Two figures share a line while each has 20rem, and stack below that. */
+[data-today-metrics] {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--afo-space-4);
+}
+
+[data-today-metric] {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--afo-space-1) var(--afo-space-4);
+  padding: var(--afo-space-4);
+  border-radius: var(--afo-radius-lg);
+  background: var(--afo-color-background-surface);
+  box-shadow: var(--afo-shadow-sm);
+  color: var(--afo-color-text-primary);
+}
+
+/* The first figure carries the sidebar's ink, once. `data-afo-theme="dark"`
+   sits on it, so every token inside resolves to its dark value. */
+[data-today-metric-hero] {
+  background: var(--afo-gradient-surface-deep);
+  box-shadow: var(--afo-shadow-card);
+}
+
+[data-today-metric-label],
+[data-today-metric-detail] {
+  grid-column: 1 / -1;
+}
+
+[data-today-metric-label] {
+  color: var(--afo-color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: var(--afo-font-weight-bold);
+}
+
+/* Tabular, so the figure keeps its width from one day to the next. */
+[data-today-metric-value] {
+  font-family: var(--afo-font-family-display);
+  font-size: var(--afo-font-size-4xl);
+  font-weight: var(--afo-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--afo-line-height-display);
+}
+
+[data-today-metric-muted] {
   color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
-/* A masked contact is one unbroken token — `b***@ejemplo.test` has nowhere the
-   browser will break it — so without this it paints out of its cell and over
-   whatever sits beside it, the same way the client directory found. */
-[data-today-row-subject] {
-  overflow-wrap: anywhere;
+[data-today-metric-bars] {
+  display: flex;
+  block-size: 2.25rem;
+  align-items: flex-end;
+  gap: var(--afo-space-1);
 }
 
-/* A row that leads somewhere still reads as a row, not as a link in a
-   paragraph: the Design System underlines anchors, and five underlined names
-   in a list made the list look like a menu. */
-[data-today-row-link] {
-  color: inherit;
-  text-decoration: none;
+/* The last bar is now; the ones before it are how it got here. */
+[data-today-metric-bar] {
+  inline-size: var(--afo-space-2);
+  border-radius: var(--afo-radius-xs);
+  background: var(--afo-color-text-accent);
+  opacity: 0.35;
 }
 
-[data-today-row-link]:hover [data-today-row-subject],
-[data-today-row-link]:focus-visible [data-today-row-subject] {
-  text-decoration: underline;
+[data-today-metric-bar]:last-child {
+  opacity: 1;
 }
 
-/* The count is the first thing the reader is after, so it sits with the title
-   rather than under it. Tabular figures keep 7 and 12 the same width down a
-   column of notices. */
-[data-today-notice-count] {
+[data-today-metric-bar='none'] {
+  opacity: 0.12;
+}
+
+/* One height per tenth: Studio sets no style inline. */
+[data-today-metric-bar-level='1'] {
+  block-size: 10%;
+}
+
+[data-today-metric-bar-level='2'] {
+  block-size: 20%;
+}
+
+[data-today-metric-bar-level='3'] {
+  block-size: 30%;
+}
+
+[data-today-metric-bar-level='4'] {
+  block-size: 40%;
+}
+
+[data-today-metric-bar-level='5'] {
+  block-size: 50%;
+}
+
+[data-today-metric-bar-level='6'] {
+  block-size: 60%;
+}
+
+[data-today-metric-bar-level='7'] {
+  block-size: 70%;
+}
+
+[data-today-metric-bar-level='8'] {
+  block-size: 80%;
+}
+
+[data-today-metric-bar-level='9'] {
+  block-size: 90%;
+}
+
+[data-today-metric-bar-level='10'] {
+  block-size: 100%;
+}
+
+[data-today-metric-detail] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-2);
   color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+}
+
+[data-today-metric-delta] {
+  display: inline-flex;
+  padding: var(--afo-space-0-5) var(--afo-space-2);
+  border-radius: var(--afo-radius-pill);
+  background: var(--afo-color-background-surface-muted);
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-extrabold);
   font-variant-numeric: tabular-nums;
 }
 
-/* What the notice covers beyond the five rows above it. Set apart from the last
-   row by the gap the list uses, and quieter than a row, because it is a
-   remainder and not another item. */
-[data-today-remainder] {
-  display: block;
-  margin-block-start: var(--afo-space-3);
+/* No tint behind the rise: on a light card the success text over its own tint
+   fell to 4.39:1. On the card's surface it clears AA in both themes. */
+[data-today-metric-delta-up] {
+  padding-inline: 0;
+  background: none;
+  color: var(--afo-color-text-success);
+}
+
+[data-today-inbox],
+[data-today-group] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-3);
+}
+
+[data-today-inbox-head] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--afo-space-1) var(--afo-space-3);
+}
+
+[data-today-inbox-title] {
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-extrabold);
+}
+
+[data-today-inbox-note],
+[data-today-group-label] {
   color: var(--afo-color-text-muted);
   font-size: var(--afo-font-size-sm);
 }
 
-/* How the team stands, which the contract calls a state: it never makes the day
-   non-empty. A hairline and a line of text, not a sixth card — the page keeps
-   one rank for what waits on somebody and a quieter one for how things are. */
-[data-today-state] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--afo-space-3);
-  padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
+[data-today-group-label] {
+  padding-block-start: var(--afo-space-2);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-extrabold);
 }
 
-[data-today-state-figure] {
+/* Each notice is a card of its own, lifted by its shadow and not ruled: the
+   border is painted in the surface so it disappears without being removed. */
+[data-today-notice] {
+  padding-block: var(--afo-space-3);
+  border-radius: var(--afo-radius-lg);
+  border-color: var(--afo-color-background-surface);
+  box-shadow: var(--afo-shadow-sm);
+}
+
+[data-today-notice-body] {
+  display: grid;
   min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--afo-space-1) var(--afo-space-3);
+}
+
+[data-today-notice-icon],
+[data-today-calm-icon] {
+  display: grid;
+  flex: none;
+  block-size: 2rem;
+  inline-size: 2rem;
+  place-items: center;
+  border-radius: var(--afo-radius-md);
+}
+
+[data-today-notice-icon] {
+  background: var(--afo-color-accent-tonal);
+  color: var(--afo-color-icon-accent);
+}
+
+/* The one urgent tone, and only on what somebody already waits on. */
+[data-today-notice-waiting] [data-today-notice-icon] {
+  background: color-mix(in srgb, var(--afo-color-status-warning) 16%, transparent);
+  color: var(--afo-color-status-warning);
+}
+
+[data-today-notice-text] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-0-5);
+}
+
+[data-today-notice-title] {
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-bold);
+  line-height: var(--afo-line-height-tight);
+  text-wrap: pretty;
+}
+
+[data-today-notice-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 13px, between the scale's 12 and 14: the reference's supporting line. */
+[data-today-notice-note] {
+  color: var(--afo-color-text-secondary);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+[data-today-notice-action] {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: var(--afo-space-1);
+  color: var(--afo-color-text-accent);
+  font-size: 0.8125rem;
+  font-weight: var(--afo-font-weight-bold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+[data-today-notice-action]:hover {
+  text-decoration: underline;
+}
+
+[data-today-chips] {
+  display: flex;
+  min-width: 0;
+  grid-column: 2 / -1;
+  flex-wrap: wrap;
+  gap: var(--afo-space-2);
+  margin-block-start: var(--afo-space-2);
+}
+
+[data-today-chips]:empty {
+  display: none;
+}
+
+[data-today-chips] > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A person as a pill: her initials, her name and why she is here. A chip with
+   no initials keeps the padding its text needs on both sides. */
+[data-today-chip] {
+  display: inline-flex;
+  max-width: 100%;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: var(--afo-space-2);
+  padding: var(--afo-space-1) var(--afo-space-4);
+  border-radius: var(--afo-radius-pill);
+  background: var(--afo-color-background-surface-subtle);
+  color: inherit;
+  font-size: var(--afo-font-size-xs);
+  text-decoration: none;
+}
+
+[data-today-chip]:has(> :first-child:not([data-today-chip-text])) {
+  padding-inline-start: var(--afo-space-1);
+}
+
+[data-today-chip-link] {
+  transition: background-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
+}
+
+[data-today-chip-link]:hover,
+[data-today-chip-link]:focus-visible {
+  background: var(--afo-color-accent-tonal);
+}
+
+[data-today-chip-link]:focus-visible,
+[data-today-notice-action]:focus-visible {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-today-chip-text] {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  column-gap: var(--afo-space-1);
+}
+
+/* A masked contact is one unbroken token, so it may break anywhere. */
+[data-today-chip-name] {
+  font-weight: var(--afo-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+[data-today-chip-detail] {
   color: var(--afo-color-text-muted);
 }
 
-[data-today-state-detail]::before {
-  content: ' · ';
+[data-today-chip-detail]::before {
+  content: '· ';
+}
+
+[data-today-chip-remainder] > [data-today-chip] {
+  background: none;
+  color: var(--afo-color-text-muted);
+}
+
+[data-today-chip-remainder] > [data-today-chip-link]:hover,
+[data-today-chip-remainder] > [data-today-chip-link]:focus-visible {
+  background: var(--afo-color-accent-tonal);
+}
+
+[data-today-calm] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--afo-space-4);
+  padding: var(--afo-space-5);
+  border-radius: var(--afo-radius-card);
+  background: var(--afo-color-background-surface-subtle);
+}
+
+[data-today-calm-icon] {
+  background: color-mix(in srgb, var(--afo-color-status-success) 14%, transparent);
+  color: var(--afo-color-text-success);
+}
+
+[data-today-calm-text] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-0-5);
+}
+
+[data-today-calm-text] > :last-child {
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-sm);
+  text-wrap: pretty;
+}
+
+/* What arrived empty, said once on a quiet line instead of a card each. */
+[data-today-clear] {
+  display: flex;
+  align-items: center;
+  gap: var(--afo-space-2);
+  padding: var(--afo-space-1);
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-today-clear] > :first-child {
+  flex: none;
+  color: var(--afo-color-text-success);
+}
+
+/* The team on the dashboard: a panel like the charts beside it. */
+[data-today-state] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-5);
+  padding: var(--afo-space-6);
+  border-radius: var(--afo-radius-panel);
+  background: var(--afo-color-background-surface);
+  box-shadow: var(--afo-shadow-sm);
+}
+
+[data-today-state-head] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-3);
+}
+
+[data-today-state-title] {
+  min-width: 0;
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-extrabold);
+  line-height: var(--afo-line-height-compact);
+}
+
+[data-today-roles] {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--afo-space-5) var(--afo-space-6);
+}
+
+[data-today-role] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+}
+
+[data-today-role-name] {
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-today-role-count] {
+  color: var(--afo-color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One mark per member of a role. A grid, so the marks keep their width. */
+[data-today-ticks] {
+  display: grid;
+  max-width: 7rem;
+  flex: none;
+  grid-auto-columns: minmax(2px, 6px);
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 3px;
+}
+
+[data-today-tick] {
+  height: var(--afo-space-5);
+  border-radius: var(--afo-radius-xs);
+  background: var(--afo-color-text-accent);
+}
+
+/* How the organization is doing: one panel per indicator. */
+[data-today-indicators] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--afo-space-4);
+}
+
+[data-today-indicators] > * {
+  min-width: 0;
+  flex: 1 1 25rem;
+}
+
+/* On the surface, because a chart rings its markers in that colour. */
+[data-today-indicator] {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--afo-space-5);
+  padding: var(--afo-space-6);
+  border-radius: var(--afo-radius-panel);
+  background: var(--afo-color-background-surface);
+  box-shadow: var(--afo-shadow-sm);
+}
+
+[data-today-indicator-head] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-1);
+}
+
+[data-today-indicator-note],
+[data-today-indicator-nothing] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+  text-wrap: pretty;
+}
+
+[data-today-indicator-more] {
+  justify-self: start;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* The shape of what is coming, so nothing jumps when it arrives. */
+[data-today-indicators-placeholder] {
+  height: 28rem;
+}
+
+[data-today-metrics-placeholder] {
+  height: 11rem;
+}
+
+[data-today-notice-placeholder] {
+  height: 6rem;
 }
 
 /* CardContent pads sideways only, so the badge row and the sentence under it
@@ -920,8 +1530,7 @@
    with one gap owns the spacing on both, which also matches the 20px the
    section leaves above the trigger. */
 [data-credential-history],
-[data-membership-history],
-[data-content-archive] {
+[data-membership-history] {
   display: grid;
   min-width: 0;
   gap: var(--afo-space-5);
@@ -930,8 +1539,7 @@
 /* Both roots are grids now, so without this the trigger stretches to the whole
    canvas — 1024px of ghost button for a six-word label. */
 [data-credential-history] > [data-history-trigger],
-[data-membership-history] > [data-history-trigger],
-[data-content-archive] > [data-history-trigger] {
+[data-membership-history] > [data-history-trigger] {
   justify-self: start;
 }
 
@@ -943,7 +1551,6 @@
    flush against each other and against the note below them. */
 [data-team-directory-cards],
 [data-client-directory-cards],
-[data-billing-cards],
 [data-authorized-scope-cards] {
   display: grid;
   gap: var(--afo-space-4);
@@ -951,6 +1558,35 @@
 
 [data-team-directory-card-list] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Cards the reader asked for, on a display with room for several: as many
+   columns as fit, never one card stretched into a banner. `auto-fill` and not
+   `auto-fit`, so two results keep a card's width instead of spreading across
+   the canvas — the library settled this for its own grid. The minimum is wider
+   than the library's 17rem because these cards carry a label beside every
+   value, and a masked address is long. */
+[data-client-directory-card-list],
+[data-authorized-scope-card-list] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: var(--afo-space-3);
+  min-width: 0;
+}
+
+/* The row stretches the item, and the item hands its whole cell to the card —
+   see the same pairing under the team's list, and the library's own grid. */
+[data-client-directory-card-list] > li,
+[data-authorized-scope-card-list] > li {
+  display: grid;
+}
+
+/* The row stretches each item to its tallest, but the card inside one is not
+   the item: a pending invitation carries «Revocar» and a decided one does not,
+   so the card beside it stopped 44px short of its own cell and the pair read as
+   two sizes. A grid item with one child hands it the whole cell. */
+[data-team-directory-card-list] > li {
+  display: grid;
 }
 
 /* Grid, not the flex above: `minmax(0, 1fr)` is what lets the name track
@@ -980,12 +1616,1336 @@
 [data-team-directory-note],
 [data-client-directory-note],
 [data-client-directory-search],
-[data-movement-search],
 [data-guest-quota-summary],
 [data-billing-note],
 [data-authorized-scope-note],
 [data-relationship-grant-note] {
   max-width: var(--studio-measure);
+}
+
+/* On the invitation form this is a statement about the gym, not a note under
+   the control above it — and with nothing between them it read as one. The
+   form's own rhythm does not separate it, because it is the only child there
+   that belongs to no field. */
+[data-studio-form] > [data-guest-quota-summary] {
+  margin-block-start: var(--afo-space-4);
+}
+
+/* The permission's name and what it covers, as one run of text: the label it
+   sits in is a flex row, so without this the two would be columns and the name
+   would stack into a narrow one on a phone. */
+[data-client-invitation-scope-text] {
+  min-width: 0;
+  flex: 1;
+}
+
+/* ----------------------------------------------------------------- confirm */
+
+/* Two answers that say what each does are long: side by side they need more
+   than the dialog's 448px, and the one that acts was cut at its edge. They
+   share the row when they fit and stack when they do not, the action on top. */
+[data-confirm-actions='long'] {
+  flex-wrap: wrap-reverse;
+}
+
+[data-confirm-actions='long'] > * {
+  flex: 1 1 auto;
+}
+
+/* A creation dialog can fill a phone, and its last button then ends under the
+   privacy control, which floats above every layer: «Cancelar» lost half its
+   target to it. The page behind is inert meanwhile, so the control steps aside. */
+@media (max-width: 640px) {
+  :root:has([data-library-create]) [data-analytics-controls][data-expanded='false'],
+  :root:has([data-team-invite]) [data-analytics-controls][data-expanded='false'],
+  :root:has([data-plan-publish-dialog]) [data-analytics-controls][data-expanded='false'],
+  :root:has([data-billing-confirm]) [data-analytics-controls][data-expanded='false'] {
+    visibility: hidden;
+  }
+}
+
+/* Choosing a variant opens a second dialog over the creation one, and two
+   frames overlapping read as a broken screen. The one underneath steps out
+   until the choice is made. Opacity, so focus can still return to it. */
+[data-library-create][data-nested-dialog-open] {
+  opacity: 0;
+}
+
+/* A form taller than the screen scrolls inside its dialog, and its buttons
+   stay in sight. Not on a phone, where two stacked buttons would take the room. */
+@media (min-width: 640px) {
+  [data-library-create-foot] {
+    position: sticky;
+    /* The dialog's own padding: the footer reaches its edge, so it sticks there. */
+    bottom: calc(-1 * var(--afo-space-6));
+    z-index: 1;
+    background: var(--afo-color-background-surface);
+  }
+}
+
+/* ------------------------------------------------------------------ editor */
+
+/* The published stylesheet carries no preflight, so a link of the trail came
+   out in the browser's blue. It takes the trail's own colour. */
+[data-editor-crumb] {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 639px) {
+  [data-editor-crumb-current] {
+    display: none;
+  }
+}
+
+/* Saving and publishing stay under the workspace bar while the steps scroll.
+   On a phone the bar is two rows, and pinning them would take the screen. */
+[data-editor-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-3) var(--afo-space-5);
+}
+
+@media (min-width: 768px) {
+  [data-editor-bar] {
+    position: sticky;
+    /* The height of the workspace bar above it. */
+    top: 4rem;
+    z-index: 5;
+    padding-block: var(--afo-space-3);
+    border-block-end: 1px solid var(--afo-color-border-subtle);
+    background: var(--afo-color-background-canvas);
+  }
+}
+
+[data-editor-title] {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: var(--afo-space-3);
+}
+
+/* The name is the title of the page, typed where it is read. */
+[data-editor-name] {
+  min-width: 0;
+  max-width: 34rem;
+  flex: 1 1 auto;
+  font-size: var(--afo-font-size-xl);
+  font-weight: var(--afo-font-weight-bold);
+}
+
+/* The name of what is read, where an editor has it typed. */
+[data-editor-heading] {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--afo-font-size-xl);
+  font-weight: var(--afo-font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+[data-editor-actions],
+[data-editor-meta],
+[data-template-sets-foot] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-3) var(--afo-space-5);
+}
+
+[data-editor-actions] {
+  gap: var(--afo-space-3);
+}
+
+/* The wrapper a tooltip needs around a button that is off. */
+[data-template-publish-action],
+[data-program-publish-action] {
+  display: grid;
+}
+
+/* On a phone the two buttons share a row under what they answer with, and the
+   activity type takes a line of its own under its label. */
+@media (max-width: 639px) {
+  [data-editor-actions] {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-template-save-status],
+  [data-program-save-status],
+  [data-movement-save-status],
+  [data-plan-save-status] {
+    grid-column: 1 / -1;
+  }
+
+  [data-editor-meta] > [data-template-inline-field] {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+[data-template-save-status],
+[data-program-save-status],
+[data-movement-save-status],
+[data-plan-save-status],
+[data-program-no-sessions],
+[data-editor-meta-note] {
+  margin: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* A label, its control and nothing else on the line: the field takes the
+   width of the two, where a stacked field takes the row. */
+[data-template-inline-field],
+[data-editor-inline-field] {
+  width: auto;
+  flex: none;
+}
+
+[data-template-short-input] {
+  width: 4.5rem;
+}
+
+[data-editor-add] {
+  display: flex;
+}
+
+[data-editor-skeleton] {
+  display: grid;
+  gap: var(--afo-space-3);
+}
+
+[data-editor-skeleton-bar] {
+  height: 3rem;
+  max-width: 34rem;
+}
+
+[data-editor-skeleton-step] {
+  height: 3.5rem;
+  border-radius: var(--afo-radius-card);
+}
+
+/* Closed steps are lines of one list, so they sit closer than sections do. */
+[data-template-steps] {
+  margin: 0;
+  padding: 0;
+  gap: var(--afo-space-2);
+  list-style: none;
+}
+
+[data-template-step] {
+  min-width: 0;
+  border: 1px solid var(--afo-color-border-subtle);
+  border-radius: var(--afo-radius-card);
+  background: var(--afo-color-background-surface);
+  container-type: inline-size;
+  transition: border-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
+}
+
+[data-template-step]:hover,
+[data-template-step][data-step-open='true'] {
+  border-color: var(--afo-color-border-strong);
+}
+
+[data-template-step-head] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--afo-space-2);
+  padding-inline-end: var(--afo-space-3);
+}
+
+[data-template-step-heading] {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+/* The whole line opens the step. The Design System's trigger is unstyled, so
+   everything it shows is set here. */
+[data-template-step-toggle] {
+  display: grid;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  padding: var(--afo-space-2) var(--afo-space-2) var(--afo-space-2) var(--afo-space-4);
+  border: 0;
+  border-radius: var(--afo-radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  /* A fixed column for the name, so every summary starts at the same place. */
+  grid-template-columns: 1.5rem minmax(0, 18rem) minmax(0, 1fr) auto;
+  grid-template-areas: 'number name summary chevron';
+  gap: var(--afo-space-1) var(--afo-space-3);
+}
+
+[data-template-step-toggle]:focus-visible {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: -2px;
+}
+
+[data-template-step-number] {
+  color: var(--afo-color-text-muted);
+  font-weight: var(--afo-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  grid-area: number;
+}
+
+[data-template-step-name] {
+  font-weight: var(--afo-font-weight-semibold);
+  overflow-wrap: anywhere;
+  grid-area: name;
+}
+
+[data-template-step-name][data-empty='true'] {
+  color: var(--afo-color-text-muted);
+  font-weight: var(--afo-font-weight-regular);
+}
+
+[data-template-step-summary] {
+  min-width: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+  grid-area: summary;
+}
+
+[data-template-step-chevron] {
+  color: var(--afo-color-text-muted);
+  transition: transform var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
+  grid-area: chevron;
+}
+
+[data-step-open='true'] [data-template-step-chevron] {
+  transform: rotate(180deg);
+}
+
+[data-template-step-body] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+  padding: var(--afo-space-4);
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-template-step-main] {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--afo-space-4);
+}
+
+[data-template-step-movement] {
+  display: flex;
+}
+
+/* With room, the notes sit beside the targets and the step stays a screen tall. */
+@container (min-width: 52rem) {
+  [data-template-step-body] {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 22rem);
+    column-gap: var(--afo-space-6);
+  }
+
+  [data-template-step-problems] {
+    grid-column: 1 / -1;
+  }
+}
+
+[data-template-step-menu] {
+  min-width: 14rem;
+}
+
+/* The sets of a step as a coach writes them: one row each, the names once. */
+[data-template-sets] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+}
+
+[data-template-sets-rows] {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--afo-space-2);
+  list-style: none;
+}
+
+[data-template-sets-head],
+[data-template-set] {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 3.25rem minmax(8rem, 1.4fr) repeat(3, minmax(4rem, 1fr)) 2.75rem;
+  grid-template-areas: 'number kind reps load rpe remove';
+  gap: var(--afo-space-2) var(--afo-space-3);
+}
+
+[data-template-sets-head] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-bold);
+  letter-spacing: var(--afo-letter-spacing-utility);
+  text-transform: uppercase;
+}
+
+[data-template-set-number] {
+  color: var(--afo-color-text-muted);
+  font-weight: var(--afo-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  grid-area: number;
+}
+
+[data-template-set-cell] {
+  display: grid;
+  min-width: 0;
+}
+
+[data-template-set-cell='kind'] {
+  grid-area: kind;
+}
+
+[data-template-set-cell='reps'] {
+  grid-area: reps;
+}
+
+[data-template-set-cell='load'] {
+  grid-area: load;
+}
+
+[data-template-set-cell='rpe'] {
+  grid-area: rpe;
+}
+
+/* The trigger sizes to its own text; in a column it takes the column. */
+[data-template-set-kind] {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-template-set-caption] {
+  display: none;
+}
+
+[data-template-set-remove] {
+  display: flex;
+  justify-content: center;
+  grid-area: remove;
+}
+
+/* A phone has no room for six columns. The line of a step folds in two, and a
+   set becomes its type over its three numbers, each under its own name. */
+@container (max-width: 34rem) {
+  [data-template-step-toggle] {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'number name chevron'
+      '. summary chevron';
+  }
+
+  [data-template-sets-head] {
+    display: none;
+  }
+
+  [data-template-set] {
+    padding-block-end: var(--afo-space-3);
+    border-block-end: 1px solid var(--afo-color-border-subtle);
+    grid-template-columns: 1.5rem repeat(3, minmax(0, 1fr)) 2.75rem;
+    grid-template-areas:
+      'number kind kind kind remove'
+      '. reps load rpe .';
+  }
+
+  [data-template-set-caption] {
+    display: block;
+    margin-block-end: var(--afo-space-1);
+    color: var(--afo-color-text-muted);
+    font-size: var(--afo-font-size-xs);
+  }
+
+  [data-template-set-cell='kind'] > [data-template-set-caption] {
+    display: none;
+  }
+}
+
+/* The search and its results are one box inside the dialog, and the list
+   keeps its height while an answer is on its way, so the dialog does not jump. */
+[data-movement-picker-search] {
+  border: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-movement-picker-results] {
+  min-height: 13rem;
+}
+
+/* The results of the movement search: a name, and whose it is at the end. */
+[data-movement-option-name] {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+[data-movement-picker-more] {
+  display: flex;
+  justify-content: center;
+  padding: var(--afo-space-2);
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+/* ----------------------------------------------------------------- program */
+
+/* A program as a calendar: a row a week, seven days across. The head and every
+   week share one set of columns, so a day is read down its column. */
+[data-program-grid] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-3);
+  container-type: inline-size;
+}
+
+[data-program-grid-head],
+[data-program-grid-week] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+}
+
+[data-program-grid-head] {
+  grid-template-columns: 6rem repeat(7, minmax(0, 1fr));
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-bold);
+  letter-spacing: var(--afo-letter-spacing-utility);
+  text-transform: uppercase;
+}
+
+[data-program-grid-weeks],
+[data-program-days] {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--afo-space-2);
+  list-style: none;
+}
+
+[data-program-grid-week] {
+  grid-template-columns: 6rem minmax(0, 1fr);
+}
+
+/* The name of the week sits on the first line of what its days hold. */
+[data-program-week-head] {
+  display: flex;
+  min-width: 0;
+  align-items: start;
+  padding-block-start: var(--afo-space-3);
+}
+
+[data-program-week-name] {
+  margin: 0;
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+/* The week's own button is what a phone adds with; the grid has one a day. */
+[data-program-week-head] > [data-program-week-add] {
+  display: none;
+}
+
+[data-program-days] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+/* Every day of a week is as tall as the tallest: what a day holds fills it. */
+[data-program-day] {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 5rem;
+  flex-direction: column;
+  gap: var(--afo-space-1);
+  border-radius: var(--afo-radius-card);
+}
+
+[data-program-day][data-drop-target='true'] {
+  outline: 2px dashed var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Said by the column to the eye, and by the day itself to a screen reader. */
+[data-program-day-name] {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-program-session] {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+[data-program-session][data-dragging='true'] {
+  opacity: 0.45;
+}
+
+/* A session and an empty day are the Design System's bare triggers, so
+   everything they show is set here. */
+[data-program-chip],
+[data-program-add] {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--afo-color-border-default);
+  border-radius: var(--afo-radius-card);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing),
+    background-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing),
+    color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing),
+    opacity var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
+}
+
+[data-program-chip]:focus-visible,
+[data-program-add]:focus-visible {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-program-chip] {
+  min-height: 5rem;
+  align-content: start;
+  justify-items: start;
+  gap: var(--afo-space-2);
+  padding: var(--afo-space-3);
+  background: var(--afo-color-background-surface);
+  color: var(--afo-color-text-primary);
+  text-align: start;
+}
+
+[data-program-chip]:hover,
+[data-program-chip][aria-expanded='true'] {
+  border-color: var(--afo-color-border-strong);
+  background: var(--afo-color-background-surface-muted);
+}
+
+[data-program-chip-title] {
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+[data-program-chip-meta] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-1) var(--afo-space-2);
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+}
+
+[data-program-add] {
+  min-height: 2rem;
+  flex: none;
+  place-items: center;
+  border-style: dashed;
+  background: none;
+  color: var(--afo-color-text-muted);
+}
+
+[data-program-add]:hover:not(:disabled),
+[data-program-add][aria-expanded='true'] {
+  border-color: var(--afo-color-border-strong);
+  background: var(--afo-color-background-surface);
+  color: var(--afo-color-text-primary);
+}
+
+[data-program-add]:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* A day that already holds a session takes another, through a button that
+   waits out of the way until the day is pointed at or reached with the keyboard. */
+[data-program-day][data-empty='true'] > [data-program-add] {
+  flex: 1 1 auto;
+}
+
+/* With a pointer the button sits on the corner of the day and takes no room. */
+@media (hover: hover) {
+  [data-program-day][data-empty='false'] > [data-program-add] {
+    position: absolute;
+    width: 1.75rem;
+    height: 1.75rem;
+    min-height: 0;
+    border-style: solid;
+    background: var(--afo-color-background-surface);
+    inset-block-end: var(--afo-space-2);
+    inset-inline-end: var(--afo-space-2);
+    opacity: 0;
+  }
+
+  [data-program-day][data-empty='false']:hover > [data-program-add]:not(:disabled),
+  [data-program-day][data-empty='false'] > [data-program-add]:focus-visible,
+  [data-program-day][data-empty='false'] > [data-program-add][aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+/* While a session's panel is open its day offers nothing else: the button sits
+   on that session, the one place a press still reaches under a modal panel. */
+[data-program-day]:has([data-program-chip][aria-expanded='true']) > [data-program-add] {
+  visibility: hidden;
+}
+
+/* What a session or an empty day opens: its fields in one column, and the two
+   that move a session side by side. */
+[data-program-panel-fields] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-3);
+}
+
+[data-program-panel-fields='pair'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The way out sits on the panel's corner, where a dialog has it, and the title
+   keeps clear of it. */
+[data-program-panel] {
+  position: relative;
+}
+
+[data-program-panel-close] {
+  position: absolute;
+  inset-block-start: var(--afo-space-2);
+  inset-inline-end: var(--afo-space-2);
+}
+
+[data-program-panel-head] {
+  padding-inline-end: var(--afo-space-8);
+}
+
+/* A select keeps a width of its own that two side by side have no room for. */
+[data-program-panel-fields] [data-studio-select-trigger] {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-program-notes] {
+  max-width: 44rem;
+}
+
+[data-program-skeleton-week] {
+  height: 5rem;
+  border-radius: var(--afo-radius-card);
+}
+
+/* Seven columns need room. Without it a week is the list of its sessions, each
+   under the name of its day, and one button that adds to the week. */
+@container (max-width: 52rem) {
+  [data-program-grid-head] {
+    display: none;
+  }
+
+  [data-program-grid-weeks] {
+    gap: var(--afo-space-3);
+  }
+
+  [data-program-grid-week] {
+    padding: var(--afo-space-3);
+    border: 1px solid var(--afo-color-border-subtle);
+    border-radius: var(--afo-radius-card);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-program-week-head] {
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--afo-space-3);
+    padding-block-start: 0;
+  }
+
+  [data-program-week-head] > [data-program-week-add] {
+    display: inline-flex;
+  }
+
+  [data-program-days] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-program-day] {
+    display: grid;
+    min-height: 0;
+    align-items: center;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: var(--afo-space-2);
+  }
+
+  [data-program-day][data-empty='true'],
+  [data-program-day] > [data-program-add] {
+    display: none;
+  }
+
+  [data-program-day-name] {
+    position: static;
+    width: auto;
+    height: auto;
+    color: var(--afo-color-text-muted);
+    font-size: var(--afo-font-size-sm);
+    clip-path: none;
+  }
+
+  [data-program-day] > [data-program-session] {
+    grid-column: 2;
+  }
+
+  [data-program-chip] {
+    min-height: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- movement */
+
+/* A long name wraps, and whose the movement is follows it onto the next line. */
+[data-movement-title] {
+  flex-wrap: wrap;
+}
+
+/* Four fields are a column on a phone and two where there is room, so the
+   whole movement is read without scrolling. */
+[data-movement-editor] {
+  container-type: inline-size;
+}
+
+@container (min-width: 46rem) {
+  [data-movement-editor] [data-movement-fields] {
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--afo-space-5) var(--afo-space-4);
+  }
+}
+
+[data-movement-skeleton-form] {
+  height: 18rem;
+  border-radius: var(--afo-radius-card);
+}
+
+/* ----------------------------------------------------------------- library */
+
+/* One row above every list of the library: the search takes what the filters
+   leave, and the view switch closes the row. It wraps when it does not fit,
+   and the search then has a line of its own. */
+[data-library-toolbar],
+[data-billing-toolbar],
+[data-client-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-3);
+  /* The size a tab panel gives it: the plans of a coach sit outside any tab. */
+  font-size: var(--afo-font-size-sm);
+  container-type: inline-size;
+}
+
+/* A register needs 44rem to be a table. Under that the rows fall back to
+   cards, so a switch there would offer a view it cannot give. */
+@container (max-width: 44rem) {
+  [data-library-view],
+  [data-client-view] {
+    display: none;
+  }
+}
+
+/* Said under the box it is about, in the voice of the rest of the register's
+   small print. It appears only when the search is off or the term too long. */
+[data-client-search-note] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* A small basis, so the filters and the switch stay on its row on a laptop;
+   it grows into whatever they leave. */
+[data-library-search],
+[data-billing-search],
+[data-client-search] {
+  flex: 1 1 12rem;
+  max-width: 26rem;
+}
+
+/* The switch and its label are one control, so they do not grow or break. */
+[data-library-switch] {
+  width: auto;
+  flex: none;
+}
+
+[data-library-view],
+[data-client-view] {
+  margin-inline-start: auto;
+}
+
+/* Pushed to the end only when there is something at the start to be pushed
+   away from. Alone in its row — the authorizations ask the reader nothing,
+   because their route takes no filter — it was a control stranded across a gap
+   from nothing at all. Written as `:only-child` rather than as a modifier on
+   the toolbar so the day that register gains a filter, the switch goes back to
+   the end on its own. */
+[data-client-view]:only-child {
+  margin-inline-start: 0;
+}
+
+/* `auto-fill` and not `auto-fit`: two results keep the width of a card, where
+   stretching them across the canvas turned each into a banner. */
+[data-library-grid] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: var(--afo-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-library-grid] > li {
+  display: grid;
+  min-width: 0;
+}
+
+/* The whole card opens the item. The name stays the link a screen reader
+   meets; its hit area is stretched over the card it titles. */
+[data-library-card] {
+  position: relative;
+  transition: border-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
+}
+
+[data-library-card]:hover {
+  border-color: var(--afo-color-border-strong);
+}
+
+[data-library-card]:has([data-library-entry-link]:focus-visible) {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-library-entry-link] {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+[data-library-card] [data-library-entry-link]:focus-visible {
+  outline: none;
+}
+
+[data-library-card] [data-library-entry-link]::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* Over the stretched link, so the menu answers its own press. */
+[data-library-menu] {
+  position: relative;
+  z-index: 1;
+}
+
+/* Pushed to the foot, so a name that wraps does not lift one card's state
+   above its neighbours'. */
+[data-library-card-foot],
+[data-billing-card-foot] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-2) var(--afo-space-3);
+  margin-block-start: auto;
+}
+
+[data-library-badges] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-2);
+}
+
+[data-library-edited],
+[data-billing-card-date] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+}
+
+[data-library-skeleton] {
+  height: 6.5rem;
+  border-radius: var(--afo-radius-card);
+}
+
+/* The name is the share nobody chose the length of; the last column is only
+   the menu. */
+[data-studio-register='library'] col:nth-child(1) {
+  width: 38%;
+}
+
+[data-studio-register='library'] col:nth-child(2) {
+  width: 22%;
+}
+
+[data-studio-register='library'] col:nth-child(3),
+[data-studio-register='library'] col:nth-child(4) {
+  width: 16%;
+}
+
+[data-studio-register='library'] col:nth-child(5) {
+  width: 8%;
+}
+
+[data-studio-register='library-movements'] col:nth-child(1) {
+  width: 46%;
+}
+
+[data-studio-register='library-movements'] col:nth-child(2) {
+  width: 24%;
+}
+
+[data-studio-register='library-movements'] col:nth-child(3) {
+  width: 30%;
+}
+
+/* One height for every row: only some carry a menu, and its 44px target made
+   those rows taller than their neighbours. */
+[data-library-row],
+[data-billing-row] {
+  height: 4.25rem;
+}
+
+[data-library-row] [data-library-entry-link] {
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+[data-library-row] [data-library-entry-link]:hover {
+  text-decoration: underline;
+}
+
+/* The menu names versions and dates, which the menu's own minimum cut in two. */
+[data-library-menu-content] {
+  min-width: 15rem;
+}
+
+/* ------------------------------------------------------------------ billing */
+
+/* Cobros is laid out with the library's own rules wherever it lists things:
+   the toolbar, the rows and the cards above name both. What follows is only
+   what the library has no equal for. */
+
+/* The figures over the list. As many columns as fit, so the four share a line
+   on a laptop and fall to two by two on a phone, where a sum of seven digits
+   would not fit a quarter of the screen. */
+[data-billing-summary] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--afo-space-4) var(--afo-space-6);
+  margin: 0;
+  padding: var(--afo-space-4) var(--afo-space-5);
+  border: 1px solid var(--afo-color-border-subtle);
+  border-radius: var(--afo-radius-card);
+  background: var(--afo-color-background-surface);
+}
+
+[data-billing-figure] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-1);
+}
+
+/* Tabular, so a count keeps its width when a plan moves from one to another. */
+[data-billing-figure] dd {
+  margin: 0;
+  font-family: var(--afo-font-family-display);
+  font-size: var(--afo-font-size-3xl);
+  font-weight: var(--afo-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--afo-line-height-display);
+}
+
+@media (max-width: 639px) {
+  [data-billing-figure] dd {
+    font-size: var(--afo-font-size-2xl);
+  }
+}
+
+/* The states close the row, where the library has its view switch. Under the
+   width of a table they take a line of their own, from its start. */
+[data-billing-filter] {
+  margin-inline-start: auto;
+}
+
+@container (max-width: 44rem) {
+  [data-billing-filter] {
+    margin-inline-start: 0;
+  }
+}
+
+[data-billing-count] {
+  margin-inline-start: var(--afo-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone the four states with their counts do not fit one line, and the
+   figures right above already say how many are in each. */
+@container (max-width: 30rem) {
+  [data-billing-count] {
+    display: none;
+  }
+}
+
+[data-studio-register='subscriptions'] col:nth-child(1) {
+  width: 30%;
+}
+
+[data-studio-register='subscriptions'] col:nth-child(2) {
+  width: 26%;
+}
+
+[data-studio-register='subscriptions'] col:nth-child(3) {
+  width: 14%;
+}
+
+[data-studio-register='subscriptions'] col:nth-child(4) {
+  width: 22%;
+}
+
+[data-studio-register='subscriptions'] col:nth-child(5) {
+  width: 8%;
+}
+
+[data-studio-register='plans'] col:nth-child(1) {
+  width: 32%;
+}
+
+[data-studio-register='plans'] col:nth-child(2) {
+  width: 30%;
+}
+
+[data-studio-register='plans'] col:nth-child(3) {
+  width: 17%;
+}
+
+/* The longest header of the four: at 17% it ran to the edge of the table. */
+[data-studio-register='plans'] col:nth-child(4) {
+  width: 21%;
+}
+
+[data-studio-register='plan-prices'] col:nth-child(1) {
+  width: 14%;
+}
+
+[data-studio-register='plan-prices'] col:nth-child(2),
+[data-studio-register='plan-prices'] col:nth-child(4) {
+  width: 27%;
+}
+
+[data-studio-register='plan-prices'] col:nth-child(3),
+[data-studio-register='plan-prices'] col:nth-child(5) {
+  width: 16%;
+}
+
+/* The name is what a row is found by. */
+[data-billing-name] {
+  font-weight: var(--afo-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+[data-billing-card-list],
+[data-plan-price-list] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The name over what the person pays, beside the avatar. */
+[data-billing-card-name] {
+  display: grid;
+  min-width: 0;
+}
+
+/* Two actions with short names: the menu's own minimum is already enough for
+   the longest, and this keeps the two menus of Cobros one width. */
+[data-billing-menu-content] {
+  min-width: 12rem;
+}
+
+[data-billing-loading] {
+  display: grid;
+  gap: var(--afo-space-3);
+}
+
+[data-billing-skeleton='summary'] {
+  height: 5.75rem;
+  border-radius: var(--afo-radius-card);
+}
+
+[data-billing-skeleton='toolbar'] {
+  max-width: 26rem;
+  height: 2.5rem;
+}
+
+[data-billing-skeleton='row'] {
+  height: 4.25rem;
+}
+
+/* What an action does and what it leaves alone, each under its own heading:
+   which half a sentence sits in is part of what it says. */
+[data-billing-consequences] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
+[data-billing-consequence] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+}
+
+[data-billing-consequence] h3 {
+  margin: 0;
+}
+
+[data-billing-consequence] ul,
+[data-billing-consequence-list] {
+  display: grid;
+  gap: var(--afo-space-2);
+  margin: 0;
+  padding-inline-start: var(--afo-space-5);
+  font-size: var(--afo-font-size-sm);
+  list-style: disc;
+  text-wrap: pretty;
+}
+
+/* That the person is told is the one consequence outside the organization. */
+[data-billing-notice] {
+  margin: 0;
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+[data-billing-dialog-note] {
+  margin: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* Monthly or yearly beside in person or remote: two short choices share a row. */
+[data-plan-price-choices] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--afo-space-4);
+}
+
+/* In a list, the price is what the reader came for; a plan with none says so quietly. */
+[data-plan-price='on_sale'] {
+  color: var(--afo-color-text-primary);
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+/* On a phone the bar's actions are a grid of two: the menu closes it at the
+   far end, on whichever row it lands, instead of starting a row of its own. */
+@media (max-width: 639px) {
+  [data-plan-menu] {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+
+[data-plan-summary] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-6);
+}
+
+[data-plan-offer],
+[data-plan-prices] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+}
+
+[data-plan-section-title] {
+  margin: 0;
+}
+
+/* A grid item does not shrink below its content, and the content is a table
+   asking for 44rem: without this it took the page past a phone's edge. */
+[data-plan-price-register] {
+  min-width: 0;
+}
+
+/* The price on sale, said once and large: it is the answer to «what does it cost». */
+[data-plan-offer-price],
+[data-plan-price-preview] {
+  margin: 0;
+  font-family: var(--afo-font-family-display);
+  font-size: var(--afo-font-size-3xl);
+  font-weight: var(--afo-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--afo-line-height-display);
+}
+
+/* In a dialog it is one step smaller, and one line tall even while empty. */
+[data-plan-price-preview] {
+  min-height: 1lh;
+  font-size: var(--afo-font-size-2xl);
+}
+
+[data-plan-offer-note] {
+  max-width: var(--studio-measure);
+  margin: 0;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-plan-price-list] {
+  display: grid;
+  gap: var(--afo-space-3);
+}
+
+/* A price stacked, where its table does not fit: what it was, when, and its state. */
+[data-plan-price-list] > li {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--afo-space-1) var(--afo-space-3);
+  padding-block-end: var(--afo-space-3);
+  border-block-end: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-plan-price-line] {
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-medium);
+}
+
+[data-plan-price-span] {
+  grid-column: 1;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+}
+
+[data-plan-price-state] {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+[data-plan-skeleton-block] {
+  height: 12rem;
+  border-radius: var(--afo-radius-card);
 }
 
 /* ------------------------------------------------------------------- roles */
@@ -1086,6 +3046,22 @@
   align-items: start;
 }
 
+/* The section's heading spans both columns of the presentation below it. As a
+   plain grid child it took the first cell, which put the form under the
+   trajectory panel instead of beside it. */
+[data-profile-presentation] > [data-profile-section-heading] {
+  grid-column: 1 / -1;
+}
+
+/* The profile tab holds several sections in a row — the presentation, the
+   credentials, and the cancel action while one is being created. They were a
+   tab each before, so no rule ever had to space two of them against each
+   other. The step is the one the page uses between its own blocks, so moving
+   between tabs does not change the rhythm. */
+[data-profile-panel] > * + * {
+  margin-block-start: var(--afo-space-6);
+}
+
 [data-profile-brand] {
   display: inline-flex;
   align-items: center;
@@ -1164,13 +3140,6 @@
   display: grid;
   min-width: 0;
   gap: var(--afo-space-1);
-}
-
-[data-credential-evidence] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--afo-space-3);
-  align-items: end;
 }
 
 [data-credential-dialog] {
@@ -1284,8 +3253,7 @@
   [data-client-invitation-summary],
   [data-credential-details],
   [data-version-details],
-  [data-template-target-fields],
-  [data-program-session-fields] {
+  [data-template-target-fields] {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1295,7 +3263,8 @@
 
   [data-page-header],
   [data-profile-heading],
-  [data-profile-section-heading] {
+  [data-profile-section-heading],
+  [data-workspace-section-heading] {
     flex-direction: column;
     align-items: stretch;
   }
@@ -1307,7 +3276,6 @@
   [data-profile-setup-actions],
   [data-profile-form-actions],
   [data-card-footer-actions],
-  [data-billing-actions],
   [data-team-invitation-actions] {
     width: 100%;
   }
@@ -1321,7 +3289,6 @@
   [data-credential-actions] > *,
   [data-profile-setup-actions] > *,
   [data-card-footer-actions] > *,
-  [data-billing-actions] > *,
   [data-profile-form-actions] > * {
     flex: 1;
   }
@@ -1336,31 +3303,68 @@
     width: 100%;
   }
 
+  /* An action that stands alone in a card or a section takes the full width,
+     the way the action rows above already do. These are not in an action row —
+     each is a direct child of the card's content or of its own small wrapper —
+     so a content-width pill ended up floating at the left of an empty line,
+     next to controls that did reach the edge. */
+  [data-client-correction-propose],
+  [data-client-observation-correct],
+  [data-client-prescription-adjust-open],
+  [data-client-program-prescription],
+  [data-client-nutrition-goal-propose],
+  [data-client-body-more] > *,
+  [data-client-executions-more] > *,
+  [data-client-health-more] > *,
+  [data-client-nutrition-more] > *,
+  [data-client-nutrition-goals-more] > *,
+  [data-client-programs-more] > *,
+  [data-client-program-cancel] > *,
+  [data-client-observation-actions] > *,
+  [data-client-nutrition-range-actions] > * {
+    width: 100%;
+  }
+
+  /* A choice inside a form takes the field's width, as its textarea does: left
+     at its content width it was the one control in the form stopping short. */
+  [data-client-observation-provenance-choice] {
+    width: 100%;
+  }
+
+  [data-client-observation-provenance-choice] > * {
+    flex: 1;
+  }
+
   /* The same rule, reached differently: these triggers are not in an action
      row, they are direct children of the collapsible, so they take the width
      themselves. */
   [data-membership-history] > [data-history-trigger],
-  [data-content-archive] > [data-history-trigger],
   [data-credential-history] > [data-history-trigger] {
     width: 100%;
     justify-self: stretch;
   }
 
-  [data-credential-evidence] {
-    grid-template-columns: minmax(0, 1fr);
+  /* On a phone the icon keeps its column and everything else stacks under the
+     sentence: the action beside a long title left it three words a line. */
+  [data-today-notice-body] {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
-  /* Stacked, an item's own lines have to sit closer together than the gap to
-     the next item. At one rhythm for both, two invitations of two lines each
-     read as four invitations of one. Inner 4px, outer 20px. */
-  [data-today-rows] {
-    gap: var(--afo-space-5);
+  [data-today-notice-action] {
+    grid-column: 2;
+    justify-self: start;
   }
 
-  [data-today-row] {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--afo-space-1);
+  [data-today-chips] {
+    grid-column: 1 / -1;
+  }
+
+  [data-today-hello] {
+    font-size: var(--afo-font-size-xl);
+  }
+
+  [data-today-metric-value] {
+    font-size: var(--afo-font-size-3xl);
   }
 
   /* Same move, same reason, for a cover. Beside a badge reading "Esperando
@@ -1379,13 +3383,6 @@
   [data-relationship-substitution-list] > li {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  /* The figure and the way in stack, in that order. Side by side at 320px the
-     button took half the line and the sentence about the team broke mid-word. */
-  [data-today-state] {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 
@@ -1435,7 +3432,11 @@
   line-height: var(--afo-line-height-relaxed);
 }
 
-[data-analytics-notice-link] {
+/* A link that stands on its own line in content, rather than inside a sentence
+   as `data-legal-link` does: it keeps a 44px target without taking a button's
+   horizontal padding, so its text still starts flush with the block above it. */
+[data-analytics-notice-link],
+[data-credential-evidence] {
   display: inline-flex;
   min-height: 44px;
   width: fit-content;
@@ -1520,15 +3521,15 @@
 /* Label above value, the same pairing the rest of Studio uses. The grid stays
    single-column on a phone and pairs up once there is room for two to read as
    columns rather than as one long ladder. */
+/* Columns of their own size, packed to the left — the shape the library's card
+   grid already answers a wide canvas with. Two stretched halves put «Nombre»
+   and «Razón social» 500px apart on a 1920px display and dropped «Tipo» onto a
+   second row with nothing beside it; three facts belong on one line. */
 [data-organization-facts] {
   display: grid;
-  gap: var(--afo-space-4);
-}
-
-@media (width >= 40rem) {
-  [data-organization-facts] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 18rem));
+  justify-content: start;
+  gap: var(--afo-space-4) var(--afo-space-8);
 }
 
 [data-organization-fact] {
@@ -1554,10 +3555,6 @@
   color: var(--afo-color-text-muted);
 }
 
-[data-organization-sites] [data-organization-signals] {
-  margin-block-end: var(--afo-space-5);
-}
-
 /* Name over address, not name beside address. An address is long enough that
    set on one line it either breaks mid-street or squeezes the status badge off
    the row, and inline it ran straight into the name with nothing between. */
@@ -1578,7 +3575,6 @@
 [data-site-form-refusal],
 [data-organization-form-refusal],
 [data-template-create-refusal],
-[data-template-save-bar],
 [data-program-create-refusal],
 [data-program-save-bar],
 [data-version-refusal] {
@@ -1587,10 +3583,11 @@
   gap: var(--afo-space-5);
 }
 
-/* Status and the way to change it share the card's action slot. They are two
-   different kinds of thing, so they get space between them, and they wrap
-   rather than push the card's title out of its own box on a narrow screen. */
-[data-organization-identity-action],
+/* What a section heading carries beside its title: a state badge, a link to
+   edit, or both. They are different kinds of thing, so they get space between
+   them, and they wrap rather than push the title out of its own row on a
+   narrow screen. */
+[data-workspace-section-heading-actions],
 [data-movement-badges] {
   display: flex;
   flex-wrap: wrap;
@@ -1672,11 +3669,6 @@
   border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
-[data-site-status-title] {
-  margin: 0;
-  font-size: var(--afo-font-size-lg);
-}
-
 [data-site-status-description],
 [data-organization-type-note] {
   margin: 0;
@@ -1696,52 +3688,10 @@
   flex: none;
 }
 
-/* -------------------------------------------------------------- references */
-
-/* The client directory's two consultations, closing the section. A rule and
-   space set them apart from the list rather than a box: the page is a spread
-   and has borders enough already. The pair stacks when it does not fit,
-   instead of taking a third of the width each as it did in the action row. */
-[data-client-references] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--afo-space-1) var(--afo-space-5);
-  padding-block-start: var(--afo-space-3);
-  border-block-start: 1px solid var(--afo-color-border-default);
-}
-
 /*
- * A text link that announces itself without waiting for the cursor and without
- * asking for a button's weight: underlined at rest in the border grey, turning
- * the text's own colour when pointed at.
- *
- * The token carries its suffix on purpose. `--afo-color-border` does not exist
- * in the Design System — the names are `-default`, `-subtle`, `-strong` and
- * `-accent` — and an invalid custom property in `text-decoration-color` or in
- * `border-color` falls back to `currentcolor`, meaning full ink, which also
- * leaves `:hover` with nothing to change. Four more rules in this file still
- * carry the name that does not exist, `data-client-open` among them: the
- * pattern this one came from. They go in STUDIO-157, because fixing them
- * changes how other screens look.
- */
-[data-client-reference] {
-  color: inherit;
-  font-size: var(--afo-font-size-sm);
-  text-decoration: underline;
-  text-decoration-color: var(--afo-color-border-default);
-  text-underline-offset: 3px;
-}
-
-[data-client-reference]:hover {
-  text-decoration-color: currentcolor;
-}
-
-/*
- * The hour that opens a session, in her list. Same mechanism as
- * `data-client-reference` above and the same correct token — with no rule at
- * all it rendered as the browser's blue underlined link, which reads as a
- * reference to somewhere else rather than as the row opening.
+ * The hour that opens a session, in her list. With no rule at all it rendered
+ * as the browser's blue underlined link, which reads as a reference to
+ * somewhere else rather than as the row opening.
  *
  * It keeps the row's own size and weight, because the hour is the row's title:
  * what changes is that it is underlined, and the underline darkens when
@@ -1757,15 +3707,6 @@
 
 [data-client-execution-open]:hover {
   text-decoration-color: currentcolor;
-}
-
-/* One link per line: on a phone the two of them in a row left the second one
-   broken mid-word. */
-@media (max-width: 640px) {
-  [data-client-references] {
-    flex-direction: column;
-    gap: var(--afo-space-3);
-  }
 }
 
 /* ----------------------------------------------------------- relationship */
@@ -2027,8 +3968,10 @@
   overflow-wrap: anywhere;
 }
 
-/* The calendar stands off the facts above it. Same air the card's doors take
-   from the facts they follow. */
+/* Everything after the facts stands off them by the same 16px. `CardContent`
+   pads sideways and nothing else, so a child with no margin of its own sits
+   flush against the last fact — which is what the prescription button did. */
+[data-client-program-prescription],
 [data-client-program-calendar],
 [data-client-program-no-sessions] {
   margin-block-start: var(--afo-space-4);
@@ -2113,6 +4056,14 @@
   border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
+/* An action under a row's facts stands off them by 16px, the air every other
+   action in this block takes. Written as the difference, because the row's own
+   grid gap already pays part of it: 8px here, 12px on a prescription step. */
+[data-client-correction-proposal],
+[data-client-observation-correction] {
+  margin-block-start: var(--afo-space-2);
+}
+
 [data-client-execution-result-list] > li:first-child [data-client-execution-result],
 [data-client-execution-observation-list] > li:first-child [data-client-execution-observation] {
   padding-block-start: 0;
@@ -2192,6 +4143,48 @@
 /* The doors stand off the facts they follow, the way a footer would have. */
 [data-client-card-doors] {
   margin-block-start: var(--afo-space-4);
+}
+
+/* The strip of screens a relationship opens, under the page header on each of
+   them. It wraps rather than scrolling — a door out of sight is a screen the
+   reader never learns she shares, which is the Design System's own reason for
+   wrapping its tabs — and it can hold nine, so on a phone it takes two rows
+   and that is the honest shape.
+
+   Not drawn as tabs on purpose: these are ten addresses, and a control that
+   looks like a tab promises a panel swapping under it. */
+[data-client-screen-strip] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-1) var(--afo-space-4);
+  padding-block-end: var(--afo-space-3);
+  border-block-end: 1px solid var(--afo-color-border-subtle);
+  font-size: var(--afo-font-size-sm);
+}
+
+/* 24px is the floor WCAG 2.2 AA sets for anything you press (2.5.8), and on a
+   phone the strip wraps, so its own rows are what sit closest to each door. */
+[data-client-screen-door] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--afo-color-text-muted);
+  text-decoration: none;
+}
+
+[data-client-screen-door]:hover {
+  color: var(--afo-color-text-primary);
+}
+
+/* Where she is, in full ink and weight: the strip is read at a glance, so the
+   door the reader stands in has to be the one that stands out. Both values of
+   `aria-current` match — on a session or a prescription the current door is a
+   link, because it is also the way back up to its list. */
+[data-client-screen-door][aria-current] {
+  color: var(--afo-color-text-primary);
+  font-weight: 700;
 }
 
 /* Drawn as the same label every other value on the product carries, so the
@@ -2276,8 +4269,7 @@
   margin: 0;
 }
 
-[data-relationship-subheading],
-[data-organization-closure-title] {
+[data-relationship-subheading] {
   margin: 0;
   font-size: var(--afo-font-size-lg);
 }
@@ -2299,11 +4291,29 @@
   gap: var(--afo-space-2);
 }
 
+/* What a region says under its heading, and what a closure says under its
+   own: the same quiet voice, so a reader meets one kind of explanation and
+   not two. */
+[data-workspace-section-lead],
 [data-relationship-termination-lead],
 [data-organization-closure-lead] {
-  max-width: 62ch;
   margin-block: 0;
   color: var(--afo-color-text-muted);
+}
+
+/* A closure is the one section of these pages that is prose, and it takes the
+   canvas like every section above it. The reading measure was kept here first
+   and read as an unfinished section: the hairline, the headings and the table
+   all reached the edge and this stopped two thirds of the way, with no reason
+   a reader could see. The cost is a long line, and it is a real one — a
+   product decision taken knowing it.
+
+   The organization's closure was settled first and the client's was left at
+   the measure until this screen was looked at. It has been, and the decision
+   is the same one: a reader meeting both should not find them different. */
+[data-relationship-termination-lead],
+[data-organization-closure-lead] {
+  justify-self: stretch;
 }
 
 [data-relationship-termination] > [data-relationship-terminate],
@@ -2311,9 +4321,10 @@
   margin-block-start: var(--afo-space-3);
 }
 
-/* El motivo del bloqueo toma el ancho: es una alerta, no una etiqueta, y con
-   `justify-items: start` encima se encogeria a su texto y se leeria como un
-   badge en vez de como lo que impide cerrar. */
+/* The reason it is blocked takes the width: it is an alert, not a label, and
+   under the `justify-items: start` above it would shrink to its text and read
+   as a badge rather than as what stands in the way of closing. It takes the
+   whole section, like the lead above it — see that rule for why. */
 [data-organization-closure] > [data-organization-closure-blocked] {
   justify-self: stretch;
 }
@@ -2465,18 +4476,90 @@
   color: var(--afo-color-text-primary);
 }
 
-/* The Design System fills its default button with the accent gradient. The
-   landing keeps it a flat cyan, as the Space landing's buttons are. The
-   landing marks its own actions with data-studio-action, since composition CSS
-   may not select the Design System's data-slot. */
-:is([data-studio-site], :root:has([data-studio-site]) [data-analytics-controls])
-  [data-studio-action][data-variant='default'] {
+/* The Design System fills its default button with the accent gradient, and on
+   the light theme with turquoise ink under white text. The landing keeps it a
+   flat cyan, as the Space landing's buttons are, so it also names the ink that
+   reads on cyan: the fill alone left white text on it. The landing marks its
+   own actions with data-studio-action, since composition CSS may not select
+   the Design System's data-slot. */
+[data-studio-site] [data-studio-action][data-variant='default'] {
   background: var(--afo-color-action-primary);
+  color: var(--afo-color-action-on-primary);
 }
 
-:is([data-studio-site], :root:has([data-studio-site]) [data-analytics-controls])
-  [data-studio-action][data-variant='default']:hover {
+[data-studio-site] [data-studio-action][data-variant='default']:hover {
   background: var(--afo-color-action-primary-hover);
+}
+
+/* Hidden above the page until the keyboard reaches it, as on the Space landing. */
+[data-studio-skip] {
+  position: fixed;
+  z-index: 200;
+  top: -80px;
+  left: 16px;
+  padding: 12px 18px;
+  border-radius: var(--afo-radius-action);
+  background: var(--afo-color-action-primary);
+  color: var(--afo-color-action-on-primary);
+  font-weight: var(--afo-font-weight-bold);
+  text-decoration: none;
+}
+
+[data-studio-skip]:focus-visible {
+  top: 16px;
+}
+
+/* One language switch at a time. Below 390px the header cannot hold the logo,
+   the switch and «Entrar», so the switch moves to the footer. */
+@media (min-width: 24.375rem) {
+  [data-studio-language='footer'] {
+    display: none;
+  }
+}
+
+@media (max-width: 24.374rem) {
+  [data-studio-language='header'] {
+    display: none;
+  }
+}
+
+/* A button among the footer's links, reading as one of them: it starts where
+   its text does and speaks in their weight, not a control's. */
+[data-studio-analytics-preferences] {
+  padding-inline: 0;
+  border-width: 0;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+/* The way in for whoever already has an account, inside the note's sentence. */
+[data-studio-sign-in-link] {
+  color: var(--afo-color-text-accent);
+  font-weight: var(--afo-font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* While the consent bar is open the landing gains room at its own end, in its
+   own white, instead of the body's tint showing as a band under the footer. */
+:root:has([data-studio-site]):has([data-analytics-controls][data-expanded='true']) body {
+  padding-block-end: 0;
+}
+
+:root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+  padding-block-end: 17rem;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+    padding-block-end: 12rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-site] {
+    padding-block-end: 8rem;
+  }
 }
 
 /* Allfit One and Allfit Space, side by side at the start of the footer bar. */
@@ -3504,12 +5587,6 @@
   }
 }
 
-@media (max-width: 59.99rem) {
-  [data-studio-header-action] {
-    display: none;
-  }
-}
-
 /* Below the button rather than beside it, the closing note centres with it. */
 @media (max-width: 39.99rem) {
   [data-studio-closing-actions] [data-studio-note] {
@@ -3635,4 +5712,1097 @@
 [data-correction-proposal-pagination] {
   display: flex;
   justify-content: center;
+}
+
+/* La cabecera de la prescripción: el título, la frase que dice que la rutina del
+   gimnasio no cambia, y la vuelta. En columna, con el ritmo de una cabecera de
+   página. */
+[data-client-prescription-head] {
+  display: grid;
+  justify-items: start;
+  gap: var(--afo-space-3);
+  min-width: 0;
+}
+
+[data-client-prescription-note],
+[data-client-prescription-empty],
+[data-client-prescription-step-none],
+[data-client-prescription-outcome] {
+  margin: 0;
+  min-width: 0;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+[data-client-prescription-note] {
+  color: var(--afo-color-text-muted);
+}
+
+/* Un paso: filete y espacio, como las filas de una sesión. Una tarjeta por paso
+   haría veinte cajas de una rutina. */
+[data-client-prescription-step] {
+  display: grid;
+  gap: var(--afo-space-3);
+  min-width: 0;
+  padding-block-start: var(--afo-space-4);
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+/* Same 16px standoff as the correction actions — see that rule; the step's
+   grid gap is 12px, so this adds the remaining 4px. */
+[data-client-prescription-adjust] {
+  margin-block-start: var(--afo-space-1);
+}
+
+[data-client-prescription-step-list] > li:first-child [data-client-prescription-step] {
+  padding-block-start: 0;
+  border-block-start: none;
+}
+
+[data-client-prescription-step-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-3);
+  min-width: 0;
+}
+
+[data-client-prescription-step-name] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Lo que pide la rutina y lo ajustado, uno debajo del otro y nunca fundidos:
+   es el primer criterio dibujado. */
+[data-client-prescription-targets] {
+  display: grid;
+  gap: var(--afo-space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+[data-client-prescription-target] {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) 1fr;
+  gap: var(--afo-space-2) var(--afo-space-4);
+  min-width: 0;
+}
+
+[data-client-prescription-target] > dt {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-client-prescription-target] > dd {
+  display: grid;
+  gap: var(--afo-space-1);
+  margin: 0;
+  min-width: 0;
+}
+
+[data-client-prescription-published],
+[data-client-prescription-published-note] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-client-prescription-adjust-open],
+[data-client-program-prescription] {
+  justify-self: start;
+}
+
+[data-client-prescription-outcome]:not(:empty) {
+  margin-block-start: var(--afo-space-2);
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-client-prescription-placeholder] {
+  height: 160px;
+}
+
+@media (max-width: 640px) {
+  /* A 390 px dos columnas dejan al valor sin medida: el objetivo pasa a ser
+     una etiqueta encima de lo que dice. */
+  [data-client-prescription-target] {
+    grid-template-columns: 1fr;
+    gap: var(--afo-space-1);
+  }
+}
+
+/* The brand for the theme in force. Both drawings are in the document, because
+   the letters are a fixed colour per surface; the other one is not rendered. */
+[data-brand-surface] {
+  display: contents;
+}
+
+:root:not([data-afo-theme='light']) [data-brand-surface='light'],
+:root[data-afo-theme='light'] [data-brand-surface='dark'] {
+  display: none;
+}
+
+/* The foot of the menu: the way out takes the menu's width. A grid, because
+   the button is the form's and takes its width from it. */
+[data-sidebar-foot-logout] > form {
+  display: grid;
+}
+
+/* On a phone the menu is a sheet that reaches the corner the privacy control
+   floats over, so its foot ends above that control. */
+@media (max-width: 640px) {
+  [data-sidebar-foot-logout] {
+    margin-block-end: calc(var(--studio-floating-control-space) - var(--afo-space-2));
+  }
+}
+
+/* The theme in her account: its name on the left, the two answers on the right,
+   and a line under them only when a change was not saved. */
+[data-account-theme-row] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-3);
+}
+
+[data-account-theme-status] {
+  margin-block-start: var(--afo-space-3);
+}
+
+/* ---------------------------------------------------------------- sign-in */
+
+/* The way in for a browser without a session: an ink panel that shows the
+   workspace beside the form. On a phone the panel becomes a header and the
+   form rises over it as a sheet. Always dark, whatever the landing's theme. */
+[data-studio-sign-in] {
+  --sign-in-ease: var(--afo-motion-easing-emphasized);
+  --sign-in-hairline: color-mix(in srgb, var(--afo-color-neutral-mist) 14%, transparent);
+  --sign-in-raised: color-mix(
+    in srgb,
+    var(--afo-color-background-surface) 70%,
+    var(--afo-color-neutral-abyss)
+  );
+
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: var(--afo-space-10);
+  box-sizing: border-box;
+  color: var(--afo-color-text-primary);
+  background:
+    radial-gradient(
+      900px 520px at 18% 8%,
+      color-mix(in srgb, var(--afo-color-brand-primary) 5%, transparent),
+      transparent 60%
+    ),
+    var(--afo-color-ink-void);
+}
+
+/* The landing's body is light; under the sign-in screen it must not show. */
+:root:has([data-studio-sign-in]) body {
+  background: var(--afo-color-ink-void);
+}
+
+[data-sign-in-bezel] {
+  width: 100%;
+  max-width: 1140px;
+  padding: var(--afo-space-2);
+  border-radius: 38px;
+  background: color-mix(in srgb, var(--afo-color-neutral-white) 3%, transparent);
+  border: 1px solid var(--sign-in-hairline);
+  box-shadow: 0 70px 140px -60px color-mix(in srgb, var(--afo-color-ink-void) 90%, transparent);
+}
+
+[data-sign-in-shell] {
+  display: grid;
+  grid-template-columns: 1.06fr 0.94fr;
+  /* Never taller than the window: the page's padding and the bezel come off first. */
+  min-height: min(660px, calc(100svh - var(--afo-space-10) * 2 - var(--afo-space-2) * 2 - 2px));
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 30px;
+  background: linear-gradient(
+    180deg,
+    var(--sign-in-raised) 0%,
+    var(--afo-color-background-surface) 60%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--afo-color-neutral-white) 6%, transparent);
+}
+
+/* The panel: ink, a soft cyan light and the two windows behind the copy. */
+[data-sign-in-panel] {
+  position: relative;
+  isolation: isolate;
+  color: var(--afo-color-text-primary);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 36px;
+  border-radius: 24px;
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 82% 28%,
+      color-mix(in srgb, var(--afo-color-brand-primary) 13%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 14% 8%,
+      color-mix(in srgb, var(--afo-color-brand-light) 10%, transparent),
+      transparent 40%
+    ),
+    linear-gradient(180deg, var(--sign-in-raised) 0%, var(--afo-color-ink-void) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--afo-color-neutral-white) 8%, transparent),
+    inset 0 0 0 1px var(--sign-in-hairline);
+}
+
+[data-sign-in-panel] > :not([data-sign-in-window]) {
+  position: relative;
+  z-index: 1;
+}
+
+[data-sign-in-pill] {
+  align-self: flex-start;
+  margin: auto 0 0;
+  padding: 7px 14px;
+  border-radius: var(--afo-radius-full);
+  font-size: 13px;
+  font-weight: var(--afo-font-weight-semibold);
+  background: color-mix(in srgb, var(--afo-color-neutral-white) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--afo-color-neutral-white) 18%, transparent);
+}
+
+[data-sign-in-panel] h2 {
+  max-width: 8ch;
+  margin: 18px 0 14px;
+  font-size: 54px;
+  font-weight: var(--afo-font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+[data-sign-in-lead] {
+  max-width: 20ch;
+  margin: 0 0 28px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-sign-in-steps] {
+  display: grid;
+  gap: var(--afo-space-2);
+  max-width: 240px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-sign-in-steps] li {
+  display: flex;
+  align-items: center;
+  gap: var(--afo-space-3);
+  padding: 10px 12px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  font-weight: var(--afo-font-weight-semibold);
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--afo-color-ink-void) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--afo-color-neutral-white) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--afo-color-neutral-white) 10%, transparent);
+}
+
+[data-sign-in-steps] li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--afo-radius-circle);
+  font-size: 12px;
+  font-weight: var(--afo-font-weight-extrabold);
+  border: 1px solid color-mix(in srgb, var(--afo-color-neutral-white) 35%, transparent);
+}
+
+[data-sign-in-steps] li[data-current] {
+  background: var(--afo-color-neutral-frost);
+  color: var(--afo-color-ink-void);
+  box-shadow: 0 24px 40px -22px color-mix(in srgb, var(--afo-color-neutral-black) 60%, transparent);
+}
+
+[data-sign-in-steps] li[data-current] > span {
+  border: 0;
+  background: var(--afo-color-ink-void);
+  color: var(--afo-color-brand-primary);
+}
+
+/* The workspace windows, drawn at full size and scaled into the panel. */
+[data-sign-in-window] {
+  position: absolute;
+  z-index: 0;
+  width: 780px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--afo-color-background-surface);
+  border: 1px solid color-mix(in srgb, var(--afo-color-neutral-mist) 20%, transparent);
+  box-shadow: 0 50px 90px -30px color-mix(in srgb, var(--afo-color-ink-void) 85%, transparent);
+  transform-origin: 0 0;
+  mask-image: linear-gradient(90deg, transparent 0, var(--afo-color-background-inverse) 22%);
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-sign-in-window='home'] {
+  top: 58px;
+  left: 315px;
+  transform: scale(0.54) rotate(-4deg);
+}
+
+[data-sign-in-window='client'] {
+  top: 262px;
+  left: 285px;
+  transform: scale(0.56) rotate(2deg);
+}
+
+[data-window-bar] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  background: var(--afo-color-ink-void);
+  border-bottom: 1px solid var(--sign-in-hairline);
+}
+
+[data-window-bar] i {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--afo-radius-circle);
+  background: var(--afo-color-neutral-graphite);
+}
+
+[data-window-bar] span {
+  margin-left: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--afo-color-text-secondary);
+  background: var(--afo-color-background-surface);
+}
+
+[data-window-app] {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  height: 470px;
+}
+
+[data-window-sidebar] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px;
+  background: var(--afo-color-ink-void);
+  border-right: 1px solid var(--sign-in-hairline);
+}
+
+[data-window-org] {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: var(--afo-font-weight-bold);
+  background: var(--afo-color-background-surface);
+}
+
+[data-window-org] small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-window-nav] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-window-nav] span {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: var(--afo-font-weight-semibold);
+  color: var(--afo-color-text-secondary);
+}
+
+[data-window-nav] span[data-current] {
+  color: var(--afo-color-text-primary);
+  background: color-mix(in srgb, var(--afo-color-brand-primary) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--afo-color-brand-primary);
+}
+
+[data-window-main] {
+  overflow: hidden;
+  padding: 16px 22px;
+}
+
+[data-window-crumb] {
+  padding-bottom: 12px;
+  font-size: 12px;
+  font-weight: var(--afo-font-weight-bold);
+  color: var(--afo-color-text-secondary);
+  border-bottom: 1px solid var(--sign-in-hairline);
+}
+
+[data-window-heading] {
+  margin: 18px 0 14px;
+  font-family: var(--afo-font-family-display);
+  font-size: 28px;
+  font-weight: var(--afo-font-weight-bold);
+  text-transform: uppercase;
+}
+
+[data-window-tiles] {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+}
+
+[data-window-tile] {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sign-in-raised);
+}
+
+[data-window-tile='wide'] {
+  grid-row: span 2;
+}
+
+[data-window-tile] small {
+  display: block;
+  font-size: 11px;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-window-tile-title] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: var(--afo-font-weight-bold);
+}
+
+[data-window-tile-title] em {
+  padding: 1px 6px;
+  border-radius: var(--afo-radius-full);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: var(--afo-font-weight-extrabold);
+  color: var(--afo-color-brand-turquoise-ink);
+  background: var(--afo-color-brand-light);
+}
+
+[data-window-tile] ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-window-tile] li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11.5px;
+}
+
+[data-window-tile] li small[data-tone='ok'] {
+  color: var(--afo-color-status-success);
+}
+
+[data-window-tile] li small[data-tone='warn'] {
+  color: var(--afo-color-status-warning);
+}
+
+[data-window-avatar] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--afo-radius-circle);
+  font-size: 10px;
+  font-weight: var(--afo-font-weight-extrabold);
+  color: var(--afo-color-text-primary);
+  background: var(--afo-color-neutral-abyss);
+}
+
+[data-window-bars] {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 54px;
+  margin-bottom: 6px;
+}
+
+[data-window-bars] i {
+  flex: 1;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--afo-color-brand-turquoise-deep);
+}
+
+[data-window-bars] i:last-child {
+  background: var(--afo-color-brand-primary);
+}
+
+[data-window-sessions] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-window-sessions] > div {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  background: var(--sign-in-raised);
+}
+
+[data-window-sessions] span {
+  color: var(--afo-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-window-sessions] b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The form side. */
+[data-sign-in-form-side] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--afo-space-10) 56px;
+}
+
+[data-sign-in-legal] a:focus-visible {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-sign-in-form-column] {
+  width: 100%;
+  max-width: 360px;
+}
+
+[data-sign-in-title] {
+  margin: 0 0 30px;
+  font-size: 34px;
+  font-weight: var(--afo-font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+
+/* The fields are the Design System's own, as in the activation: one field style. */
+[data-sign-in-form] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--afo-space-4);
+}
+
+[data-sign-in-sub] {
+  margin: -18px 0 26px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  text-align: center;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-sign-in-sub] strong {
+  font-weight: var(--afo-font-weight-bold);
+  color: var(--afo-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+[data-sign-in-label-row] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--afo-space-3);
+}
+
+[data-sign-in-forgot],
+[data-sign-in-swap] a {
+  font-weight: var(--afo-font-weight-semibold);
+  color: var(--afo-color-text-accent);
+  text-decoration: none;
+}
+
+[data-sign-in-forgot]:hover,
+[data-sign-in-swap] a:hover {
+  text-decoration: underline;
+}
+
+[data-sign-in-forgot] {
+  font-size: 13px;
+}
+
+[data-sign-in-forgot]:focus-visible,
+[data-sign-in-swap] a:focus-visible {
+  outline: 2px solid var(--afo-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The show/hide control sits inside the field's right edge. */
+[data-sign-in-password] {
+  position: relative;
+}
+
+[data-sign-in-password] [data-sign-in-secret] {
+  padding-right: 48px;
+}
+
+[data-sign-in-password] [data-sign-in-reveal] {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  color: var(--afo-color-text-muted);
+}
+
+[data-sign-in-password] [data-sign-in-reveal]:hover {
+  color: var(--afo-color-text-primary);
+}
+
+[data-sign-in-rule] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-sign-in-rule] li {
+  padding: 4px 10px;
+  border-radius: var(--afo-radius-full);
+  font-size: 12px;
+  font-weight: var(--afo-font-weight-semibold);
+  color: var(--afo-color-text-muted);
+  border: 1px solid var(--afo-color-border-default);
+  transition:
+    color var(--afo-motion-duration-fast) var(--sign-in-ease),
+    border-color var(--afo-motion-duration-fast) var(--sign-in-ease);
+}
+
+[data-sign-in-rule] li[data-met] {
+  color: var(--afo-color-status-success);
+  border-color: var(--afo-color-status-success);
+}
+
+[data-sign-in-badge] {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  color: var(--afo-color-text-accent);
+  background: color-mix(in srgb, var(--afo-color-brand-primary) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--afo-color-brand-primary) 22%, transparent);
+}
+
+[data-sign-in-done] {
+  text-align: center;
+}
+
+[data-sign-in-done] [data-sign-in-title] {
+  margin-bottom: 12px;
+}
+
+[data-sign-in-done] [data-sign-in-sub] {
+  margin: 0 0 24px;
+}
+
+[data-sign-in-cta] {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 18px;
+  padding: 6px 6px 6px 24px;
+  justify-content: space-between;
+  border-radius: var(--afo-radius-full);
+  background: var(--afo-color-action-primary);
+  color: var(--afo-color-action-on-primary);
+  box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--afo-color-brand-primary) 35%, transparent);
+  transition:
+    transform var(--afo-motion-duration-normal) var(--sign-in-ease),
+    background-color var(--afo-motion-duration-fast) var(--sign-in-ease);
+}
+
+[data-sign-in-cta]:hover {
+  background: var(--afo-color-action-primary-hover);
+}
+
+[data-sign-in-cta]:active {
+  transform: scale(0.98);
+}
+
+[data-sign-in-cta] > span:first-child {
+  flex: 1;
+  padding-left: 38px;
+  text-align: center;
+}
+
+[data-sign-in-cta-icon] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--afo-radius-circle);
+  background: color-mix(in srgb, var(--afo-color-brand-turquoise-ink) 14%, transparent);
+  transition: transform var(--afo-motion-duration-normal) var(--sign-in-ease);
+}
+
+[data-sign-in-cta]:hover [data-sign-in-cta-icon] {
+  transform: translate(3px, -1px) scale(1.06);
+}
+
+[data-sign-in-swap] {
+  margin: 22px 0 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-sign-in-or] {
+  display: flex;
+  align-items: center;
+  gap: var(--afo-space-3);
+  margin: 22px 0;
+  font-size: 13px;
+  color: var(--afo-color-text-muted);
+}
+
+[data-sign-in-or] span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--afo-color-border-default), transparent);
+}
+
+[data-sign-in-google] {
+  width: 100%;
+  min-height: 52px;
+  border-radius: var(--afo-radius-full);
+}
+
+/* Google fixes its G at 20 px on the web; the button would otherwise shrink it to 16. */
+[data-sign-in-google] svg {
+  width: 20px;
+  height: 20px;
+}
+
+[data-sign-in-legal] {
+  margin: var(--afo-space-6) 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--afo-color-text-muted);
+}
+
+[data-sign-in-legal] a {
+  font-weight: var(--afo-font-weight-semibold);
+  color: var(--afo-color-text-secondary);
+}
+
+/* Sample adherence, eight weeks. */
+[data-window-bars] i:nth-child(1) {
+  height: 52%;
+}
+
+[data-window-bars] i:nth-child(2) {
+  height: 61%;
+}
+
+[data-window-bars] i:nth-child(3) {
+  height: 58%;
+}
+
+[data-window-bars] i:nth-child(4) {
+  height: 70%;
+}
+
+[data-window-bars] i:nth-child(5) {
+  height: 66%;
+}
+
+[data-window-bars] i:nth-child(6) {
+  height: 74%;
+}
+
+[data-window-bars] i:nth-child(7) {
+  height: 71%;
+}
+
+[data-window-bars] i:nth-child(8) {
+  height: 78%;
+}
+
+/* Staggered entry; reduced motion and no script read the final state. */
+[data-sign-in-rise='0'] {
+  --sign-in-delay: 0ms;
+}
+
+[data-sign-in-rise='100'] {
+  --sign-in-delay: 100ms;
+}
+
+[data-sign-in-rise='150'] {
+  --sign-in-delay: 150ms;
+}
+
+[data-sign-in-rise='180'] {
+  --sign-in-delay: 180ms;
+}
+
+[data-sign-in-rise='240'] {
+  --sign-in-delay: 240ms;
+}
+
+[data-sign-in-rise='260'] {
+  --sign-in-delay: 260ms;
+}
+
+[data-sign-in-rise='320'] {
+  --sign-in-delay: 320ms;
+}
+
+[data-sign-in-rise='350'] {
+  --sign-in-delay: 350ms;
+}
+
+[data-sign-in-rise='380'] {
+  --sign-in-delay: 380ms;
+}
+
+[data-sign-in-rise] {
+  animation: sign-in-rise 900ms var(--sign-in-ease) var(--sign-in-delay, 0ms) both;
+}
+
+@keyframes sign-in-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sign-in-rise] {
+    animation: none;
+  }
+
+  [data-sign-in-cta],
+  [data-sign-in-cta-icon] {
+    transition: none;
+  }
+}
+
+/* On a phone: the panel is a header with both windows; the form rises over it. */
+@media (max-width: 900px) {
+  [data-studio-sign-in] {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  [data-sign-in-bezel] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  [data-sign-in-shell] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 100svh;
+    padding: var(--afo-space-2) var(--afo-space-2) 0;
+    border-radius: 0;
+  }
+
+  [data-sign-in-panel] {
+    min-height: 372px;
+    padding: 22px 22px 70px;
+    border-radius: 22px;
+  }
+
+  [data-sign-in-pill],
+  [data-sign-in-lead],
+  [data-sign-in-steps] {
+    display: none;
+  }
+
+  [data-sign-in-panel] h2 {
+    max-width: 9ch;
+    margin: 20px 0 0;
+    font-size: 30px;
+  }
+
+  /* Narrower windows, so the scaled drawing ends inside the panel on a phone. */
+  [data-sign-in-window] {
+    width: 600px;
+  }
+
+  [data-sign-in-window='home'] {
+    top: 112px;
+    left: 118px;
+    transform: scale(0.4) rotate(-4deg);
+  }
+
+  [data-sign-in-window='client'] {
+    top: 184px;
+    left: 70px;
+    transform: scale(0.44) rotate(2deg);
+  }
+
+  [data-sign-in-form-side] {
+    z-index: 2;
+    justify-content: flex-start;
+    margin: -52px calc(var(--afo-space-2) * -1) 0;
+    padding: 30px var(--afo-space-6) var(--afo-space-8);
+    border-radius: 28px 28px 0 0;
+    background: linear-gradient(
+      180deg,
+      var(--sign-in-raised) 0%,
+      var(--afo-color-background-surface) 120px
+    );
+    border-top: 1px solid var(--sign-in-hairline);
+    box-shadow: 0 -28px 48px -24px color-mix(in srgb, var(--afo-color-ink-void) 90%, transparent);
+  }
+
+  [data-sign-in-title] {
+    margin-bottom: var(--afo-space-6);
+    font-size: 28px;
+  }
+}
+
+/* Light: the form side follows the remembered Studio theme; the panel stays ink.
+   The panel redeclares the shared variables so its windows keep the dark values. */
+[data-studio-sign-in][data-afo-theme='light'] {
+  --sign-in-hairline: var(--afo-color-border-subtle);
+  --sign-in-raised: var(--afo-color-background-surface-subtle);
+
+  background:
+    radial-gradient(
+      900px 520px at 18% 8%,
+      color-mix(in srgb, var(--afo-color-brand-turquoise-ink) 7%, transparent),
+      transparent 60%
+    ),
+    var(--afo-color-background-canvas);
+}
+
+[data-studio-sign-in][data-afo-theme='light'] [data-sign-in-panel] {
+  --sign-in-hairline: color-mix(in srgb, var(--afo-color-neutral-mist) 14%, transparent);
+  --sign-in-raised: color-mix(
+    in srgb,
+    var(--afo-color-background-surface) 70%,
+    var(--afo-color-neutral-abyss)
+  );
+}
+
+:root:has([data-studio-sign-in][data-afo-theme='light']) body {
+  background: var(--afo-color-neutral-canvas-light);
+}
+
+[data-studio-sign-in][data-afo-theme='light'] [data-sign-in-bezel] {
+  background: color-mix(in srgb, var(--afo-color-neutral-white) 55%, transparent);
+  box-shadow: 0 60px 120px -60px
+    color-mix(in srgb, var(--afo-color-neutral-ink-text) 26%, transparent);
+}
+
+[data-studio-sign-in][data-afo-theme='light'] [data-sign-in-shell] {
+  background: var(--afo-color-background-surface);
+  box-shadow:
+    inset 0 1px 0 var(--afo-color-neutral-white),
+    0 1px 2px color-mix(in srgb, var(--afo-color-neutral-ink-text) 6%, transparent);
+}
+
+@media (max-width: 900px) {
+  [data-studio-sign-in][data-afo-theme='light'] [data-sign-in-form-side] {
+    background: var(--afo-color-background-surface);
+    box-shadow: 0 -28px 48px -24px
+      color-mix(in srgb, var(--afo-color-neutral-ink-text) 22%, transparent);
+  }
+}
+
+/* A short laptop window: the panel gives up some padding so the card fits. */
+@media (min-width: 901px) and (max-height: 760px) {
+  [data-sign-in-panel] {
+    padding: 28px;
+  }
+}
+
+/* A short phone: a lower header, so the whole form fits without scrolling. */
+@media (max-width: 900px) and (max-height: 740px) {
+  [data-sign-in-panel] {
+    min-height: 228px;
+    padding-bottom: 64px;
+  }
+
+  [data-sign-in-window='home'] {
+    top: 84px;
+  }
+
+  [data-sign-in-window='client'] {
+    top: 140px;
+  }
+
+  [data-sign-in-form-side] {
+    padding-top: var(--afo-space-6);
+    padding-bottom: var(--afo-space-6);
+  }
+
+  [data-sign-in-title] {
+    margin-bottom: var(--afo-space-4);
+  }
+}
+
+/* The sign-in screen fits the window, so the open consent bar sits over it
+   instead of adding room below that would only make the page scroll. */
+:root:has([data-studio-sign-in]):has([data-analytics-controls][data-expanded='true']) body {
+  padding-block-end: 0;
+}
+
+/* The setup frame is at least as tall as the window as well, so the room goes
+   inside it: border-box, it grows the page only when the step does not fit. */
+:root:has([data-studio-canvas]):has([data-analytics-controls][data-expanded='true']) body {
+  padding-block-end: 0;
+}
+
+:root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+  padding-block-end: 17rem;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+    padding-block-end: 12rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
+    padding-block-end: 8rem;
+  }
 }

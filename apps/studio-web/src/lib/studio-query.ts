@@ -53,6 +53,7 @@ import {
   type CorrectionProposalStatus,
 } from './studio-api'
 import type { MovementSearchFilters } from './movement-search'
+import { followAccountTheme } from './theme'
 
 export type MembershipFilter = OrganizationMembershipStatus | 'all'
 export type InvitationFilter = TeamInvitationStatus | 'all'
@@ -72,6 +73,7 @@ export const studioQueryKeys = {
   all: ROOT_KEY,
   organizationTypes: () => [...ROOT_KEY, 'organization-types'] as const,
   me: () => [...ROOT_KEY, 'me'] as const,
+  preferences: () => [...ROOT_KEY, 'me', 'preferences'] as const,
   professionalSpecialties: () => [...ROOT_KEY, 'catalog', 'professional-specialties'] as const,
   professionalCredentialTypes: () =>
     [...ROOT_KEY, 'catalog', 'professional-credential-types'] as const,
@@ -91,8 +93,6 @@ export const studioQueryKeys = {
     [...ROOT_KEY, 'organization', organizationId, 'programs', 'pages', { limit }] as const,
   organizationSessionTemplatesRoot: (organizationId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'session-templates'] as const,
-  organizationSessionTemplates: (organizationId: string, limit: number) =>
-    [...ROOT_KEY, 'organization', organizationId, 'session-templates', { limit }] as const,
   informationCategories: () => [...ROOT_KEY, 'information-categories'] as const,
   catalogDisciplines: () => [...ROOT_KEY, 'catalog', 'disciplines'] as const,
   catalogActivityTypes: () => [...ROOT_KEY, 'catalog', 'activity-types'] as const,
@@ -160,6 +160,8 @@ export const studioQueryKeys = {
     [...ROOT_KEY, 'organization', organizationId, 'plans'] as const,
   organizationPlans: (organizationId: string, limit: number) =>
     [...ROOT_KEY, 'organization', organizationId, 'plans', { limit }] as const,
+  gatewayConnection: (organizationId: string) =>
+    [...ROOT_KEY, 'organization', organizationId, 'payment-gateway'] as const,
   clientCard: (organizationId: string, personId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'client-card', personId] as const,
   /*
@@ -177,6 +179,8 @@ export const studioQueryKeys = {
    * The caller's own proposals, not anybody's data: no person in the key,
    * because the answer holds none. `OP-EXE-020` answers `private-no-store`.
    */
+  assignmentPrescription: (organizationId: string, assignmentId: string) =>
+    [...ROOT_KEY, 'organization', organizationId, 'assignment-prescription', assignmentId] as const,
   proposedCorrections: (organizationId: string, status: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'proposed-corrections', status] as const,
   proposedCorrectionsPage: (organizationId: string, status: string, limit: number) =>
@@ -516,6 +520,27 @@ export function proposedCorrectionsQueryOptions(organizationId: string) {
 }
 
 /**
+ * What the version she was given asks for, step by step, with the ids a
+ * revision takes.
+ *
+ * `private-no-store` and **audited**: `OP-PLN-037` writes a line in her access
+ * log with the grant it relied on before answering. So it is read once, when
+ * somebody opens the screen, and never refreshed on its own — a refetch on
+ * focus would put an access there that the coach never made.
+ */
+export function assignmentPrescriptionQueryOptions(organizationId: string, assignmentId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.assignmentPrescription(organizationId, assignmentId),
+    queryFn: ({ signal }) =>
+      studioApi.readAssignmentPrescription(organizationId, assignmentId, signal),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+}
+
+/**
  * The register of corrections this caller proposed, soonest to expire first.
  *
  * `private-no-store`, so nothing is kept. **Unlike every other list on a client
@@ -807,6 +832,22 @@ export function studioMeQueryOptions() {
   })
 }
 
+/**
+ * What the person chose for Studio itself. Reading it is what shows it: the
+ * answer goes on screen the moment it arrives, whichever screen asked for it.
+ */
+export function studioPreferencesQueryOptions() {
+  return queryOptions({
+    queryKey: studioQueryKeys.preferences(),
+    queryFn: async ({ signal }) => {
+      const preferences = await studioApi.preferences(signal)
+      followAccountTheme(preferences.theme)
+      return preferences
+    },
+    staleTime: STUDIO_PROFILE_STALE_TIME_MS,
+  })
+}
+
 export function professionalSpecialtiesQueryOptions() {
   return queryOptions({
     queryKey: studioQueryKeys.professionalSpecialties(),
@@ -828,6 +869,15 @@ export function organizationRolesQueryOptions(organizationId: string) {
     queryKey: studioQueryKeys.organizationRoles(organizationId),
     queryFn: ({ signal }) => studioApi.organizationRoles(organizationId, signal),
     staleTime: STUDIO_ROLE_STALE_TIME_MS,
+  })
+}
+
+/** OP-PAY-001: `manage_billing` only, so it is asked only where Cobros is the reader's. */
+export function gatewayConnectionQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.gatewayConnection(organizationId),
+    queryFn: ({ signal }) => studioApi.gatewayConnection(organizationId, signal),
+    staleTime: STUDIO_TEAM_STALE_TIME_MS,
   })
 }
 
@@ -942,15 +992,6 @@ export function offerableScopesQueryOptions() {
  * exactly the case the command refuses, and a two-minute-old list would offer
  * it. The server checks it again under a share lock either way.
  */
-export function organizationSessionTemplatesQueryOptions(organizationId: string, limit: number) {
-  return queryOptions({
-    queryKey: studioQueryKeys.organizationSessionTemplates(organizationId, limit),
-    queryFn: ({ signal }): Promise<SessionTemplatePage> =>
-      studioApi.organizationSessionTemplates(organizationId, limit, signal),
-    staleTime: STUDIO_TEAM_STALE_TIME_MS,
-  })
-}
-
 export function organizationProgramsQueryOptions(organizationId: string, limit: number) {
   return queryOptions({
     queryKey: studioQueryKeys.organizationPrograms(organizationId, limit),

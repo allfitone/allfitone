@@ -17,9 +17,11 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
@@ -45,25 +47,21 @@ import {
   summarizeBaseWeek,
   weeksLabel,
   type BaseWeekDay,
+  type MuscleTerm,
   type MyRoutine,
 } from '../client/content'
 import { routineOfVersion } from '../client/library'
 import { ScreenHeader } from './screen-header'
-import { readExerciseLibrary, type ExerciseLibrary } from '../client/exercise-library'
+import { readMuscleTerms } from '../client/exercise-library'
 import { DayRoutinesBody, FirstRoutineBody } from './program-sheets'
+import { useText } from '../i18n/use-text'
+import { RetryAlert } from './retry-alert'
+import { useRetry } from './use-retry'
 
 /** El lado del azulejo mediano del sistema de diseño. El arte dibuja dentro de él. */
 
 /** Monday first, because the week the plan lands on is the calendar week. */
-const DAYS = [
-  { day: 1, letter: 'L', name: 'lunes' },
-  { day: 2, letter: 'M', name: 'martes' },
-  { day: 3, letter: 'X', name: 'miércoles' },
-  { day: 4, letter: 'J', name: 'jueves' },
-  { day: 5, letter: 'V', name: 'viernes' },
-  { day: 6, letter: 'S', name: 'sábado' },
-  { day: 7, letter: 'D', name: 'domingo' },
-] as const
+const DAYS = [1, 2, 3, 4, 5, 6, 7] as const
 
 /** Keeps the button off the very bottom edge, the same amount as every other footer. */
 const FOOTER_LIFT = 16
@@ -72,21 +70,10 @@ const MIN_WEEKS = 1
 const MAX_WEEKS = 52
 const SAVE_DELAY_MS = 700
 
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-const READ_FAILED = 'No pudimos cargar tus rutinas. Inténtalo otra vez.'
-const OPEN_FAILED = 'No pudimos abrir este programa. Inténtalo otra vez.'
-const NOT_MINE = 'Este programa no se puede editar aquí.'
-// What a programme is, rather than what publishing does to other people: nobody else
-// can take a personal programme, so that warning explained a rule that never applied.
-// It names Entrenar because that is a tab somebody can open. "Tu agenda" is the
-// domain's word and "el calendario" is a screen this app does not have.
-/** Days are stored in lower case, because a sentence needs them that way. */
+/** Days are written as a sentence needs them, lower case in Spanish; a list starts upper. */
 function named(day: string): string {
   return day === '' ? '' : `${day[0]?.toUpperCase() ?? ''}${day.slice(1)}`
 }
-
-const WHAT_A_PROGRAM_IS =
-  'Un programa es tu semana de entrenamiento, repetida. Eliges qué rutina toca cada día y, si quieres, cuántas semanas dura; al publicarlo, esas rutinas te aparecen en Entrenar, semana a semana.'
 
 /**
  * The base-week editor, for a programme being written and for one being reopened.
@@ -110,6 +97,8 @@ export function ProgramEditor({
 }) {
   const router = useRouter()
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.editor
   const flow = useMemo(() => createSpaceContentFlow(), [])
   const saves = useMemo(() => createQueue(), [])
 
@@ -129,12 +118,12 @@ export function ProgramEditor({
   // could not be read, and saving would create something nobody asked for.
   const [openable, setOpenable] = useState(true)
   const [week, setWeek] = useState<readonly BaseWeekDay[]>(
-    DAYS.map((day) => ({ day: day.day, templateVersionId: null })),
+    DAYS.map((day) => ({ day, templateVersionId: null })),
   )
   const [routines, setRoutines] = useState<readonly MyRoutine[] | undefined>(undefined)
   // Only the cover art needs it, and only to turn a muscle code into a part of the
   // figure and an equipment id into its picture.
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   // A photograph cover is fetched by `expo-image`, so the rows have to hand it the
   // bearer header: the bytes come through the API and there is no public url.
   const [choosing, setChoosing] = useState<number | undefined>(undefined)
@@ -163,6 +152,9 @@ export function ProgramEditor({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The routines that did not load: apart from what saving says, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const identity = useRef<string | undefined>(programId ?? draftId)
@@ -218,7 +210,7 @@ export function ProgramEditor({
       .catch((cause: unknown) => {
         if (!active) return
         if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
-          setFailure(EXPIRED)
+          setFailure(text.training.expired)
           return
         }
         // Not found means it is somebody else's, or one taken from Allfit and never
@@ -226,7 +218,9 @@ export function ProgramEditor({
         // screen's URL, and typing into it would quietly make a second programme.
         setOpenable(false)
         setFailure(
-          cause instanceof ApiError && cause.failure === 'not-found' ? NOT_MINE : OPEN_FAILED,
+          cause instanceof ApiError && cause.failure === 'not-found'
+            ? words.notMine
+            : words.openFailed,
         )
       })
 
@@ -271,7 +265,7 @@ export function ProgramEditor({
           setFailure(undefined)
           return true
         } catch (cause: unknown) {
-          setFailure(saveFailure(cause))
+          setFailure(saveFailure(cause, text.training.save))
           return false
         } finally {
           setSaving(false)
@@ -388,28 +382,29 @@ export function ProgramEditor({
     useCallback(() => {
       let active = true
 
-      // The library comes along because the covers are drawn from it and it is a
-      // process-lifetime cache: the editor of the routine has already paid for it.
-      Promise.all([flow.readMyRoutines(), readExerciseLibrary(flow)])
+      // The muscles come along because the covers are drawn from them. Only they: the
+      // whole library walks four pages of movements, seconds each in production (TECH-394).
+      Promise.all([flow.readMyRoutines(), readMuscleTerms(flow)])
         .then(([found, read]) => {
           if (!active) return
           setRoutines(found)
-          setLibrary(read)
+          setMuscles(read)
+          setReadFailed(false)
           fill()
         })
         .catch((cause: unknown) => {
           if (!active) return
-          setFailure(
-            cause instanceof ApiError && cause.failure === 'unauthenticated'
-              ? EXPIRED
-              : READ_FAILED,
-          )
+          if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+            setFailure(text.training.expired)
+          } else setReadFailed(true)
         })
+        .finally(settled)
 
       return () => {
         active = false
       }
-    }, [flow, fill]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, fill, attempt, settled]),
   )
 
   const published = (routines ?? []).filter((routine) => routine.template_version_id !== null)
@@ -476,7 +471,7 @@ export function ProgramEditor({
       // design, so half the motion was missing and the other half looked broken.
       router.replace('/today')
     } catch (cause: unknown) {
-      setFailure(saveFailure(cause))
+      setFailure(saveFailure(cause, text.training.save))
     }
   }
 
@@ -502,18 +497,18 @@ export function ProgramEditor({
       await flow.discardProgram(identity.current)
       router.back()
     } catch (cause: unknown) {
-      setFailure(saveFailure(cause))
+      setFailure(saveFailure(cause, text.training.save))
     }
   }
 
   const subtitle = () => {
-    if (saving) return 'Guardando…'
-    if (failure) return 'Sin guardar'
-    // «Borrador» would be a lie on a programme that is published and deliberately
+    if (saving) return words.status.saving
+    if (failure) return words.status.unsaved
+    // «Draft» would be a lie on a programme that is published and deliberately
     // not being written to until the tick.
-    if (editing) return saved ? 'Publicado' : 'Con cambios sin guardar'
-    if (saved) return 'Programa propio · borrador'
-    return 'Aún sin guardar'
+    if (editing) return saved ? words.status.published : words.status.changed
+    if (saved) return words.status.draft
+    return words.status.notYet
   }
 
   // How many weeks a routine is used counts once per week, because the base week is
@@ -524,7 +519,7 @@ export function ProgramEditor({
       .filter(
         (one) => one.templateVersionId !== null && routine.versions.includes(one.templateVersionId),
       )
-      .map((one) => named(DAYS.find((day) => day.day === one.day)?.name ?? ''))
+      .map((one) => named(words.days[one.day - 1]?.name ?? ''))
       .join(' · ')
 
   // Por plantilla y no por versión: una rutina republicada sigue siendo la que está en
@@ -543,7 +538,7 @@ export function ProgramEditor({
    * miente sobre un contenido que aún no existe.
    */
 
-  const chosenDay = DAYS.find((one) => one.day === choosing)
+  const chosenDay = choosing === undefined ? undefined : words.days[choosing - 1]
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -554,11 +549,14 @@ export function ProgramEditor({
           no idea what they are editing. */}
       <View style={styles.frame}>
         <ScreenHeader
-          title={title.trim() === '' ? 'Programa nuevo' : title}
+          title={title.trim() === '' ? words.newProgram : title}
           subtitle={subtitle()}
           onClose={leave}
         />
 
+        {readFailed ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
         {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {/* El nombre y nada más. La portada estaba aquí y era una pregunta cuya
@@ -566,8 +564,8 @@ export function ProgramEditor({
         <View style={styles.naming}>
           <View style={styles.namingField}>
             <TextField
-              label="Ponle un nombre"
-              placeholder="Fuerza inicial, Mi plan…"
+              label={text.training.routine.nameLabel}
+              placeholder={words.namePlaceholder}
               value={title}
               onChangeText={rename}
               autoCapitalize="sentences"
@@ -579,7 +577,7 @@ export function ProgramEditor({
             a case. The numbers are a consequence of the week below, not a control, and
             a case of them read as something to act on. */}
         <Text role="body" size="sm" color="secondary">
-          {programLoad(weeks, summary)}
+          {programLoad(weeks, summary, text.training.load)}
         </Text>
       </View>
 
@@ -596,23 +594,22 @@ export function ProgramEditor({
               la tarjeta de duración dice justo encima, y que los días libres son
               descanso, que es lo que pone en cada día libre. */}
           <Text role="control" size="sm" color="secondary">
-            La semana base
+            {words.baseWeek}
           </Text>
 
           <View style={styles.days}>
-            {DAYS.map((day) => {
-              const routine = routineOn(day.day)
+            {DAYS.map((number) => {
+              const day = words.days[number - 1] ?? { letter: '', name: '' }
+              const routine = routineOn(number)
               const filled = routine !== undefined
               return (
                 <Pressable
-                  key={day.day}
+                  key={number}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    filled
-                      ? `${day.name}: ${routine.title}. Cambiar`
-                      : `${day.name}: libre. Poner una rutina`
+                    filled ? words.dayFilled(day.name, routine.title) : words.dayFree(day.name)
                   }
-                  onPress={() => setChoosing(day.day)}
+                  onPress={() => setChoosing(number)}
                   style={({ pressed }) => [
                     styles.dayCell,
                     {
@@ -648,7 +645,7 @@ export function ProgramEditor({
                     align="center"
                     numberOfLines={1}
                   >
-                    {filled ? routine.title : 'Libre'}
+                    {filled ? routine.title : words.free}
                   </Text>
                 </Pressable>
               )
@@ -659,7 +656,7 @@ export function ProgramEditor({
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <Text role="control" size="sm" color="secondary">
-              Rutinas que incluye
+              {words.included}
             </Text>
             {included.length === 0 ? null : (
               <Text role="control" size="sm" color="accent">
@@ -669,7 +666,7 @@ export function ProgramEditor({
           </View>
           {included.length === 0 ? (
             <Text role="body" size="sm" color="muted">
-              Todavía no hay ninguna rutina en la semana.
+              {words.noneIncluded}
             </Text>
           ) : (
             included.map((routine) => (
@@ -677,7 +674,7 @@ export function ProgramEditor({
                 key={routine.template_id}
                 routine={routine}
                 days={daysOf(routine)}
-                library={library}
+                muscles={muscles}
                 onPress={() => {
                   // Said before leaving, because on the way back the version it held is
                   // no longer anywhere: the new one has replaced it in the list.
@@ -695,12 +692,9 @@ export function ProgramEditor({
         {/* Only while the week is empty. It answers «what is this screen» and stops
             answering it the moment somebody has plainly worked it out. */}
         {summary.daysPerWeek > 0 ? null : (
-          <View style={[styles.notice, { backgroundColor: theme.color.background.surfaceSubtle }]}>
-            <FoundationIcon name="info" size="sm" color={theme.color.icon.secondary} decorative />
-            <Text role="body" size="sm" color="secondary" style={styles.noticeText}>
-              {WHAT_A_PROGRAM_IS}
-            </Text>
-          </View>
+          <Note size="md" boxed>
+            {words.whatItIs}
+          </Note>
         )}
       </ScrollView>
 
@@ -708,7 +702,7 @@ export function ProgramEditor({
           but «Listo» on a screen that has been saving a draft all along says nothing
           about the one press that turns it into weeks of training. */}
       <View style={styles.anchor}>
-        <Button label="Guardar programa" icon="check" disabled={!publishable} onPress={publish} />
+        <Button label={words.save} icon="check" disabled={!publishable} onPress={publish} />
       </View>
 
       {/* One sheet, not two. A `Sheet` is a real `Modal` that stays mounted through its
@@ -726,50 +720,47 @@ export function ProgramEditor({
         }}
         title={
           discarding
-            ? '¿Descartar cambios?'
+            ? text.training.routine.sheets.discarding
             : leaving
-              ? '¿Guardas este programa?'
+              ? words.keepTitle
               : chosenDay
-                ? `Qué toca el ${chosenDay.name}`
-                : 'Qué toca ese día'
+                ? words.whatOn(chosenDay.name)
+                : words.whatOnThatDay
         }
       >
         {leaving ? (
           <View style={styles.sheetBody}>
-            <Text role="body" size="md" color="muted">
-              Se está guardando como borrador según lo armas. Puedes dejarlo para después o tirarlo.
+            <Text role="body" size="md" color="secondary">
+              {words.leaving}
             </Text>
             <Button
-              label="Guardar borrador"
+              label={text.training.routine.leaving.save}
               onPress={() => {
                 setLeaving(false)
                 router.back()
               }}
             />
             <Button
-              label="Descartar programa"
-              variant="ghost"
-              icon="remove"
+              label={words.discardProgram}
+              variant="quietDanger"
               onPress={() => void throwAway()}
             />
           </View>
         ) : discarding ? (
           <View style={styles.sheetBody}>
-            <Text role="body" size="md" color="muted">
-              Lo que cambiaste aquí no se ha aplicado todavía. Si lo descartas, el programa se queda
-              como estaba.
+            <Text role="body" size="md" color="secondary">
+              {words.discarding}
             </Text>
             <Button
-              label="Descartar cambios"
-              variant="ghost"
-              icon="remove"
+              label={text.training.routine.discarding.discard}
+              variant="danger"
               onPress={() => {
                 setDiscarding(false)
                 router.back()
               }}
             />
             <Button
-              label="Seguir editando"
+              label={text.training.routine.discarding.keep}
               variant="secondary"
               onPress={() => setDiscarding(false)}
             />
@@ -816,6 +807,8 @@ export function DurationCard({
   readonly onChange: (next: number | null) => void
 }) {
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.editor.duration
 
   return (
     <View
@@ -830,10 +823,10 @@ export function DurationCard({
       <FoundationIcon name="frequency" size="sm" color={theme.color.icon.accent} decorative />
       <View style={styles.rowText}>
         <Text role="body" size="xs" color="muted">
-          Duración del programa
+          {words.title}
         </Text>
         <Text role="control" size="md">
-          {weeksLabel(weeks)}
+          {weeksLabel(weeks, text.training.load)}
         </Text>
       </View>
       {/* Two buttons and no third number. A `Stepper` carries its own value, and
@@ -845,8 +838,8 @@ export function DurationCard({
           size="sm"
           accessibilityLabel={
             weeks === MIN_WEEKS
-              ? 'Quitar la fecha de fin. Se repetirá hasta que la cambies'
-              : `Quitar una semana. Ahora ${weeksLabel(weeks)}`
+              ? words.removeEnd
+              : words.less(weeksLabel(weeks, text.training.load))
           }
           disabled={weeks === null}
           onPress={() => onChange(weeks === MIN_WEEKS ? null : (weeks ?? MIN_WEEKS) - 1)}
@@ -855,9 +848,7 @@ export function DurationCard({
           icon="add"
           size="sm"
           accessibilityLabel={
-            weeks === null
-              ? 'Ponerle una fecha de fin, de una semana'
-              : `Añadir una semana. Ahora ${weeksLabel(weeks)}`
+            weeks === null ? words.addEnd : words.more(weeksLabel(weeks, text.training.load))
           }
           disabled={weeks !== null && weeks >= MAX_WEEKS}
           onPress={() => onChange(weeks === null ? MIN_WEEKS : weeks + 1)}
@@ -877,45 +868,25 @@ export function DurationCard({
 export function IncludedRoutine({
   routine,
   days,
-  library,
+  muscles,
   onPress,
 }: {
   readonly routine: MyRoutine
   /** Los días que le tocan, ya compuestos: «Lunes · Viernes». */
   readonly days: string
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly onPress: () => void
 }) {
-  const theme = useTheme()
-
+  const words = useText().training.routine
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Abrir ${routine.title}`}
-      accessibilityHint={days}
+    <ContentRow
+      preview={<RoutineMark routine={routine} muscles={muscles} size="xs" />}
+      name={routine.title}
+      // Which days, not how many times: «Lunes · Viernes» is what the list is read for.
+      caption={days}
+      accessibilityLabel={words.open(routine.title)}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.included,
-        {
-          borderColor: theme.color.border.subtle,
-          backgroundColor: theme.color.background.surface,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <RoutineMark routine={routine} library={library} size="xs" />
-      <View style={styles.rowText}>
-        <Text role="control" size="sm" numberOfLines={1}>
-          {routine.title}
-        </Text>
-        {/* Which days, not how many times: «Lunes · Viernes» is the answer to
-            what somebody is looking at the list for, and «2×/sem» is not. */}
-        <Text role="body" size="xs" color="muted" numberOfLines={1}>
-          {days}
-        </Text>
-      </View>
-      <FoundationIcon name="next" size="sm" color={theme.color.icon.secondary} decorative />
-    </Pressable>
+    />
   )
 }
 
@@ -951,17 +922,6 @@ const styles = StyleSheet.create({
   },
   anchor: { paddingTop: 12, paddingBottom: FOOTER_LIFT },
   rowText: { flex: 1, gap: 2 },
-  // La marca es lo que mide la fila, y con la extrapequeña cabe una rutina más en
-  // pantalla sin que el nombre ni los días pierdan sitio.
-  included: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
   notice: { flexDirection: 'row', gap: 10, borderRadius: 16, padding: 14 },
   noticeText: { flex: 1 },
   sheetBody: { gap: 12 },

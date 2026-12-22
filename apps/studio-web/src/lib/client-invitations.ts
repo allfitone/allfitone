@@ -6,15 +6,22 @@
  * the `invite_clients` capability, and a copy of that mapping in the client is
  * a second source of truth that drifts silently the day the grant changes.
  */
+import { QUOTA_FULL_MESSAGE } from './guest-quota'
 import {
   CONTRIBUTE,
+  PROGRAM_REFUSED,
   TRAINING_SCOPE,
   isProposing,
   noProgram,
   proposalTimeZone,
   type ProgramDraft,
 } from './invitation-program'
-import type { ClientInvitationCreate, OfferableScope, OrganizationRole } from './studio-api'
+import type {
+  ClientInvitationCreate,
+  OfferableScope,
+  OrganizationRole,
+  StudioApiError,
+} from './studio-api'
 
 const INVITE_CLIENTS = 'invite_clients'
 
@@ -152,4 +159,32 @@ export function toggleScope(
     ? scopeCodes.filter((entry) => entry !== code)
     : [...scopeCodes, code]
   return catalog.map((scope) => scope.scope_code).filter((entry) => next.includes(entry))
+}
+
+export const GENERIC_FAILURE =
+  'La conexión falló. Conservamos el intento para que puedas reintentar sin enviar dos invitaciones.'
+
+export const NOT_ACTIVATED_MESSAGE =
+  'Allfit One todavía está revisando tu organización. Podrás invitar clientes cuando la active; mientras tanto ya puedes armar tus programas, sedes y equipo.'
+
+export function invitationError(
+  error: Pick<StudioApiError, 'status' | 'code'>,
+  proposing: boolean,
+): string {
+  if (error.status === 403) return 'Tu rol ya no permite invitar clientes en esta organización.'
+  if (error.code === 'guest-quota-exhausted') return QUOTA_FULL_MESSAGE
+  if (error.code === 'organization-not-operating') return NOT_ACTIVATED_MESSAGE
+  if (error.status === 409) return 'Esa invitación ya se envió. Revisa el directorio.'
+  /*
+   * The form checks every refusal the proposal can produce, and the API drops
+   * PostgreSQL's field list, so a `422` that still arrives while proposing
+   * means the offered list went stale — almost always a retired version.
+   */
+  if (error.status === 422 && proposing) return PROGRAM_REFUSED
+  if (error.status === 422) return 'Revisa el correo y los permisos marcados.'
+  if (error.status === 429) {
+    return 'Se enviaron demasiadas invitaciones seguidas. Inténtalo más tarde.'
+  }
+  if (error.status === 503) return 'Invitar clientes está temporalmente deshabilitado.'
+  return GENERIC_FAILURE
 }

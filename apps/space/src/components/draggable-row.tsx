@@ -11,6 +11,10 @@
  * worklet, so it runs per frame on the UI runtime and React renders nothing at all
  * between picking up and putting down.
  *
+ * **A place is as tall as its row.** A long exercise name takes two lines (TECH-407), so
+ * rows differ in height. Given `measured`, each row writes its own height there as it is
+ * laid out, and the drag counts those instead of one fixed span.
+ *
  * **Held, not pressed.** The pan activates after a quarter of a second of stillness,
  * which is what both platforms use for reorder and what keeps this gesture from
  * fighting the scroll view it lives in — a pan that won immediately would make the
@@ -52,6 +56,7 @@ export function DraggableRow({
   travel,
   finger,
   span = ROW_SPAN,
+  measured,
   exiting,
   layout,
   onLift,
@@ -70,6 +75,8 @@ export function DraggableRow({
   readonly finger?: SharedValue<number>
   /** How tall one shut row is, gap included: what one place in the list measures. */
   readonly span?: number
+  /** Where every row of the list writes its height, and the gap the list puts between them. */
+  readonly measured?: { readonly spans: SharedValue<number[]>; readonly gap: number }
   readonly exiting?: Animations['exiting']
   /** Left out while a drag is on; see the header. */
   readonly layout?: Animations['layout']
@@ -99,7 +106,9 @@ export function DraggableRow({
       travel.set(travel.get() + event.changeY)
     })
     .onEnd((_event, success) => {
-      const landed = success ? placeOf(position, travel.get(), count, span) : position
+      const landed = success
+        ? placeOf(position, travel.get(), count, span, measured?.spans.get() ?? [])
+        : position
       scheduleOnRN(onDrop, landed)
     })
 
@@ -116,7 +125,10 @@ export function DraggableRow({
     return {
       transform: [
         {
-          translateY: withTiming(aside(position, lifted, travel.get(), count, span), STEP_ASIDE),
+          translateY: withTiming(
+            aside(position, lifted, travel.get(), count, span, measured?.spans.get() ?? []),
+            STEP_ASIDE,
+          ),
         },
         { scale: 1 },
       ],
@@ -130,9 +142,18 @@ export function DraggableRow({
       <Animated.View
         {...(exiting ? { exiting } : {})}
         {...(layout ? { layout } : {})}
-        onLayout={(event) =>
-          onFrame?.({ y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height })
-        }
+        onLayout={(event) => {
+          const { y, height } = event.nativeEvent.layout
+          onFrame?.({ y, height })
+          if (!measured) return
+          const place = height + measured.gap
+          measured.spans.set((spans) => {
+            'worklet'
+            const next = [...spans]
+            next[position - 1] = place
+            return next
+          })
+        }}
         style={[style, moving]}
       >
         {children}

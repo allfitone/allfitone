@@ -34,9 +34,10 @@ import {
 } from '../../src/client/program-catalogue'
 import { OfferRow } from '../../src/components/offer-row'
 import { ProgramPoster } from '../../src/components/program-poster'
-
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-const READ_FAILED = 'No pudimos cargar los programas. Inténtalo otra vez.'
+import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
+import { useRetry } from '../../src/components/use-retry'
 
 const EMPTY_PROFILE: TrainingProfile = {
   given_name: '',
@@ -48,10 +49,14 @@ const EMPTY_PROFILE: TrainingProfile = {
 
 export default function Programs() {
   const router = useRouter()
+  const text = useText()
+  const words = text.training.programs
   const flow = useMemo(() => createSpaceProgramFlow(), [])
 
   const [catalogue, setCatalogue] = useState<ProgramCatalogue | undefined>(undefined)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<'expired' | 'read' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const ended = useSessionEnded()
 
   useEffect(() => {
     let active = true
@@ -59,19 +64,23 @@ export default function Programs() {
     flow
       .readCatalogue()
       .then((current) => {
-        if (active) setCatalogue(current)
+        if (!active) return
+        setCatalogue(current)
+        setFailure(undefined)
       })
       .catch((cause: unknown) => {
         if (!active) return
         setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated' ? EXPIRED : READ_FAILED,
+          cause instanceof ApiError && cause.failure === 'unauthenticated' ? 'expired' : 'read',
         )
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, attempt, settled])
 
   // Extendida siempre: esta pantalla **es** el catálogo entero, así que plegarla sería
   // esconder justo lo que se vino a ver.
@@ -85,19 +94,28 @@ export default function Programs() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.top}>
-        <IconButton icon="back" accessibilityLabel="Volver" onPress={() => router.back()} />
+        <IconButton
+          icon="back"
+          accessibilityLabel={text.common.back}
+          onPress={() => router.back()}
+        />
         <View style={styles.heading}>
           <Text role="display" size="2xl" uppercase accessibilityRole="header">
-            Programas de Allfit
+            {words.title}
           </Text>
           <Text role="body" size="sm" color="secondary">
-            Planes armados por el equipo. Primero los que mejor encajan contigo.
+            {words.subtitle}
           </Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
+        {/* Not dismissable: closed, it left «Cargando el catálogo…» saying a read was coming. */}
+        {failure === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && !ended ? (
+          <InlineAlert message={text.training.expired} />
+        ) : null}
 
         {offered.cards.map((card) => (
           <ProgramPoster
@@ -111,7 +129,7 @@ export default function Programs() {
 
         {catalogue === undefined && !failure ? (
           <Text role="body" size="sm" color="muted">
-            Cargando programas…
+            {words.loading}
           </Text>
         ) : null}
 
@@ -120,8 +138,8 @@ export default function Programs() {
         {catalogue ? (
           <OfferRow
             icon="create"
-            label="Crear el mío"
-            caption="Arma tu propio programa, día por día"
+            label={words.createMine}
+            caption={words.createMineCaption}
             tone="quiet"
             onPress={() => router.push('/programs/new')}
           />
