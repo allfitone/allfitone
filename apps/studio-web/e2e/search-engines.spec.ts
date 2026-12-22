@@ -66,3 +66,10 @@ test('the image a shared link is previewed with exists', async ({ request }) => 
     expect(image.headers()['content-type']).toBe('image/png')
   }
 })
+
+test('llms.txt is served as text whose accents a browser can read', async ({ request }) => {
+  const response = await request.get('/llms.txt')
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('text/plain; charset=utf-8')
+  expect(await response.text()).toMatch(/^# Allfit Studio\n/)
+})
