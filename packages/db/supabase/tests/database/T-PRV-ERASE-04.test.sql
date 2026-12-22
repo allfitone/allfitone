@@ -23,10 +23,10 @@ values ('01a39800-0000-7000-8000-000000000051', '2099-03-01');
 
 insert into intelligence.runs (
   id, capability, actor_person_id, subject_person_id, contract, week_starts_on,
-  finished_at, outcome, model, input_tokens, output_tokens
+  started_at, finished_at, outcome, model, input_tokens, output_tokens
 )
 select run_id, 'weekly-summary', person_id, person_id, 'weekly-summary/1', '2026-12-07',
-  clock_timestamp(), 'answered', 'bedrock/test-model', 900, 200
+  now(), clock_timestamp(), 'answered', 'bedrock/test-model', 900, 200
 from (values
   ('01a39800-0000-7000-8000-000000000061'::uuid, '01a39800-0000-7000-8000-000000000051'::uuid),
   ('01a39800-0000-7000-8000-000000000062'::uuid, '01a39800-0000-7000-8000-000000000052'::uuid),
