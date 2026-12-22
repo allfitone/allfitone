@@ -73,6 +73,10 @@ module "database" {
   vpc_id             = module.network.vpc_id
   private_subnet_ids = module.network.private_subnet_ids
 
+  # 2026-12-21 on db.t4g.micro (1 GB): 71 MB free and 625 MB in swap, with CPU at 27 % and
+  # the disk idle, while requests reached 77 s. Memory was the limit; a resize reboots.
+  instance_class = "db.t4g.small"
+
   environment_secret_id = aws_secretsmanager_secret.environment.arn
   master_password       = ephemeral.aws_secretsmanager_random_password.database_master.random_password
 
