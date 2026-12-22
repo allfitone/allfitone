@@ -28,6 +28,7 @@ export default {
         'store-billing',
         'payment-gateway',
         'food-recognition',
+        'weekly-summary',
         'ai-provider',
         // domains inside apps/api
         'identity',

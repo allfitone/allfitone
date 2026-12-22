@@ -38,6 +38,7 @@
         "@allfitone/queue": "workspace:*",
         "@allfitone/store-billing": "workspace:*",
         "@allfitone/telemetry": "workspace:*",
+        "@allfitone/weekly-summary": "workspace:*",
         "@hono/node-server": "^1.13.0",
         "hono": "^4.6.0",
         "postgres": "3.4.9",
@@ -245,6 +246,14 @@
         "posthog-react-native": "4.63.2",
       },
     },
+    "packages/weekly-summary": {
+      "name": "@allfitone/weekly-summary",
+      "version": "0.0.0",
+      "dependencies": {
+        "@allfitone/ai-provider": "workspace:*",
+        "zod": "4.6.5",
+      },
+    },
   },
   "overrides": {
     "react": "19.2.3",
@@ -304,6 +313,8 @@
     "@allfitone/telemetry": ["@allfitone/telemetry@workspace:packages/telemetry"],
 
     "@allfitone/tokens": ["@allfitone/tokens@0.4.2", "", {}, "sha512-mc7LTvPLSgBpVGQ+flucMlmfqKcRS5MQCH2VQPoHwCxIhme8emlmBUKIE+2S01BOhTV26JlnEtcB3+Qlv0Ry0Q=="],
+
+    "@allfitone/weekly-summary": ["@allfitone/weekly-summary@workspace:packages/weekly-summary"],
 
     "@allfitone/worker": ["@allfitone/worker@workspace:apps/worker"],
 
