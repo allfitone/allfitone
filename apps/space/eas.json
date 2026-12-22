@@ -16,9 +16,24 @@
     "production": {
       "autoIncrement": true,
       "environment": "production"
+    },
+    "testflight": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "production",
+      "bun": "1.2.16",
+      "env": {
+        "APP_VARIANT": "testflight",
+        "EXPO_PUBLIC_API_URL": "https://api.allfit.one"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "testflight": {
+      "ios": {
+        "appleTeamId": "G835M525X7"
+      }
+    }
   }
 }
