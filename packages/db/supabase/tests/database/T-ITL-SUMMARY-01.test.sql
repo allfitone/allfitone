@@ -346,14 +346,16 @@ select is(
     'actor_person_id', '019f5a00-0000-7000-8000-000000000001',
     'subject_person_id', '019f5a00-0000-7000-8000-000000000001',
     'contract', 'weekly-summary/1', 'week_starts_on', pg_temp.monday(),
-    'finished_at', null, 'outcome', null, 'model', null, 'input_tokens', null, 'output_tokens', null),
+    'finished_at', null, 'outcome', null, 'model', null, 'input_tokens', null, 'output_tokens', null,
+    'relationship_id', null, 'recipient_membership_id', null),
   'T-ITL-INT-09 the run is open while the model is asked: who, about whom, what and under which contract');
 
 select is(
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
    where table_schema = 'intelligence' and table_name = 'runs'),
   array['id', 'capability', 'actor_person_id', 'subject_person_id', 'contract', 'week_starts_on',
-        'started_at', 'finished_at', 'outcome', 'model', 'input_tokens', 'output_tokens'],
+        'started_at', 'finished_at', 'outcome', 'model', 'input_tokens', 'output_tokens',
+        'relationship_id', 'recipient_membership_id'],
   'T-ITL-INT-10 a run has no column for a context, a prompt or an answer');
 
 -- ———————————————————————————————— the same request, again
