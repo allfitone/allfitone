@@ -12,7 +12,7 @@
 -- Written before the migration and watched failing.
 begin;
 
-select plan(31);
+select plan(33);
 
 insert into identity.people (id, given_name, family_name, contact_email, status)
 values
@@ -487,6 +487,25 @@ select results_eq(
       and aggregate_id in ('019f5200-0000-7000-8000-000000000c05', '019f5200-0000-7000-8000-000000000c06')$$,
   $$values (2, true)$$,
   'T-EXE-PROPOSAL-SYS-08 each expiry is an event that carries no value');
+
+-- ---------------------------------------------------------------------------
+-- What the assistant hears (ADR-057, decision 2)
+-- ---------------------------------------------------------------------------
+select results_eq(
+  $$select aggregate_id, (select array_agg(key order by key) from jsonb_object_keys(payload) as key)
+    from system.outbox_events
+    where event_type = 'execution.session_revised.v1'
+      and aggregate_id = '019f5200-0000-7000-8000-000000000e01'$$,
+  $$values ('019f5200-0000-7000-8000-000000000e01'::uuid,
+            array['executed_session_id', 'person_id', 'started_at', 'timezone'])$$,
+  'T-ITL-EVENT-23 an accepted correction says once that the session was revised, and not what changed');
+select is(
+  (select count(*)::integer from system.outbox_events
+   where event_type = 'execution.session_revised.v1'
+     and payload->>'person_id' = '019f5200-0000-7000-8000-000000000001'),
+  (select count(*)::integer from execution.execution_revisions
+   where person_id = '019f5200-0000-7000-8000-000000000001'),
+  'T-ITL-EVENT-24 as many as revisions there are: what was rejected, refused or expired says nothing');
 
 select * from finish();
 rollback;
