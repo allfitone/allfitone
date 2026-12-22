@@ -4961,7 +4961,7 @@ export interface paths {
     }
     /**
      * Who read her data, and when
-     * @description HU-STUDIO-083 c3. Every read of her data by somebody else in the last twenty-four months, newest first: the person who read and the organization they read for, whether a coach read as holder or as cover, the category and the version she accepted, and whether the read was allowed or refused. The Allfit One team's break-glass and support accesses are listed too, by name. Her own reads are not listed. Only her own log; nobody else's is ever listed, and reading it is not itself recorded.
+     * @description HU-STUDIO-083 c3. Every read of her data by somebody else in the last twenty-four months, newest first: the person who read and the organization they read for, whether a coach read as holder or as cover, the category and the version she accepted, and whether the read was allowed or refused. The Allfit One team's break-glass and support accesses are listed too, by name. The reads of the assistant are listed with what it read them for. Her own reads are not listed. Only her own log; nobody else's is ever listed, and reading it is not itself recorded.
      */
     get: operations['listMyAccessEvents']
     put?: never
@@ -7208,7 +7208,11 @@ export interface components {
     AccessMode: 'live' | 'frozen' | 'break_glass' | 'organization_operational' | 'support_metadata'
     /** @description The record of one access. It never carries what was read: the table it comes from has no content columns, and the closed query returns this exact shape. */
     AccessEvent: {
-      actor_person_id: components['schemas']['Uuid']
+      /**
+       * Format: uuid
+       * @description Who read. Null when the assistant did: it reads as itself, and no person is its author (ADR-057).
+       */
+      actor_person_id: string | null
       /** Format: uuid */
       subject_person_id: string | null
       /** @description The kind of data that was read, such as `nutrition.intake_entries`. */
@@ -10537,11 +10541,12 @@ export interface components {
       occurred_at: string
       actor: {
         /**
-         * @description A professional of an organization, or the Allfit One team.
+         * @description A professional of an organization, the Allfit One team, or the assistant, which reads as itself.
          * @enum {string}
          */
-        kind: 'professional' | 'allfit_team'
-        display_name: string
+        kind: 'professional' | 'allfit_team' | 'assistant'
+        /** @description Null for the assistant, which is not a person. */
+        display_name: string | null
       }
       organization: {
         id: components['schemas']['Uuid']
@@ -10559,6 +10564,11 @@ export interface components {
       resource: string
       /** @enum {string} */
       result: 'allowed' | 'denied'
+      /**
+       * @description What the assistant read it for: to help the person herself, or the professional who attends her in the organization. Null for a read by a person.
+       * @enum {string|null}
+       */
+      purpose: 'assistant_for_person' | 'assistant_for_professional' | null
     }
     MyAccessEventPage: {
       data: components['schemas']['MyAccessEvent'][]

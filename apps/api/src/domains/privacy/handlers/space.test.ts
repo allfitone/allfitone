@@ -459,6 +459,7 @@ const READ: MyAccessEvent = {
   scope_version: 2,
   resource: 'identity.body_progress_records',
   result: 'allowed',
+  purpose: null,
 }
 const LAST = { at: '2026-11-08T14:00:00.123456Z', id: '019c8000-0000-7000-8000-000000000e01' }
 
@@ -498,6 +499,21 @@ describe('who read her data (OP-PRV-015)', () => {
       { personId: PERSON, limit: 1, scopeCode: 'body_progress' },
       { personId: PERSON, limit: 1, scopeCode: 'body_progress', cursor: LAST },
     ])
+  })
+
+  test('T-PRV-API-SPACE-23 a read of the assistant has no name, and says what it was for', async () => {
+    const reading: MyAccessEvent = {
+      ...READ,
+      actor: { kind: 'assistant', display_name: null },
+      attendance: null,
+      purpose: 'assistant_for_professional',
+    }
+    const response = await accessLogApp({
+      listMine: async () => ({ items: [reading], hasMore: false, last: LAST }),
+    }).request('/space/v1/access-events', { headers: AUTH })
+    const body = (await response.json()) as { data: unknown[] }
+    assertMatchesContract('MyAccessEventPage', body)
+    expect(body.data).toEqual([reading])
   })
 
   test('T-PRV-API-SPACE-20 a cursor resumes only the category it was issued under', async () => {

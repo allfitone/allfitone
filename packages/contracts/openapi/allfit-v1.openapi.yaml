@@ -12601,6 +12601,7 @@ paths:
         they read for, whether a coach read as holder or as cover, the category and
         the version she accepted, and whether the read was allowed or refused. The
         Allfit One team's break-glass and support accesses are listed too, by name.
+        The reads of the assistant are listed with what it read them for.
         Her own reads are not listed. Only her own log; nobody else's is ever
         listed, and reading it is not itself recorded.
       security:
@@ -19513,7 +19514,11 @@ components:
         - occurred_at
       properties:
         actor_person_id:
-          $ref: '#/components/schemas/Uuid'
+          description: >-
+            Who read. Null when the assistant did: it reads as itself, and no
+            person is its author (ADR-057).
+          type: [string, 'null']
+          format: uuid
         subject_person_id:
           type: [string, 'null']
           format: uuid
@@ -27005,7 +27010,7 @@ components:
       type: object
       additionalProperties: false
       required: [occurred_at, actor, organization, attendance, access_mode, scope_code,
-        scope_version, resource, result]
+        scope_version, resource, result, purpose]
       properties:
         occurred_at:
           type: string
@@ -27016,11 +27021,14 @@ components:
           required: [kind, display_name]
           properties:
             kind:
-              description: A professional of an organization, or the Allfit One team.
+              description: >-
+                A professional of an organization, the Allfit One team, or the
+                assistant, which reads as itself.
               type: string
-              enum: [professional, allfit_team]
+              enum: [professional, allfit_team, assistant]
             display_name:
-              type: string
+              description: Null for the assistant, which is not a person.
+              type: [string, 'null']
         organization:
           type: [object, 'null']
           additionalProperties: false
@@ -27048,6 +27056,13 @@ components:
         result:
           type: string
           enum: [allowed, denied]
+        purpose:
+          description: >-
+            What the assistant read it for: to help the person herself, or the
+            professional who attends her in the organization. Null for a read by a
+            person.
+          type: [string, 'null']
+          enum: [assistant_for_person, assistant_for_professional, null]
     MyAccessEventPage:
       type: object
       additionalProperties: false

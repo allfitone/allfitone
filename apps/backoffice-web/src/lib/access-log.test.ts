@@ -4,6 +4,7 @@ import {
   EMPTY_FILTERS,
   accessLogMessage,
   answerSentence,
+  eventBasis,
   filterIssue,
   filterIssueMessage,
   hasWithheld,
@@ -104,6 +105,17 @@ describe('access log presentation rules', () => {
     const partial = answerSentence(page({ withheld_from_you: 2, page: more }))
     expect(partial).toContain('2 accesos más que no te corresponde auditar')
     expect(partial).toContain('Hay más accesos que cumplen estos filtros')
+  })
+
+  test('a read by the assistant is told apart, with what allowed it', () => {
+    const reading = { actor_person_id: null, access_mode: 'live' as const }
+    expect(eventBasis(event({ access_mode: 'live' }))).toBe(modeBasis('live'))
+    expect(eventBasis(event({ ...reading, scope_code: 'relationship_training' }))).toContain(
+      'para el profesional que la atiende',
+    )
+    expect(eventBasis(event(reading))).toContain('para la propia persona')
+    // A refusal must never read as a permission that was in force.
+    expect(eventBasis(event({ ...reading, result: 'denied' }))).toContain('no estaba compartido')
   })
 
   test('an empty list with withheld records never reads as "nobody looked"', () => {

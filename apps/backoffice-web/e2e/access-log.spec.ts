@@ -286,6 +286,37 @@ test('narrows by team member as well as by affected person', async ({ context, p
   await expect(page.locator('[data-access-log-entry]')).toHaveCount(1)
 })
 
+test('a read by the assistant says so instead of showing an empty author', async ({
+  context,
+  page,
+}) => {
+  const fixture = createBackofficeFixture({
+    session: activeSession(),
+    accessLog: {
+      events: [
+        accessEvent({
+          actor_person_id: null,
+          resource: 'execution.executed_sessions',
+          purpose: 'assistant_for_professional',
+          scope_code: 'relationship_training',
+          scope_version: 1,
+          access_mode: 'live',
+        }),
+      ],
+    },
+  })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto(PATH)
+  await page.getByLabel('Persona afectada').fill(SUPPORT_SUBJECT_ID)
+  await page.getByRole('button', { name: 'Consultar' }).click()
+
+  const entry = page.locator('[data-access-log-entry]')
+  await expect(entry).toHaveCount(1)
+  await expect(entry.getByRole('cell', { name: 'Asistente', exact: true })).toBeVisible()
+  await expect(entry).toContainText('La hizo el asistente para el profesional que la atiende')
+})
+
 test('a withdrawn audit duty is explained as expiry by design', async ({ context, page }) => {
   await mockBackofficeApi(
     context,

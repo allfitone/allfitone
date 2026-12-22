@@ -469,7 +469,7 @@ export interface AccessLogFixture {
 }
 
 export interface AccessLogEventFixture {
-  actor_person_id: string
+  actor_person_id: string | null
   subject_person_id: string | null
   resource: string
   resource_id: string | null

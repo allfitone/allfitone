@@ -74,10 +74,29 @@ describe('her access log binding', () => {
           scope_version: null,
           resource: 'identity.people',
           result: 'allowed',
+          purpose: null,
         },
       ],
       hasMore: true,
       last: { at: ROW.cursor_at, id: ROW.id },
+    })
+  })
+
+  test('hands on what the assistant read it for, and no name', async () => {
+    const reading = {
+      ...ROW,
+      actor_kind: 'assistant',
+      actor_display_name: null,
+      access_mode: 'live',
+      purpose: 'assistant_for_person',
+    }
+    const page = await createMyAccessLogDatabase(recordingDatabase([], [reading])).listMine({
+      personId: PERSON,
+      limit: 1,
+    })
+    expect(page.items[0]).toMatchObject({
+      actor: { kind: 'assistant', display_name: null },
+      purpose: 'assistant_for_person',
     })
   })
 })

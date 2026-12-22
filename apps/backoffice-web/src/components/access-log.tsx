@@ -70,7 +70,7 @@ import {
   filterIssueMessage,
   hasWithheld,
   isExceptional,
-  modeBasis,
+  eventBasis,
   modeLabel,
   modeTone,
   resultLabel,
@@ -267,7 +267,11 @@ export function AccessLog() {
                       <code>{event.resource}</code>
                     </TableCell>
                     <TableCell>
-                      <RecordId id={event.actor_person_id} />
+                      {event.actor_person_id ? (
+                        <RecordId id={event.actor_person_id} />
+                      ) : (
+                        'Asistente'
+                      )}
                     </TableCell>
                     <TableCell>
                       {event.subject_person_id ? (
@@ -283,7 +287,7 @@ export function AccessLog() {
                       <Badge id={`al-mode-${index}`} variant={modeTone(event.access_mode)}>
                         {modeLabel(event.access_mode)}
                       </Badge>
-                      <p>{modeBasis(event.access_mode)}</p>
+                      <p>{eventBasis(event)}</p>
                     </TableCell>
                     <TableCell>
                       <span id={`al-purpose-${index}`}>{event.purpose}</span>
