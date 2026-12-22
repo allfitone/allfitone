@@ -50,7 +50,12 @@
 -- warm-ups, kilograms through the unit catalogue, nothing weighed as unknown. The
 -- assistant reads no table of another domain (decision 3).
 --
--- Additive.
+-- **An erased account takes its summaries** (OP-PRV-008, TECH-398). They retell her
+-- training and her nutrition, so a live hold over either keeps them. Her runs stay, as the
+-- figures of what was spent, pointing at the shell that names nobody; so does the consent,
+-- which is evidence. An answer that arrives after the erasure is not kept.
+--
+-- Additive, but for `identity.erase_my_account`, replaced whole to call the new function.
 
 set lock_timeout = '5s';
 set statement_timeout = '60s';
@@ -495,6 +500,7 @@ as $function$
 declare
   run intelligence.runs%rowtype;
   kept intelligence.weekly_summaries%rowtype;
+  account_open boolean;
 begin
   if access_control.actor_kind() is distinct from 'person'
      or access_control.person() is distinct from p_person_id then
@@ -513,6 +519,10 @@ begin
     raise exception 'run not found' using errcode = 'P0002';
   end if;
 
+  -- An erasure holds this row, so an answer lands before it, or after it and is dropped.
+  select person.status = 'active' into account_open
+  from identity.people as person where person.id = p_person_id for key share;
+
   -- Closing twice changes nothing: the run says what it became the first time.
   if run.outcome is null then
     update intelligence.runs
@@ -520,7 +530,7 @@ begin
         input_tokens = p_input_tokens, output_tokens = p_output_tokens
     where id = p_run_id;
 
-    if p_outcome = 'answered' then
+    if p_outcome = 'answered' and account_open then
       insert into intelligence.weekly_summaries (
         person_id, week_starts_on, run_id, overview, training, nutrition, changes, sources, model
       ) values (
@@ -674,3 +684,198 @@ grant execute on function intelligence.finish_weekly_summary(uuid, uuid, text, t
 grant execute on function intelligence.read_weekly_summary(uuid, date) to allfit_api;
 grant execute on function intelligence.list_weekly_summaries(uuid, date, integer) to allfit_api;
 grant execute on function intelligence.delete_weekly_summary(uuid, date, uuid, uuid, bytea) to allfit_api;
+
+-- ---------------------------------------------------------------------------
+-- An erased account takes its summaries (OP-PRV-008)
+-- ---------------------------------------------------------------------------
+
+create function intelligence.erase_person(p_person_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $function$
+begin
+  delete from intelligence.weekly_summaries where person_id = p_person_id;
+end
+$function$;
+
+alter function intelligence.erase_person(uuid) owner to allfit_owner;
+revoke all on function intelligence.erase_person(uuid) from public;
+
+-- As in `20261219180000`, plus the call to `intelligence.erase_person`.
+create or replace function identity.erase_my_account(
+  p_person_id uuid,
+  p_idempotency_key uuid,
+  p_command_id uuid,
+  p_request_hash bytea
+)
+returns table (result jsonb, replayed boolean)
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $function$
+declare
+  receipt record;
+  person_status identity.person_status;
+  case_id uuid;
+  subjects text[];
+  ending_relationship record;
+  leaving record;
+  category record;
+  hold_id uuid;
+  held text[] := array[]::text[];
+begin
+  if access_control.actor_kind() <> 'person' or access_control.person() <> p_person_id then
+    raise exception 'person actor mismatch' using errcode = '42501';
+  end if;
+
+  select * into receipt
+  from system.begin_idempotency(
+    p_person_id, 'OP-PRV-008', p_idempotency_key, p_command_id, p_request_hash
+  );
+  if not receipt.claimed then
+    return query select privacy.erasure_request_categories(receipt.aggregate_id), true;
+    return;
+  end if;
+
+  select person.status into person_status
+  from identity.people as person
+  where person.id = p_person_id
+  for update;
+  if person_status is distinct from 'active' then
+    raise exception 'active person required' using errcode = '42501';
+  end if;
+
+  if exists (
+    select 1
+    from organizations.organization_memberships as membership
+    join organizations.membership_roles as role
+      on role.membership_id = membership.id
+     and role.role_code = 'owner'
+     and role.valid_to is null
+    join organizations.organizations as organization
+      on organization.id = membership.organization_id
+    where membership.person_id = p_person_id
+      and membership.status = 'active'
+      and organization.status not in ('closed', 'cancelled')
+  ) then
+    raise exception 'an owner transfers or closes the organization before erasing the account'
+      using errcode = 'AF412', detail = 'organization_owner';
+  end if;
+  if exists (
+    select 1
+    from support.platform_role_assignments as assignment
+    where assignment.person_id = p_person_id
+      and assignment.status = 'active'
+  ) then
+    raise exception 'a platform role is withdrawn by another administrator, not erased'
+      using errcode = 'AF412', detail = 'platform_staff';
+  end if;
+
+  insert into privacy.disposition_cases (subject_person_id, origin, requested_by_person_id)
+  values (p_person_id, 'request', p_person_id)
+  returning id into case_id;
+  -- From here on this transaction is an erasure, and the guards know it.
+  insert into privacy.account_erasures (person_id, disposition_case_id)
+  values (p_person_id, case_id);
+
+  -- Operational, kept: what she had with a gym ends, through the commands that end it.
+  for ending_relationship in
+    select service.id
+    from relationships.service_relationships as service
+    where service.person_id = p_person_id
+      and service.status = 'active'
+  loop
+    perform relationships.end_my_relationship(
+      p_person_id, ending_relationship.id, 'account_erased',
+      extensions.uuid_generate_v4(), extensions.uuid_generate_v7(),
+      extensions.digest(p_command_id::text || ending_relationship.id::text, 'sha256')
+    );
+  end loop;
+  for leaving in
+    select member.organization_id
+    from organizations.organization_memberships as member
+    where member.person_id = p_person_id
+      and member.status = 'active'
+  loop
+    perform organizations.resign_membership(
+      p_person_id, leaving.organization_id,
+      extensions.uuid_generate_v4(), extensions.uuid_generate_v7(),
+      extensions.digest(p_command_id::text || leaving.organization_id::text, 'sha256')
+    );
+  end loop;
+
+  perform privacy.release_for_erasure(p_person_id);
+
+  for category in
+    select code from privacy.data_classifications order by code
+  loop
+    hold_id := privacy.live_hold_over(p_person_id, category.code);
+    if hold_id is not null then
+      held := held || category.code;
+      continue;
+    end if;
+    case category.code
+      when 'health' then perform identity.erase_health(p_person_id);
+      when 'body' then perform identity.erase_body(p_person_id);
+      when 'nutrition' then perform nutrition.erase_person(p_person_id);
+      when 'training' then
+        perform execution.erase_person(p_person_id);
+        perform planning.erase_person(p_person_id);
+        perform catalog.erase_person(p_person_id);
+        perform identity.erase_training_profile(p_person_id);
+      when 'identity_pii' then perform identity.anonymize_person(p_person_id);
+      else null;
+    end case;
+  end loop;
+
+  -- A summary retells her training and her nutrition: a hold over either keeps it.
+  if not held && array['training', 'nutrition'] then
+    perform intelligence.erase_person(p_person_id);
+  end if;
+
+  subjects := identity.close_access(p_person_id);
+
+  -- One item per category, under the policy in force: what was done, or why not.
+  insert into privacy.disposition_items (
+    disposition_case_id, subject_person_id, data_classification_code, retention_policy_id,
+    action, status, due_at, target_kind, executed_at
+  )
+  select
+    case_id, p_person_id, policy.data_classification_code, policy.id, policy.default_action,
+    case when policy.data_classification_code = any (held) then 'suspended' else 'executed' end::privacy.disposition_status,
+    clock_timestamp() + policy.retention_period,
+    'account_category',
+    case when policy.data_classification_code = any (held) then null else clock_timestamp() end
+  from privacy.retention_policies as policy
+  where policy.trigger = 'owner_request'
+    and policy.jurisdiction = 'CO'
+    and policy.version_number = (
+      select max(latest.version_number)
+      from privacy.retention_policies as latest
+      where latest.data_classification_code = policy.data_classification_code
+        and latest.jurisdiction = policy.jurisdiction
+        and latest.trigger = policy.trigger
+    );
+
+  if cardinality(held) = 0 then
+    update privacy.disposition_cases
+    set status = 'closed', closed_at = clock_timestamp()
+    where id = case_id;
+  end if;
+
+  -- The provider deletes the credential outside this transaction (AGENTS.md).
+  if cardinality(subjects) > 0 then
+    perform system.enqueue_outbox_event(
+      'person', p_person_id, 'identity.account_erased.v1',
+      jsonb_build_object('provider', 'workos', 'subjects', to_jsonb(subjects))
+    );
+  end if;
+
+  perform system.finish_idempotency(
+    receipt.receipt_id, 200::smallint, 'account-erased', 'disposition_case', case_id
+  );
+  return query select privacy.erasure_request_categories(case_id), false;
+end
+$function$;
