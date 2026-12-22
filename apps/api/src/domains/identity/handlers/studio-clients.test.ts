@@ -149,6 +149,10 @@ function sessionService(): StudioSessionService {
   }
   return {
     completeCode: unused,
+    signInWithPassword: unused,
+    register: unused,
+    verifyRegistration: unused,
+    requestPasswordReset: unused,
     readSession: unused,
     resolveActor: async () => ({
       accountId: '019d0000-0000-7000-8000-000000000002',

@@ -196,9 +196,12 @@ select is(
   'Meta del programa Volumen',
   'T-NUT-REF-13 taking a programme without its goal leaves the goal as it was');
 
+-- Somebody who has not taken it: the first person is already on this programme.
+select set_config('app.actor_person_id', '019ef800-0000-7000-8000-000000000002', true);
+
 select isnt(
   planning.self_assign_program(
-    '019ef800-0000-7000-8000-000000000001', '019ef800-0000-7000-8000-0000000000d2', 'America/Bogota',
+    '019ef800-0000-7000-8000-000000000002', '019ef800-0000-7000-8000-0000000000d2', 'America/Bogota',
     'f8111111-1111-4111-8111-111111111105', '019ef800-0000-7000-8000-000000000505',
     decode(repeat('05', 32), 'hex')),
   null,

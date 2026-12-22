@@ -16,8 +16,10 @@ import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Note } from '@allfitone/react-native/note'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
@@ -32,12 +34,13 @@ import { readBodyPhotos, recordBodyPhoto } from '../../src/client/body-transport
 import { deviceTimezone } from '../../src/client/timezone'
 import { preparePhoto } from '../../src/components/prepare-photo'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
-
-const SAVE_FAILED = 'No pudimos guardar tu foto. Inténtalo otra vez.'
+import { useText } from '../../src/i18n/use-text'
 const TIMER_SECONDS = 3
 
 export default function BodyPhotoScreen() {
   const router = useRouter()
+  const text = useText()
+  const words = text.progress.photo
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const features = usePlan()
@@ -110,7 +113,7 @@ export default function BodyPhotoScreen() {
       await recordBodyPhoto(today, taken.base64)
       router.back()
     } catch (cause) {
-      if (!upgrade.handled(cause)) setFailure(SAVE_FAILED)
+      if (!upgrade.handled(cause)) setFailure(words.saveFailed)
       setSaving(false)
     }
   }
@@ -130,15 +133,15 @@ export default function BodyPhotoScreen() {
             decorative
           />
           <Text role="body" size="md" color="secondary" align="center">
-            Para tomar tu foto de progreso, Allfit necesita la cámara.
+            {words.needCamera}
           </Text>
           <Button
-            label="Permitir la cámara"
+            label={words.allowCamera}
             variant="secondary"
             onPress={() => void requestPermission()}
           />
           <Button
-            label="Elegir de la galería"
+            label={words.fromGallery}
             variant="ghost"
             onPress={() => void pickFromGallery()}
           />
@@ -152,7 +155,10 @@ export default function BodyPhotoScreen() {
             contentFit="cover"
           />
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: `${theme.color.icon.accent}33` }]}
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: withAlpha(theme.color.icon.accent, 0.2) },
+            ]}
           />
         </View>
       ) : null}
@@ -161,19 +167,19 @@ export default function BodyPhotoScreen() {
         <View style={styles.topRow}>
           <IconButton
             icon={taken ? 'back' : 'close'}
-            accessibilityLabel={taken ? 'Repetir la foto' : 'Cerrar sin guardar'}
+            accessibilityLabel={taken ? words.retake : words.closeUnsaved}
             onPress={() => (taken ? setTaken(undefined) : router.back())}
           />
           <Text role="control" size="lg" style={styles.title}>
-            Foto de progreso
+            {words.title}
           </Text>
           {!taken ? (
             <Chip
-              label={`${String(TIMER_SECONDS)} s`}
+              label={words.seconds(TIMER_SECONDS)}
               icon="countdown"
               selected={timer}
               onPress={() => setTimer(!timer)}
-              accessibilityLabel={`Temporizador de ${String(TIMER_SECONDS)} segundos`}
+              accessibilityLabel={words.timer(TIMER_SECONDS)}
             />
           ) : (
             <View style={styles.side} />
@@ -182,11 +188,11 @@ export default function BodyPhotoScreen() {
         {!taken && last ? (
           <View style={styles.hint}>
             <Chip
-              label={ghost ? `Alinea con tu foto del ${shortDay(last.taken_on)}` : 'Guía apagada'}
+              label={ghost ? words.alignWith(shortDay(last.taken_on, text)) : words.guideOff}
               icon="image"
               selected={ghost}
               onPress={() => setGhost(!ghost)}
-              accessibilityLabel={`Mostrar tu foto del ${shortDay(last.taken_on)} para alinearte`}
+              accessibilityLabel={words.showLast(shortDay(last.taken_on, text))}
             />
           </View>
         ) : null}
@@ -205,13 +211,13 @@ export default function BodyPhotoScreen() {
         {taken ? (
           <View style={styles.review}>
             <Button
-              label="Repetir"
+              label={words.again}
               variant="secondary"
               onPress={() => setTaken(undefined)}
               style={styles.grow}
             />
             <Button
-              label="Guardar foto"
+              label={words.save}
               loading={saving}
               onPress={() => void save()}
               style={styles.grow}
@@ -220,13 +226,13 @@ export default function BodyPhotoScreen() {
         ) : (
           <>
             <Text role="body" size="xs" color="secondary" align="center">
-              Misma luz, misma distancia y la cámara a la altura del pecho.
+              {words.tip}
             </Text>
             <View style={styles.controls}>
               <CoverTile
                 size="md"
                 onPress={() => void pickFromGallery()}
-                accessibilityLabel="Elegir de la galería"
+                accessibilityLabel={words.fromGallery}
                 hint={
                   <FoundationIcon
                     name="image"
@@ -246,7 +252,7 @@ export default function BodyPhotoScreen() {
               </CoverTile>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Tomar la foto"
+                accessibilityLabel={words.shoot}
                 disabled={!permission?.granted || counting !== undefined}
                 onPress={() => void shoot()}
                 style={[
@@ -258,21 +264,13 @@ export default function BodyPhotoScreen() {
               </Pressable>
               <IconButton
                 icon="flip"
-                accessibilityLabel="Cambiar de cámara"
+                accessibilityLabel={words.flip}
                 onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
               />
             </View>
-            <View style={styles.private}>
-              <FoundationIcon
-                name="locked"
-                size="xs"
-                color={theme.color.icon.secondary}
-                decorative
-              />
-              <Text role="body" size="2xs" color="muted">
-                Solo tú la ves
-              </Text>
-            </View>
+            <Note icon="locked" align="center" style={styles.private}>
+              {words.onlyYou}
+            </Note>
           </>
         )}
       </View>
@@ -302,6 +300,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterCore: { width: 60, height: 60, borderRadius: 30 },
-  private: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  private: { alignSelf: 'center' },
   grow: { flex: 1 },
 })

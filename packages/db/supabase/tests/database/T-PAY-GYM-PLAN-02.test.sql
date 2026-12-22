@@ -172,6 +172,14 @@ select is(
   'a client subscribes to the price on sale'
 );
 
+-- ADR-056: the subscription waits until Mercado Pago authorizes it; the worker reports that.
+select set_config('app.actor_kind', 'worker', true),
+       set_config('app.actor_person_id', '', true);
+select payments.activate_subscription_from_gateway(id, current_date + 30)
+from payments.plan_subscriptions
+where person_id in ('019c3200-0000-7000-8000-000000000006') and status = 'pending';
+select set_config('app.actor_kind', 'person', true);
+
 select set_config('app.actor_person_id', '019c3200-0000-7000-8000-000000000001', true);
 
 create temporary table second_price on commit drop as

@@ -46,6 +46,7 @@
 import { Button } from '@allfitone/react-native/button'
 import { Badge, badgeToneColor, identityTone } from '@allfitone/react-native/badge'
 import { Chip } from '@allfitone/react-native/chip'
+import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { IconButton } from '@allfitone/react-native/icon-button'
@@ -105,10 +106,7 @@ import {
   type WorkingStep,
 } from '../../src/client/routine-draft'
 import {
-  OPENING_UNIT,
   REST_OPENING_SECONDS,
-  SET_KIND_DETAILS,
-  SET_KIND_NAMES,
   SET_KIND_TONES,
   otherUnit,
   restLabel,
@@ -122,20 +120,22 @@ import {
 import { ScreenHeader } from '../../src/components/screen-header'
 import { SheetChoice } from '../../src/components/sheet-choice'
 import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
-
-const SUGGESTIONS = ['Empuje', 'Tirón', 'Pierna', 'Full body']
+import { useText } from '../../src/i18n/use-text'
+import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** Long enough that a name is not a save per keystroke, short enough to feel saved. */
 const SAVE_DELAY_MS = 700
 
-/** DT-010 measures the target, not the glyph, and the glyph here is 16. */
-const PRESS_SLOP = { top: 14, bottom: 14, left: 14, right: 14 }
-
 /** Keeps the button off the very bottom edge, the same amount as every other footer. */
 const FOOTER_LIFT = 16
 
-/** Under the threshold where a press reads as an animation instead of as a response. */
-const PRESS_MS = 120
+/** Between one exercise and the next; part of what one place measures for the drag. */
+const LIST_GAP = 10
+
+/** DT-010 measures the target, not the glyph, and the glyph here is 16. */
+const UNIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 }
 
 /** `ease-out`, never `ease-in`: a slow start delays the moment the finger asks about. */
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
@@ -187,15 +187,13 @@ type Sheeted =
   | { readonly kind: 'superset'; readonly position: number }
   | { readonly kind: 'set-kind'; readonly position: number; readonly order: number }
 
-const LOAD_FAILED = 'No pudimos abrir el borrador. Revisa tu conexión.'
-
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-
-const ROUTINE_LIMIT = 'Tu plan llegó a su límite de rutinas propias. Lo que escribiste sigue aquí.'
-
 export default function RoutineEditor() {
   const router = useRouter()
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.routine
+  // An exercise with no unit of its own is loaded in the one the person reads.
+  const { mass } = useUnits()
   const flow = useMemo(() => createSpaceContentFlow(), [])
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
@@ -211,6 +209,9 @@ export default function RoutineEditor() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The routine that did not open: apart from what saving says, and it retries.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [showIssues, setShowIssues] = useState(false)
   // Nothing is written before this turns true. It is the guard that stops an editor
   // that opened empty from saving that emptiness over a draft it had not read.
@@ -243,6 +244,8 @@ export default function RoutineEditor() {
   // in its own worklet; held here because they are the list's state, not one row's.
   const liftedFrom = useSharedValue(0)
   const liftedBy = useSharedValue(0)
+  // Each row's own height: a long name takes two lines, so they are not all one span.
+  const rowSpans = useSharedValue<number[]>([])
 
   // Measured rather than assumed: an open exercise is four times a shut one, and the
   // amount to scroll is the difference between the two.
@@ -348,7 +351,7 @@ export default function RoutineEditor() {
           }
           await flow.saveTemplateDraft(
             identity.current,
-            stepsToContent(trimmed, nextSteps, activityType.current),
+            stepsToContent(trimmed, nextSteps, activityType.current, mass),
           )
           setSaved(true)
           setFailure(undefined)
@@ -358,17 +361,17 @@ export default function RoutineEditor() {
           const feature = refusedFeature(cause)
           if (feature) {
             offerPro(feature)
-            setFailure(ROUTINE_LIMIT)
+            setFailure(words.limit)
             return false
           }
-          setFailure(saveFailure(cause))
+          setFailure(saveFailure(cause, text.training.save))
           return false
         } finally {
           setSaving(false)
         }
       })
     },
-    [flow, loaded, saves, offerPro],
+    [flow, loaded, saves, offerPro, mass, words, text],
   )
 
   /**
@@ -429,28 +432,34 @@ export default function RoutineEditor() {
       activityType.current = draft.content.activity_type_id
       setTemplateId(id)
       setTitle(draft.content.title)
-      setSteps(stepsFromContent(draft.content, (movementId) => names.get(movementId)))
+      setSteps(
+        stepsFromContent(draft.content, (movementId) => names.get(movementId) ?? words.exercise),
+      )
       setEditing(known?.template_version_id != null)
       setSaved(true)
     }
 
     resume()
+      .then(() => active && setLoadFailed(false))
       .catch((cause: unknown) => {
         if (!active) return
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated' ? EXPIRED : LOAD_FAILED,
-        )
+        if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+          setFailure(text.training.expired)
+        } else setLoadFailed(true)
       })
       // Whatever happened, the screen stops holding the pen. A failure that left it
       // locked would be a screen nobody can type in, which is worse than a message.
       .finally(() => {
         if (active) setLoaded(true)
+        settled()
       })
 
     return () => {
       active = false
     }
-  }, [flow, params.templateId])
+    // The words are read once: a new language must not reopen the draft. `attempt` does,
+    // because that is what «Reintentar» is for.
+  }, [flow, params.templateId, attempt, settled])
 
   // Read through a ref so the effect below does not depend on it: naming a routine is
   // typing, and a dependency on the name would resubscribe on every keystroke.
@@ -492,7 +501,7 @@ export default function RoutineEditor() {
     schedule(title, next)
   }
 
-  const issues = reasonsNotToPublish(title, steps)
+  const issues = reasonsNotToPublish(title, steps, text.training.issues)
   const publishable = issues.length === 0 && templateId !== undefined
 
   /**
@@ -510,7 +519,7 @@ export default function RoutineEditor() {
       // No `saveFailure`: un conflicto aquí no es un borrador viejo, es que algún
       // programa se quedaría sin rutinas. Esta pantalla no sabe en cuáles está —abre un
       // borrador, no la fila de la biblioteca—, así que el mensaje va sin nombre.
-      setFailure(discardFailure(cause, []))
+      setFailure(discardFailure(cause, [], text.training.save))
     }
   }
 
@@ -533,7 +542,7 @@ export default function RoutineEditor() {
       offerPublishedRoutine({ templateId, versionId: version.id })
       router.back()
     } catch (cause: unknown) {
-      setFailure(saveFailure(cause))
+      setFailure(saveFailure(cause, text.training.save))
     }
   }
 
@@ -580,13 +589,7 @@ export default function RoutineEditor() {
   }
 
   const sheetTitle = () => {
-    if (sheet?.kind === 'leaving') return '¿Guardas esta rutina?'
-    if (sheet?.kind === 'discarding') return '¿Descartar cambios?'
-    if (sheet?.kind === 'set-kind') return 'Tipo de serie'
-    if (sheet?.kind === 'rest') return 'Descanso entre series'
-    if (sheet?.kind === 'superset') return 'Superserie'
-    if (sheet?.kind === 'menu') return 'Ejercicio'
-    return ''
+    return sheet === undefined ? '' : words.sheets[sheet.kind]
   }
 
   /**
@@ -608,13 +611,13 @@ export default function RoutineEditor() {
   }
 
   const subtitle = () => {
-    if (saving) return 'Guardando…'
-    if (failure) return 'Sin guardar'
-    // «Borrador guardado» would be a lie on a routine that is already out there and is
+    if (saving) return words.status.saving
+    if (failure) return words.status.unsaved
+    // «Draft saved» would be a lie on a routine that is already out there and is
     // deliberately not being written to until the tick.
-    if (editing) return saved ? 'Publicada' : 'Con cambios sin guardar'
-    if (saved) return 'Borrador guardado'
-    return 'Aún sin guardar'
+    if (editing) return saved ? words.status.published : words.status.changed
+    if (saved) return words.status.draftSaved
+    return words.status.notYet
   }
 
   return (
@@ -624,15 +627,18 @@ export default function RoutineEditor() {
           leaves somebody editing a list with no idea what they are editing. */}
       <View style={styles.frame}>
         <ScreenHeader
-          title={title.trim() === '' ? 'Nueva rutina' : title}
+          title={title.trim() === '' ? words.newRoutine : title}
           subtitle={subtitle()}
           // A named routine is already on the server, so leaving silently would keep
           // something nobody asked to keep.
           onClose={leave}
           onConfirm={templateId ? publish : undefined}
-          confirmLabel="Listo"
+          confirmLabel={words.done}
         />
 
+        {loadFailed ? (
+          <RetryAlert message={words.loadFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
         {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
 
         {showIssues && issues.length > 0 ? (
@@ -653,9 +659,7 @@ export default function RoutineEditor() {
                 decorative
               />
               <Text role="control" size="xs" style={{ color: theme.color.status.danger }}>
-                {issues.length === 1
-                  ? 'Falta una cosa para guardar'
-                  : `Faltan ${issues.length} cosas para guardar`}
+                {words.missing(issues.length)}
               </Text>
             </View>
             {issues.map((issue) => (
@@ -675,8 +679,8 @@ export default function RoutineEditor() {
           <View style={styles.naming}>
             <View style={styles.namingField}>
               <TextField
-                label="Ponle un nombre"
-                placeholder="Empuje, Pierna, Día 1…"
+                label={words.nameLabel}
+                placeholder={words.namePlaceholder}
                 value={title}
                 onChangeText={rename}
                 autoCapitalize="sentences"
@@ -684,7 +688,7 @@ export default function RoutineEditor() {
             </View>
           </View>
           <View style={styles.chips}>
-            {SUGGESTIONS.map((suggestion) => (
+            {words.suggestions.map((suggestion) => (
               <Chip
                 key={suggestion}
                 label={suggestion}
@@ -705,9 +709,9 @@ export default function RoutineEditor() {
               },
             ]}
           >
-            <Figure icon="training" value={String(steps.length)} label="Ejercicios" />
+            <Figure icon="training" value={String(steps.length)} label={words.exercises} />
             <View style={[styles.divider, { backgroundColor: theme.color.border.subtle }]} />
-            <Figure icon="frequency" value={String(countSets(steps))} label="Series" accent />
+            <Figure icon="frequency" value={String(countSets(steps))} label={words.sets} accent />
           </View>
         )}
       </View>
@@ -743,15 +747,13 @@ export default function RoutineEditor() {
               decorative
             />
             <Text role="control" size="lg" align="center">
-              Todavía no hay ejercicios
+              {words.empty.title}
             </Text>
             <Text role="body" size="md" color="muted" style={styles.centered}>
-              Busca en el catálogo y añade el primero. Luego le pones series, peso y descanso.
+              {words.empty.body}
             </Text>
             <Text role="body" size="sm" color="muted" style={styles.centered}>
-              {editing
-                ? 'Los cambios se aplican al guardar. Necesita conexión.'
-                : 'Se guarda como borrador según escribes. Necesita conexión.'}
+              {editing ? words.empty.editing : words.empty.writing}
             </Text>
           </View>
         ) : (
@@ -767,6 +769,7 @@ export default function RoutineEditor() {
               from={liftedFrom}
               travel={liftedBy}
               finger={fingerY}
+              measured={{ spans: rowSpans, gap: LIST_GAP }}
               onLift={() => {
                 setOpen(undefined)
                 setDragging(true)
@@ -796,7 +799,9 @@ export default function RoutineEditor() {
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${open === step.position ? 'Cerrar' : 'Abrir'} ${step.name}`}
+                accessibilityLabel={
+                  open === step.position ? words.close(step.name) : words.open(step.name)
+                }
                 onPress={() => setOpen(open === step.position ? undefined : step.position)}
                 style={styles.rowHead}
               >
@@ -809,30 +814,31 @@ export default function RoutineEditor() {
                 {/* Still, not playing: a routine is a list to read, and six looping
                     clips at once cost more than the recognition they buy. One frame
                     is enough to tell a press from a fly. */}
-                <Image
-                  // `null` and not `undefined`: `exactOptionalPropertyTypes` refuses a
-                  // key that is present and absent at once, and the image reads both
-                  // as «nothing to show».
-                  source={previews.get(step.movementId) ?? null}
-                  style={[
-                    styles.preview,
-                    { backgroundColor: theme.color.background.surfaceSubtle },
-                  ]}
-                  contentFit="contain"
-                  autoplay={false}
-                  recyclingKey={step.movementId}
-                  accessible={false}
-                />
+                <CoverTile size="xs">
+                  <Image
+                    // `null` and not `undefined`: `exactOptionalPropertyTypes` refuses a
+                    // key that is present and absent at once.
+                    source={previews.get(step.movementId) ?? null}
+                    style={styles.preview}
+                    contentFit="contain"
+                    autoplay={false}
+                    recyclingKey={step.movementId}
+                    accessible={false}
+                  />
+                </CoverTile>
                 <View style={styles.rowText}>
-                  <Text role="control" size="md" numberOfLines={1}>
+                  <Text role="control" size="md" numberOfLines={2}>
                     {step.name}
                   </Text>
                   <Text role="body" size="sm" color="accent">
-                    {`${setsLabel(step.sets)} · ${restLabel(step.restSeconds)}`}
+                    {`${setsLabel(step.sets, text.training.sets)} · ${restLabel(
+                      step.restSeconds,
+                      text.training.sets,
+                    )}`}
                   </Text>
                   {chainMark(step.supersetGroup) === undefined ? null : (
                     <Badge
-                      label={`Superserie ${chainMark(step.supersetGroup)?.letter ?? ''}`}
+                      label={words.superset(chainMark(step.supersetGroup)?.letter ?? '')}
                       tone={chainMark(step.supersetGroup)?.tone ?? 'accent'}
                     />
                   )}
@@ -868,14 +874,13 @@ export default function RoutineEditor() {
                 <Animated.View entering={OPEN}>
                   <SetTable
                     step={step}
+                    unit={step.loadUnit ?? mass}
                     onChangeSets={(sets) => change(withSets(steps, step.position, sets))}
                     onKind={(order) =>
                       setSheet({ kind: 'set-kind', position: step.position, order })
                     }
                     onUnit={() =>
-                      change(
-                        withUnit(steps, step.position, otherUnit(step.loadUnit ?? OPENING_UNIT)),
-                      )
+                      change(withUnit(steps, step.position, otherUnit(step.loadUnit ?? mass)))
                     }
                     onRest={() => setSheet({ kind: 'rest', position: step.position })}
                     onMenu={() => setSheet({ kind: 'menu', position: step.position })}
@@ -892,7 +897,7 @@ export default function RoutineEditor() {
           tax that grows with the routine. */}
       <View style={styles.anchor}>
         <Button
-          label={steps.length === 0 ? 'Buscar y añadir ejercicio' : 'Añadir ejercicio'}
+          label={steps.length === 0 ? words.searchAndAdd : words.addExercise}
           variant={steps.length === 0 ? 'primary' : 'secondary'}
           icon={steps.length === 0 ? 'search' : 'add'}
           onPress={() => {
@@ -916,21 +921,19 @@ export default function RoutineEditor() {
       >
         {sheet?.kind === 'discarding' ? (
           <View style={styles.sheet}>
-            <Text role="body" size="md" color="muted">
-              Lo que cambiaste aquí no se ha aplicado todavía. Si lo descartas, la rutina se queda
-              como estaba.
+            <Text role="body" size="md" color="secondary">
+              {words.discarding.body}
             </Text>
             <Button
-              label="Descartar cambios"
-              variant="ghost"
-              icon="remove"
+              label={words.discarding.discard}
+              variant="danger"
               onPress={() => {
                 setSheet(undefined)
                 router.back()
               }}
             />
             <Button
-              label="Seguir editando"
+              label={words.discarding.keep}
               variant="secondary"
               onPress={() => setSheet(undefined)}
             />
@@ -939,20 +942,19 @@ export default function RoutineEditor() {
 
         {sheet?.kind === 'leaving' ? (
           <View style={styles.sheet}>
-            <Text role="body" size="md" color="muted">
-              Se está guardando como borrador según escribes. Puedes dejarla para después o tirarla.
+            <Text role="body" size="md" color="secondary">
+              {words.leaving.body}
             </Text>
             <Button
-              label="Guardar borrador"
+              label={words.leaving.save}
               onPress={() => {
                 setSheet(undefined)
                 router.back()
               }}
             />
             <Button
-              label="Descartar rutina"
-              variant="ghost"
-              icon="remove"
+              label={words.leaving.discard}
+              variant="quietDanger"
               onPress={() => {
                 setSheet(undefined)
                 void discard()
@@ -966,10 +968,10 @@ export default function RoutineEditor() {
             {(['normal', 'warmup', 'to_failure', 'drop'] as const).map((kind) => (
               <SheetChoice
                 key={kind}
-                name={SET_KIND_NAMES[kind]}
+                name={text.training.sets.kinds[kind]}
                 tone={SET_KIND_TONES[kind]}
                 selected={kindAt(steps, sheet) === kind}
-                detail={SET_KIND_DETAILS[kind]}
+                detail={text.training.sets.details[kind]}
                 onPress={() => {
                   if (sheet?.kind !== 'set-kind') return
                   const step = steps.find((one) => one.position === sheet.position)
@@ -1001,7 +1003,7 @@ export default function RoutineEditor() {
         {sheet?.kind === 'superset' ? (
           <View style={styles.sheet}>
             <Text role="body" size="sm" color="muted">
-              Se hacen seguidos, sin descanso entre medias. El que elijas queda al lado de este.
+              {words.supersetNote}
             </Text>
             {others(steps, sheet).map((mate) => (
               <SheetChoice
@@ -1025,8 +1027,8 @@ export default function RoutineEditor() {
         {sheet?.kind === 'menu' ? (
           <View style={styles.sheet}>
             <SheetChoice
-              name="Reemplazar ejercicio"
-              detail="Buscar otro y conservar las series"
+              name={words.menu.replace}
+              detail={words.menu.replaceDetail}
               onPress={() => {
                 if (sheet?.kind !== 'menu') return
                 // Everything but the one being swapped, so the picker does not offer
@@ -1044,8 +1046,8 @@ export default function RoutineEditor() {
             {sheet?.kind === 'menu' &&
             steps.find((one) => one.position === sheet.position)?.supersetGroup !== undefined ? (
               <SheetChoice
-                name="Quitar de la superserie"
-                detail="Deja de encadenarse con su vecino"
+                name={words.menu.unchain}
+                detail={words.menu.unchainDetail}
                 onPress={() => {
                   if (sheet?.kind !== 'menu') return
                   change(unchained(steps, sheet.position))
@@ -1054,12 +1056,8 @@ export default function RoutineEditor() {
               />
             ) : (
               <SheetChoice
-                name="Hacer superserie"
-                detail={
-                  steps.length < 2
-                    ? 'Necesitas otro ejercicio en la rutina'
-                    : 'Encadenarlo con otro ejercicio'
-                }
+                name={words.menu.chain}
+                detail={steps.length < 2 ? words.menu.chainAlone : words.menu.chainDetail}
                 // Nothing to chain with. Offered and then refused is worse than offered
                 // as unavailable, because the second says why without being pressed.
                 disabled={steps.length < 2}
@@ -1134,6 +1132,7 @@ function withRest(
  */
 function SetTable({
   step,
+  unit,
   onChangeSets,
   onKind,
   onUnit,
@@ -1141,6 +1140,7 @@ function SetTable({
   onMenu,
 }: {
   readonly step: WorkingStep
+  readonly unit: MassUnit
   readonly onChangeSets: (sets: readonly WorkingSet[]) => void
   readonly onKind: (order: number) => void
   readonly onUnit: () => void
@@ -1148,8 +1148,9 @@ function SetTable({
   readonly onMenu: () => void
 }) {
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.routine.table
 
-  const unit = step.loadUnit ?? OPENING_UNIT
   const edit = (order: number, set: WorkingSet) =>
     onChangeSets(step.sets.map((each, at) => (at === order ? set : each)))
 
@@ -1163,17 +1164,17 @@ function SetTable({
           #
         </Text>
         <Text role="eyebrow" size="xs" color="muted" style={styles.colKind}>
-          Tipo
+          {words.kind}
         </Text>
         <View style={styles.colCell}>
           <Text role="eyebrow" size="xs" color="muted">
-            Reps
+            {words.reps}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Peso en ${unit}. Cambiar a ${otherUnit(unit)}`}
-          hitSlop={PRESS_SLOP}
+          accessibilityLabel={words.unit(unit, otherUnit(unit))}
+          hitSlop={UNIT_SLOP}
           onPress={onUnit}
           style={styles.colCell}
         >
@@ -1191,75 +1192,64 @@ function SetTable({
           </Text>
           <View style={styles.colKind}>
             <Badge
-              label={SET_KIND_NAMES[one.kind]}
+              label={text.training.sets.kinds[one.kind]}
               tone={SET_KIND_TONES[one.kind]}
-              accessibilityLabel={`Tipo de la serie ${order + 1}: ${SET_KIND_NAMES[one.kind]}`}
+              accessibilityLabel={words.kindOf(order + 1, text.training.sets.kinds[one.kind])}
               onPress={() => onKind(order)}
             />
           </View>
           <NumberField
-            accessibilityLabel={`Repeticiones de la serie ${order + 1}`}
+            accessibilityLabel={words.repsOf(order + 1)}
             value={one.reps}
-            unit="reps"
+            unit={words.repsUnit}
             min={1}
             max={100}
             // A set to failure has no number by definition, and the database refuses
             // the pair rather than correcting it.
-            {...(one.kind === 'to_failure' ? { fixedAs: 'máx' } : {})}
+            {...(one.kind === 'to_failure' ? { fixedAs: words.max } : {})}
             onChange={(reps) => edit(order, withReps(one, reps))}
           />
           <NumberField
-            accessibilityLabel={`Peso de la serie ${order + 1} en ${unit}`}
+            accessibilityLabel={words.loadOf(order + 1, unit)}
             value={one.load}
             unit={unit}
             max={500}
             onChange={(load) => edit(order, withLoad(one, load))}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Quitar la serie ${order + 1}`}
-            hitSlop={PRESS_SLOP}
+          <IconButton
+            icon="remove"
+            variant="plain"
+            size="sm"
+            accessibilityLabel={words.removeSet(order + 1)}
             disabled={step.sets.length === 1}
             onPress={() => onChangeSets(step.sets.filter((_, at) => at !== order))}
-          >
-            <FoundationIcon
-              name="close"
-              size="md"
-              color={
-                step.sets.length === 1 ? theme.color.text.disabled : theme.color.icon.secondary
-              }
-              decorative
-            />
-          </Pressable>
+          />
         </View>
       ))}
 
       {/* Part of the table, not of a toolbar: it belongs after the last set, which is
           where the finger already is when somebody wants another one. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Añadir una serie"
-        hitSlop={PRESS_SLOP}
+      <Button
+        label={words.addSet}
+        icon="add"
+        variant="ghost"
+        size="sm"
+        accessibilityLabel={words.addSetLabel}
         onPress={() => onChangeSets([...step.sets, { kind: 'normal', reps: 8 }])}
         style={[styles.addSet, { borderTopColor: theme.color.border.subtle }]}
-      >
-        <FoundationIcon name="add" size="sm" color={theme.color.icon.accent} decorative />
-        <Text role="control" size="sm" color="accent">
-          Añadir serie
-        </Text>
-      </Pressable>
+      />
 
       {/* The rest carries a value; the menu opens something. Nothing else belongs in
           a row under the table. */}
       <View style={styles.tableActions}>
         <Button
-          label={restLabel(step.restSeconds)}
+          label={restLabel(step.restSeconds, text.training.sets)}
           variant="secondary"
           size="sm"
           icon="time"
           onPress={onRest}
         />
-        <IconButton icon="more" size="sm" accessibilityLabel="Más opciones" onPress={onMenu} />
+        <IconButton icon="more" size="sm" accessibilityLabel={words.more} onPress={onMenu} />
       </View>
     </View>
   )
@@ -1290,19 +1280,23 @@ function Handle({
   readonly onMove: (to: number) => void
 }) {
   const theme = useTheme()
+  const words = useText().training.routine.handle
 
   return (
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={`Orden de ${name}`}
-      accessibilityValue={{ min: 1, max: count, now: position, text: `${position} de ${count}` }}
-      accessibilityHint="Con el ejercicio cerrado, mantén pulsado y arrastra para moverlo"
+      accessibilityLabel={words.order(name)}
+      accessibilityValue={{ min: 1, max: count, now: position, text: words.of(position, count) }}
+      accessibilityHint={words.hint}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'increment') onMove(Math.min(count, position + 1))
         if (event.nativeEvent.actionName === 'decrement') onMove(Math.max(1, position - 1))
       }}
-      accessibilityActions={ACCESSIBLE_MOVES}
+      accessibilityActions={[
+        { name: 'increment' as const, label: words.down },
+        { name: 'decrement' as const, label: words.up },
+      ]}
       style={styles.handle}
     >
       <FoundationIcon name="reorder" size="sm" color={theme.color.icon.secondary} decorative />
@@ -1310,39 +1304,17 @@ function Handle({
   )
 }
 
-const ACCESSIBLE_MOVES = [
-  { name: 'increment' as const, label: 'Bajarlo un lugar' },
-  { name: 'decrement' as const, label: 'Subirlo un lugar' },
-]
-
-/**
- * The trash can, which answers the finger before the row goes.
- *
- * Removing an exercise is occasional and its purpose is feedback: the press has to
- * register on press-in, because waiting for the tap to complete is the latency a
- * person actually perceives. It is a two-state change with no gesture behind it, so
- * it is a transition on a plain value and not a worklet — nothing here runs per frame.
- *
- * 44 pt of reach with `hitSlop` rather than a bigger glyph: `docs/ACCESSIBILITY.md`
- * measures what the finger can hit, not what the eye can see.
- */
+/** The trash can: the design system's plain compact icon button. */
 function RemoveButton({ name, onPress }: { readonly name: string; readonly onPress: () => void }) {
-  const theme = useTheme()
-  const [held, setHeld] = useState(false)
-
+  const words = useText().training.exercises
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Quitar ${name}`}
-      hitSlop={PRESS_SLOP}
-      onPressIn={() => setHeld(true)}
-      onPressOut={() => setHeld(false)}
+    <IconButton
+      icon="remove"
+      variant="plain"
+      size="xs"
+      accessibilityLabel={words.removeFilter(name)}
       onPress={onPress}
-    >
-      <Animated.View style={[styles.remove, { transform: [{ scale: held ? 0.82 : 1 }] }]}>
-        <FoundationIcon name="remove" size="sm" color={theme.color.icon.secondary} decorative />
-      </Animated.View>
-    </Pressable>
+    />
   )
 }
 
@@ -1390,7 +1362,7 @@ const styles = StyleSheet.create({
   // the frame owns the air around the things that do not move.
   frame: { gap: 18, paddingBottom: 16 },
   scroller: { flex: 1 },
-  list: { gap: 10, paddingBottom: 16 },
+  list: { gap: LIST_GAP, paddingBottom: 16 },
   // The safe area only reserves the home indicator; it is not air. The same lift the
   // onboarding footers use, so a button at the bottom sits the same everywhere.
   anchor: { paddingTop: 12, paddingBottom: FOOTER_LIFT },
@@ -1443,14 +1415,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   colOrder: { width: 18 },
-  addSet: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    borderTopWidth: 1,
-  },
+  addSet: { borderTopWidth: 1, borderRadius: 0 },
   tableActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1464,10 +1429,8 @@ const styles = StyleSheet.create({
   // Cincuenta y ocho y no sesenta y dos: con la columna de esfuerzo, al badge de
   // «Calentamiento» le faltaban diez puntos y se cortaba a «Calentam…».
   colCell: { minWidth: 58, alignItems: 'center' },
-  colClose: { width: 20 },
+  colClose: { width: 36 },
   sheet: { gap: 10, paddingBottom: 8 },
-  // A transition rather than a worklet: the value is a two-state flip, not a gesture.
-  remove: { transitionProperty: 'transform', transitionDuration: PRESS_MS },
   chevron: { transitionProperty: 'transform', transitionDuration: 200 },
   issues: { borderWidth: 2, borderRadius: 18, padding: 16, gap: 12 },
   issuesHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },

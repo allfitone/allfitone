@@ -3,29 +3,37 @@
  *
  * What accepting did, and only that: Pro comes with the gym, and she shares exactly the
  * categories she said yes to. The coach is assigned afterwards in Studio (HU-STUDIO-023),
- * so this screen does not promise one.
+ * so this screen does not promise one. An offered program she accepted says when it
+ * starts, or why it was not set (TECH-362).
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlyphRow, GymMark, RowCard } from '../../src/components/gym-ui'
+import { GymMark, RowCard } from '../../src/components/gym-ui'
+import { useText } from '../../src/i18n/use-text'
 
 export default function InvitationDone() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const words = useText().invitation.done
   const {
     gym = '',
     shared = '0',
     asked = '0',
+    program = '',
+    programLine = '',
   } = useLocalSearchParams<{
     gym?: string
     shared?: string
     asked?: string
+    program?: string
+    programLine?: string
   }>()
 
   return (
@@ -33,29 +41,28 @@ export default function InvitationDone() {
       <View style={styles.content}>
         <GymMark name={gym} size={64} />
         <Text role="control" size="2xl" align="center" accessibilityRole="header">
-          Ya entrenas con {gym}
+          {words.title(gym)}
         </Text>
         <Text role="body" size="sm" color="secondary" align="center">
-          Tu gimnasio te asignará un coach.
+          {words.coach}
         </Text>
         <View style={styles.rows}>
           <RowCard>
-            <GlyphRow
-              icon="favourite"
-              title="Allfit Pro activo"
-              caption={`Incluido por ${gym}`}
-              accent
-            />
-            <GlyphRow
+            <ContentRow icon="favourite" name={words.pro} caption={words.includedBy(gym)} />
+            <ContentRow
               icon="permissions"
-              title={`Compartes ${shared} de ${asked} categorías`}
-              caption="Las cambias cuando quieras en Perfil"
+              iconTone="quiet"
+              name={words.shared(Number(shared), Number(asked))}
+              caption={words.changeLater}
             />
+            {program && programLine ? (
+              <ContentRow icon="calendar" name={program} caption={programLine} />
+            ) : null}
           </RowCard>
         </View>
       </View>
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
-        <Button label="Ir a Hoy" onPress={() => router.replace('/today')} />
+        <Button label={words.today} onPress={() => router.replace('/today')} />
       </View>
     </Screen>
   )

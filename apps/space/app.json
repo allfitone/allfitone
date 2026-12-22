@@ -2,7 +2,7 @@
   "expo": {
     "name": "Allfit Space",
     "slug": "allfit-space",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "icon": "./assets/icon/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -11,8 +11,13 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.dinnartec.allfitspace",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleLocalizations": ["es", "en"],
         "LSApplicationQueriesSchemes": ["instagram-stories", "instagram"]
       }
     },
@@ -52,11 +57,18 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      "./plugins/android-navigation-bar"
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": ["ios", "android"]
+    "platforms": ["ios", "android"],
+    "extra": {
+      "eas": {
+        "projectId": "e2725f80-0e01-403b-b9bb-5de102bb40d3"
+      }
+    },
+    "owner": "allfitone"
   }
 }

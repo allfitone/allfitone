@@ -7,7 +7,7 @@
 -- Escritas antes de las funciones y vistas fallar.
 begin;
 
-select plan(30);
+select plan(31);
 
 
 insert into identity.people (id, given_name, family_name, username)
@@ -305,6 +305,15 @@ select is(
    from execution.read_execution('019ef500-0000-7000-8000-000000000001', :'repeated'::uuid) as read, jsonb_array_elements(read.exercises) as item
    where item->>'movement' = 'Press'),
   70::numeric, 'T-EXE-FIN-27 what was annulled is no longer the last time');
+
+-- TECH-397: without its unit, a load logged in pounds came back read as kilograms.
+select is(
+  (select array_agg(distinct done->>'load_unit_code')
+   from execution.read_execution('019ef500-0000-7000-8000-000000000001', :'repeated'::uuid) as read,
+        jsonb_array_elements(read.exercises) as item,
+        jsonb_array_elements(item->'previous') as done
+   where item->>'movement' = 'Press'),
+  array['kg'], 'T-EXE-FIN-31 the last time says the unit each load was logged in');
 
 -- ———————————————————————————————— lo guardado no se toca, y la vecina no ve nada
 

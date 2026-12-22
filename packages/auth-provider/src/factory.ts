@@ -139,6 +139,43 @@ export function createEmailChangeIdentity(
   }
 }
 
+/**
+ * Removing the user of an erased account (TECH-398, `OP-PRV-008`), from the outbox.
+ *
+ * Space, Studio and Backoffice share one directory, so deleting the user under Space's
+ * key removes the one credential she had everywhere. A user already gone is what a retry
+ * after a lost answer finds, so it is not a failure.
+ */
+export interface AccountErasureIdentity {
+  deleteUser(subject: string): Promise<void>
+}
+
+export function createAccountErasureIdentityFromEnv(
+  env: ProviderEnv = process.env,
+): AccountErasureIdentity {
+  const client = new WorkOS({ apiKey: required(env, 'WORKOS_API_KEY_SPACE') })
+  return createAccountErasureIdentity(client.userManagement)
+}
+
+export function createAccountErasureIdentity(
+  userManagement: Pick<WorkOSUserManagement, 'deleteUser'>,
+): AccountErasureIdentity {
+  return {
+    async deleteUser(subject) {
+      try {
+        await userManagement.deleteUser(subject)
+      } catch (error) {
+        const status = statusOf(error)
+        if (status === 404) return
+        throw new AuthError(
+          'provider_unavailable',
+          `user deletion failed with status ${status ?? 'none'}`,
+        )
+      }
+    },
+  }
+}
+
 /** The SDK revokes one session at a time; one already gone is not a failure. */
 async function revokeEverySessionBut(
   userManagement: Pick<WorkOSUserManagement, 'listSessions' | 'revokeSession'>,

@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'bun:test'
 
-import { longDateLabel, shortDayLabel, trainedLabel, weekFromToday } from './week'
+import { trainedLabel, trainedParts, weekFromToday } from './week'
 
 describe('weekFromToday', () => {
   it('starts today and runs six days on', () => {
@@ -9,7 +9,6 @@ describe('weekFromToday', () => {
 
     expect(week).toHaveLength(7)
     expect(week.map((day) => day.today)).toEqual([true, false, false, false, false, false, false])
-    expect(week.map((day) => day.letter)).toEqual(['S', 'D', 'L', 'M', 'M', 'J', 'V'])
   })
 
   it('rolls over the end of a month', () => {
@@ -33,44 +32,29 @@ describe('weekFromToday', () => {
     expect(week.at(-1)?.key).toBe('2027-1-5')
   })
 
-  it('gives every day a distinct key even where the letters repeat', () => {
-    const week = weekFromToday(new Date(2026, 7, 29))
-    const letters = week.map((day) => day.letter)
-    const keys = new Set(week.map((day) => day.key))
+  it('gives every day a distinct key', () => {
+    const keys = new Set(weekFromToday(new Date(2026, 7, 29)).map((day) => day.key))
 
-    // Martes and miércoles share `M`, so the letter cannot be the key.
-    expect(letters.filter((letter) => letter === 'M')).toHaveLength(2)
     expect(keys.size).toBe(7)
   })
 })
 
-describe('longDateLabel', () => {
-  it('writes the day and month out in Spanish', () => {
-    expect(longDateLabel(new Date(2026, 7, 25))).toBe('martes 25 de agosto')
-  })
-
-  it('names every month, so none of them can be missing', () => {
-    const labels = Array.from({ length: 12 }, (_unused, month) =>
-      longDateLabel(new Date(2026, month, 1)),
-    )
-
-    expect(labels.some((label) => label.includes('undefined'))).toBe(false)
-    expect(new Set(labels).size).toBe(12)
-  })
-})
-
 describe('what a history row says', () => {
-  test('T-SPC-UNIT-59 names the day in the reader’s own timezone', () => {
-    // A bare date parsed through `Date.parse` is read as UTC, which lands on the
-    // previous day for anybody west of Greenwich.
-    expect(shortDayLabel('2026-08-24')).toBe('LUN 24')
-    expect(shortDayLabel('2026-08-22')).toBe('SÁB 22')
-    expect(shortDayLabel('nonsense')).toBe('')
-  })
-
   test('T-SPC-UNIT-60 reads a week in hours only once it has one', () => {
     expect(trainedLabel(16_200)).toBe('4h 30m')
     expect(trainedLabel(2_700)).toBe('45m')
     expect(trainedLabel(0)).toBe('0m')
+  })
+
+  test('T-SPC-UNIT-781 the same time as figure parts, each number with its small unit', () => {
+    expect(trainedParts(16_200)).toEqual([
+      { value: '4', unit: 'h' },
+      { value: '30', unit: 'm' },
+    ])
+    expect(trainedParts(43_500)).toEqual([
+      { value: '12', unit: 'h' },
+      { value: '5', unit: 'm' },
+    ])
+    expect(trainedParts(0)).toEqual([{ value: '0', unit: 'm' }])
   })
 })

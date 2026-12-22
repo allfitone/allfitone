@@ -115,9 +115,8 @@ test('finishes a new organization in a dedicated ready step before entering the 
   // waits in an organization created a moment ago, and the panel says so.
   await expect(page.getByText('Nada espera por ti ahora')).toBeVisible()
   await expect(page.getByText('Studio está listo para operar')).toHaveCount(0)
-  // A new organization has exactly one member, so the singular is the first
-  // count its owner ever reads. The plural cases are unit-tested.
-  await expect(page.getByText('integrante con rol vigente')).toBeVisible()
+  // A new organization has no clients yet, so its one figure explains when it fills.
+  await expect(page.getByText('Aparecen cuando alguien acepte una invitación.')).toBeVisible()
 
   await page.goto(`/organizations/${createdOrganizationId}/ready`)
   await expect(page.getByRole('heading', { name: 'Tu espacio está listo.' })).toHaveCount(0)
@@ -369,7 +368,7 @@ test('routes one active membership directly and ignores terminated history', asy
 
   await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}`)
   await expect(
-    page.getByRole('heading', { name: /Personas sin profesional asignado/ }),
+    page.getByRole('heading', { name: /personas? sin profesional asignado/ }),
   ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible()
   await expect(
@@ -445,7 +444,9 @@ test('revalidates memberships after the in-memory entry snapshot expires', async
     .toBe(1)
 })
 
-test('keeps the active organization and its roles visible in the workspace', async ({ page }) => {
+test('names the active organization in the workspace, and says nothing else of it', async ({
+  page,
+}) => {
   const fixture = createStudioApiFixture({
     memberships: [activeMembership, terminatedMembership, secondActiveMembership],
   })
@@ -458,8 +459,9 @@ test('keeps the active organization and its roles visible in the workspace', asy
   await expect(
     organizationContext.getByText(activeMembership.display_name, { exact: true }),
   ).toBeVisible()
-  await expect(organizationContext.getByText('Gimnasio', { exact: true })).toBeVisible()
-  await expect(organizationContext.getByText('Propietario', { exact: true })).toBeVisible()
+  // Its type and her role were two tags under the name; the menu no longer carries them.
+  await expect(organizationContext.getByText('Gimnasio', { exact: true })).toHaveCount(0)
+  await expect(organizationContext.getByText('Propietario', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Cambiar de organización')).toBeVisible()
   await expect(page.getByText(terminatedMembership.display_name)).toHaveCount(0)
 })
@@ -494,8 +496,6 @@ test('replaces the organization context without retaining the previous workspace
   await expect(
     organizationContext.getByText(activeMembership.display_name, { exact: true }),
   ).toHaveCount(0)
-  await expect(organizationContext.getByText('Coach', { exact: true })).toBeVisible()
-  await expect(organizationContext.getByText('Propietario', { exact: true })).toHaveCount(0)
 
   const storage = await page.evaluate(() => ({
     local: Object.entries(localStorage),

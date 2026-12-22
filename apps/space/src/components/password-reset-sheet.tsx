@@ -21,15 +21,12 @@ import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
-import { useTheme } from '@allfitone/react-native/theme'
 import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { requestPasswordReset } from '../client'
 import { createPasswordResetFlow } from '../client/password-reset'
-
-const INVALID = 'Escribe un correo válido.'
-const UNREACHABLE = 'No pudimos conectar. Revisa tu conexión e inténtalo otra vez.'
+import { useText } from '../i18n/use-text'
 
 export function PasswordResetSheet({
   visible,
@@ -40,7 +37,7 @@ export function PasswordResetSheet({
   readonly onDismiss: () => void
   readonly email: string
 }) {
-  const theme = useTheme()
+  const text = useText().access
   const flow = useMemo(() => createPasswordResetFlow({ request: requestPasswordReset }), [])
 
   const [address, setAddress] = useState(email)
@@ -64,57 +61,44 @@ export function PasswordResetSheet({
     const outcome = await flow.submit(address)
     setSubmitting(false)
     if (outcome === 'sent') setSent(true)
-    else setFailure(outcome === 'invalid' ? INVALID : UNREACHABLE)
+    else setFailure(outcome === 'invalid' ? text.reset.invalid : text.unreachable)
   }
 
   return (
     <Sheet
       visible={visible}
       onDismiss={onDismiss}
-      title={sent ? 'Te enviamos\nun enlace' : 'Recupera tu\ncontraseña'}
+      title={sent ? text.reset.sentTitle : text.reset.title}
     >
       {sent ? (
         <View style={styles.stack}>
           <Text role="body" size="sm" color="secondary">
-            Revisa{' '}
+            {text.reset.check}{' '}
             <Text role="control" size="sm" color="primary">
               {address.trim()}
             </Text>{' '}
-            y ábrelo para crear una contraseña nueva. Vence en poco tiempo.
+            {text.reset.openIt}
           </Text>
 
-          <View
-            style={[
-              styles.note,
-              {
-                backgroundColor: theme.color.accent.tonal,
-                borderColor: theme.color.accent.tonalBorder,
-                borderRadius: theme.semanticRadius.card,
-                padding: theme.semanticSpacing.cardInset,
-              },
-            ]}
-          >
-            <Text role="eyebrow" size="xs" color="accent">
-              Al cambiarla
-            </Text>
-            <Text role="body" size="sm" color="secondary" style={styles.noteBody}>
-              Se cierran todas tus sesiones. Vuelve a entrar con la contraseña nueva.
-            </Text>
-          </View>
+          <InlineAlert
+            tone="info"
+            title={text.reset.onChangeTitle}
+            message={text.reset.onChangeBody}
+          />
 
-          <Button label="Entendido" onPress={onDismiss} />
+          <Button label={text.reset.understood} onPress={onDismiss} />
         </View>
       ) : (
         <View style={styles.stack}>
           <Text role="body" size="sm" color="secondary">
-            Te enviaremos un enlace a este correo para que crees una nueva.
+            {text.reset.intro}
           </Text>
 
           <TextField
-            label="Correo"
+            label={text.email}
             value={address}
             onChangeText={setAddress}
-            placeholder="tu@correo.com"
+            placeholder={text.emailPlaceholder}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -126,7 +110,7 @@ export function PasswordResetSheet({
           {failure ? <InlineAlert message={failure} /> : null}
 
           <Button
-            label="Enviar enlace"
+            label={text.reset.send}
             loading={submitting}
             disabled={submitting}
             onPress={() => {
@@ -142,12 +126,5 @@ export function PasswordResetSheet({
 const styles = StyleSheet.create({
   stack: {
     gap: 14,
-  },
-  note: {
-    borderWidth: 1,
-    gap: 6,
-  },
-  noteBody: {
-    marginTop: 2,
   },
 })

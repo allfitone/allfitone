@@ -8,7 +8,7 @@ import { createMemoryObjectStore } from '@allfitone/object-store'
 
 import type { MealRow, NutritionDatabase, PhotoSanitizer } from '../domain/index.js'
 import { PhotoRejected, type NutritionFood } from '../domain/index.js'
-import { ConsentRequired, createSpaceNutritionService } from './index.js'
+import { ConsentRequired, createSpaceNutritionService, RecognitionQuotaExhausted } from './index.js'
 
 const PERSON = '019f1000-0000-7000-8000-000000000001'
 const MEAL = '019f1000-0000-7000-8000-000000000101'
@@ -48,6 +48,7 @@ function harness(
     },
     readMeal: async () => row({ media_ref: 'nutrition/p/m/photo.jpg' }),
     requireRecognition: async () => {},
+    claimRecognition: async () => 0,
     ...database,
   } as NutritionDatabase
   const clean: PhotoSanitizer = sanitizer ?? { sanitize: async () => new Uint8Array([9, 9]) }
@@ -270,6 +271,23 @@ const consented = {
 }
 
 describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
+  test('T-NUT-API-UNIT-33 past the daily quota the photo never reaches the model (TECH-405)', async () => {
+    const { service, recognizer } = harness({
+      readConsent: async () => ({
+        accepted_version: CURRENT_CONSENT_VERSION,
+        accepted_at: '2026-10-04T00:00:00Z',
+      }),
+      claimRecognition: async () => 3600,
+    })
+    const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    )
+    expect(refusal).toBeInstanceOf(RecognitionQuotaExhausted)
+    expect((refusal as RecognitionQuotaExhausted).retryAfterSeconds).toBe(3600)
+    expect(recognizer.seen).toHaveLength(0)
+  })
+
   test('T-NUT-API-UNIT-31 a plan without recognition stops the photo before anything else', async () => {
     const refusal = Object.assign(new Error('this function comes with Pro'), {
       code: 'AF402',

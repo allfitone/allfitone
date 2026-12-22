@@ -7,17 +7,24 @@ import { createObjectStoreFromEnv } from '@allfitone/object-store'
 import { authProvider } from '../../platform/auth/index.js'
 import { createSharpSanitizer } from '../../platform/media/photo.js'
 import { createBodyPhotoService, type BodyPhotoService } from './application/body-photos.js'
+import { createAccountErasureService, type AccountErasureService } from './application/erasure.js'
 import {
   createPasswordChangeService,
   type PasswordChangeService,
 } from './application/password-change.js'
 import { createPasswordChangeDatabase } from './infrastructure/password-change.js'
 import { createBodyPhotoDatabase } from './infrastructure/body-photos.js'
+import { createAccountErasureDatabase } from './infrastructure/erasure.js'
 import {
   createStudioClientDataService,
   type StudioClientDataService,
 } from './application/studio-client-data.js'
 import { createStudioClientDataDatabase } from './infrastructure/studio-client-data.js'
+import {
+  createStudioPreferencesService,
+  type StudioPreferencesService,
+} from './application/studio-preferences.js'
+import { createStudioPreferencesDatabase } from './infrastructure/studio-preferences.js'
 import {
   createBackofficeAuthenticationService,
   type BackofficeAuthenticationService,
@@ -95,6 +102,13 @@ import {
 import { createHealthContextDatabase } from './infrastructure/health-context.js'
 import { createOwnProfileService, type OwnProfileService } from './application/own-profile.js'
 import { createOwnProfileDatabase } from './infrastructure/own-profile.js'
+import {
+  createSpacePreferencesService,
+  type SpacePreferencesService,
+} from './application/space-preferences.js'
+import { createSpacePreferencesDatabase } from './infrastructure/space-preferences.js'
+import { createSpaceNoticesService, type SpaceNoticesService } from './application/space-notices.js'
+import { createSpaceNoticesDatabase } from './infrastructure/space-notices.js'
 
 let cachedHealthContext: HealthContextService | undefined
 
@@ -108,6 +122,34 @@ export function spaceHealthContextService(): HealthContextService {
     requestId: () => randomUUID(),
   })
   return cachedHealthContext
+}
+
+let cachedSpacePreferences: SpacePreferencesService | undefined
+
+export function spacePreferencesService(): SpacePreferencesService {
+  if (cachedSpacePreferences) return cachedSpacePreferences
+  const issuer = process.env.WORKOS_ISSUER
+  if (!issuer) throw new Error('WORKOS_ISSUER is not set')
+  cachedSpacePreferences = createSpacePreferencesService({
+    database: createSpacePreferencesDatabase(),
+    issuer,
+    requestId: () => randomUUID(),
+  })
+  return cachedSpacePreferences
+}
+
+let cachedSpaceNotices: SpaceNoticesService | undefined
+
+export function spaceNoticesService(): SpaceNoticesService {
+  if (cachedSpaceNotices) return cachedSpaceNotices
+  const issuer = process.env.WORKOS_ISSUER
+  if (!issuer) throw new Error('WORKOS_ISSUER is not set')
+  cachedSpaceNotices = createSpaceNoticesService({
+    database: createSpaceNoticesDatabase(),
+    issuer,
+    requestId: () => randomUUID(),
+  })
+  return cachedSpaceNotices
 }
 
 let cachedOwnProfile: OwnProfileService | undefined
@@ -364,6 +406,13 @@ export function trustedStudioWebUrl(): string {
   return url.toString().replace(/\/$/, '')
 }
 
+let accountErasures: AccountErasureService | undefined
+
+export function spaceErasureService(): AccountErasureService {
+  accountErasures ??= createAccountErasureService(createAccountErasureDatabase())
+  return accountErasures
+}
+
 let bodyPhotos: BodyPhotoService | undefined
 
 /** Body photos: their closed functions, the private store and the shared sanitiser. */
@@ -385,4 +434,12 @@ export function studioClientDataService(): StudioClientDataService {
     createObjectStoreFromEnv(process.env),
   )
   return studioClientData
+}
+
+let studioPreferences: StudioPreferencesService | undefined
+
+/** What a person chose for how Studio looks: its two closed functions. */
+export function studioPreferencesService(): StudioPreferencesService {
+  studioPreferences ??= createStudioPreferencesService(createStudioPreferencesDatabase())
+  return studioPreferences
 }

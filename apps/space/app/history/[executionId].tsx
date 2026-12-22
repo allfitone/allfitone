@@ -16,18 +16,21 @@
 
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
+import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   FadeIn,
@@ -55,18 +58,20 @@ import {
   whenRange,
 } from '../../src/client/finished'
 import { ApiError } from '../../src/client/index'
-import { SET_KIND_NAMES } from '../../src/client/set-scheme'
 import { durationLabel, groupsTitle } from '../../src/client/share-cards'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { SessionVisibilityStep } from '../../src/components/session-visibility-step'
 import { BodyFigure } from '../../src/components/body-figure'
 import { INERT_SLUGS } from '../../src/client/focus-form'
 import type { ShareCatalogue } from '../../src/components/share-card'
-
-const READ_FAILED = 'No pudimos abrir este entreno. Inténtalo otra vez.'
-const REPEAT_FAILED = 'No pudimos empezar el entreno. Inténtalo otra vez.'
-const STILL_OPEN = 'Tienes otro entreno abierto. Termínalo o déjalo antes de repetir este.'
-const ANNUL_FAILED = 'No pudimos eliminarlo. Inténtalo otra vez.'
+import { PendingCorrections } from '../../src/components/corrections-ui'
+import { volumeFigure } from '../../src/client/history'
+import { bottomClearance } from '../../src/client/dock'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /**
  * The sheet's steps move like pages: forward slides in from the right, back from the
@@ -90,6 +95,10 @@ type Catalogue = ShareCatalogue & { readonly pictures: ReadonlyMap<string, strin
 
 export default function FinishedSessionScreen() {
   const { executionId } = useLocalSearchParams<{ executionId: string }>()
+  const text = useText()
+  const words = text.session
+  const said = words.finished
+  const common = text.common
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -102,9 +111,14 @@ export default function FinishedSessionScreen() {
     muscles: [],
     pictures: new Map(),
   })
+  /** What an action left to say; a read that failed has its own state, and retries. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
   /** One sheet for the menu and its delete step: iOS will not present a second while the first leaves. */
-  const [sheet, setSheet] = useState<'menu' | 'delete' | 'deleted' | undefined>(undefined)
+  const [sheet, setSheet] = useState<'menu' | 'visibility' | 'delete' | 'deleted' | undefined>(
+    undefined,
+  )
   /** Which way the menu comes back: from the left when «Cancelar» returns to it. */
   const [back, setBack] = useState(false)
   const [repeating, setRepeating] = useState(false)
@@ -120,6 +134,7 @@ export default function FinishedSessionScreen() {
         .then(([read, library]) => {
           if (!active) return
           setDetail(read)
+          setReadFailed(false)
           const movements = library?.movements ?? []
           setCatalogue({
             movements,
@@ -127,14 +142,16 @@ export default function FinishedSessionScreen() {
             pictures: new Map(movements.map((one) => [one.id, one.demo_url])),
           })
         })
-        .catch(() => active && setFailure(READ_FAILED))
+        .catch(() => active && setReadFailed(true))
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow, executionId, timeZone]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, executionId, timeZone, attempt, settled]),
   )
 
-  const name = detail?.title ?? 'Entreno libre'
+  const name = detail?.title ?? words.freeSession
 
   const repeat = () => {
     setSheet(undefined)
@@ -147,7 +164,9 @@ export default function FinishedSessionScreen() {
       )
       .catch((cause: unknown) =>
         setFailure(
-          cause instanceof ApiError && cause.failure === 'conflict' ? STILL_OPEN : REPEAT_FAILED,
+          cause instanceof ApiError && cause.failure === 'conflict'
+            ? said.stillOpen
+            : said.repeatFailed,
         ),
       )
       .finally(() => setRepeating(false))
@@ -166,21 +185,16 @@ export default function FinishedSessionScreen() {
       <View style={styles.header}>
         <IconButton
           icon="back"
-          accessibilityLabel="Volver al historial"
+          accessibilityLabel={said.backToHistory}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/history'))}
         />
         <Text role="control" size="lg" color="secondary" style={styles.title}>
-          Detalle del entreno
+          {said.title}
         </Text>
-        <IconButton
-          icon="edit"
-          accessibilityLabel="Editar entreno"
-          disabled={!detail}
-          onPress={edit}
-        />
+        <IconButton icon="edit" accessibilityLabel={said.edit} disabled={!detail} onPress={edit} />
         <IconButton
           icon="more"
-          accessibilityLabel="Más opciones"
+          accessibilityLabel={said.more}
           disabled={!detail}
           onPress={() => {
             setBack(false)
@@ -192,13 +206,15 @@ export default function FinishedSessionScreen() {
       {detail ? (
         <ScrollView contentContainerStyle={styles.content}>
           <Hero detail={detail} catalogue={catalogue} timeZone={timeZone} />
+          {/* Corrections a coach proposed for this session and still waiting on her. */}
+          <PendingCorrections executionId={executionId} />
           {failure ? <InlineAlert message={failure} /> : null}
           <View style={styles.sectionHead}>
             <Text role="eyebrow" size="xs" color="muted" uppercase>
-              Ejercicios
+              {said.exercises}
             </Text>
             <Text role="body" size="xs" color="muted">
-              {exercisesLine(detail)}
+              {exercisesLine(detail, words)}
             </Text>
           </View>
           {detail.exercises.map((exercise) => (
@@ -213,8 +229,8 @@ export default function FinishedSessionScreen() {
         </ScrollView>
       ) : (
         <View style={styles.waiting}>
-          {failure ? (
-            <InlineAlert message={failure} />
+          {readFailed ? (
+            <RetryAlert message={said.readFailed} onRetry={retry} retrying={retrying} />
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}
@@ -230,26 +246,21 @@ export default function FinishedSessionScreen() {
             {
               borderTopColor: theme.color.border.subtle,
               backgroundColor: theme.color.background.canvas,
-              paddingBottom: Math.max(insets.bottom, 12),
+              paddingBottom: bottomClearance(insets.bottom, Platform.OS),
             },
           ]}
         >
           <View style={styles.footRow}>
-            <IconButton icon="share" accessibilityLabel="Compartir" onPress={share} />
+            <IconButton icon="share" accessibilityLabel={said.share} onPress={share} />
             {detail.repeatable ? (
               <View style={styles.grow}>
-                <Button
-                  label="Repetir este entreno"
-                  icon="duplicate"
-                  loading={repeating}
-                  onPress={repeat}
-                />
+                <Button label={said.repeat} icon="duplicate" loading={repeating} onPress={repeat} />
               </View>
             ) : null}
           </View>
           {detail.repeatable ? (
             <Text role="body" size="xs" color="muted" align="center">
-              Mismos ejercicios, en blanco
+              {said.repeatNote}
             </Text>
           ) : null}
         </View>
@@ -260,12 +271,14 @@ export default function FinishedSessionScreen() {
         onDismiss={() => setSheet(undefined)}
         title={
           sheet === 'deleted'
-            ? 'Entreno eliminado'
+            ? said.deleted
             : sheet === 'delete'
-              ? '¿Eliminar este entreno?'
-              : detail
-                ? menuTitle(name, detail.started_at, timeZone)
-                : 'Entreno'
+              ? said.deleteAsk
+              : sheet === 'visibility'
+                ? said.visibility
+                : detail
+                  ? menuTitle(name, detail.started_at, timeZone, words)
+                  : words.workout
         }
       >
         {/* Keyed by step, so each step enters as a page and the sheet resizes to it. */}
@@ -274,7 +287,10 @@ export default function FinishedSessionScreen() {
             <Animated.View key="deleted" entering={FORWARD} style={styles.deleted}>
               <Animated.View
                 entering={FadeIn.duration(260).delay(80).reduceMotion(ReduceMotion.System)}
-                style={[styles.doneMark, { backgroundColor: `${theme.color.status.success}26` }]}
+                style={[
+                  styles.doneMark,
+                  { backgroundColor: withAlpha(theme.color.status.success, 0.15) },
+                ]}
               >
                 <FoundationIcon
                   name="check"
@@ -284,8 +300,21 @@ export default function FinishedSessionScreen() {
                 />
               </Animated.View>
               <Text role="body" size="md" color="secondary" align="center">
-                Ya no cuenta en tu historial, tus récords ni tu racha.
+                {said.deletedNote}
               </Text>
+            </Animated.View>
+          ) : sheet === 'visibility' ? (
+            <Animated.View key="visibility" entering={FORWARD} style={styles.menu}>
+              <SessionVisibilityStep executionId={executionId} />
+              <Button
+                label={common.back}
+                variant="secondary"
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  setBack(true)
+                  setSheet('menu')
+                }}
+              />
             </Animated.View>
           ) : sheet === 'delete' && detail ? (
             <Animated.View key="delete" entering={FORWARD}>
@@ -312,30 +341,29 @@ export default function FinishedSessionScreen() {
             </Animated.View>
           ) : (
             <Animated.View key="menu" {...(back ? { entering: BACKWARD } : {})} style={styles.menu}>
-              <ActionRow
-                icon="edit"
-                name="Editar entreno"
-                detail="Corrige pesos, repeticiones o ejercicios"
-                onPress={edit}
-              />
+              <ActionRow icon="edit" name={said.edit} detail={said.editDetail} onPress={edit} />
               {detail?.repeatable ? (
                 <ActionRow
                   icon="duplicate"
-                  name="Repetir este entreno"
-                  detail="Empieza uno nuevo con los mismos ejercicios, en blanco"
+                  name={said.repeat}
+                  detail={said.repeatDetail}
                   onPress={repeat}
                 />
               ) : null}
+              <ActionRow icon="share" name={said.share} detail={said.shareDetail} onPress={share} />
               <ActionRow
-                icon="share"
-                name="Compartir"
-                detail="Elige una tarjeta para tus historias"
-                onPress={share}
+                icon="locked"
+                name={said.visibility}
+                detail={said.visibilityDetail}
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  setSheet('visibility')
+                }}
               />
               <ActionRow
                 icon="remove"
-                name="Eliminar entreno"
-                detail="Se borra de tu historial"
+                name={said.delete}
+                detail={said.deleteDetail}
                 danger
                 onPress={() => {
                   void Haptics.selectionAsync()
@@ -360,6 +388,10 @@ function Hero({
   readonly catalogue: Catalogue
   readonly timeZone: string
 }) {
+  const locale = useLocale()
+  const words = useText().session
+  const said = words.finished
+  const { mass } = useUnits()
   const theme = useTheme()
   // The groups title and the figure read the same exercises the share cards do.
   const worked = {
@@ -374,14 +406,14 @@ function Hero({
     exercise.movement_id ? (musclesOf.get(exercise.movement_id) ?? []).slice(0, 1) : [],
   )
   const lit = litSlugsFor(catalogue.muscles, main)
-  const comparison = comparisonLine(detail.previous, timeZone)
+  const comparison = comparisonLine(detail.previous, timeZone, words)
   const change = detail.previous?.change_percent ?? null
-  const kilos = (detail.total_volume_kg ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 0 })
+  const kilos = volumeFigure(detail.total_volume_kg ?? 0, mass, locale)
   const figures: readonly (readonly [string, string, boolean])[] = [
-    [durationLabel(detail.duration_seconds), 'Duración', false],
-    [String(detail.work_sets), 'Series', false],
-    [kilos, 'Kg', false],
-    [String(detail.record_count), 'Récords', true],
+    [durationLabel(detail.duration_seconds), said.duration, false],
+    [String(detail.work_sets), said.sets, false],
+    [kilos, said.volume(mass), false],
+    [String(detail.record_count), said.records, true],
   ]
 
   return (
@@ -392,17 +424,17 @@ function Hero({
       ]}
     >
       <Text role="eyebrow" size="xs" color="accent" uppercase numberOfLines={1}>
-        {`Entreno completado · N.º ${String(detail.session_number)}`}
+        {said.completed(detail.session_number)}
       </Text>
       <View style={styles.heroTop}>
         <View style={styles.heroText}>
           <Text role="poster" size="3xl" uppercase numberOfLines={2}>
-            {groupsTitle(worked, catalogue)}
+            {groupsTitle(worked, catalogue, words)}
           </Text>
           <Text role="body" size="sm" color="secondary">
             {[
-              detail.title ? `Rutina ${detail.title}` : 'Entreno libre',
-              whenRange(detail, timeZone),
+              detail.title ? said.routine(detail.title) : words.freeSession,
+              whenRange(detail, timeZone, words),
             ].join(' · ')}
           </Text>
         </View>
@@ -423,13 +455,14 @@ function Hero({
         ) : null}
       </View>
       <View style={[styles.figureRow, { borderTopColor: theme.color.border.subtle }]}>
-        {figures.map(([value, label, accent]) => (
+        {figures.map(([value, label, accent], index) => (
           <View key={label} style={styles.figure}>
             <View style={styles.figureValue}>
               <Text role="poster" size="xl" color={accent ? 'accent' : 'primary'} numberOfLines={1}>
                 {value}
               </Text>
-              {label === 'Kg' && change !== null && change !== 0 ? (
+              {/* The volume, third, carries the change against last time. */}
+              {index === 2 && change !== null && change !== 0 ? (
                 <Badge
                   label={`${change > 0 ? '+' : '−'}${String(Math.abs(change))}%`}
                   tone="accent"
@@ -458,8 +491,11 @@ function ExerciseCard({
   readonly exercise: FinishedExecution['exercises'][number]
   readonly picture: string | null
 }) {
+  const locale = useLocale()
+  const { session: words, training } = useText()
+  const { mass } = useUnits()
   const theme = useTheme()
-  const best = bestSetLine(exercise.best_set)
+  const best = bestSetLine(exercise.best_set, locale, mass, words)
   return (
     <View
       style={[
@@ -468,14 +504,12 @@ function ExerciseCard({
       ]}
     >
       <View style={styles.exerciseHead}>
-        <View style={[styles.picture, { backgroundColor: theme.color.background.surfaceSubtle }]}>
-          {picture ? (
-            <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />
-          ) : null}
-        </View>
+        <CoverTile size="xs">
+          {picture ? <Image source={picture} style={styles.picture} contentFit="cover" /> : null}
+        </CoverTile>
         <View style={styles.grow}>
           <Text role="control" size="md" numberOfLines={2}>
-            {exercise.movement ?? 'Ejercicio'}
+            {exercise.movement ?? words.exercise}
           </Text>
           {best ? (
             <Text role="body" size="sm" color="secondary">
@@ -484,12 +518,7 @@ function ExerciseCard({
           ) : null}
         </View>
         {exercise.record ? (
-          <View style={[styles.recordTag, { borderColor: theme.color.border.accent }]}>
-            <FoundationIcon name="record" size="xs" color={theme.color.icon.accent} decorative />
-            <Text role="eyebrow" size="2xs" color="accent" uppercase>
-              Récord
-            </Text>
-          </View>
+          <Badge label={words.finished.record} tone="accent" variant="outline" icon="record" />
         ) : null}
       </View>
       {exercise.sets.map((one, index) => (
@@ -501,7 +530,7 @@ function ExerciseCard({
           ]}
         >
           <Text role="control" size="xs" color="muted" style={styles.setNumber}>
-            {one.kind === 'warmup' ? 'C' : String(index + 1)}
+            {one.kind === 'warmup' ? words.warmupMark : String(index + 1)}
           </Text>
           <Text
             role="control"
@@ -509,15 +538,15 @@ function ExerciseCard({
             color={one.best_ever ? 'primary' : 'secondary'}
             style={styles.grow}
           >
-            {setLine(one)}
+            {setLine(one, locale, mass, words)}
           </Text>
           {one.best_ever ? (
             <Text role="body" size="xs" color="primary">
-              Mejor de siempre
+              {words.finished.bestEver}
             </Text>
           ) : one.kind !== 'normal' ? (
             <Text role="body" size="xs" color="muted">
-              {SET_KIND_NAMES[one.kind]}
+              {training.sets.kinds[one.kind]}
             </Text>
           ) : null}
         </View>
@@ -540,6 +569,8 @@ function DeleteStep({
   readonly onCancel: () => void
   readonly onDeleted: () => void
 }) {
+  const text = useText()
+  const words = text.session
   const theme = useTheme()
   const flow = useMemo(() => createSpaceExecutionFlow(), [])
   const [preview, setPreview] = useState<InvalidationPreview | undefined>(undefined)
@@ -568,31 +599,25 @@ function DeleteStep({
       .catch(() => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
         setBusy(false)
-        setFailure(ANNUL_FAILED)
+        setFailure(words.finished.annulFailed)
       })
   }
 
   return (
     <View style={styles.menu}>
       <Text role="body" size="md" color="secondary">
-        {deletionLine(name, detail.started_at, timeZone)}
+        {deletionLine(name, detail.started_at, timeZone, words)}
       </Text>
       <View style={[styles.consequences, { backgroundColor: theme.color.background.surfaceMuted }]}>
         <Text role="eyebrow" size="xs" color="muted" uppercase>
-          También cambia
+          {words.finished.alsoChanges}
         </Text>
         {preview ? (
-          annulConsequences(preview).map((line, index) => (
-            <Animated.View key={line.text} entering={LINE(index)} style={styles.consequence}>
-              <FoundationIcon
-                name={line.icon}
-                size="sm"
-                color={theme.color.icon.secondary}
-                decorative
-              />
-              <Text role="body" size="md">
+          annulConsequences(preview, words).map((line, index) => (
+            <Animated.View key={line.text} entering={LINE(index)}>
+              <Note size="md" icon={line.icon}>
                 {line.text}
-              </Text>
+              </Note>
             </Animated.View>
           ))
         ) : (
@@ -604,8 +629,14 @@ function DeleteStep({
           <InlineAlert message={failure} />
         </Animated.View>
       ) : null}
-      <Button label="Eliminar entreno" variant="danger" loading={busy} onPress={confirm} />
-      <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={busy} />
+      <Button
+        label={words.finished.delete}
+        variant="danger"
+        icon="remove"
+        loading={busy}
+        onPress={confirm}
+      />
+      <Button label={text.common.cancel} variant="secondary" onPress={onCancel} disabled={busy} />
     </View>
   )
 }
@@ -643,17 +674,8 @@ const styles = StyleSheet.create({
   },
   exercise: { borderRadius: 22, borderWidth: 1, padding: 12, gap: 4 },
   exerciseHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 },
-  picture: { width: 46, height: 46, borderRadius: 13, overflow: 'hidden' },
+  picture: { width: '100%', height: '100%' },
   grow: { flex: 1 },
-  recordTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
   set: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -676,5 +698,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   consequences: { borderRadius: 16, padding: 14, gap: 10 },
-  consequence: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 })

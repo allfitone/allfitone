@@ -64,7 +64,7 @@
 
 import { Button } from '@allfitone/react-native/button'
 import { Chip } from '@allfitone/react-native/chip'
-import { FoundationIcon } from '@allfitone/react-native/icons'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
@@ -75,7 +75,7 @@ import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '../../../src/client'
 import type { MovementDetail, MuscleTerm } from '../../../src/client/content'
@@ -84,9 +84,10 @@ import { litSlugsFor } from '../../../src/client/exercise-catalogue'
 import { addsToRoutine, FROM_SESSION, offerExercisePick } from '../../../src/client/exercise-pick'
 import { INERT_SLUGS, type BodySide } from '../../../src/client/focus-form'
 import { BodyFigure, faceShowing } from '../../../src/components/body-figure'
-
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-const READ_FAILED = 'No pudimos abrir este ejercicio. Inténtalo otra vez.'
+import { useText } from '../../../src/i18n/use-text'
+import { RetryAlert } from '../../../src/components/retry-alert'
+import { useSessionEnded } from '../../../src/components/session-ended-frame'
+import { useRetry } from '../../../src/components/use-retry'
 
 /** Owed while the source is what it is. See the NOTICE beside the curation. */
 const PICTURE_SOURCE = 'ExerciseDB · provisional'
@@ -104,12 +105,11 @@ const FALLBACK_SCALE = 0.78
 
 type TabValue = 'how' | 'variants'
 
-const HOW_TITLE = 'CÓMO SE HACE'
-const VARIANTS_TITLE = 'VARIANTES'
-
 export default function MovementDetailScreen() {
   const router = useRouter()
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.movement
   const flow = useMemo(() => createSpaceContentFlow(), [])
   const params = useLocalSearchParams<{ movementId: string; from?: string }>()
   const movementId = params.movementId
@@ -119,7 +119,9 @@ export default function MovementDetailScreen() {
 
   const [movement, setMovement] = useState<MovementDetail | undefined>(undefined)
   const [muscles, setMuscles] = useState<readonly MuscleTerm[]>([])
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<'expired' | 'read' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const ended = useSessionEnded()
   const [playing, setPlaying] = useState(true)
   const [tab, setTab] = useState<TabValue>('how')
   const player = useRef<Image>(null)
@@ -141,14 +143,16 @@ export default function MovementDetailScreen() {
       .catch((cause: unknown) => {
         if (!active) return
         setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated' ? EXPIRED : READ_FAILED,
+          cause instanceof ApiError && cause.failure === 'unauthenticated' ? 'expired' : 'read',
         )
       })
+      .finally(settled)
 
     return () => {
       active = false
     }
-  }, [flow, movementId])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, movementId, attempt, settled])
 
   // Reduced motion is a system setting that can change while the screen is open.
   useEffect(() => {
@@ -172,8 +176,8 @@ export default function MovementDetailScreen() {
   // Only what has something behind it: a tab over an empty panel is a control that
   // does nothing. The strip shows even with one, so the heading never moves.
   const panels = [
-    ...(steps.length > 0 ? [{ value: 'how' as const, label: HOW_TITLE }] : []),
-    ...(variants.length > 0 ? [{ value: 'variants' as const, label: VARIANTS_TITLE }] : []),
+    ...(steps.length > 0 ? [{ value: 'how' as const, label: words.how }] : []),
+    ...(variants.length > 0 ? [{ value: 'variants' as const, label: words.variants }] : []),
   ]
   const shownTab = panels.some((one) => one.value === tab) ? tab : (panels[0]?.value ?? 'how')
   const picture = movement?.demo_url ?? undefined
@@ -213,30 +217,38 @@ export default function MovementDetailScreen() {
       {/* A sheet closes by its grabber or a tap outside; a button would be a third way. */}
       {sheet ? null : (
         <View style={styles.top}>
-          <IconButton icon="back" accessibilityLabel="Volver" onPress={() => router.back()} />
+          <IconButton
+            icon="back"
+            accessibilityLabel={text.common.back}
+            onPress={() => router.back()}
+          />
         </View>
       )}
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.heading}>
           <Text role="eyebrow" size="2xs" color="muted">
-            MOVIMIENTO DEL CATÁLOGO
+            {words.eyebrow}
           </Text>
           <Text role="display" size="3xl" uppercase accessibilityRole="header">
             {movement?.name ?? ' '}
           </Text>
           {movement !== undefined && movement.aliases.length > 0 ? (
             <Text role="body" size="sm" color="muted">
-              {`También: ${movement.aliases.join(' · ')}`}
+              {words.aliases(movement.aliases.join(' · '))}
             </Text>
           ) : null}
         </View>
 
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure === 'expired' && !ended ? (
+          <InlineAlert message={text.training.expired} />
+        ) : null}
 
         {movement === undefined && !failure ? (
           <Text role="body" size="sm" color="muted">
-            Cargando el ejercicio…
+            {words.loading}
           </Text>
         ) : null}
 
@@ -269,7 +281,7 @@ export default function MovementDetailScreen() {
                       autoplay={playing}
                       accessible
                       accessibilityRole="image"
-                      accessibilityLabel={`Ejecución de ${movement.name}`}
+                      accessibilityLabel={words.demoOf(movement.name)}
                     />
                   </View>
                   <View
@@ -292,9 +304,7 @@ export default function MovementDetailScreen() {
                     />
                     <IconButton
                       icon={playing ? 'pause' : 'start'}
-                      accessibilityLabel={
-                        playing ? 'Detener la demostración' : 'Reproducir la demostración'
-                      }
+                      accessibilityLabel={playing ? words.stopDemo : words.playDemo}
                       onPress={() => setPlaying((on) => !on)}
                     />
                   </View>
@@ -307,7 +317,7 @@ export default function MovementDetailScreen() {
 
             <View style={styles.section}>
               <Text role="eyebrow" size="2xs" color="muted">
-                QUÉ TRABAJA
+                {words.works}
               </Text>
               <View style={styles.chips}>
                 {worked.map((one) => (
@@ -327,10 +337,10 @@ export default function MovementDetailScreen() {
                   items={panels}
                   value={shownTab}
                   onChange={setTab}
-                  accessibilityLabel="Secciones del ejercicio"
+                  accessibilityLabel={words.sections}
                 />
                 {shownTab === 'how' ? (
-                  <StepList steps={steps} accessibilityLabel={HOW_TITLE} />
+                  <StepList steps={steps} accessibilityLabel={words.how} />
                 ) : (
                   <Variants variants={variants} onOpen={openVariant} />
                 )}
@@ -340,9 +350,7 @@ export default function MovementDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {movement === undefined || !adding ? null : (
-        <Button label="Añadir a la rutina" onPress={add} />
-      )}
+      {movement === undefined || !adding ? null : <Button label={words.add} onPress={add} />}
     </Screen>
   )
 }
@@ -358,36 +366,18 @@ function Variants({
   readonly variants: MovementDetail['variants']
   readonly onOpen: (id: string) => void
 }) {
-  const theme = useTheme()
+  const words = useText().training.catalogue
   return (
     <View style={styles.section}>
       {variants.map((one) => (
-        <Pressable
+        <ContentRow
           key={one.id}
-          accessibilityRole="button"
-          accessibilityLabel={`Ver ${one.name}`}
+          size="sm"
+          name={one.name}
+          {...(one.note === null ? {} : { caption: one.note })}
+          accessibilityLabel={words.seeNamed(one.name)}
           onPress={() => onOpen(one.id)}
-          style={[
-            styles.variant,
-            {
-              backgroundColor: theme.color.background.surface,
-              borderColor: theme.color.border.subtle,
-            },
-          ]}
-        >
-          <View style={styles.variantText}>
-            {/* Sentence case: the condensed display face in capitals ran the letters together. */}
-            <Text role="control" size="sm" numberOfLines={1}>
-              {one.name}
-            </Text>
-            {one.note === null ? null : (
-              <Text role="body" size="xs" color="muted" numberOfLines={1}>
-                {one.note}
-              </Text>
-            )}
-          </View>
-          <FoundationIcon name="forward" size="sm" color={theme.color.icon.secondary} decorative />
-        </Pressable>
+        />
       ))}
     </View>
   )
@@ -418,14 +408,4 @@ const styles = StyleSheet.create({
   fallback: { flexDirection: 'row', justifyContent: 'center', gap: 2 },
   section: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  variant: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 58,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-  },
-  variantText: { flex: 1, gap: 2 },
 })

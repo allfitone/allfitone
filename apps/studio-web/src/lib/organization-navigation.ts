@@ -8,13 +8,15 @@ export function resolveWorkspaceRoute(
 ): WorkspaceRouteMetadata {
   const basePath = `/organizations/${organizationId}`
   const teamPath = `${basePath}/team`
-  const invitationPath = `${teamPath}/invitations`
 
   if (pathname === basePath) {
     return { title: 'Inicio' }
   }
+  if (pathname === `${basePath}/dashboard`) {
+    return { title: 'Dashboard' }
+  }
   if (pathname === `${basePath}/content`) {
-    return { title: 'Contenido' }
+    return { title: 'Biblioteca' }
   }
   if (pathname === `${basePath}/content/templates/new`) {
     return { title: 'Nueva plantilla' }
@@ -56,36 +58,13 @@ export function resolveWorkspaceRoute(
     return { title: 'Editar sede' }
   }
   if (pathname === teamPath) {
-    return { title: 'Integrantes' }
-  }
-  if (pathname === invitationPath) {
-    return { title: 'Invitaciones' }
-  }
-  if (pathname === `${invitationPath}/new`) {
-    return { title: 'Nueva invitación' }
-  }
-  if (pathname === `${teamPath}/roles`) {
-    return { title: 'Roles y permisos' }
+    return { title: 'Equipo' }
   }
   if (pathname === `${basePath}/clients`) {
     return { title: 'Clientes' }
   }
   if (pathname === `${basePath}/clients/invitations/new`) {
     return { title: 'Invitar cliente' }
-  }
-  if (pathname === `${basePath}/clients/information-categories`) {
-    return { title: 'Categorías de información' }
-  }
-  if (pathname === `${basePath}/clients/authorizations`) {
-    return { title: 'Autorizaciones' }
-  }
-  /*
-   * "Propuestas de corrección" entero y no "Propuestas": el producto también
-   * propone objetivos nutricionales, y una sola palabra no diría cuál de las
-   * dos cosas está abierta.
-   */
-  if (pathname === `${basePath}/clients/correction-proposals`) {
-    return { title: 'Propuestas de corrección' }
   }
   /*
    * "Ficha" is the word the story uses — "abrir la ficha de mi cliente" — and
@@ -125,6 +104,16 @@ export function resolveWorkspaceRoute(
    */
   if (/^\/organizations\/[^/]+\/clients\/people\/[^/]+\/programs$/.test(pathname)) {
     return { title: 'Programas asignados' }
+  }
+  /*
+   * "Prescripción" because that is what the operation and the story call it:
+   * what the routine asks of this person, which is not the programme and not
+   * the routine the gym published.
+   */
+  if (
+    /^\/organizations\/[^/]+\/clients\/people\/[^/]+\/programs\/[^/]+\/prescription$/.test(pathname)
+  ) {
+    return { title: 'Prescripción' }
   }
   /*
    * "Vínculo" because that is the word the directory already uses for this

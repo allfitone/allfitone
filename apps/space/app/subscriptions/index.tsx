@@ -15,9 +15,9 @@
  * untouched, and cutting the gym's access is a separate decision. Implying otherwise would
  * be telling her something false about her own data.
  *
- * **No card ever reaches this screen.** Allfit does not hold one. Paying happens at the
- * gym's own gateway, which is why subscribing hands back a price and a provider and not a
- * form.
+ * **No card ever reaches this screen.** Allfit does not hold one. Plans are chosen and paid
+ * on the Space web at the gym's own gateway (ADR-056), so a new one shows here as
+ * «Pendiente de pago» until the gateway confirms it, and can still be cancelled.
  *
  * **This is not Allfit Pro.** Pro is the platform plan, bought in a store, and it lives
  * under `/pro`. Both are money she spends, so the profile lists them side by side — but
@@ -25,44 +25,46 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '../../src/client/api-error'
 import {
   cancelRefusalMessage,
   cancellationExplanation,
-  formatPrice,
-  pausedExplanation,
   payableRelationships,
-  periodLabel,
-  statusLabel,
   type MyRelationship,
   type Subscription,
 } from '../../src/client/subscriptions'
 import { createSpaceSubscriptionFlow } from '../../src/client/subscriptions-transport'
+import { SubscriptionCard } from '../../src/components/subscription-card'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
-const READ_FAILED = 'No pudimos cargar tus planes. Inténtalo otra vez.'
+type Failure = { readonly kind: 'read' } | { readonly kind: 'cancel'; readonly failure: string }
 
 export default function SubscriptionsScreen() {
+  const locale = useLocale()
+  const text = useText()
+  const words = text.plans.gym
   const router = useRouter()
-  const theme = useTheme()
   const flow = useMemo(() => createSpaceSubscriptionFlow(), [])
 
   const [subscriptions, setSubscriptions] = useState<readonly Subscription[]>([])
   const [relationships, setRelationships] = useState<readonly MyRelationship[]>([])
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<Failure | undefined>(undefined)
   const [cancelling, setCancelling] = useState<Subscription | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
 
   useFocusEffect(
     useCallback(() => {
@@ -77,13 +79,15 @@ export default function SubscriptionsScreen() {
         })
         .catch(() => {
           if (!active) return
-          setFailure(READ_FAILED)
+          setFailure({ kind: 'read' })
           setLoaded(true)
         })
+        .finally(settled)
       return () => {
         active = false
       }
-    }, [flow]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [flow, attempt, settled]),
   )
 
   const offerable = payableRelationships(relationships, subscriptions)
@@ -98,7 +102,10 @@ export default function SubscriptionsScreen() {
       setCancelling(undefined)
       setFailure(undefined)
     } catch (cause) {
-      setFailure(cancelRefusalMessage(cause instanceof ApiError ? cause.failure : 'unavailable'))
+      setFailure({
+        kind: 'cancel',
+        failure: cause instanceof ApiError ? cause.failure : 'unavailable',
+      })
       setCancelling(undefined)
     } finally {
       setBusy(false)
@@ -108,65 +115,40 @@ export default function SubscriptionsScreen() {
   return (
     <Screen edges={['top', 'bottom']} padded={false}>
       <View style={styles.header}>
-        <IconButton icon="back" accessibilityLabel="Volver" onPress={() => router.back()} />
+        <IconButton
+          icon="back"
+          accessibilityLabel={text.common.back}
+          onPress={() => router.back()}
+        />
         <Text role="control" size="xl" accessibilityRole="header" style={styles.grow}>
-          Planes de gimnasio
+          {words.title}
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure?.kind === 'read' ? (
+          <RetryAlert message={words.readFailed} onRetry={retry} retrying={retrying} />
+        ) : failure ? (
+          <InlineAlert message={cancelRefusalMessage(failure.failure, words)} />
+        ) : null}
 
         {subscriptions.map((subscription) => (
-          <View
+          <SubscriptionCard
             key={subscription.subscription_id}
-            style={[
-              styles.card,
-              {
-                backgroundColor: theme.color.background.surface,
-                borderColor: theme.color.border.subtle,
-              },
-            ]}
-            testID={`subscription-${subscription.subscription_id}`}
-          >
-            <Text role="eyebrow" size="2xs" color="muted" uppercase>
-              {statusLabel(subscription.status)}
-            </Text>
-            <Text role="control" size="lg">
-              {subscription.organization_name}
-            </Text>
-            <Text role="body" size="sm" color="secondary">
-              {subscription.plan_name} ·{' '}
-              {formatPrice(subscription.amount_minor, subscription.currency_code)}{' '}
-              {periodLabel(subscription.billing_period)}
-            </Text>
-
-            {/* The sentence this screen exists for. Without it, "En pausa" is read as
-                having lost the data she shared. */}
-            {subscription.status === 'suspended' ? (
-              <View style={styles.paused}>
-                <Text role="body" size="sm" color="secondary">
-                  {pausedExplanation(subscription.organization_name)}
-                </Text>
-              </View>
-            ) : null}
-
-            <Button
-              label="Cancelar este plan"
-              variant="ghost"
-              onPress={() => setCancelling(subscription)}
-            />
-          </View>
+            subscription={subscription}
+            locale={locale}
+            words={words}
+            onCancel={() => setCancelling(subscription)}
+          />
         ))}
 
         {loaded && subscriptions.length === 0 && !failure ? (
           <View style={styles.empty}>
             <Text role="control" size="lg">
-              No pagas ningún plan
+              {words.noneTitle}
             </Text>
             <Text role="body" size="sm" color="muted">
-              Si tu gimnasio tiene planes, puedes verlos aquí abajo. Entrenar y pagar son cosas
-              separadas: no hace falta un plan para seguir usando la app.
+              {words.noneBody}
             </Text>
           </View>
         ) : null}
@@ -174,28 +156,24 @@ export default function SubscriptionsScreen() {
         {offerable.length > 0 ? (
           <View style={styles.section}>
             <Text role="eyebrow" size="2xs" color="muted" uppercase>
-              Dónde entrenas
+              {words.whereYouTrain}
             </Text>
             {offerable.map((gym) => (
-              <Pressable
+              <ContentRow
                 key={gym.relationship_id}
-                accessibilityRole="button"
-                accessibilityLabel={`Ver los planes de ${gym.organization_name}`}
+                tone="outlined"
+                size="sm"
+                trailing={{ kind: 'chevron', glyph: 'forward' }}
+                name={gym.organization_name}
+                accessibilityLabel={words.seePlans(gym.organization_name)}
                 onPress={() => router.push(`/subscriptions/${gym.organization_id}`)}
-                style={[styles.row, { borderColor: theme.color.border.subtle }]}
-              >
-                <Text role="body" size="sm" style={styles.grow}>
-                  {gym.organization_name}
-                </Text>
-                <FoundationIcon name="forward" color={theme.color.icon.secondary} decorative />
-              </Pressable>
+              />
             ))}
           </View>
         ) : null}
 
         <Text role="body" size="sm" color="muted" style={styles.note}>
-          El cobro lo administra cada gimnasio en su propia pasarela. Allfit nunca guarda los datos
-          de tu tarjeta.
+          {words.gatewayNote}
         </Text>
       </ScrollView>
 
@@ -205,22 +183,23 @@ export default function SubscriptionsScreen() {
           if (busy) return
           setCancelling(undefined)
         }}
-        title={cancelling ? `¿Cancelar tu plan con ${cancelling.organization_name}?` : ''}
+        title={cancelling ? words.cancelTitle(cancelling.organization_name) : ''}
       >
         <View style={styles.sheetBody}>
-          <Text role="body" size="sm" color="secondary">
-            {cancelling ? cancellationExplanation(cancelling.organization_name) : ''}
+          <Text role="body" size="md" color="secondary">
+            {cancelling ? cancellationExplanation(cancelling.organization_name, words) : ''}
           </Text>
           <Button
-            label="Sí, cancelar el plan"
+            label={words.confirmCancel}
+            variant="danger"
             loading={busy}
             onPress={() => {
               if (cancelling) void confirmCancellation(cancelling)
             }}
           />
           <Button
-            label="Dejarlo como está"
-            variant="ghost"
+            label={words.leaveIt}
+            variant="secondary"
             onPress={() => {
               if (busy) return
               setCancelling(undefined)
@@ -236,19 +215,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
   grow: { flex: 1 },
   content: { gap: 16, padding: 16, paddingBottom: 48 },
-  card: { gap: 6, borderWidth: 1, borderRadius: 16, padding: 16 },
-  paused: { paddingTop: 4 },
   empty: { gap: 6 },
   section: { gap: 8 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
   note: { textAlign: 'center' },
   sheetBody: { gap: 12 },
 })

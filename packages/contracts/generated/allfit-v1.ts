@@ -720,6 +720,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/organizations/{organizationId}/activation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Let an organization created in Studio take clients
+     * @description TECH-403. An organization created in Studio builds its catalogue, programs, sites and team, but takes no clients — and so gives no Pro and asks nobody for data — until an Allfit admin activates it here, under the duty that suspends and reactivates.
+     *
+     *     The command carries no body. Activating an organization that is not waiting, because it was activated already or never waited, changes nothing and answers the same.
+     */
+    post: operations['activateBackofficeOrganization']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/organizations/{organizationId}/cancellation': {
     parameters: {
       query?: never
@@ -1464,6 +1486,118 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/me/notification-preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how each kind of notice reaches me
+     * @description HU-SP-078 (TECH-44, ADR-054). Six categories by two channels, email and push, always all twelve. A pair she never chose reads as enabled, so nothing that is sent today stops silently. Security is `locked`: it cannot be turned off. `available` says whether the channel can deliver: email needs a verified contact email, push a phone registered through `PUT /space/v1/me/push-devices/{deviceId}`. Turning a channel off never removes a notice from `GET /space/v1/notices`.
+     */
+    get: operations['getMySpaceNotificationPreferences']
+    /**
+     * Choose how each kind of notice reaches me
+     * @description HU-SP-078 (TECH-44, ADR-054). Replaces the whole set: every category and channel exactly once. Turning security off, or turning on a channel that is not `available`, answers 422 and changes nothing. Keeping a value she already has is never turning it on, so the set read back from the GET is always accepted. The same body converges.
+     */
+    put: operations['putMySpaceNotificationPreferences']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read my units and language
+     * @description HU-SP-094 (TECH-44, ADR-054). Each value is null until she chooses; the app then follows the phone. The server invents no default.
+     */
+    get: operations['getMySpacePreferences']
+    /**
+     * Choose my units and language
+     * @description HU-SP-094 (TECH-44, ADR-054). All three keys travel; null hands the choice back to the phone. Choosing a unit rewrites no record: values keep their canonical and original units and are converted when shown. `locale` also decides the language of her email and push. A value outside its list is 422.
+     */
+    put: operations['putMySpacePreferences']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/push-devices/{deviceId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Register this phone for push
+     * @description TECH-44, ADR-054. `deviceId` is a UUID the app generates once per installation. Registered again on every sign-in and app start while the phone's permission holds: the token and when the phone was last seen are refreshed. A token another phone held moves to this one, and an installation somebody else used becomes hers. The token is never answered back. An unknown platform or an empty token is 422.
+     */
+    put: operations['registerMySpacePushDevice']
+    post?: never
+    /**
+     * Retire this phone from push
+     * @description TECH-44, ADR-054. Sign-out retires the phone. Retiring twice, or a phone that is not hers, answers the same 204 and changes nothing, so the answer never says whose phone it was.
+     */
+    delete: operations['retireMySpacePushDevice']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/notices': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List my notices
+     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422.
+     */
+    get: operations['listMySpaceNotices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/notices/{noticeId}/read': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark a notice as read
+     * @description HU-SP-091 (TECH-44, ADR-054). The first call records when she read it; later calls change nothing and answer the same, so it needs no idempotency key. Reading decides nothing: an invitation read but not answered still awaits. Somebody else's notice and one that does not exist both answer 404.
+     */
+    post: operations['markMySpaceNoticeRead']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/profile': {
     parameters: {
       query?: never
@@ -1810,6 +1944,86 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/auth/sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Sign in to Studio with email and password on Studio's own screen
+     * @description ADR-055. Authenticates against the Studio Application and opens the opaque session exactly as the callback does. A wrong password, an unknown address and an address not yet verified answer the same 401. Any Origin other than Studio's is refused before the provider is called.
+     */
+    post: operations['signInStudioWithPassword']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create a Studio account and send an email verification code
+     * @description ADR-055. Creates the credential for the person submitting her own address and password, and nothing else: no person, no access account. The answer never reveals whether the address already had an account; an unverified address gets its code again. Only a weak password is reported precisely. The password needs at least 8 characters with a lower-case letter, an upper-case letter and a digit.
+     */
+    post: operations['startStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations/verification': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Verify the email code and open the first Studio session
+     * @description ADR-055. Marks the address verified, signs in and opens the opaque session, so the person is not asked again for the password she just typed. A wrong code, password or address answers one 401. Attempts are limited at the edge.
+     */
+    post: operations['verifyStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/password-resets': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask WorkOS to send its password-recovery email from Studio's own screen
+     * @description ADR-055. WorkOS sends the link and hosts the page where the new password is set. The answer is the same whether or not the address exists and whatever the provider does.
+     */
+    post: operations['requestStudioPasswordReset']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/auth/callback': {
     parameters: {
       query?: never
@@ -1871,6 +2085,27 @@ export interface paths {
     /** Get the current person's consolidated professional profile */
     get: operations['getMyStudioProfessionalProfile']
     put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/me/preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get what the current person chose for how Studio looks
+     * @description The preferences belong to the person, not to the browser, so they follow her to another device. They are Studio's alone: another product keeps its own.
+     */
+    get: operations['getMyStudioPreferences']
+    /** Keep what the current person chose for how Studio looks */
+    put: operations['putMyStudioPreferences']
     post?: never
     delete?: never
     options?: never
@@ -2646,6 +2881,8 @@ export interface paths {
     /**
      * Invite a person to become a client of the organization
      * @description HU-STUDIO-023. Creates an invitation and, separately, one option per scope the organization is asking for. It creates nothing else: no account, no person, no relationship, no grant. Those only exist once the person answers, and each scope is answered on its own.
+     *
+     *     TECH-403: an organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`), so inviting one answers `409` with `organization-not-operating` and creates nothing.
      *
      *     Reissuing the same offer to the same contact reuses the pending invitation so the person does not receive two. Asking for a different set of scopes is a different proposal and issues a new one, because the person would be answering a different question.
      *
@@ -3563,6 +3800,8 @@ export interface paths {
      *     **Only the timezone travels, never the start date.** It is always today in the person's own zone, and taking the date from a client would let a plan be backdated into a history that never happened.
      *
      *     A personal assignment has no manager. `OP-PLN-011` says so in as many words — no origin relationship, no management period — and no organization sees it unless a grant names it explicitly.
+     *
+     *     **A programme already in force is refused with 409**, rather than given a second copy and a second calendar of the same sessions. The detail says so beforehand with `in_force`.
      */
     post: operations['selfAssignSpaceProgram']
     delete?: never
@@ -4361,6 +4600,8 @@ export interface paths {
      *     `client_invitations` needs `invite_clients` and, without `view_directory`, covers only the invitations she sent. `unassigned_relationships` needs `assign_professionals`, `termination_requests` needs `terminate_relationships`, `team_invitations` needs `invite`, `team` needs `manage_memberships`, `new_relationships` (the last seven days) needs `view_directory`, and `training` needs `observe_training`. Failed charges join when organization billing exists.
      *
      *     `training` lists the clients she attends who share `relationship_training` with this relationship and have sessions of their last closed week (Monday to Sunday in their program's timezone) left unlogged, or results finished in the last forty-eight hours. Each client evaluated is recorded in her access log, shown or not; a client who withdrew her training is neither evaluated nor mentioned. `empty` is true when nothing waits; `team` is a state and never makes it false.
+     *
+     *     `indicators` says how the organization is doing, by the same rule: one the caller's roles do not open is absent. They are states, never work waiting, so none of them changes `empty`. `training_adherence` needs `observe_training` and comes out of the look `training` already takes, so it adds nothing to an access log. `relationship_changes` needs `view_directory` and a `timezone`. `professional_load` needs `assign_professionals`.
      */
     get: operations['getStudioToday']
     put?: never
@@ -4839,7 +5080,7 @@ export interface paths {
     put?: never
     /**
      * Recognise the foods in a meal photo; nothing is stored
-     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041).
+     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041). At most thirty recognitions per account in any 24 hours: past that, `429` with `Retry-After`, the seconds until the oldest leaves the window, and the photo is not sent (TECH-405).
      */
     post: operations['recognizeNutritionPhoto']
     delete?: never
@@ -5722,6 +5963,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/erasure-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Erase my whole account
+     * @description TECH-398, whole-account scope, immediate. Each category follows its retention policy: health, body, nutrition and training are deleted; the person's identity is anonymized and nothing can sign in as her; payments and what they rest on, and the evidence of what she authorized, are kept, restricted and without her identity, for ten years. A category under a legal hold is suspended with its data. The answer is the resolution by category, which the app shows before signing out.
+     *
+     *     The owner of an organization answers `409 account-owns-organization`, and a person with a platform role `409 account-has-platform-role`; nothing is erased. An account already erased answers `403`.
+     */
+    post: operations['eraseMyAccount']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/body-photos/{photoId}/shares': {
     parameters: {
       query?: never
@@ -5863,11 +6126,57 @@ export interface paths {
      *
      *     **Subscribing grants no access to data.** Permissions are decided only when accepting a relationship, and it does not create the relationship either. The two are separate bonds on purpose.
      *
-     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The response carries the price and the provider so the app can open the right checkout; `current_period_end` stays null until the provider reports a charge.
+     *     The subscription is created `pending` (ADR-056). Nothing is created at the gateway inside this request: the worker creates the agreement with the gym's own account afterwards, and `checkout_url` stays null until it has. The Space web polls this subscription until the page is ready and sends the person there; the app never opens a checkout.
+     *
+     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The subscription becomes `active` only when the gateway authorizes the agreement, and expires unpaid after 24 hours; `current_period_end` stays null until then.
      *
      *     Never confirmed from cache.
      */
     post: operations['createSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The charges of one of my subscriptions
+     * @description What the gym's gateway reported it charged, newest first. Rejected charges are listed too, with the gateway's reason, so a suspension can be understood. Allfit holds no card data and returns none; not even the gateway's payment reference travels.
+     *
+     *     Only the holder reads it. Somebody else's subscription answers `404`, exactly as one that does not exist.
+     */
+    get: operations['listSpaceSubscriptionPayments']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/checkout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The payment page of my own pending subscription
+     * @description Lets the Space web resume a checkout from any browser. Replaying `OP-PAY-012` needs the idempotency key of the first request, which only one browser remembers; with a new key the live subscription answers `409`. This read needs no key.
+     *
+     *     It reads the page the worker stored (ADR-056) and never calls the gateway. Only the holder reads it: somebody else's subscription answers `404`, exactly as one that does not exist. Her own subscription that is no longer `pending` answers `409 conflict`, because there is nothing left to pay. While the worker has not prepared the page yet the answer is `503 upstream-unavailable` with `Retry-After`, the same wait the gateway's own preparation takes; asking again shortly finds it.
+     */
+    get: operations['getSpaceSubscriptionCheckout']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -5892,6 +6201,54 @@ export interface paths {
      *     Converges: cancelling an already ended subscription answers `200` with no further effect. Subscribing again later creates a new subscription rather than reviving this one, so the record of what was charged stays intact.
      */
     post: operations['cancelSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/payment-gateway': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Whether the gym's own Mercado Pago account is connected
+     * @description Read by whoever manages billing (`manage_billing`: owner and admin), so Cobros can show the connected state and warn before an in-person price is published that nobody could pay. Only the fact: `none`, `connected` or `revoked`, with `connected_at` while connected. Never the gateway account and never a token. Anybody else is forbidden.
+     */
+    get: operations['readStudioGatewayConnection']
+    put?: never
+    /**
+     * Send the owner to Mercado Pago to connect the gym's own account
+     * @description A form POST from the Studio billing page. Only the owner of the gym (`connect_billing_account`) is sent on; anybody else is forbidden before any state is created. The state and the PKCE verifier stay in an HttpOnly cookie that lasts ten minutes and travels only to the callback; only the S256 challenge reaches Mercado Pago. An environment with no Mercado Pago application answers `503`.
+     */
+    post: operations['startStudioGatewayConnection']
+    /**
+     * Disconnect the gym's own Mercado Pago account
+     * @description Only the owner of the gym (`connect_billing_account`, the capability that connects). The live connection becomes `revoked`; nothing is written at Mercado Pago. It converges: with nothing connected, or repeated, it answers the same `204` and changes nothing. The connection and its sealed tokens stay as history, and the worker reads tokens only of a live connection, so they are never used again. No request body.
+     */
+    delete: operations['disconnectStudioGatewayConnection']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/payment-gateway/callback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Complete the connection when the owner comes back from Mercado Pago
+     * @description Reached by navigation, so every outcome is a 303 back to Studio. The code is never used without the flow's state cookie, and the cookie is spent on the first answer. The API exchanges the code, which only reads at Mercado Pago, seals the tokens for the connection (ADR-056) and records it. The billing page receives `gateway` as `connected`, `cancelled`, `forbidden`, `conflict`, `failed` or `unavailable`; a missing or expired cookie lands on the Studio landing with `gateway=expired`.
+     */
+    get: operations['completeStudioGatewayConnection']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -6252,7 +6609,7 @@ export interface components {
       status: 'joined'
       referral_code: string
       referrals: number
-      /** @description The referrals among them that the rewards count: an account created after the launch and three workouts or meals in its first 14 days. Zero for everybody before the launch. */
+      /** @description The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch. */
       active_referrals: number
     }
     WaitlistSignupAlreadyListed: {
@@ -6280,7 +6637,7 @@ export interface components {
       referral_code: string
       /** @description Sign-ups that joined with the code, confirmed and count. */
       referrals: number
-      /** @description The referrals among them that the rewards count: an account created after the launch and three workouts or meals in its first 14 days. Zero for everybody before the launch. */
+      /** @description The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch. */
       active_referrals: number
       /** @enum {string} */
       language: 'es' | 'en'
@@ -6450,6 +6807,8 @@ export interface components {
       site_count: number
       /** @description How many people the gym serves now. The file carries the states. */
       people_served: number
+      /** @description Created in Studio and not yet activated by Allfit (TECH-403). */
+      awaiting_activation: boolean
     }
     BackofficeOrganizationPage: {
       data: components['schemas']['BackofficeOrganizationSummary'][]
@@ -6513,6 +6872,7 @@ export interface components {
       premium: components['schemas']['OrganizationFilePremium']
       guest_quota: components['schemas']['OrganizationGuestQuota']
       suspension: components['schemas']['OrganizationSuspension']
+      activation?: components['schemas']['OrganizationActivation']
     }
     OrganizationFilePlan: {
       plan_id: components['schemas']['Uuid']
@@ -6558,6 +6918,39 @@ export interface components {
       ended_by_person_id: string | null
       /** @description Who on Allfit's team lifted it. Null while the period is open. */
       ended_by_name: string | null
+    }
+    /** @description The whole account; erasing single categories is not offered yet. */
+    AccountErasureCreate: {
+      /** @enum {string} */
+      scope: 'account'
+    }
+    AccountErasure: {
+      categories: components['schemas']['AccountErasureCategory'][]
+    }
+    /** @description What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now. */
+    AccountErasureCategory: {
+      /** @enum {string} */
+      category:
+        'audit' | 'body' | 'health' | 'identity_pii' | 'nutrition' | 'operational' | 'training'
+      /** @enum {string} */
+      action: 'delete' | 'anonymize' | 'retain_restricted'
+      /** @enum {string} */
+      status: 'pending' | 'executed' | 'suspended'
+      /** Format: date-time */
+      retained_until: string | null
+    }
+    /** @description Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates. */
+    OrganizationActivation: {
+      /** Format: uuid */
+      organization_id: string
+      awaiting_activation: boolean
+      /**
+       * Format: date-time
+       * @description When it was created in Studio and began to wait.
+       */
+      requested_at: string | null
+      /** Format: date-time */
+      activated_at: string | null
     }
     /** @description Whether a gym is stopped, why, and what it cost. `history` outlives the state: a gym back on its feet still says it was stopped, which a status column alone cannot do. */
     OrganizationSuspension: {
@@ -6639,7 +7032,11 @@ export interface components {
     OrganizationFilePremium: {
       gives_pro: boolean
       /** @enum {string|null} */
-      reason: 'no_published_pro_version' | 'organization_not_active' | null
+      reason:
+        | 'no_published_pro_version'
+        | 'organization_not_active'
+        | 'organization_awaiting_activation'
+        | null
     }
     /**
      * @description Whether the organization answers as a company or as a natural person. A natural person's name is never written by Allfit.
@@ -7054,6 +7451,14 @@ export interface components {
       oldest_created_at: string | null
       needs_follow_up_count: number | null
     }
+    /** @description Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory. */
+    AttentionAwaitingActivationNotice: {
+      /** @enum {string} */
+      availability: 'available' | 'withheld'
+      count: number | null
+      /** Format: date-time */
+      oldest_requested_at: string | null
+    }
     /** @description One notification type or command operation that failed at least twice. `failures` counts failed delivery attempts or stranded commands; `affected` counts the notifications or commands involved. */
     AttentionFailureGroup: {
       source: components['schemas']['SupportOperationSourceKind']
@@ -7089,6 +7494,7 @@ export interface components {
       billing: components['schemas']['AttentionBillingNotice']
       credential_verifications: components['schemas']['AttentionVerificationNotice']
       unclaimed_organizations: components['schemas']['AttentionUnclaimedOrganizationNotice']
+      awaiting_activation: components['schemas']['AttentionAwaitingActivationNotice']
       repeated_failures: components['schemas']['AttentionFailureNotice']
     }
     SupportBillingFollowUp: {
@@ -8448,6 +8854,8 @@ export interface components {
     SpaceProgramDetail: {
       program_version_id: components['schemas']['UuidV7']
       title: string
+      /** @description Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409. */
+      in_force: boolean
       /** @description The nutrition goal an Allfit programme brings, sized to the person's latest weight. Null for a programme the person owns, with no weight recorded, or with no reference for its goal. */
       nutrition: components['schemas']['SpaceProgramNutrition'] | null
       /** @description What the program is, in the words somebody deciding needs. */
@@ -8484,6 +8892,8 @@ export interface components {
       /** @description What this movement weighed last time, set by set, from the most recent session that finished. Absent when there is nothing to look back at — and on the program detail, where there is no session to look back from. */
       previous?: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       /** @description The sets the routine asked for, in order, with their kind. The session opens each row with it and the person can change it (ADR-033). Empty for a step published before sets existed, where `target` is all there is; absent on the program detail. */
@@ -9760,6 +10170,125 @@ export interface components {
       /** @description Personal active memberships followed by terminated membership history. */
       memberships: components['schemas']['StudioMembership'][]
     }
+    /** @enum {string} */
+    SpaceNotificationCategory:
+      'relationship' | 'assignment' | 'consent' | 'correction' | 'nutrition' | 'security'
+    /**
+     * @description V1 sends no SMS (ADR-050).
+     * @enum {string}
+     */
+    SpaceNotificationChannel: 'email' | 'push'
+    SpaceNotificationPreference: {
+      category: components['schemas']['SpaceNotificationCategory']
+      channel: components['schemas']['SpaceNotificationChannel']
+      /** @description A pair she never chose is enabled. */
+      enabled: boolean
+      /** @description True for security, which cannot be turned off. */
+      locked: boolean
+      /** @description Whether the channel can deliver: email needs a verified contact email, push a registered phone. An unavailable channel cannot be turned on. */
+      available: boolean
+    }
+    SpaceNotificationPreferences: {
+      /** @description Every category by every channel, in the order the screen draws them. */
+      preferences: components['schemas']['SpaceNotificationPreference'][]
+    }
+    SpaceNotificationPreferenceChoice: {
+      category: components['schemas']['SpaceNotificationCategory']
+      channel: components['schemas']['SpaceNotificationChannel']
+      enabled: boolean
+    }
+    SpaceNotificationPreferencesPut: {
+      /** @description Every category and channel exactly once. */
+      preferences: components['schemas']['SpaceNotificationPreferenceChoice'][]
+    }
+    SpacePreferences: {
+      /** @description Null until she chooses; the app then follows the phone. */
+      mass_unit: ('kg' | 'lb') | null
+      /** @description Null until she chooses; the app then follows the phone. */
+      distance_unit: ('km' | 'mi') | null
+      /** @description Null until she chooses; the app then follows the phone, and email and push go out in Spanish. */
+      locale: ('es' | 'en') | null
+    }
+    /** @enum {string} */
+    SpacePushPlatform: 'ios' | 'android'
+    SpacePushDeviceRegistration: {
+      /** @description The Expo push token of this installation. */
+      token: string
+      platform: components['schemas']['SpacePushPlatform']
+    }
+    SpacePushDevice: {
+      id: components['schemas']['Uuid']
+      platform: components['schemas']['SpacePushPlatform']
+      /** Format: date-time */
+      registered_at: string
+      /** Format: date-time */
+      last_seen_at: string
+    }
+    /** @enum {string} */
+    SpaceNoticeKind:
+      | 'client_invitation'
+      | 'cover_proposed'
+      | 'professional_changed'
+      | 'relationship_ended'
+      | 'plan_paused'
+      | 'plan_resumed'
+      | 'plan_ended'
+      | 'program_assigned'
+      | 'correction_proposed'
+      | 'goal_proposed'
+      | 'password_changed'
+      | 'email_changed'
+    /** @enum {string} */
+    SpaceNoticeSubjectType:
+      | 'invitation'
+      | 'relationship_professional_assignment'
+      | 'service_relationship'
+      | 'plan_subscription'
+      | 'program_assignment'
+      | 'correction_proposal'
+      | 'nutrition_goal_version'
+      | 'password_change'
+      | 'identity_action_request'
+    SpaceNotice: {
+      id: components['schemas']['UuidV7']
+      kind: components['schemas']['SpaceNoticeKind']
+      category: components['schemas']['SpaceNotificationCategory']
+      /** @description What the notice points to, so the app can open where it is resolved. */
+      subject: {
+        type: components['schemas']['SpaceNoticeSubjectType']
+        id: components['schemas']['Uuid']
+      }
+      organization_id: components['schemas']['Uuid'] | null
+      /** Format: date-time */
+      occurred_at: string
+      read_at: string | null
+      /** @description Whether its subject still waits on her decision, read from the subject. */
+      awaiting: boolean
+      /** @description The subject's own expiry while it awaits; null otherwise or when it has none. */
+      expires_at: string | null
+      /** @description The names the sentence needs, and nothing about her. */
+      names: {
+        organization: string | null
+        professional: string | null
+        program: string | null
+      }
+    }
+    SpaceNoticePage: {
+      items: components['schemas']['SpaceNotice'][]
+      /** @description Null on the last page. */
+      next_cursor: string | null
+      awaiting_count: number
+      unread_count: number
+    }
+    /** @enum {string} */
+    InterfaceTheme: 'dark' | 'light'
+    StudioPreferences: {
+      /** @description Null until the person chooses. The server invents no default: Studio shows its own. */
+      theme: components['schemas']['InterfaceTheme'] | null
+    }
+    StudioPreferencesPut: {
+      theme: components['schemas']['InterfaceTheme']
+    }
     /** Format: uuid */
     Uuid: string
     /** Format: uuid */
@@ -9873,6 +10402,46 @@ export interface components {
         new_relationships?: components['schemas']['StudioTodayRelationships']
         training?: components['schemas']['StudioTodayTraining']
       }
+      /** @description How the organization is doing: only the indicators the caller's roles open. States, never work waiting. */
+      indicators?: {
+        training_adherence?: components['schemas']['StudioTodayTrainingAdherence']
+        relationship_changes?: components['schemas']['StudioTodayRelationshipChanges']
+        professional_load?: components['schemas']['StudioTodayProfessionalLoad']
+      }
+    }
+    /** @description What the clients the caller attends who share `relationship_training` had due and logged, summed over eight closed weeks, oldest first. A week closes in the program's timezone and the eight end at the latest one closed for every client summed. Cancelled and paused sessions were never due; an annulled session is not logged, and neither is one the client hid from this relationship. A week with nothing due says 0 and 0, which is not a rate of zero. Only sums: no name and no figure of one person. */
+    StudioTodayTrainingAdherence: {
+      /** @description How many clients the sums cover. */
+      clients: number
+      weeks: {
+        /**
+         * Format: date
+         * @description The Monday the week begins on.
+         */
+        week_starts_on: string
+        planned: number
+        logged: number
+      }[]
+    }
+    /** @description Relationships begun and ended in each of the last six months of the viewer's timezone, this month last. Counts only. */
+    StudioTodayRelationshipChanges: {
+      months: {
+        month: string
+        started: number
+        ended: number
+      }[]
+    }
+    /** @description The live relationships each coach holds today. Every member with the coach role in force is counted, the ones who hold nobody included; covering somebody is not holding. Most clients first. */
+    StudioTodayProfessionalLoad: {
+      /** @description Every coach, listed or not. */
+      count: number
+      /** @description Live relationships with no holder in effect. */
+      unassigned: number
+      items: {
+        membership_id: components['schemas']['Uuid']
+        display_name: string
+        clients: number
+      }[]
     }
     /** @description The operation that resolves a notice, with the query it opens with. */
     StudioTodayLink: {
@@ -10840,6 +11409,8 @@ export interface components {
       } | null
       previous: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       sets: {
@@ -13358,10 +13929,10 @@ export interface components {
       completed_repetitions: number | null
     }
     /**
-     * @description `active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.
+     * @description `pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).
      * @enum {string}
      */
-    SubscriptionStatus: 'active' | 'suspended' | 'ended'
+    SubscriptionStatus: 'pending' | 'active' | 'suspended' | 'expired' | 'ended'
     /** @enum {string} */
     BillingPeriod: 'month' | 'year'
     /**
@@ -13369,6 +13940,16 @@ export interface components {
      * @enum {string}
      */
     GatewayProvider: 'mercado_pago' | 'wompi'
+    /** @description Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token. */
+    StudioGatewayConnectionStatus: {
+      /** @enum {string} */
+      status: 'none' | 'connected' | 'revoked'
+      /**
+       * Format: date-time
+       * @description When the live connection was made; null unless connected.
+       */
+      connected_at: string | null
+    }
     /** @description One published plan version, which is what a subscription freezes. The price lives on the version and never on the plan, so a plan can be repriced without moving anybody already paying. */
     OrganizationPlanOffer: {
       plan_id: components['schemas']['UuidV7']
@@ -13400,6 +13981,17 @@ export interface components {
       currency_code: string
       billing_period: components['schemas']['BillingPeriod']
       provider: components['schemas']['GatewayProvider']
+      status: components['schemas']['SubscriptionStatus']
+      /**
+       * Format: uri
+       * @description The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.
+       */
+      checkout_url: string | null
+    }
+    /** @description The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential. */
+    SubscriptionCheckoutLink: {
+      /** Format: uri */
+      checkout_url: string
     }
     /** @description Where the subscription stands after the command. Every one of these operations converges, so the same answer comes back whether the transition happened now or had already happened. */
     SubscriptionTransition: {
@@ -13432,6 +14024,23 @@ export interface components {
     SubscriptionList: {
       /** @description Not paginated. A person pays a handful of gyms at most, and a cursor over three rows is a contract nobody can remove later. */
       data: components['schemas']['Subscription'][]
+    }
+    /** @description One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through. */
+    SubscriptionPayment: {
+      payment_id: components['schemas']['UuidV7']
+      subscription_id: components['schemas']['UuidV7']
+      amount_minor: number
+      currency_code: string
+      /** @enum {string} */
+      result: 'succeeded' | 'failed'
+      /** @description The gateway's reason, only when the charge failed. */
+      failure_code: string | null
+      /** Format: date-time */
+      occurred_at: string
+    }
+    SubscriptionPaymentPage: {
+      data: components['schemas']['SubscriptionPayment'][]
+      page: components['schemas']['Page']
     }
     /** @description One person's paying bond with the organization. Identity and payment state, and no fitness data of any kind. */
     OrganizationSubscription: {
@@ -13591,6 +14200,24 @@ export interface components {
          *       "type": "https://errors.allfit.invalid/unsupported-media-type",
          *       "title": "Content-Type must be application/json",
          *       "status": 415,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The request body is larger than the API reads. Every route answers this above 1 MiB, refused before any route reads the body; the routes that take a base64 photo answer it above 15 MiB (TECH-404). */
+    PayloadTooLarge: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/payload-too-large",
+         *       "title": "The request body is too large",
+         *       "status": 413,
          *       "request_id": "01JEXAMPLE0000000000000000"
          *     }
          */
@@ -14034,7 +14661,9 @@ export interface components {
     SupportOperationState: components['schemas']['SupportOperationState']
     /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
     OrganizationSearch: string
-    OrganizationLifecycleFilter: components['schemas']['OrganizationLifecycleStatus']
+    /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
+    OrganizationLifecycleFilter:
+      'unclaimed' | 'active' | 'suspended' | 'closed' | 'cancelled' | 'awaiting_activation'
     /** @description Part of a sign-up's name, email or referral code, matched literally in any case. At least two characters, so a search is a question rather than a way to page everything. */
     WaitlistSignupSearch: string
     /** @description `discarded` is every sign-up that does not count for its inviter, whatever the reason. */
@@ -14099,6 +14728,8 @@ export interface components {
     OrganizationPlanVersionId: components['schemas']['UuidV7']
     /** @description UUIDv4 reused only for HTTP retries of this operation. */
     IdempotencyKey: components['schemas']['UuidV4']
+    /** @description A UUID the app generates once per installation. */
+    PushDeviceId: components['schemas']['Uuid']
     /** @description UUIDv7 durable identity generated when the user intention is created. */
     CommandId: components['schemas']['UuidV7']
     /** @description Strong ETag for the execution revision used as the command base. */
@@ -15176,6 +15807,7 @@ export interface operations {
       query?: {
         /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
         q?: components['parameters']['OrganizationSearch']
+        /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
         status?: components['parameters']['OrganizationLifecycleFilter']
         limit?: components['parameters']['Limit']
         cursor?: components['parameters']['Cursor']
@@ -15451,6 +16083,44 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['OrganizationSuspension']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  activateBackofficeOrganization: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the organization still waits; after this, it does not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationActivation']
         }
       }
       400: components['responses']['BadRequest']
@@ -16729,6 +17399,264 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  getMySpaceNotificationPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Every category and channel, with what she chose */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotificationPreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMySpaceNotificationPreferences: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceNotificationPreferencesPut']
+      }
+    }
+    responses: {
+      /** @description The set as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotificationPreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getMySpacePreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her units and language; what she never chose is null */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMySpacePreferences: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpacePreferences']
+      }
+    }
+    responses: {
+      /** @description Her units and language as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  registerMySpacePushDevice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description A UUID the app generates once per installation. */
+        deviceId: components['parameters']['PushDeviceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpacePushDeviceRegistration']
+      }
+    }
+    responses: {
+      /** @description The phone, registered or refreshed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePushDevice']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  retireMySpacePushDevice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description A UUID the app generates once per installation. */
+        deviceId: components['parameters']['PushDeviceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The phone receives no more push */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listMySpaceNotices: {
+    parameters: {
+      query?: {
+        /** @description `all` by default; `awaiting` keeps only what waits on her decision. */
+        filter?: 'all' | 'awaiting'
+        /** @description The `next_cursor` from a previous page. Opaque. */
+        cursor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of her notices, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNoticePage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  markMySpaceNoticeRead: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        noticeId: components['schemas']['UuidV7']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The notice, read */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotice']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   readSpaceFitnessProfile: {
     parameters: {
       query?: never
@@ -17217,6 +18145,8 @@ export interface operations {
       query?: {
         /** @description `true` makes WorkOS ask for the credentials again, whatever session it already holds. The step-up screens use it when an operation answers `reauthentication-required`; the new sign-in counts as recent for ten minutes. */
         reauthenticate?: boolean
+        /** @description `google` skips the hosted screen and goes straight to Google. Any other value is ignored, and so is this one on a step-up, which stays on the hosted screen. */
+        method?: 'google'
       }
       header?: never
       path?: never
@@ -17235,6 +18165,142 @@ export interface operations {
         content?: never
       }
       503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  signInStudioWithPassword: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Accepted. If the address can receive an account, a code has been sent. Deliberately not 201. */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  verifyStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+          code: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestStudioPasswordReset: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+        }
+      }
+    }
+    responses: {
+      /** @description Uniform response regardless of account existence or provider outcome */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
     }
   }
   completeStudioAuthentication: {
@@ -17344,6 +18410,68 @@ export interface operations {
       }
       401: components['responses']['Unauthenticated']
       403: components['responses']['RegistrationIncomplete']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getMyStudioPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The person's Studio preferences; a value she never chose is null */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioPreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['RegistrationIncomplete']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMyStudioPreferences: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudioPreferencesPut']
+      }
+    }
+    responses: {
+      /** @description Studio preferences kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioPreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['RegistrationIncomplete']
+      409: components['responses']['Conflict']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -22010,7 +23138,10 @@ export interface operations {
   }
   getStudioToday: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description The viewer's zone. A month is a local question and an organization has no zone of its own, so `relationship_changes` is absent without it rather than answered in UTC. Nothing else depends on it. */
+        timezone?: components['schemas']['IanaTimeZone']
+      }
       header?: never
       path: {
         organizationId: components['parameters']['OrganizationId']
@@ -22019,7 +23150,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description What waits on the caller */
+      /** @description What waits on the caller, and how the organization is doing */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
@@ -22032,6 +23163,7 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -22706,6 +23838,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       409: components['responses']['Conflict']
       410: components['responses']['CommandEffectDisposed']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
@@ -22815,6 +23948,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       404: components['responses']['NotFound']
       409: components['responses']['StaleDraft']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
       428: components['responses']['PreconditionRequired']
     }
@@ -22893,7 +24027,9 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -24592,6 +25728,7 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
@@ -24622,6 +25759,44 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+    }
+  }
+  eraseMyAccount: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountErasureCreate']
+      }
+    }
+    responses: {
+      /** @description The account is erased; what became of each category */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountErasure']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   shareMyBodyPhoto: {
@@ -24960,6 +26135,77 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listSpaceSubscriptionPayments: {
+    parameters: {
+      query?: {
+        limit?: number
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of the subscription's charges */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionPaymentPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getSpaceSubscriptionCheckout: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The gateway's page where she pays */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionCheckoutLink']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      /** @description The page is not prepared yet, or a dependency did not answer. Retryable. */
+      503: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Retry-After': components['headers']['RetryAfter']
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['Problem']
+        }
+      }
+    }
+  }
   cancelSpaceSubscription: {
     parameters: {
       query?: never
@@ -24992,6 +26238,115 @@ export interface operations {
       404: components['responses']['NotFound']
       422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The connection status of the gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioGatewayConnectionStatus']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect to the Mercado Pago authorization page */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  disconnectStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No connection is live, whether it was revoked now or before */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  completeStudioGatewayConnection: {
+    parameters: {
+      query: {
+        state: string
+        /** @description Absent when the owner declined at Mercado Pago. */
+        code?: string
+        error?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect back to Studio with the outcome, never with a credential */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
     }
   }
   listStudioOrganizationPlans: {

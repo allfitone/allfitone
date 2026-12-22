@@ -33,6 +33,11 @@ variable "backoffice_origin" {
   type        = string
 }
 
+variable "studio_origin" {
+  description = "The Studio web origin: the only browser that may read a refused Studio sign-in."
+  type        = string
+}
+
 variable "apps" {
   description = "What the load balancer serves, per app."
   type = map(object({

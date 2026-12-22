@@ -23,8 +23,17 @@ export type SubscriptionCheckout = AllfitV1Schemas['SubscriptionCheckout']
 export type SubscriptionTransition = AllfitV1Schemas['SubscriptionTransition']
 export type Subscription = AllfitV1Schemas['Subscription']
 export type OrganizationSubscription = AllfitV1Schemas['OrganizationSubscription']
+export type SubscriptionPayment = AllfitV1Schemas['SubscriptionPayment']
+// What `OP-PAY-027` reads; the handler alone decides which of it reaches the caller.
+export type SubscriptionCheckoutState = Pick<SubscriptionCheckout, 'status' | 'checkout_url'>
 
-export const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = ['active', 'suspended', 'ended']
+export const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
+  'pending',
+  'active',
+  'suspended',
+  'expired',
+  'ended',
+]
 
 export const PLAN_PAGE_LIMIT = { default: 50, max: 100 } as const
 
@@ -43,6 +52,11 @@ export interface Page<T> {
 export interface PlanOfferCursor {
   cursorAmountMinor: number
   cursorVersionId: string
+}
+
+export interface PaymentCursor {
+  cursorOccurredAt: string
+  cursorPaymentId: string
 }
 
 export interface SubscriptionCursor {
@@ -77,6 +91,12 @@ export interface SubscriptionDatabase {
     input: PersonCommand<{ planVersionId: string; requestId: string }>,
   ): Promise<SubscriptionCheckoutResult>
   readMine(input: PayingPerson): Promise<Subscription[]>
+  listMyPayments(
+    input: PayingPerson & { subscriptionId: string; limit: number } & Partial<PaymentCursor>,
+  ): Promise<Page<SubscriptionPayment>>
+  readMyCheckout(
+    input: PayingPerson & { subscriptionId: string },
+  ): Promise<SubscriptionCheckoutState>
   cancel(
     input: PersonCommand<{ subscriptionId: string; requestId: string }>,
   ): Promise<SubscriptionTransitionResult>

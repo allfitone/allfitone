@@ -12,8 +12,21 @@
 
 import { readSession, clearSession } from './session'
 import { authorizedGet, revokeSpaceSession } from './index'
+import { forgetPreferences } from './preferences-transport'
+import { spacePush } from './push-transport'
+import { forgetSessionCopies } from './session-copies'
 import { createSignOutFlow, type SignOutFlow } from './sign-out'
 import type { WeekPlan } from './programs'
+
+/**
+ * What the phone holds of her. The next person on it starts from the phone's language and
+ * kilos, and finds no session of the last one's. Erasing the account forgets the same.
+ */
+export async function forgetThisPhone(): Promise<void> {
+  await clearSession()
+  forgetPreferences()
+  forgetSessionCopies()
+}
 
 export function createSpaceSignOutFlow(): SignOutFlow {
   return createSignOutFlow({
@@ -23,7 +36,8 @@ export function createSpaceSignOutFlow(): SignOutFlow {
         await revokeSpaceSession(stored?.accessToken)
       },
     },
-    clearSession,
+    clearSession: forgetThisPhone,
+    retirePushDevice: () => spacePush.retire(),
     openExecutionId: async () => {
       const stored = await readSession()
       if (!stored) return null

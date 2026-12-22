@@ -9,10 +9,8 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
+import { Note } from '@allfitone/react-native/note'
 import { Sheet } from '@allfitone/react-native/sheet'
-import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import { semanticMotion } from '@allfitone/react-native/tokens'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
@@ -22,6 +20,7 @@ import { ApiError } from '../client/api-error'
 import { upgradeCopy } from '../client/plan'
 import type { ProFeature } from '../client/pro'
 import { createSpaceProFlow } from '../client/pro-transport'
+import { useText } from '../i18n/use-text'
 
 /** The functions of the person's plan; empty until read, which limits nothing. */
 export function usePlan(): readonly ProFeature[] {
@@ -74,36 +73,23 @@ export function UpgradeSheet({
   readonly onDismiss: () => void
 }) {
   const router = useRouter()
-  const theme = useTheme()
-  const copy = upgradeCopy(code ?? '', features)
+  const text = useText().plans
+  const copy = upgradeCopy(code ?? '', features, text)
   return (
     <Sheet visible={code !== undefined} onDismiss={onDismiss} title={copy.title}>
       <View style={styles.stack}>
-        <View style={styles.row}>
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor: theme.color.accent.tonal,
-                borderColor: theme.color.accent.tonalBorder,
-              },
-            ]}
-          >
-            <FoundationIcon name="favourite" size="md" color={theme.color.icon.accent} decorative />
-          </View>
-          <Text role="body" size="md" color="secondary" style={styles.grow}>
-            {copy.body}
-          </Text>
-        </View>
+        <Note size="md" tile icon="favourite">
+          {copy.body}
+        </Note>
         <Button
-          label="Comparar Gratis y Pro"
+          label={text.upgrade.compare}
           onPress={() => {
             onDismiss()
             // After the sheet has left: iOS leaves a closing modal over the new screen.
             setTimeout(() => router.push('/pro/plans'), semanticMotion.exit.duration + 60)
           }}
         />
-        <Button label="Ahora no" variant="ghost" onPress={onDismiss} />
+        <Button label={text.upgrade.notNow} variant="ghost" onPress={onDismiss} />
       </View>
     </Sheet>
   )
@@ -111,14 +97,4 @@ export function UpgradeSheet({
 
 const styles = StyleSheet.create({
   stack: { gap: 16 },
-  row: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
-  badge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grow: { flex: 1 },
 })

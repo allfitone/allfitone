@@ -19,6 +19,8 @@ export type ApiErrorCode =
   | 'invalid-request'
   /** A JSON command used a representation other than application/json. */
   | 'unsupported-media-type'
+  /** The body is larger than the route reads (TECH-404). */
+  | 'payload-too-large'
   /** A dependency we do not control did not answer. Retryable. */
   | 'upstream-unavailable'
   /** A locally controlled feature or delivery path is intentionally unavailable. */
@@ -64,6 +66,10 @@ export type ApiErrorCode =
   | 'guest-quota-exhausted'
   /** The organization is suspended and gains no client until it operates again (HU-BO-016). */
   | 'organization-not-operating'
+  /** Erasing would leave an organization without its owner (TECH-398). */
+  | 'account-owns-organization'
+  /** A platform role is withdrawn by another administrator, not erased (TECH-398). */
+  | 'account-has-platform-role'
   /** The person's service with the organization is paused; nobody there contributes (HU-SP-083). */
   | 'service-paused'
 
@@ -72,6 +78,7 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   'wrong-surface': 403,
   'invalid-request': 400,
   'unsupported-media-type': 415,
+  'payload-too-large': 413,
   'upstream-unavailable': 503,
   'service-degraded': 503,
   'registration-incomplete': 403,
@@ -95,6 +102,8 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   'plan-limit-reached': 403,
   'guest-quota-exhausted': 409,
   'organization-not-operating': 409,
+  'account-owns-organization': 409,
+  'account-has-platform-role': 409,
   'service-paused': 409,
 }
 
@@ -103,6 +112,7 @@ const TITLE: Record<ApiErrorCode, string> = {
   'wrong-surface': 'This credential cannot access this surface',
   'invalid-request': 'The request is invalid',
   'unsupported-media-type': 'Content-Type must be application/json',
+  'payload-too-large': 'The request body is too large',
   'upstream-unavailable': 'A required dependency is temporarily unavailable',
   'service-degraded': 'The service is temporarily degraded',
   'registration-incomplete': 'Registration must be completed first',
@@ -126,6 +136,8 @@ const TITLE: Record<ApiErrorCode, string> = {
   'plan-limit-reached': 'The plan does not include this function',
   'guest-quota-exhausted': 'The organization has no guest places left',
   'organization-not-operating': 'The organization is not operating',
+  'account-owns-organization': 'The account owns an organization',
+  'account-has-platform-role': 'The account holds a platform role',
   'service-paused': "The person's service with this organization is paused",
 }
 

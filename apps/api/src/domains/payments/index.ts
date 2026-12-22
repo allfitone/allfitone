@@ -13,7 +13,9 @@ export { spaceProRoutes } from './handlers/space.js'
 export { spacePaymentRoutes } from './handlers/space-subscriptions.js'
 export { studioPaymentRoutes } from './handlers/studio.js'
 export { storeWebhookRoutes } from './handlers/webhooks.js'
+export { mercadoPagoWebhookRoutes } from './handlers/mercado-pago-webhook.js'
 export {
+  gatewayNotificationService,
   organizationPlanService,
   platformPlanService,
   proService,

@@ -62,6 +62,16 @@ describe('health', () => {
     await expect(databaseReachable(20)).resolves.toBeFalse()
   })
 
+  test('T-API-HEALTH-05 answers while every business connection is taken', async () => {
+    // TECH-394: Hoy filled the five connections and the probe queued behind it, so a
+    // busy API reported its database unreachable and risked being restarted for it.
+    const busy = fakeDatabase(() => new Promise(() => undefined))
+    const probe = fakeDatabase(() => Promise.resolve([{ reachable: 1 }]))
+    await setDatabase(busy, probe)
+
+    await expect(databaseReachable(20)).resolves.toBeTrue()
+  })
+
   test('T-API-HEALTH-04 answers degraded rather than throwing when there is no database at all', async () => {
     const configured = process.env.DATABASE_URL
     delete process.env.DATABASE_URL

@@ -109,6 +109,8 @@ export interface NutritionDatabase {
   /** Null when the actor is not this person. */
   /** Raises AF402 when the person's plan does not recognise meals by photo. */
   requireRecognition(input: { personId: string; requestId: string }): Promise<void>
+  /** Claims one of the day's recognitions: 0 when claimed, else seconds until one frees up. */
+  claimRecognition(input: { personId: string; requestId: string }): Promise<number>
   readConsent(input: { personId: string; requestId: string }): Promise<ConsentRow | null>
   acceptConsent(
     input: NutritionCommand & { personId: string; version: string },

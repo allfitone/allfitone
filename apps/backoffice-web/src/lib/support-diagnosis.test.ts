@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   SUPPORT_OPERATION_STATES,
+  circuitStateLabel,
   circuitSummary,
   circuitTone,
   needsAttention,
@@ -16,7 +17,6 @@ import {
   jobHealthTone,
   jobLabel,
   silentJobs,
-  shortIdentifier,
   subjectLine,
   type SupportDeliveryCircuit,
   type SupportOperation,
@@ -52,8 +52,9 @@ function circuit(overrides: Partial<SupportDeliveryCircuit> = {}): SupportDelive
 
 describe('technical diagnosis vocabulary', () => {
   test('each closed filter says what it filters, including when it filters nothing', () => {
-    expect(sourceFilterLabel('any')).toBe('Todo')
-    expect(operationStateFilterLabel('any')).toBe('Todo')
+    // Without a label above it, «Todo» alone would not say which filter is empty.
+    expect(sourceFilterLabel('any')).toBe('Todos los tipos')
+    expect(operationStateFilterLabel('any')).toBe('Todos los estados')
     expect(sourceFilterLabel('command')).toBe(sourceLabel('command'))
     for (const state of SUPPORT_OPERATION_STATES) {
       expect(operationStateFilterLabel(state)).toBe(operationStateLabel(state))
@@ -121,10 +122,6 @@ describe('technical diagnosis vocabulary', () => {
 
 // HU-BO-031 c1 and c3: the identifiers were in the answer and nowhere on screen.
 describe('the identifiers an operation carries', () => {
-  test('an identifier is shortened for the row and kept whole for its title', () => {
-    expect(shortIdentifier('019a7000-0000-7000-8000-000000000001')).toBe('019a7000…')
-  })
-
   test('the subject says what kind of thing it is and which one', () => {
     expect(
       subjectLine(
@@ -133,8 +130,19 @@ describe('the identifiers an operation carries', () => {
           subject_id: '019a7000-0000-7000-8000-000000000001',
         }),
       ),
-    ).toBe('organization 019a7000…')
+    ).toBe('Gimnasio 019a7000…0001')
     expect(subjectLine(operation({ subject_kind: null, subject_id: null }))).toBe('Sin sujeto')
+  })
+
+  test('a kind the screen does not know yet keeps its own name rather than none', () => {
+    expect(
+      subjectLine(
+        operation({
+          subject_kind: 'payment_retry',
+          subject_id: '019a7000-0000-7000-8000-000000000001',
+        }),
+      ),
+    ).toBe('payment_retry 019a7000…0001')
   })
 
   test('only an identifier is searched for, so a typo never becomes an empty answer', () => {
@@ -191,5 +199,17 @@ describe('what failed silently', () => {
     expect(jobHealthLine(stale, NOW)).toContain('No corre desde hace 20 min')
     expect(silentJobs([job, stale], NOW)).toEqual(['privacy_disposition'])
     expect(silentJobs([job], NOW)).toEqual([])
+  })
+})
+
+describe('the state of a delivery channel, in words', () => {
+  test('names each state the breaker can be in', () => {
+    expect(circuitStateLabel('closed')).toBe('Entregando')
+    expect(circuitStateLabel('half_open')).toBe('Probando de nuevo')
+    expect(circuitStateLabel('open')).toBe('Cortado')
+  })
+
+  test('shows a state it does not know as it came', () => {
+    expect(circuitStateLabel('throttled')).toBe('throttled')
   })
 })

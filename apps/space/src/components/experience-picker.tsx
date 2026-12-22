@@ -7,19 +7,18 @@
  * why the notice is fixed rather than revealed is in `app/onboarding/experience.tsx`.
  */
 
+import { Note } from '@allfitone/react-native/note'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import { StyleSheet, View } from 'react-native'
 import Animated, { type FadeInDown } from 'react-native-reanimated'
 
 import {
   chooseLevel,
-  EXPERIENCE_LEVELS,
   experienceStops,
-  NOT_A_LABEL_BODY,
-  NOT_A_LABEL_TITLE,
+  TRAINING_EXPERIENCE,
   type TrainingExperience,
 } from '../client/experience-form'
+import { useText } from '../i18n/use-text'
 import { LevelStopRow } from './level-stop'
 
 export function ExperiencePicker({
@@ -34,14 +33,14 @@ export function ExperiencePicker({
   /** One per stop and one for the notice, in order; absent draws everything at once. */
   readonly entering?: readonly (FadeInDown | undefined)[] | undefined
 }) {
-  const theme = useTheme()
-  const notice = entering?.[EXPERIENCE_LEVELS.length]
+  const text = useText().fitness.experience
+  const notice = entering?.[TRAINING_EXPERIENCE.length]
   return (
     <>
       {/* El recorrido entero, frío, desde el primer fotograma. Si apareciera al
           elegir, la escala sólo la vería quien ya decidió. */}
       <View style={styles.track}>
-        {experienceStops(level).map((stop, index) => {
+        {experienceStops(level, text).map((stop, index) => {
           const enter = entering?.[index]
           return (
             <LevelStopRow
@@ -55,16 +54,14 @@ export function ExperiencePicker({
         })}
       </View>
 
-      <Animated.View
-        {...(notice ? { entering: notice } : {})}
-        style={[styles.notice, { borderLeftColor: theme.color.accent.tonalBorder }]}
-      >
-        <Text role="body" size="xs" color="muted">
-          <Text role="body" size="xs" color="secondary">
-            {NOT_A_LABEL_TITLE}
+      {/* Shown whether or not a level is chosen: whoever fears a label reads it first. */}
+      <Animated.View {...(notice ? { entering: notice } : {})} style={styles.notice}>
+        <Note>
+          <Text role="body" size="xs" color="primary">
+            {text.notALabelTitle}
           </Text>
-          {NOT_A_LABEL_BODY}
-        </Text>
+          {text.notALabelBody}
+        </Note>
       </Animated.View>
     </>
   )
@@ -73,9 +70,5 @@ export function ExperiencePicker({
 const styles = StyleSheet.create({
   // Crece con lo que lleva dentro, y no al revés: ver `stopSlot` en `level-stop`.
   track: { flexGrow: 1, marginBottom: 4 },
-  notice: {
-    marginTop: 2,
-    paddingLeft: 12,
-    borderLeftWidth: 2,
-  },
+  notice: { marginTop: 2 },
 })

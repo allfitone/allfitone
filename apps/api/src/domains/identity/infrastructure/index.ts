@@ -34,6 +34,7 @@ import type {
   TeamInvitationIntentStatus,
   TeamInvitationStatus,
 } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 
 /**
  * The `answers` object exactly as PostgreSQL builds it. Snake case because it is
@@ -690,7 +691,7 @@ export function createIdentitySessionDatabase(): IdentitySessionDatabase {
       const [row] = await sql<AccountRow[]>`
         select account_id, person_id
         from identity.resolve_or_create_access_account('workos', ${issuer}, ${subject})
-      `
+      `.catch(rethrowErased)
       if (!row) throw new Error('PostgreSQL did not resolve the access account')
       return { accountId: row.account_id, ...(row.person_id ? { personId: row.person_id } : {}) }
     },
@@ -1135,6 +1136,14 @@ export function createSessionTokenVaultFromEnv(): SessionTokenVault {
     openBackofficeAttempt: (ciphertext, context) =>
       backofficeAttemptSecret(openPayload(ciphertext, context, key)),
   }
+}
+
+/** AF432: the provider user is an erased account's and opens none (TECH-410). */
+function rethrowErased(cause: unknown): never {
+  if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'AF432') {
+    throw new ErasedAccountError()
+  }
+  throw cause
 }
 
 function sealPayload(value: unknown, context: SessionCipherContext, key: Buffer): string {

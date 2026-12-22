@@ -7,9 +7,9 @@
  * where they change who they are and how they sign in. Each row carries the one fact that
  * tells somebody whether to open it.
  *
- * **Only what exists opens.** Most of these parts of the account are their own stories
- * and have no screen yet. They are listed so the shape of the account is visible, but
- * marked «Pronto» and not pressable: a chevron that leads nowhere is a broken promise.
+ * **Only what exists opens.** A part of the account with no screen yet is still listed,
+ * so the shape of the account is visible, but marked «Pronto» and not pressable: a
+ * chevron that leads nowhere is a broken promise. Today every row has its screen.
  * Facts come only from what the API answers — the name from the training profile, the
  * plan and the gyms from `GET /pro` — and where there is no fact, the row says what it
  * holds instead of inventing one.
@@ -23,7 +23,6 @@
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
@@ -31,33 +30,34 @@ import { useTheme } from '@allfitone/react-native/theme'
 import Constants from 'expo-constants'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
 import { readIdentity } from '../../src/client/profile-transport'
-import { gymsOf, sourceLine, type ProStatus } from '../../src/client/pro'
+import { gymsAnswer, sourceLine, type ProStatus } from '../../src/client/pro'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
 import { initialsOf, paymentsCaption, planCaption } from '../../src/client/profile'
 import type { SignOutFlow } from '../../src/client/sign-out'
 import { createSpaceSignOutFlow } from '../../src/client/sign-out-transport'
-import { latestOf, tenths } from '../../src/client/body'
+import { latestOf, massTenths, tenths } from '../../src/client/body'
 import { readBodyRecords } from '../../src/client/body-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { PlanCard, ProfileGroup, ProfileRow, ProTeaser } from '../../src/components/profile-ui'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
-
-const LOCAL_ONLY =
-  'Cerramos sesión en este teléfono. No pudimos avisarle al servidor, así que hazlo otra vez cuando tengas conexión.'
+import { ListLoading, PlanCardLoading } from '../../src/components/loading-shapes'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { useUnits } from '../../src/units/use-units'
 
 export interface ProfileSources {
   readonly readName: () => Promise<string>
   /** The badge already worded; undefined for somebody who holds no number. */
   readonly readFounding: () => Promise<string | undefined>
   readonly readPlan: () => Promise<ProStatus>
-  /** The latest weight, already worded; undefined when none was ever recorded. */
-  readonly readWeight: () => Promise<string | undefined>
+  /** The latest weight in kilos; undefined when none was ever recorded. */
+  readonly readWeight: () => Promise<number | undefined>
   readonly signOut: SignOutFlow
 }
 
@@ -74,7 +74,7 @@ export default function ProfileRoute() {
       readWeight: () =>
         readBodyRecords().then((records) => {
           const latest = latestOf(records, 'body_weight')
-          return latest ? `${tenths(latest.value)} kg` : undefined
+          return latest?.value
         }),
       signOut: createSpaceSignOutFlow(),
     }
@@ -86,40 +86,56 @@ export default function ProfileRoute() {
 export function ProfileScreen({ sources }: { readonly sources: ProfileSources }) {
   const router = useRouter()
   const theme = useTheme()
+  const text = useText()
+  const locale = useLocale()
+  const { mass } = useUnits()
+  const t = text.profile
   const [name, setName] = useState('')
   const [founding, setFounding] = useState<string | undefined>(undefined)
-  const [plan, setPlan] = useState<ProStatus | undefined>(undefined)
-  const [weight, setWeight] = useState<string | undefined>(undefined)
+  // `undefined` while it loads; `null` when the first read failed, drawn as before: no card.
+  const [plan, setPlan] = useState<ProStatus | null | undefined>(undefined)
+  const [weight, setWeight] = useState<number | undefined>(undefined)
+  // A fact that did not load leaves its row quieter, and the screen says so once, with a
+  // way to ask again: a quiet row alone read as the answer (TECH-402).
+  const [someFailed, setSomeFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useFocusEffect(
     useCallback(() => {
       let active = true
-      // A fact that cannot load leaves its row quieter, not the screen in error.
-      sources
-        .readName()
-        .then((read) => active && setName(read))
-        .catch(() => undefined)
-      sources
-        .readFounding()
-        .then((read) => active && setFounding(read))
-        .catch(() => undefined)
-      sources
-        .readPlan()
-        .then((read) => active && setPlan(read))
-        .catch(() => undefined)
-      sources
-        .readWeight()
-        .then((read) => active && setWeight(read))
-        .catch(() => undefined)
+      const reads = [
+        sources.readName().then((read) => active && setName(read)),
+        sources.readFounding().then((read) => active && setFounding(read)),
+        sources.readPlan().then(
+          (read) => active && setPlan(read),
+          (cause: unknown) => {
+            if (active) setPlan((held) => held ?? null)
+            throw cause
+          },
+        ),
+        sources.readWeight().then((read) => active && setWeight(read)),
+      ]
+      void Promise.allSettled(reads).then((settled) => {
+        if (!active) return
+        setSomeFailed(settled.some((read) => read.status === 'rejected'))
+        setRetrying(false)
+      })
       return () => {
         active = false
       }
-    }, [sources]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [sources, attempt]),
   )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    setAttempt((current) => current + 1)
+  }
 
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState(false)
-  const [notice, setNotice] = useState<string | undefined>(undefined)
 
   const leave = async (force: boolean) => {
     setBusy(true)
@@ -133,28 +149,59 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       // Nothing personal is in it, but a cache that outlives the session it was read
       // under is a cache nobody can reason about.
       forgetExerciseLibrary()
-      // Replaced, not pushed: there must be no way back into a signed-out session.
-      router.replace('/welcome')
-      if (outcome.state === 'signed-out-locally') setNotice(LOCAL_ONLY)
+      // Replaced, not pushed: there must be no way back into a signed-out session. The
+      // notice travels with it: set here, it was set on a screen nobody saw again.
+      router.replace(
+        outcome.state === 'signed-out-locally'
+          ? { pathname: '/welcome', params: { signedOut: 'locally' } }
+          : '/welcome',
+      )
     } finally {
       setBusy(false)
     }
   }
 
   const initials = initialsOf(name)
-  const gyms = plan ? gymsOf(plan) : []
+  const gyms = gymsAnswer(plan)
+
+  const gymRows = () => {
+    if (gyms.kind === 'some')
+      return gyms.gyms.map((gym) => (
+        <ProfileRow
+          key={gym.organization_id}
+          icon="organization"
+          title={gym.organization_name}
+          caption={t.rows.gym.caption}
+          end="open"
+          onPress={() => router.push('/gyms')}
+        />
+      ))
+    if (gyms.kind === 'waiting') return <ListLoading rows={1} label={t.loadingGyms} />
+    // The plan failed: the alert at the top says so, and no row makes a claim.
+    if (gyms.kind === 'unknown') return null
+    return (
+      <ProfileRow
+        icon="organization"
+        title={t.rows.noGym.title}
+        caption={t.rows.noGym.caption}
+        end="none"
+      />
+    )
+  }
   const version = Constants.expoConfig?.version
 
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Text role="control" size="2xl" accessibilityRole="header">
-          Perfil
+          {t.title}
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {notice ? <InlineAlert message={notice} /> : null}
+        {someFailed ? (
+          <RetryAlert message={t.readFailed} onRetry={retry} retrying={retrying} />
+        ) : null}
 
         <View style={styles.who}>
           <View
@@ -186,7 +233,7 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
               </Text>
             ) : null}
             <Text role="body" size="xs" color="secondary">
-              Fitness ID activo
+              {t.fitnessIdActive}
             </Text>
             {founding ? (
               <View style={styles.founding}>
@@ -199,136 +246,122 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
         {plan ? (
           <PlanCard
             pro={plan.is_pro}
-            caption={sourceLine(plan)}
+            caption={sourceLine(plan, text.pro)}
             onPress={() => router.push('/pro')}
           />
+        ) : plan === undefined ? (
+          <PlanCardLoading label={t.loadingPlan} />
         ) : null}
         {plan && !plan.is_pro ? <ProTeaser onPress={() => router.push('/pro/plans')} /> : null}
 
-        <ProfileGroup label="Tú">
+        <ProfileGroup label={t.groups.you}>
           <ProfileRow
             icon="progress"
-            title="Progreso"
-            caption="Tu entrenamiento, semana a semana"
+            title={t.rows.progress.title}
+            caption={t.rows.progress.caption}
             end="open"
             onPress={() => router.push('/progress')}
           />
           <ProfileRow
             icon="person"
-            title="Cuerpo"
-            caption="Peso, medidas y fotos"
+            title={t.rows.body.title}
+            caption={t.rows.body.caption}
             end="open"
-            value={weight}
+            value={
+              weight === undefined
+                ? undefined
+                : `${tenths(massTenths(weight, mass), locale)} ${mass}`
+            }
             onPress={() => router.push('/body')}
           />
           <ProfileRow
             icon="person"
-            title="Perfil fitness"
-            caption="Objetivo, cómo entrenas y con qué"
+            title={t.rows.fitness.title}
+            caption={t.rows.fitness.caption}
             end="open"
             onPress={() => router.push('/me/fitness')}
           />
           <ProfileRow
             icon="heart"
-            title="Dolor y limitaciones"
-            caption="Solo lo ve quien tenga ese permiso"
+            title={t.rows.health.title}
+            caption={t.rows.health.caption}
             end="open"
             alert
             onPress={() => router.push('/me/health')}
           />
         </ProfileGroup>
 
-        <ProfileGroup label="Cuenta">
+        <ProfileGroup label={t.groups.account}>
           <ProfileRow
             icon="person"
-            title="Identidad y acceso"
-            caption="Fitness ID, correo, teléfono y contraseña"
+            title={t.rows.identity.title}
+            caption={t.rows.identity.caption}
             end="open"
             onPress={() => router.push('/me/identity')}
           />
           <ProfileRow
             icon="notification"
-            title="Avisos"
-            caption="Qué te avisamos y por dónde"
-            end="soon"
+            title={t.rows.notifications.title}
+            caption={t.rows.notifications.caption}
+            end="open"
+            onPress={() => router.push('/me/notifications')}
           />
           <ProfileRow
             icon="settings"
-            title="Preferencias"
-            caption="Kilos, kilómetros e idioma"
-            end="soon"
-          />
-          <ProfileRow
-            icon="activity"
-            title="Apple Health"
-            caption="Publica tus entrenos"
-            end="soon"
+            title={t.rows.preferences.title}
+            caption={t.rows.preferences.caption}
+            end="open"
+            onPress={() => router.push('/me/preferences')}
           />
         </ProfileGroup>
 
-        <ProfileGroup label="Tus gimnasios">
-          {gyms.length > 0 ? (
-            gyms.map((gym) => (
-              <ProfileRow
-                key={gym.organization_id}
-                icon="organization"
-                title={gym.organization_name}
-                caption="Te incluye Allfit Pro"
-                end="open"
-                onPress={() => router.push('/gyms')}
-              />
-            ))
-          ) : (
-            <ProfileRow
-              icon="organization"
-              title="Sin gimnasio"
-              caption="Si un gimnasio te invita, aparece aquí"
-              end="none"
-            />
-          )}
+        <ProfileGroup label={t.groups.gyms}>
+          {gymRows()}
           <ProfileRow
             icon="history"
-            title="Relaciones anteriores"
-            caption="Las que ya terminaron"
+            title={t.rows.pastRelationships.title}
+            caption={t.rows.pastRelationships.caption}
             end="open"
             onPress={() => router.push('/gyms')}
           />
         </ProfileGroup>
 
-        <ProfileGroup label="Privacidad">
+        <ProfileGroup label={t.groups.privacy}>
           <ProfileRow
             icon="permissions"
-            title="Lo que compartes"
-            caption="Por gimnasio y categoría"
+            title={t.rows.sharing.title}
+            caption={t.rows.sharing.caption}
             end="open"
             onPress={() => router.push('/sharing')}
           />
           <ProfileRow
             icon="locked"
-            title="Sesiones ocultas"
-            caption="Entrenos que no compartes"
-            end="soon"
+            title={t.rows.hiddenSessions.title}
+            caption={t.rows.hiddenSessions.caption}
+            end="open"
+            onPress={() => router.push('/hidden-sessions')}
           />
           <ProfileRow
             icon="remove"
-            title="Eliminar mis datos"
-            caption="Por categoría o toda la cuenta"
-            end="soon"
+            title={t.rows.deleteData.title}
+            caption={t.rows.deleteData.caption}
+            end="open"
+            onPress={() => router.push('/me/erase-account')}
           />
         </ProfileGroup>
 
-        <ProfileGroup label="Plan y pagos">
+        <ProfileGroup label={t.groups.plan}>
           <ProfileRow
             icon="favourite"
-            title="Tu plan"
-            caption={plan ? planCaption(plan) : undefined}
+            title={t.rows.plan.title}
+            caption={plan ? planCaption(plan, t) : undefined}
             end="open"
             onPress={() => router.push('/pro')}
           />
           <ProfileRow
             icon="frequency"
-            title="Tus pagos"
-            caption={plan ? paymentsCaption(plan) : undefined}
+            title={t.rows.payments.title}
+            caption={plan ? paymentsCaption(plan, t) : undefined}
             end="open"
             onPress={() => router.push('/pro/payments')}
           />
@@ -336,54 +369,41 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
               gateway. Both are money, so they belong in the same group. */}
           <ProfileRow
             icon="organization"
-            title="Planes de gimnasio"
-            caption="Los que ofrece tu gimnasio y los que pagas"
+            title={t.rows.gymPlans.title}
+            caption={t.rows.gymPlans.caption}
             end="open"
             onPress={() => router.push('/subscriptions')}
           />
         </ProfileGroup>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar sesión"
-          accessibilityState={{ busy }}
+        <Button
+          label={t.signOut}
+          variant="outlineDanger"
+          loading={busy}
           disabled={busy}
+          style={styles.leave}
           onPress={() => void leave(false)}
-          style={({ pressed }) => [
-            styles.signOut,
-            { borderColor: theme.color.border.subtle },
-            (pressed || busy) && styles.pressed,
-          ]}
-        >
-          <Text role="control" size="md" color="danger">
-            Cerrar sesión
-          </Text>
-        </Pressable>
+        />
 
         <Text role="body" size="2xs" color="muted" align="center">
-          {version ? `Versión ${version} · Allfit Space` : 'Allfit Space'}
+          {version ? t.version(version) : 'Allfit Space'}
         </Text>
       </ScrollView>
 
-      <Sheet
-        visible={warning}
-        onDismiss={() => setWarning(false)}
-        title="Tienes un entrenamiento sin terminar"
-      >
+      <Sheet visible={warning} onDismiss={() => setWarning(false)} title={t.unsynced.title}>
         <View style={styles.sheetBody}>
           <Text role="body" size="sm" color="secondary">
-            Dejaste una sesión abierta y todavía no llegó al servidor. Si cierras sesión ahora, se
-            pierde lo que registraste en ella.
+            {t.unsynced.body}
           </Text>
           <Button
-            label="Volver al entrenamiento"
+            label={t.unsynced.back}
             onPress={() => {
               setWarning(false)
               router.replace('/today')
             }}
           />
           <Button
-            label="Cerrar sesión de todas formas"
+            label={t.unsynced.signOutAnyway}
             variant="ghost"
             onPress={() => void leave(true)}
           />
@@ -394,6 +414,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
 }
 
 const styles = StyleSheet.create({
+  // Today's sign-out pill is 52 tall; the DS md button is 44.
+  leave: { minHeight: 52 },
   header: { paddingTop: 6, paddingBottom: 12 },
   content: { gap: 18, paddingTop: 4, paddingBottom: DOCK_HEIGHT + 40 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -407,15 +429,5 @@ const styles = StyleSheet.create({
   },
   grow: { flex: 1, gap: 3 },
   founding: { alignSelf: 'flex-start', marginTop: 5 },
-  signOut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 52,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  pressed: { opacity: 0.6 },
   sheetBody: { gap: 12 },
 })

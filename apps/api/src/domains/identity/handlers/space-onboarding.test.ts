@@ -19,6 +19,7 @@ import {
 } from '../application/onboarding.js'
 import { spaceOnboardingRoutes } from './space-onboarding.js'
 import type { ProfileClaim, ProfileClaimDeclaration } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 
 /**
  * Echoes a declaration back as the claim it would become, keeping the attribute
@@ -615,6 +616,20 @@ describe('GET /space/v1/onboarding-attempts/current', () => {
     )
 
     expect((await get(app)).status).toBe(401)
+  })
+
+  test('answers that the account is closed when it was erased (TECH-410)', async () => {
+    // The first thing the app asks after signing in: an erased account must not start over.
+    const app = appWith({
+      readCurrentAttempt: async () => {
+        throw new ErasedAccountError()
+      },
+    })
+
+    const response = await get(app)
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'account-closed' } })
   })
 
   test('is never cached', async () => {

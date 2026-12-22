@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@allfitone/react/components/button'
-import { ANALYTICS_PRIVACY_NOTICE_URL, type TelemetryScreen } from '@allfitone/telemetry'
+import { ANALYTICS_PRIVACY_NOTICE_URL } from '@allfitone/telemetry'
 import { usePathname } from 'next/navigation'
 import { useReportWebVitals } from 'next/web-vitals'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -15,19 +15,65 @@ import {
   studioTelemetrySnapshot,
   subscribeStudioTelemetry,
 } from '@/lib/telemetry'
-import type { Locale } from '@/lib/locale'
+import {
+  isLandingPath,
+  LOCALES,
+  passwordResetPath,
+  signInPath,
+  signUpPath,
+  type Locale,
+} from '@/lib/locale'
+import { rememberedStudioTheme, STUDIO_DEFAULT_THEME, subscribeToStudioTheme } from '@/lib/theme'
 
 /**
  * The panel opens on a visitor's first page, which may be the English landing,
  * so it speaks the page's language. The workspace always passes Spanish.
  *
  * Open, it is a compact bar along the bottom edge, on the landing and in the
- * workspace alike, so it never covers a page's heading or its first content.
+ * workspace alike. Its two answers carry the same weight: a bright «Permitir»
+ * beside a quiet «No permitir» leans on the answer it should only ask for.
+ *
+ * On the landing it waits for the first scroll. On a phone the hero fills the
+ * first screen, so a bar on arrival covered the way in itself. Waiting asks
+ * nothing later than it must: no event leaves before a «Permitir», and anyone
+ * who goes in without scrolling meets the bar on the way-in screen.
  *
  * Once a visitor has decided, the workspace keeps a floating control to reopen
- * the panel. The landing keeps nothing over the page (`floating={false}`): there
- * the bar only appears until the visitor answers.
+ * the panel. The landing keeps nothing over the page (`floating={false}`) and
+ * reopens it from its footer, through `openAnalyticsPreferences`.
  */
+
+const PREFERENCES_EVENT = 'allfit-studio:analytics-preferences'
+
+/** Reopens the panel from a control that lives outside it, such as a footer link. */
+export function openAnalyticsPreferences(): void {
+  window.dispatchEvent(new Event(PREFERENCES_EVENT))
+}
+
+// Past a bounce of the phone's address bar, but well short of a screen.
+const FIRST_SCROLL_PX = 24
+
+/** Whether the visitor has scrolled yet. A page that does not wait counts as scrolled. */
+function useFirstScroll(waits: boolean): boolean {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    if (!waits || scrolled) return
+    const check = () => {
+      if (window.scrollY > FIRST_SCROLL_PX) setScrolled(true)
+    }
+    window.addEventListener('scroll', check, { passive: true })
+    // A scroll before this listener existed — during hydration, or a reload
+    // halfway down the page — fired no event this could hear, so look once.
+    const frame = requestAnimationFrame(check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      cancelAnimationFrame(frame)
+    }
+  }, [waits, scrolled])
+
+  return !waits || scrolled
+}
 const COPY = {
   es: {
     label: 'Preferencias de analítica',
@@ -66,19 +112,31 @@ export function AnalyticsControls({
   )
   const [expanded, setExpanded] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  // The way-in screens follow the remembered Studio theme; the bar takes the same one there.
   const pathname = usePathname()
+  const onWayIn = LOCALES.some(
+    (entry) =>
+      pathname === signInPath(entry) ||
+      pathname === signUpPath(entry) ||
+      pathname === passwordResetPath(entry),
+  )
+  const wayInTheme = useSyncExternalStore(
+    subscribeToStudioTheme,
+    () => rememberedStudioTheme() ?? STUDIO_DEFAULT_THEME,
+    () => STUDIO_DEFAULT_THEME,
+  )
+
+  const asked = useFirstScroll(isLandingPath(pathname))
 
   useEffect(() => initializeStudioTelemetry(), [])
   useEffect(() => {
     if (expanded) panel.current?.focus()
   }, [expanded])
   useEffect(() => {
-    if (!telemetry.active) return
-    captureStudioTelemetry({
-      event: 'client.screen.viewed.v1',
-      properties: { ...studioTelemetryCommon(), screen: studioScreen(pathname) },
-    })
-  }, [pathname, telemetry.active])
+    const reopen = () => setExpanded(true)
+    window.addEventListener(PREFERENCES_EVENT, reopen)
+    return () => window.removeEventListener(PREFERENCES_EVENT, reopen)
+  }, [])
 
   useReportWebVitals((metric) => {
     if (!['CLS', 'FCP', 'INP', 'LCP', 'TTFB'].includes(metric.name)) return
@@ -96,7 +154,7 @@ export function AnalyticsControls({
   // Until the stored decision has been read, the collapsed control is the
   // honest thing to show: it is the steady state of almost every load, and
   // opening the panel first would ask again of everyone who already answered.
-  const open = telemetry.resolved && (telemetry.decision === 'undecided' || expanded)
+  const open = telemetry.resolved && ((telemetry.decision === 'undecided' && asked) || expanded)
   if (!open && !floating) return null
 
   const decide = (decision: 'denied' | 'granted') => {
@@ -105,7 +163,12 @@ export function AnalyticsControls({
   }
 
   return (
-    <aside data-analytics-controls data-expanded={open ? 'true' : 'false'} aria-label={copy.label}>
+    <aside
+      data-analytics-controls
+      data-expanded={open ? 'true' : 'false'}
+      data-afo-theme={onWayIn ? wayInTheme : undefined}
+      aria-label={copy.label}
+    >
       {open ? (
         <div data-analytics-panel ref={panel} tabIndex={-1}>
           <strong data-analytics-title>{copy.title}</strong>
@@ -122,7 +185,7 @@ export function AnalyticsControls({
             <p data-analytics-signal>{copy.privacySignal}</p>
           ) : (
             <div data-analytics-actions>
-              <Button type="button" size="sm" data-studio-action onClick={() => decide('granted')}>
+              <Button type="button" size="sm" variant="outline" onClick={() => decide('granted')}>
                 {copy.allow}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => decide('denied')}>
@@ -143,16 +206,4 @@ export function AnalyticsControls({
       )}
     </aside>
   )
-}
-
-function studioScreen(pathname: string): TelemetryScreen {
-  if (pathname === '/account') return 'studio.account'
-  if (pathname === '/profile') return 'studio.profile'
-  if (pathname.includes('/team/invitations/new')) return 'studio.team_invitation_new'
-  if (pathname.includes('/team/invitations')) return 'studio.team_invitations'
-  if (pathname.includes('/team/roles')) return 'studio.team_roles'
-  if (pathname.includes('/team')) return 'studio.team_directory'
-  if (pathname.startsWith('/invitations')) return 'studio.invitation_decision'
-  if (pathname.startsWith('/organizations/')) return 'studio.organization_overview'
-  return 'studio.entry'
 }

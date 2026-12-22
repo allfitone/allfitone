@@ -55,6 +55,7 @@ const assignment: ProgramAssignment = {
 const detail: ProgramDetail = {
   program_version_id: VERSION_ID,
   title: 'Empuje · tirón · pierna',
+  in_force: false,
   notes: 'Un reparto clásico de empuje, tirón y pierna.',
   weeks: 12,
   days_per_week: 5,
@@ -303,6 +304,10 @@ function harness(overrides?: {
 }): Hono {
   const service: SpacePlanningService = {
     readCatalogue: async () => catalogue,
+    readProfileAndAssignment: async () => ({
+      profile: catalogue.profile,
+      current_assignment: catalogue.current_assignment,
+    }),
     createMySessionTemplate: async () => template,
     replaceMySessionTemplateDraft: async () => templateDraft,
     publishMySessionTemplate: async () => ({}) as never,
@@ -495,6 +500,20 @@ describe('GET /space/v1/programs', () => {
     }).request('/space/v1/programs', { headers: authorized })
 
     expect(response.status).toBe(403)
+  })
+
+  test('T-PLN-API-191 answers that the account is closed when it was erased (TECH-410)', async () => {
+    // Not `forbidden`: the app has to tell this apart and sign out (TECH-410).
+    const response = await harness({
+      actors: {
+        personFor: async () => {
+          throw new SpaceActorError('account-closed')
+        },
+      },
+    }).request('/space/v1/programs', { headers: authorized })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'account-closed' } })
   })
 })
 
@@ -962,6 +981,24 @@ describe('POST /space/v1/assignments', () => {
     expect(response.status).toBe(400)
   })
 
+  test('T-PLN-API-189 answers conflict for a programme already in force', async () => {
+    // TECH-382: the database refuses a second copy instead of planning the sessions twice.
+    const taken = harness({
+      service: {
+        chooseProgram: async () => {
+          throw Object.assign(new Error('program already in force'), { code: '23505' })
+        },
+      },
+    })
+    const response = await taken.request('/space/v1/assignments', {
+      method: 'POST',
+      headers: commanded,
+      body: JSON.stringify({ program_version_id: VERSION_ID, timezone: 'America/Bogota' }),
+    })
+
+    expect(response.status).toBe(409)
+  })
+
   test("T-PLN-API-171 passes the choice to adopt the programme's goal, false by default", async () => {
     const seen: boolean[] = []
     const app = harness({
@@ -1114,6 +1151,24 @@ describe('GET /space/v1/today', () => {
       session: { hold: { state: string; cause: string } | null } | null
     }
     expect(body.session?.hold).toEqual({ state: 'paused', cause: 'subscription_suspension' })
+    assertMatchesContract('SpaceToday', body)
+  })
+
+  test('T-PLN-API-190 answers without the catalogue, which the screen never draws', async () => {
+    // TECH-394: Hoy read all twenty-four programmes on every visit to keep two fields,
+    // holding one of the API's five connections for nothing.
+    const response = await harness({
+      service: {
+        readCatalogue: async () => {
+          throw new Error('the catalogue is not part of Hoy')
+        },
+      },
+    }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as Pick<ProgramCatalogue, 'profile' | 'current_assignment'>
+    expect(body.profile).toEqual(catalogue.profile)
+    expect(body.current_assignment).toEqual(catalogue.current_assignment)
     assertMatchesContract('SpaceToday', body)
   })
 

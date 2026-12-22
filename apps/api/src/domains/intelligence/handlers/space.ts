@@ -227,7 +227,7 @@ function weekBefore(cursor: string | undefined): string | null | undefined {
 }
 
 function failure(c: Context, error: unknown): Response {
-  if (error instanceof SpaceActorError) return problem(c, 'registration-incomplete')
+  if (error instanceof SpaceActorError) return problem(c, error.code)
   if (error instanceof ConsentTextNotInForce) {
     return problem(c, 'validation-failed', 'This consent text is not the one in force')
   }

@@ -15,25 +15,26 @@
  * covers it — and the screen says so where the photos are.
  */
 
-import { Badge } from '@allfitone/react-native/badge'
+import { Badge, type BadgeTone } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Note } from '@allfitone/react-native/note'
+import { OfferRow } from '@allfitone/react-native/offer-row'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
 import { SelectableTile } from '@allfitone/react-native/selectable-tile'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
-import { semanticMotion } from '@allfitone/react-native/tokens'
+import { semanticMotion, withAlpha } from '@allfitone/react-native/tokens'
 import type { IconName } from '@allfitone/icons'
 import { BlurView } from 'expo-blur'
 import { Image } from 'expo-image'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
@@ -43,6 +44,7 @@ import {
   daysApart,
   decimal,
   latestOf,
+  massTenths,
   measureChange,
   monthTicks,
   seriesOf,
@@ -59,12 +61,18 @@ import { selectionTick } from '../../src/client/selection-tick'
 import { opens } from '../../src/client/plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { BodyFigure } from '../../src/components/body-figure'
+import { DeleteBodyPhotoSheet } from '../../src/components/delete-body-photo-sheet'
 import { CardGlow, FIGURE_TRACKING } from '../../src/components/nutrition-ui'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
+import type { Dictionary, Locale } from '../../src/i18n'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { massLabel, type MassUnit } from '../../src/units/units'
+import { useUnits } from '../../src/units/use-units'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
 /** A frame past the sheet's exit, so its modal is gone before the next thing appears. */
 const SHEET_SETTLE_MS = 60
-const READ_FAILED = 'No pudimos cargar tus medidas. Inténtalo otra vez.'
 const CHART_HEIGHT = 110
 const FIGURE_SCALE = 0.78
 const FIGURE_WIDTH = 200 * FIGURE_SCALE
@@ -95,25 +103,24 @@ const SAMPLE_MEASURES: readonly BodyRecord[] = (
 )
 
 type Range = '1' | '3' | '6' | '12'
-const RANGES: readonly { value: Range; label: string; accessibilityLabel: string }[] = [
-  { value: '1', label: '1M', accessibilityLabel: 'Un mes' },
-  { value: '3', label: '3M', accessibilityLabel: 'Tres meses' },
-  { value: '6', label: '6M', accessibilityLabel: 'Seis meses' },
-  { value: '12', label: '1A', accessibilityLabel: 'Un año' },
-]
+const RANGES = [
+  ['1', 'one'],
+  ['3', 'three'],
+  ['6', 'six'],
+  ['12', 'twelve'],
+] as const
 
 /** Where each measure is taken, as a share of the figure's box; and which side it reads on. */
 const CALLOUTS: readonly {
-  readonly code: BodyMetric
-  readonly label: string
+  readonly code: Extract<BodyMetric, 'chest' | 'arm' | 'waist' | 'hip' | 'thigh'>
   readonly at: readonly [number, number]
   readonly side: 'left' | 'right'
 }[] = [
-  { code: 'chest', label: 'Pecho', at: [0.42, 0.27], side: 'left' },
-  { code: 'arm', label: 'Brazo', at: [0.25, 0.36], side: 'left' },
-  { code: 'waist', label: 'Cintura', at: [0.36, 0.4], side: 'left' },
-  { code: 'hip', label: 'Cadera', at: [0.64, 0.5], side: 'right' },
-  { code: 'thigh', label: 'Muslo', at: [0.6, 0.6], side: 'right' },
+  { code: 'chest', at: [0.42, 0.27], side: 'left' },
+  { code: 'arm', at: [0.25, 0.36], side: 'left' },
+  { code: 'waist', at: [0.36, 0.4], side: 'left' },
+  { code: 'hip', at: [0.64, 0.5], side: 'right' },
+  { code: 'thigh', at: [0.6, 0.6], side: 'right' },
 ]
 
 function localToday(timezone: string): string {
@@ -122,7 +129,10 @@ function localToday(timezone: string): string {
 
 export default function BodyScreen() {
   const router = useRouter()
-  const theme = useTheme()
+  const locale = useLocale()
+  const text = useText()
+  const words = text.progress.body
+  const { mass } = useUnits()
   const today = localToday(deviceTimezone())
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
@@ -133,7 +143,9 @@ export default function BodyScreen() {
   const [records, setRecords] = useState<BodyRecord[] | undefined>(undefined)
   const [photos, setPhotos] = useState<BodyPhoto[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [choosing, setChoosing] = useState(false)
+  const [deletingPhoto, setDeletingPhoto] = useState(false)
 
   // Read again whenever it is looked at: coming back from recording shows the new one.
   useFocusEffect(
@@ -143,15 +155,17 @@ export default function BodyScreen() {
       readBodyRecords()
         .then((read) => active && setRecords(read))
         .catch((cause: unknown) => {
-          if (active && !handled(cause)) setFailure(READ_FAILED)
+          if (active && !handled(cause)) setFailure(words.readFailed)
         })
+        .finally(settled)
       readBodyPhotos()
         .then((read) => active && setPhotos(read))
         .catch(() => undefined)
       return () => {
         active = false
       }
-    }, [handled]),
+      // `attempt` is only here so that «Reintentar» asks again.
+    }, [handled, words, attempt, settled]),
   )
 
   const record = (path: '/body/weight' | '/body/measures' | '/body/photo', feature?: string) => {
@@ -174,79 +188,104 @@ export default function BodyScreen() {
       <View style={styles.header}>
         <IconButton
           icon="back"
-          accessibilityLabel="Volver"
+          accessibilityLabel={text.common.back}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
         />
         <Text role="control" size="xl" accessibilityRole="header" style={styles.title}>
-          Cuerpo
+          {words.title}
         </Text>
         <IconButton
           icon="add"
           variant="solid"
-          accessibilityLabel="Registrar"
+          accessibilityLabel={words.record}
           onPress={() => setChoosing(true)}
         />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        {failure ? <InlineAlert message={failure} /> : null}
+        {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
         {records ? (
           <>
             <WeightCard records={records} today={today} onRecord={() => record('/body/weight')} />
             <SectionTitle
-              title="Medidas"
-              extra={measuresOpen ? measuredLine(records) : 'Peso y estatura gratis'}
+              title={words.measures}
+              extra={measuresOpen ? measuredLine(records, text) : words.freeMeasures}
             />
             {measuresOpen ? (
               <MeasuresCard records={records} onRecord={() => record('/body/measures')} />
             ) : (
               <Locked
                 icon="target"
-                title="Todas tus medidas"
-                body="Con Gratis registras tu peso y tu estatura. Con Pro, también pecho, cintura, brazo, cadera y más."
+                title={words.lockedMeasures.title}
+                body={words.lockedMeasures.body}
                 onUpgrade={() => router.push('/pro/plans')}
                 preview={<MeasuresCard records={SAMPLE_MEASURES} onRecord={() => undefined} />}
               />
             )}
-            {photosOpen ? null : <SectionTitle title="Fotos" />}
+            {photosOpen ? null : <SectionTitle title={words.photos} />}
             {photosOpen ? (
-              <PhotosCard photos={photos} onNew={() => record('/body/photo', 'body_photos')} />
+              <PhotosCard
+                photos={photos}
+                onNew={() => record('/body/photo', 'body_photos')}
+                onDelete={() => setDeletingPhoto(true)}
+              />
             ) : (
               <Locked
                 icon="camera"
-                title="Mírate cambiar"
-                body="Guarda fotos de tu progreso y compáralas lado a lado. Solo para ti."
+                title={words.lockedPhotos.title}
+                body={words.lockedPhotos.body}
                 onUpgrade={() => router.push('/pro/plans')}
                 preview={<PhotoPreview />}
               />
             )}
+            {/* Deleting one's own photos is never limited by a plan (OP-IDN-057): without
+                Pro they cannot be seen here, but they can still go. */}
+            {!photosOpen && photos.length > 0 ? (
+              <Button
+                label={words.deletePhoto}
+                icon="remove"
+                variant="quietDanger"
+                size="sm"
+                onPress={() => setDeletingPhoto(true)}
+              />
+            ) : null}
           </>
         ) : null}
       </ScrollView>
 
-      <Sheet visible={choosing} onDismiss={() => setChoosing(false)} title="Registrar">
+      <DeleteBodyPhotoSheet
+        photos={photos}
+        visible={deletingPhoto}
+        onDismiss={() => setDeletingPhoto(false)}
+        onDeleted={(photoId) => {
+          setPhotos((held) => held.filter((one) => one.id !== photoId))
+          setDeletingPhoto(false)
+        }}
+      />
+
+      <Sheet visible={choosing} onDismiss={() => setChoosing(false)} title={words.record}>
         <View style={styles.choices}>
           <Choice
             icon="weight"
-            title="Peso"
-            caption={weightCaption(records)}
-            tone={theme.color.discipline.strength}
+            title={words.weight}
+            caption={weightCaption(records, mass, locale, text)}
+            tone="strength"
             onPress={() => record('/body/weight')}
           />
           <Choice
             icon="target"
-            title="Medidas"
-            caption="Pecho, brazo, cintura, cadera, muslo y grasa"
-            tone={theme.color.discipline.highIntensity}
+            title={words.measures}
+            caption={words.measuresCaption}
+            tone="highIntensity"
             pro={!measuresOpen}
             onPress={() => record('/body/measures', 'body_measurements')}
           />
           <Choice
             icon="camera"
-            title="Foto de progreso"
+            title={words.progressPhoto}
             caption={
-              photos[0] ? `Última: ${shortDay(photos[0].taken_on)}` : 'Alinea tu cuerpo y compárate'
+              photos[0] ? words.lastPhoto(shortDay(photos[0].taken_on, text)) : words.firstPhoto
             }
-            tone={theme.color.discipline.rhythm}
+            tone="rhythm"
             pro={!photosOpen}
             onPress={() => record('/body/photo', 'body_photos')}
           />
@@ -257,17 +296,25 @@ export default function BodyScreen() {
   )
 }
 
-function weightCaption(records: readonly BodyRecord[] | undefined): string {
+function weightCaption(
+  records: readonly BodyRecord[] | undefined,
+  mass: MassUnit,
+  locale: Locale,
+  text: Dictionary,
+): string {
   const latest = records ? latestOf(records, 'body_weight') : undefined
   return latest
-    ? `Último: ${tenths(latest.value)} kg · ${shortDay(latest.measured_on)}`
-    : 'Tu primer registro'
+    ? text.progress.body.lastWeight(
+        `${tenths(massTenths(latest.value, mass), locale)} ${mass}`,
+        shortDay(latest.measured_on, text),
+      )
+    : text.progress.body.firstRecord
 }
 
-function measuredLine(records: readonly BodyRecord[]): string | undefined {
+function measuredLine(records: readonly BodyRecord[], text: Dictionary): string | undefined {
   const dates = CALLOUTS.flatMap((callout) => latestOf(records, callout.code)?.measured_on ?? [])
   const newest = dates.sort().at(-1)
-  return newest ? `Último: ${shortDay(newest)}` : undefined
+  return newest ? text.progress.body.lastMeasured(shortDay(newest, text)) : undefined
 }
 
 function SectionTitle({
@@ -320,6 +367,10 @@ function WeightCard({
   readonly onRecord: () => void
 }) {
   const theme = useTheme()
+  const locale = useLocale()
+  const text = useText()
+  const words = text.progress.body
+  const { mass } = useUnits()
   const [range, setRange] = useState<Range>('3')
   const [width, setWidth] = useState(0)
   const months = Number(range)
@@ -334,18 +385,22 @@ function WeightCard({
       <CardGlow />
       <View style={styles.heroTop}>
         <Text role="control" size="2xs" color="muted" uppercase tracking={0.12}>
-          Peso
+          {words.weight}
         </Text>
         {latest ? (
           <SegmentedControl
             size="sm"
-            items={RANGES}
+            items={RANGES.map(([value, key]) => ({
+              value,
+              label: words.ranges[key].label,
+              accessibilityLabel: words.ranges[key].spoken,
+            }))}
             value={range}
             onChange={(next) => {
               selectionTick()
               setRange(next)
             }}
-            accessibilityLabel="Periodo"
+            accessibilityLabel={words.range}
             style={styles.centered}
           />
         ) : null}
@@ -354,10 +409,10 @@ function WeightCard({
         <>
           <View style={styles.figure}>
             <Text role="display" tracking={FIGURE_TRACKING} size="6xl">
-              {tenths(latest.value)}
+              {tenths(massTenths(latest.value, mass), locale)}
             </Text>
             <Text role="control" size="lg" color="secondary" style={styles.unit}>
-              kg
+              {mass}
             </Text>
           </View>
           {change !== null && first ? (
@@ -369,12 +424,15 @@ function WeightCard({
                 decorative
               />
               <Text role="control" size="xs" color="accent">
-                {`${change > 0 ? '+' : change < 0 ? '−' : ''}${decimal(Math.abs(change))} kg desde el ${shortDay(first.measured_on)}`}
+                {words.changeSince(
+                  `${change > 0 ? '+' : change < 0 ? '−' : ''}${massLabel(Math.abs(change), mass, locale)}`,
+                  shortDay(first.measured_on, text),
+                )}
               </Text>
             </View>
           ) : (
             <Text role="body" size="xs" color="muted">
-              {`Registrado el ${shortDay(latest.measured_on)}. Con el próximo verás cómo cambia.`}
+              {words.recordedOn(shortDay(latest.measured_on, text))}
             </Text>
           )}
           <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
@@ -385,7 +443,7 @@ function WeightCard({
               />
             ) : null}
             <View style={styles.axis}>
-              {monthTicks(months, today).map((month, index, all) => (
+              {monthTicks(months, today, text.common.months).map((month, index, all) => (
                 <Text
                   key={`${month}-${String(index)}`}
                   role="control"
@@ -402,9 +460,9 @@ function WeightCard({
       ) : (
         <>
           <Text role="body" size="sm" color="secondary">
-            Registra tu peso para ver cómo cambia con el tiempo.
+            {words.noWeight}
           </Text>
-          <Button label="Registrar peso" onPress={onRecord} />
+          <Button label={words.recordWeight} onPress={onRecord} />
         </>
       )}
     </Card>
@@ -489,26 +547,34 @@ function MeasuresCard({
   readonly onRecord: () => void
 }) {
   const theme = useTheme()
+  const locale = useLocale()
+  const text = useText()
+  const words = text.progress.body
+  const { mass } = useUnits()
   const [width, setWidth] = useState(0)
   const taken = CALLOUTS.filter((callout) => latestOf(records, callout.code))
+  const reading = (value: number, code: 'body_height' | 'body_fat' | 'muscle_mass') =>
+    code === 'muscle_mass'
+      ? massLabel(value, mass, locale)
+      : `${decimal(value, locale)} ${code === 'body_fat' ? '%' : 'cm'}`
   const extras = (
     [
-      ['body_height', 'Estatura', 'cm'],
-      ['body_fat', 'Grasa', '%'],
-      ['muscle_mass', 'Masa muscular', 'kg'],
+      ['body_height', words.height],
+      ['body_fat', words.fat],
+      ['muscle_mass', words.muscleMass],
     ] as const
-  ).flatMap(([code, label, unit]) => {
+  ).flatMap(([code, label]) => {
     const latest = latestOf(records, code)
-    return latest ? [`${label} ${decimal(latest.value)} ${unit}`] : []
+    return latest ? [`${label} ${reading(latest.value, code)}`] : []
   })
 
   if (taken.length === 0) {
     return (
       <Card>
         <Text role="body" size="sm" color="secondary">
-          Mide tu pecho, tu cintura o tu brazo y verás aquí cómo cambian.
+          {words.noMeasures}
         </Text>
-        <Button label="Registrar medidas" variant="secondary" onPress={onRecord} />
+        <Button label={words.recordMeasures} variant="secondary" onPress={onRecord} />
       </Card>
     )
   }
@@ -571,11 +637,12 @@ function MeasuresCard({
           const latest = latestOf(records, callout.code)
           const change = measureChange(records, callout.code)
           if (!latest) return null
+          const label = text.progress.measures.each[callout.code].label
           return (
             <View
               key={callout.code}
               accessible
-              accessibilityLabel={`${callout.label}: ${decimal(latest.value)} centímetros`}
+              accessibilityLabel={words.centimetres(label, decimal(latest.value, locale))}
               style={[
                 styles.callout,
                 { top: labelTop(callout, taken) },
@@ -583,11 +650,11 @@ function MeasuresCard({
               ]}
             >
               <Text role="control" size="2xs" color="muted" uppercase tracking={0.08}>
-                {callout.label}
+                {label}
               </Text>
               <View style={styles.calloutValue}>
                 <Text role="poster" tracking={FIGURE_TRACKING} size="xl">
-                  {decimal(latest.value)}
+                  {decimal(latest.value, locale)}
                 </Text>
                 <Text role="body" size="2xs" color="secondary">
                   cm
@@ -595,7 +662,7 @@ function MeasuresCard({
               </View>
               {change && change.change !== 0 ? (
                 <Text role="control" size="2xs" color="accent">
-                  {`${change.change > 0 ? '▲' : '▼'} ${decimal(Math.abs(change.change))} cm`}
+                  {`${change.change > 0 ? '▲' : '▼'} ${decimal(Math.abs(change.change), locale)} cm`}
                 </Text>
               ) : null}
             </View>
@@ -625,11 +692,15 @@ function labelTop(
 function PhotosCard({
   photos,
   onNew,
+  onDelete,
 }: {
   readonly photos: readonly BodyPhoto[]
   readonly onNew: () => void
+  readonly onDelete: () => void
 }) {
   const theme = useTheme()
+  const text = useText()
+  const words = text.progress.body
   const [chosen, setChosen] = useState<string[]>([])
   const [mode, setMode] = useState<'slide' | 'side'>('slide')
   const pair = comparedPhotos(photos, chosen)
@@ -643,21 +714,21 @@ function PhotosCard({
     <View style={styles.photos}>
       {/* The switch sits on the title row, off the photo: over a picture it was easy to miss. */}
       <SectionTitle
-        title="Fotos"
+        title={words.photos}
         control={
           pair.length === 2 ? (
             <SegmentedControl
               size="sm"
               items={[
-                { value: 'slide', label: 'Deslizar' },
-                { value: 'side', label: 'Lado a lado' },
+                { value: 'slide', label: words.slide },
+                { value: 'side', label: words.sideBySide },
               ]}
               value={mode}
               onChange={(next) => {
                 selectionTick()
                 setMode(next)
               }}
-              accessibilityLabel="Cómo comparar"
+              accessibilityLabel={words.howToCompare}
               style={styles.centered}
             />
           ) : undefined
@@ -667,15 +738,15 @@ function PhotosCard({
         <Card style={styles.emptyPhotos}>
           <FoundationIcon name="camera" size="lg" color={theme.color.icon.accent} decorative />
           <Text role="body" size="sm" color="secondary" align="center">
-            Tu primera foto es el punto de partida. La próxima la comparas con ella.
+            {words.noPhotos}
           </Text>
-          <Button label="Tomar foto" onPress={onNew} />
+          <Button label={words.takePhoto} onPress={onNew} />
         </Card>
       ) : (
         <View style={[styles.compare, { borderColor: theme.color.border.subtle }]}>
           {pair[0] && pair[1] ? (
             <Badge
-              label={daysApart(pair[0].taken_on, pair[1].taken_on)}
+              label={daysApart(pair[0].taken_on, pair[1].taken_on, words)}
               variant="quiet"
               style={styles.days}
             />
@@ -719,7 +790,7 @@ function PhotosCard({
           <CoverTile
             size="md"
             onPress={onNew}
-            accessibilityLabel="Nueva foto"
+            accessibilityLabel={words.newPhoto}
             hint={
               <FoundationIcon name="camera" size="md" color={theme.color.icon.accent} decorative />
             }
@@ -733,10 +804,10 @@ function PhotosCard({
             {photos.map((one) => (
               <SelectableTile
                 key={one.id}
-                name={shortDay(one.taken_on)}
+                name={shortDay(one.taken_on, text)}
                 selected={pair.some((shown) => shown.id === one.id)}
                 onPress={() => choose(one.id)}
-                accessibilityLabel={`Foto del ${shortDay(one.taken_on)}`}
+                accessibilityLabel={words.photoOf(shortDay(one.taken_on, text))}
                 style={styles.thumb}
               >
                 <Image
@@ -751,15 +822,21 @@ function PhotosCard({
       ) : null}
       {photos.length > 2 ? (
         <Text role="body" size="xs" color="muted">
-          Toca dos fotos para compararlas.
+          {words.pickTwo}
         </Text>
       ) : null}
-      <View style={[styles.privacy, { borderColor: theme.color.border.subtle }]}>
-        <FoundationIcon name="locked" size="sm" color={theme.color.icon.accent} decorative />
-        <Text role="body" size="xs" color="secondary" style={styles.grow}>
-          Tus fotos son solo tuyas: ni tu gimnasio ni tu entrenador pueden verlas.
-        </Text>
-      </View>
+      {photos.length > 0 ? (
+        <Button
+          label={words.deletePhoto}
+          icon="remove"
+          variant="quietDanger"
+          size="sm"
+          onPress={onDelete}
+        />
+      ) : null}
+      <Note icon="locked" accent outlined>
+        {words.private}
+      </Note>
     </View>
   )
 }
@@ -773,6 +850,7 @@ function PhotoDate({
   readonly accent: boolean
   readonly align: 'left' | 'right'
 }) {
+  const text = useText()
   return (
     <View style={[styles.photoDate, align === 'left' ? styles.dateLeft : styles.dateRight]}>
       <Text
@@ -782,7 +860,7 @@ function PhotoDate({
         uppercase
         color={accent ? 'accent' : 'primary'}
       >
-        {shortDay(photo.taken_on)}
+        {shortDay(photo.taken_on, text)}
       </Text>
     </View>
   )
@@ -797,6 +875,7 @@ function SlideCompare({
   readonly newer: BodyPhoto | undefined
 }) {
   const theme = useTheme()
+  const text = useText()
   const [width, setWidth] = useState(0)
   const split = useSharedValue(0.5)
   const from = useSharedValue(0.5)
@@ -825,7 +904,10 @@ function SlideCompare({
         style={styles.slide}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
         accessible
-        accessibilityLabel={`Comparación del ${shortDay(older.taken_on)} y el ${shortDay(newer.taken_on)}`}
+        accessibilityLabel={text.progress.body.comparing(
+          shortDay(older.taken_on, text),
+          shortDay(newer.taken_on, text),
+        )}
       >
         <Image
           source={{ uri: older.photo.url }}
@@ -877,6 +959,7 @@ function Locked({
   readonly preview: ReactNode
 }) {
   const theme = useTheme()
+  const words = useText().progress.body
   return (
     <View style={[styles.locked, { borderColor: theme.color.border.accent }]}>
       <View
@@ -888,7 +971,10 @@ function Locked({
       </View>
       <BlurView intensity={24} tint="dark" style={StyleSheet.absoluteFill} />
       <View
-        style={[StyleSheet.absoluteFill, { backgroundColor: `${theme.color.background.canvas}59` }]}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: withAlpha(theme.color.background.canvas, 0.35) },
+        ]}
       />
       <View style={styles.lockedOffer}>
         <View
@@ -909,7 +995,7 @@ function Locked({
         <Text role="body" size="sm" color="secondary" align="center">
           {body}
         </Text>
-        <Button label="Hazte Pro" size="sm" onPress={onUpgrade} style={styles.centered} />
+        <Button label={words.upgrade} size="sm" onPress={onUpgrade} style={styles.centered} />
       </View>
     </View>
   )
@@ -939,10 +1025,7 @@ function PhotoPreview() {
   )
 }
 
-/**
- * One thing to record, as `REG-1` draws it: a card on the sheet, its glyph in its own
- * colour. `ContentRow` was tried here and lost the card against the sheet's surface.
- */
+/** One thing to record, as `REG-1` draws it, on the design system's row. */
 function Choice({
   icon,
   title,
@@ -954,42 +1037,22 @@ function Choice({
   readonly icon: IconName
   readonly title: string
   readonly caption: string
-  readonly tone: string
+  readonly tone: BadgeTone
   readonly pro?: boolean
   readonly onPress: () => void
 }) {
-  const theme = useTheme()
+  const words = useText().progress.body
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={pro ? `${title}. ${caption}. Con Pro` : `${title}. ${caption}`}
+    <OfferRow
+      tone="muted"
+      icon={icon}
+      iconTone={tone}
+      label={title}
+      caption={caption}
+      {...(pro ? { badge: 'Pro' } : {})}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.choice,
-        {
-          backgroundColor: theme.color.background.surfaceMuted,
-          borderColor: theme.color.border.subtle,
-          opacity: pressed ? 0.8 : 1,
-        },
-      ]}
-    >
-      <View style={[styles.choiceIcon, { backgroundColor: `${tone}1F`, borderColor: `${tone}59` }]}>
-        <FoundationIcon name={icon} size="md" color={tone} decorative />
-      </View>
-      <View style={styles.grow}>
-        <Text role="control" size="md">
-          {title}
-        </Text>
-        <Text role="body" size="xs" color="secondary" numberOfLines={1}>
-          {caption}
-        </Text>
-      </View>
-      {pro ? (
-        <Badge label="Pro" tone="accent" />
-      ) : (
-        <FoundationIcon name="next" size="sm" color={theme.color.icon.secondary} decorative />
-      )}
-    </Pressable>
+      accessibilityLabel={pro ? words.withPro(title, caption) : words.plain(title, caption)}
+    />
   )
 }
 
@@ -1049,14 +1112,6 @@ const styles = StyleSheet.create({
   stripRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   strip: { gap: 10 },
   thumb: { width: 92 },
-  privacy: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-  },
   locked: { borderRadius: 28, borderWidth: 1, overflow: 'hidden' },
   lockedPreview: { position: 'absolute', top: 0, right: 0, left: 0 },
   lockedOffer: { paddingHorizontal: 24, paddingVertical: 32, gap: 12, alignItems: 'center' },
@@ -1071,21 +1126,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   choices: { gap: 10 },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 14,
-  },
-  choiceIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   grow: { flex: 1 },
 })

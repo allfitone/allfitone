@@ -33,9 +33,12 @@ import {
   backofficeTeamInvitationRoutes,
   spaceBodyProgressRoutes,
   spaceBodyPhotoRoutes,
+  spaceErasureRoutes,
   spaceHealthContextRoutes,
   spaceOwnProfileRoutes,
   spacePasswordRoutes,
+  spacePreferencesRoutes,
+  spaceNoticeRoutes,
   spaceIdentityRoutes,
   spaceOnboardingRoutes,
   studioClientDataRoutes,
@@ -45,6 +48,7 @@ import {
   studioOwnershipInvitationRoutes,
   studioClientInvitationRoutes,
   spaceClientInvitationRoutes,
+  studioPreferencesRoutes,
   studioProfessionalRoutes,
   trustedStudioWebUrl,
 } from './domains/identity/index.js'
@@ -122,6 +126,7 @@ export function mountSurfaces(app: Hono): void {
   app.route('/studio/v1', studioIdentityRoutes())
   app.route('/studio/v1', studioOnboardingRoutes())
   app.route('/studio/v1', studioProfessionalRoutes())
+  app.route('/studio/v1', studioPreferencesRoutes())
   app.route('/studio/v1', studioInvitationRoutes())
   app.route('/studio/v1', studioOwnershipInvitationRoutes())
   app.route('/studio/v1', studioClientInvitationRoutes())
@@ -141,9 +146,12 @@ export function mountSurfaces(app: Hono): void {
   app.route('/space/v1', spaceOnboardingRoutes())
   app.route('/space/v1', spaceBodyProgressRoutes())
   app.route('/space/v1', spaceBodyPhotoRoutes())
+  app.route('/space/v1', spaceErasureRoutes())
   app.route('/space/v1', spaceHealthContextRoutes())
   app.route('/space/v1', spaceOwnProfileRoutes())
   app.route('/space/v1', spacePasswordRoutes())
+  app.route('/space/v1', spacePreferencesRoutes())
+  app.route('/space/v1', spaceNoticeRoutes())
   app.route('/space/v1', spaceClientInvitationRoutes())
   app.route('/space/v1', spacePlanningRoutes())
   app.route('/space/v1', spaceExecutionRoutes())

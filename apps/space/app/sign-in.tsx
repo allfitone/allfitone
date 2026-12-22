@@ -22,36 +22,40 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
+import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
-import { useTheme } from '@allfitone/react-native/theme'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, signIn, unreachable } from '../src/client'
+import { startPersonSession } from '../src/client/person-start-transport'
 import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { routeAfterAuthentication } from '../src/client/resume-route'
 import { PasswordResetSheet } from '../src/components/password-reset-sheet'
+import { useText } from '../src/i18n/use-text'
+import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
-const FAILURE = 'Correo o contraseña incorrectos'
-const UNREACHABLE = 'No pudimos conectar. Revisa tu conexión e inténtalo otra vez.'
+// The bottom inset is the whole navigation bar on Android, so the link row needs air
+// of its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
 
 export default function SignIn() {
-  const theme = useTheme()
   const router = useRouter()
+  const text = useText()
+  const words = text.access.signInScreen
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<'wrong' | 'unreachable' | undefined>(undefined)
   const [resetting, setResetting] = useState(false)
 
-  const failed = failure === FAILURE
+  const failed = failure === 'wrong'
   const canSubmit = email.length > 0 && password.length > 0 && !submitting
 
   const submit = async () => {
@@ -61,9 +65,10 @@ export default function SignIn() {
       const trimmed = email.trim()
       const session = await signIn(trimmed, password)
       await storeSession({ ...session, email: trimmed })
+      startPersonSession()
       router.replace(await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume()))
     } catch (cause) {
-      setFailure(cause instanceof ApiError && unreachable(cause) ? UNREACHABLE : FAILURE)
+      setFailure(cause instanceof ApiError && unreachable(cause) ? 'unreachable' : 'wrong')
     } finally {
       setSubmitting(false)
     }
@@ -73,21 +78,13 @@ export default function SignIn() {
     <Screen edges={['top', 'bottom']} dots>
       {/* Outside the scroll view: the content below is centred, and a back
           control that drifts to the middle of the screen with it is unfindable. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Volver"
+      <IconButton
+        icon="back"
+        variant="plain"
+        accessibilityLabel={text.common.back}
         onPress={() => router.back()}
-        hitSlop={8}
         style={styles.back}
-      >
-        <FoundationIcon
-          name="back"
-          color={theme.color.icon.primary}
-          size="lg"
-          strokeScale="compact"
-          decorative
-        />
-      </Pressable>
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -97,15 +94,15 @@ export default function SignIn() {
         automaticallyAdjustKeyboardInsets
       >
         <Text role="display" size="4xl" uppercase accessibilityRole="header" style={styles.title}>
-          {'Vuelve a\nentrenar'}
+          {words.title}
         </Text>
 
         <View style={styles.form}>
           <TextField
-            label="Correo"
+            label={text.access.email}
             value={email}
             onChangeText={setEmail}
-            placeholder="tu@correo.com"
+            placeholder={text.access.emailPlaceholder}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -116,10 +113,10 @@ export default function SignIn() {
           />
 
           <TextField
-            label="Contraseña"
+            label={text.access.password}
             value={password}
             onChangeText={setPassword}
-            placeholder="Tu contraseña"
+            placeholder={words.passwordPlaceholder}
             autoCapitalize="none"
             autoComplete="current-password"
             secureTextEntry
@@ -128,10 +125,12 @@ export default function SignIn() {
             {...(failed ? { error: '' } : {})}
           />
 
-          {failure ? <InlineAlert message={failure} /> : null}
+          {failure ? (
+            <InlineAlert message={failure === 'wrong' ? words.failure : text.access.unreachable} />
+          ) : null}
 
           <Button
-            label="Entrar"
+            label={words.submit}
             disabled={!canSubmit}
             loading={submitting}
             onPress={() => {
@@ -140,36 +139,37 @@ export default function SignIn() {
             style={styles.submit}
           />
 
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => setResetting(true)}
-            style={styles.link}
-          >
-            <Text role="body" size="sm" color="secondary" align="center">
-              ¿Olvidaste tu contraseña?{' '}
-              <Text role="control" size="sm" color="accent">
-                Restablecer
-              </Text>
+          <View style={styles.link}>
+            <Text role="body" size="sm" color="secondary">
+              {words.forgot}
             </Text>
-          </Pressable>
+            <Button
+              label={words.reset}
+              variant="ghost"
+              size="sm"
+              accessibilityLabel={words.resetLabel}
+              onPress={() => setResetting(true)}
+            />
+          </View>
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       {/* Anchored to the bottom rather than trailing the form. Inside the
           centred block its own margin would push the fields up instead of
           moving the link down. */}
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.replace('/create-account')}
-        style={styles.link}
-      >
-        <Text role="body" size="sm" color="secondary" align="center">
-          ¿No tienes cuenta?{' '}
-          <Text role="control" size="sm" color="accent">
-            Crear una
-          </Text>
+      <View style={styles.link}>
+        <Text role="body" size="sm" color="secondary">
+          {words.noAccount}
         </Text>
-      </Pressable>
+        <Button
+          label={words.create}
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={words.createLabel}
+          onPress={() => router.replace('/create-account')}
+        />
+      </View>
       <PasswordResetSheet visible={resetting} onDismiss={() => setResetting(false)} email={email} />
     </Screen>
   )
@@ -185,10 +185,6 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   back: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginLeft: -12,
   },
   title: {
@@ -203,6 +199,9 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: 44,
+    marginBottom: FOOTER_LIFT,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
   },
 })

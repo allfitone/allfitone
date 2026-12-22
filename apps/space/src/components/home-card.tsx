@@ -38,10 +38,11 @@
 
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
+import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { Scrim, SignalBlock } from '@allfitone/react-native/gradient'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { markOf } from '@allfitone/react-native/monogram'
-import { Text } from '@allfitone/react-native/text'
+import { Monogram } from '@allfitone/react-native/monogram'
+import { Text, type TextColorName } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
 import * as Haptics from 'expo-haptics'
@@ -56,7 +57,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { litSlugsFor } from '../client/exercise-catalogue'
-import type { ExerciseLibrary } from '../client/exercise-library'
+import type { MuscleTerm } from '../client/content'
 import { INERT_SLUGS } from '../client/focus-form'
 import {
   dominantRegion,
@@ -66,8 +67,10 @@ import {
   type PreviewHistory,
 } from '../client/home-preview'
 import { drawsSomething, type RoutineCover } from '../client/routine-cover'
-import { LAST_TIME_LABEL, LAST_TIME_NONE, type LastTimeShown } from '../client/week-plan'
+import type { LastTimeShown } from '../client/week-plan'
+import { useText } from '../i18n/use-text'
 import { BodyFigure, faceShowing } from './body-figure'
+import { captionOverPhoto } from './over-photo'
 import { coverArt } from './routine-cover-art'
 
 /**
@@ -97,22 +100,14 @@ const PAD = 16
 /**
  * Hasta dónde llega el filete, que es lo que deja la columna del arte libre.
  *
- * Dos medidas y no una: el azulejo del icono ocupa 54 y empieza tarde, pero la figura
+ * Dos medidas y no una: el azulejo del icono ocupa 56 y empieza tarde, pero la figura
  * ocupa 112 y abre los brazos hasta el borde de su ventana, así que el filete del
  * diseño le pasaba por encima.
  */
 const RULE = 214
 const RULE_BESIDE_FIGURE = 178
-const TILE = 54
-
-/**
- * Y el grande, para cuando la tarjeta no tiene cifras que poner debajo.
- *
- * Sin el bloque de la última vez —que hoy no responde nadie— un azulejo de 54 arriba a la
- * derecha dejaba media tarjeta vacía. El icono es de lo que la tarjeta va cuando no hay
- * nada más que decir, así que ocupa ese sitio en vez de dejar el hueco.
- */
-const TILE_ALONE = 104
+/** The design system's small cover tile. */
+const TILE = 56
 
 /**
  * El ancho de una columna de cifras cuando la figura ocupa el costado.
@@ -195,7 +190,7 @@ export function HomeCard({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   history,
   lastTime,
   actions,
@@ -213,7 +208,7 @@ export function HomeCard({
   readonly coverUrl: string | number | null | undefined
   /** Los músculos que la rutina trabaja, que es de lo que la figura se dibuja. */
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   /** Las cifras de la última vez. Sin ellas la tarjeta no las finge. */
   readonly history?: PreviewHistory | undefined
   /**
@@ -225,7 +220,8 @@ export function HomeCard({
   readonly actions?: CardActions | undefined
 }) {
   const theme = useTheme()
-  const name = previewTitle(title)
+  const text = useText()
+  const name = previewTitle(title, text.training.card.unnamed)
   const photographed = cover?.kind === 'photo' && Boolean(coverUrl)
   const still = actions === undefined
 
@@ -271,7 +267,7 @@ export function HomeCard({
     // mientras alguien compara, ni el carrusel puede cambiar de alto al deslizarse.
     <View
       accessible={still}
-      accessibilityLabel={still ? `Previsualización: así se verá ${name} en tu inicio` : undefined}
+      accessibilityLabel={still ? text.training.card.preview(name) : undefined}
       importantForAccessibility={still ? 'no-hide-descendants' : 'auto'}
       // El hueco sólo se fija en la previa, donde la hoja compara las tres y no puede
       // crecer y encoger bajo el pulgar. En el carrusel todas las tarjetas son de la
@@ -318,7 +314,7 @@ export function HomeCard({
             cover={cover}
             coverUrl={coverUrl}
             worked={worked}
-            library={library}
+            muscles={muscles}
             history={history}
             actions={actions}
           />
@@ -336,7 +332,7 @@ export function HomeCard({
               chip={chip}
               load={shown}
               worked={worked}
-              library={library}
+              muscles={muscles}
               lastTime={lastTime}
             />
             <Turn onPress={turn} showing="back" />
@@ -368,6 +364,7 @@ function Photographed({
   readonly coverUrl: string | number
   readonly actions: CardActions | undefined
 }) {
+  const theme = useTheme()
   return (
     <>
       {/* **Anclada arriba, como la banda de Entrenar.** La tarjeta no tiene una sola
@@ -393,7 +390,7 @@ function Photographed({
         <Badge label={chip} tone="accent" variant="quiet" />
       </View>
       <View style={styles.naming}>
-        <Naming name={name} figures={figures} />
+        <Naming name={name} figures={figures} figuresColor={captionOverPhoto(theme)} />
       </View>
       <View style={styles.actions}>
         <Actions actions={actions} />
@@ -411,7 +408,7 @@ function Figured({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   history,
   actions,
 }: {
@@ -422,11 +419,12 @@ function Figured({
   readonly cover: RoutineCover | undefined
   readonly coverUrl: string | number | null | undefined
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly history: PreviewHistory | undefined
   readonly actions: CardActions | undefined
 }) {
   const theme = useTheme()
+  const words = useText().training.card
   const shown = (load ?? []).slice(0, MUSCLES_SHOWN)
   // Por músculo cuando la portada los dibuja y alguien sabe contarlos; si no, las cifras
   // de la última vez, y si tampoco hay, la tarjeta se queda con el nombre.
@@ -462,7 +460,7 @@ function Figured({
       {strip ? (
         <View style={styles.caption}>
           <Text role="eyebrow" size="2xs" color="muted">
-            {byMuscle ? 'SERIES POR MÚSCULO' : (history?.when ?? '')}
+            {byMuscle ? words.setsByMuscle : (history?.when ?? '')}
           </Text>
         </View>
       ) : null}
@@ -488,14 +486,7 @@ function Figured({
       </View>
 
       <View style={strip ? styles.art : styles.artAlone}>
-        <Art
-          cover={cover}
-          coverUrl={coverUrl}
-          worked={worked}
-          library={library}
-          name={name}
-          alone={!strip}
-        />
+        <Art cover={cover} coverUrl={coverUrl} worked={worked} muscles={muscles} name={name} />
       </View>
 
       <View style={styles.actions}>
@@ -522,6 +513,7 @@ function Turn({
   readonly onPress: () => void
   readonly showing: 'front' | 'back'
 }) {
+  const words = useText().training.card
   return (
     <View style={styles.turn}>
       <IconButton
@@ -529,7 +521,7 @@ function Turn({
         shape="squircle"
         size="sm"
         // Dice a dónde lleva, no qué hace: «girar» no cuenta qué aparece al girar.
-        accessibilityLabel={showing === 'front' ? 'Ver el detalle' : 'Volver a la portada'}
+        accessibilityLabel={showing === 'front' ? words.seeDetail : words.backToCover}
         onPress={onPress}
       />
     </View>
@@ -552,7 +544,7 @@ function Reverse({
   chip,
   load,
   worked,
-  library,
+  muscles,
   lastTime,
 }: {
   readonly name: string
@@ -560,10 +552,11 @@ function Reverse({
   readonly chip: string
   readonly load: readonly MuscleLoad[]
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly lastTime: LastTimeShown | undefined
 }) {
   const theme = useTheme()
+  const text = useText()
   // Proporcional al músculo que más trabaja y no a un máximo inventado: la barra dice
   // cómo se reparte el trabajo de esta rutina, no cuánto es mucho en general.
   const most = load.reduce((top, one) => Math.max(top, one.sets), 0)
@@ -587,7 +580,7 @@ function Reverse({
         <>
           <View style={[styles.backMusclesLabel, { top: 120 }]}>
             <Text role="eyebrow" size="xs" color="muted">
-              SERIES POR MÚSCULO
+              {text.training.card.setsByMuscle}
             </Text>
           </View>
 
@@ -624,7 +617,7 @@ function Reverse({
           </View>
 
           <View style={styles.backFigure}>
-            <Torso worked={worked} library={library} height={BACK_FIGURE_COLUMN} fit="whole" />
+            <Torso worked={worked} muscles={muscles} height={BACK_FIGURE_COLUMN} fit="whole" />
           </View>
         </>
       )}
@@ -635,13 +628,13 @@ function Reverse({
       <View style={[styles.backRule, { backgroundColor: theme.color.border.subtle }]} />
       <View style={styles.backSince}>
         <Text role="eyebrow" size="xs" color="muted" numberOfLines={1}>
-          {lastTime?.when ?? LAST_TIME_LABEL}
+          {lastTime?.when ?? text.training.week.lastTime.label}
         </Text>
       </View>
       {lastTime === undefined ? (
         <View style={styles.backEmpty}>
           <Text role="body" size="sm" color="muted">
-            {LAST_TIME_NONE}
+            {text.training.week.lastTime.none}
           </Text>
         </View>
       ) : (
@@ -659,10 +652,11 @@ function Reverse({
 
 /** El dorsal de la sesión, casi apagado: es textura de la tarjeta, no un dato que leer. */
 function Session({ number }: { readonly number: string }) {
+  const words = useText().training.card
   return (
     <View style={styles.session} pointerEvents="none">
       <Text role="eyebrow" size="2xs" style={styles.ghostLabel}>
-        SESIÓN
+        {words.session}
       </Text>
       <Text role="display" size="6xl" style={styles.ghost}>
         {number}
@@ -683,7 +677,6 @@ function Figure({
   /** Fijo sólo cuando la figura ocupa el costado; si no, la columna la mide su palabra. */
   readonly width?: number | undefined
 }) {
-  const theme = useTheme()
   return (
     // Ancho fijo: los números bailarían si cada columna midiese su propia palabra.
     <View style={width === undefined ? undefined : { width }}>
@@ -694,13 +687,7 @@ function Figure({
         <Text role="display" size="3xl" style={styles.numeral}>
           {value}
         </Text>
-        {delta === undefined ? null : (
-          <View style={[styles.delta, { backgroundColor: theme.color.accent.tonal }]}>
-            <Text role="eyebrow" size="2xs" color="accent">
-              {delta}
-            </Text>
-          </View>
-        )}
+        {delta === undefined ? null : <Badge label={delta} tone="accent" variant="tonal" />}
       </View>
       <Text role="eyebrow" size="2xs" color="muted" numberOfLines={1} style={styles.unit}>
         {unit.toUpperCase()}
@@ -709,13 +696,21 @@ function Figure({
   )
 }
 
-function Naming({ name, figures }: { readonly name: string; readonly figures: string }) {
+function Naming({
+  name,
+  figures,
+  figuresColor = 'secondary',
+}: {
+  readonly name: string
+  readonly figures: string
+  readonly figuresColor?: TextColorName
+}) {
   return (
     <>
       <Text role="display" size="3xl" uppercase numberOfLines={1}>
         {name}
       </Text>
-      <Text role="body" size="sm" color="secondary">
+      <Text role="body" size="sm" color={figuresColor}>
         {figures}
       </Text>
     </>
@@ -724,20 +719,21 @@ function Naming({ name, figures }: { readonly name: string; readonly figures: st
 
 /** Los dos botones. Sin acciones se dibujan igual y no se pueden tocar: es una previa. */
 function Actions({ actions }: { readonly actions: CardActions | undefined }) {
+  const words = useText().training
   return (
     <View style={styles.row} pointerEvents={actions === undefined ? 'none' : 'auto'}>
       {/* En `md` y no en `sm`: el lienzo los dibuja a cuarenta, y el tamaño compacto
           del sistema se queda en treinta y seis. Cuarenta y cuatro es además el suelo
           táctil, que en el botón que empieza un entrenamiento no es un detalle. */}
       <Button
-        label="Ver rutina"
+        label={words.card.seeRoutine}
         variant="secondary"
         icon="checklist"
         style={styles.action}
         onPress={actions?.onOpen}
       />
       <Button
-        label={actions?.startLabel ?? 'Empezar'}
+        label={actions?.startLabel ?? words.week.start.start}
         icon="start"
         style={styles.action}
         loading={actions?.starting ?? false}
@@ -760,44 +756,28 @@ function Art({
   cover,
   coverUrl,
   worked,
-  library,
+  muscles,
   name,
-  alone,
 }: {
   readonly cover: RoutineCover | undefined
   readonly coverUrl: string | number | null | undefined
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   readonly name: string
-  readonly alone: boolean
 }) {
-  const theme = useTheme()
-
   if (cover?.kind === 'muscles') {
-    return <Torso worked={worked} library={library} />
+    return <Torso worked={worked} muscles={muscles} />
   }
 
-  const side = alone ? TILE_ALONE : TILE
-  const art = { cover, worked, muscles: library?.muscles ?? [], side, coverUrl }
+  const art = { cover, worked, muscles: muscles ?? [], side: TILE, coverUrl }
 
   return (
-    <View
-      style={[
-        styles.tile,
-        { width: side, height: side, backgroundColor: theme.color.accent.tonal },
-      ]}
-    >
+    <CoverTile size="sm">
       {/* La letra también cuando la fotografía todavía no ha llegado: un azulejo vacío
           bajo la pestaña «Foto» parece un control que no hizo nada. Se pregunta antes de
           construir el elemento, porque uno que no pinta nada sigue siendo un elemento. */}
-      {drawsSomething(cover, coverUrl) ? (
-        coverArt(art)
-      ) : (
-        <Text role="control" size="lg" color="accent">
-          {markOf(name)}
-        </Text>
-      )}
-    </View>
+      {drawsSomething(cover, coverUrl) ? coverArt(art) : <Monogram name={name} />}
+    </CoverTile>
   )
 }
 
@@ -810,13 +790,13 @@ function Art({
  */
 function Torso({
   worked,
-  library,
+  muscles,
   window: given = WINDOW,
   height = FIGURE_HEIGHT,
   fit = 'window',
 }: {
   readonly worked: readonly string[]
-  readonly library: ExerciseLibrary | undefined
+  readonly muscles: readonly MuscleTerm[] | undefined
   /** Por dónde se recorta, cuando la recorta quien la pide. */
   readonly window?: { readonly width: number; readonly height: number }
   /** A qué tamaño se dibuja la figura detrás de la ventana. */
@@ -834,8 +814,8 @@ function Torso({
    */
   readonly fit?: 'whole' | 'window'
 }) {
-  const lit = litSlugsFor(library?.muscles ?? [], worked)
-  const lower = dominantRegion(worked, library?.muscles ?? []) === 'lower'
+  const lit = litSlugsFor(muscles ?? [], worked)
+  const lower = dominantRegion(worked, muscles ?? []) === 'lower'
 
   // Entera se dibuja al alto que le den y no se recorta por arriba ni por abajo: sin
   // fracciones por región no hay nada que pueda descuadrar una tarjeta contra otra.
@@ -892,7 +872,6 @@ const styles = StyleSheet.create({
   // rótulo queda pegado al número y los dos se leen como una sola mancha.
   unit: { marginTop: 3 },
   numeral: { letterSpacing: 0 },
-  delta: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
 
   art: { position: 'absolute', top: 16, right: 12, alignItems: 'flex-end' },
   // Sin cifras debajo, el icono se queda con la banda que dejan el nombre y los botones.
@@ -900,13 +879,6 @@ const styles = StyleSheet.create({
   // arriba, ciento ochenta y ocho de abajo. Con ciento cuatro se metía debajo de
   // «Empezar», que es la única cosa de la tarjeta que no puede taparse.
   artAlone: { position: 'absolute', top: 108, right: 16, alignItems: 'flex-end' },
-  tile: {
-    width: TILE,
-    height: TILE,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   window: { width: WINDOW.width, height: WINDOW.height, overflow: 'hidden' },
   figureBox: { position: 'absolute', width: FIGURE_WIDTH, height: FIGURE_HEIGHT },
 

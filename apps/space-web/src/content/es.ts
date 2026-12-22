@@ -6,6 +6,8 @@
  * test also rejects empty strings.
  */
 
+import { accountEs } from './account-es'
+
 export const es = {
   meta: {
     title: 'Allfit Space | App de entrenamiento y nutrición',
@@ -80,7 +82,7 @@ export const es = {
       },
       {
         title: 'Lo cortas cuando quieras',
-        text: 'Tocas «Quitar» y dejan de verlo al instante. Si terminas con un gimnasio, conserva solo lo que le compartiste hasta ese día, y también se lo puedes quitar.',
+        text: 'Tocas «Quitar» y dejan de verlo al instante. Si terminas con un gimnasio, deja de verte desde ese día. Lo que le compartiste hasta entonces queda congelado: solo se abre con un caso auditado, por un motivo como una disputa o una obligación legal, y también se lo puedes quitar.',
       },
       {
         title: 'Te vas con todo',
@@ -155,9 +157,10 @@ export const es = {
     errorEmailInvalid: 'Revisa el correo: necesita la forma nombre@correo.com.',
     errorConsent: 'Para unirte necesitamos tu autorización.',
     failed: 'No pudimos apuntarte. Inténtalo de nuevo o escríbenos a {email}.',
-    joinedTitle: 'Ya estás en la lista, {name}.',
+    joinedTitle: 'Te falta un paso, {name}.',
     joinedBody:
-      'Confirma tu correo con el enlace que te enviamos a {email}. Tu lugar cuenta desde ese momento.',
+      'Te enviamos un correo a {email}. Ábrelo y confirma: tu lugar en la lista cuenta desde ese momento.',
+    joinedSpam: '¿No lo ves? Búscalo en spam o en promociones.',
     codeLabel: 'Tu código',
     linkLabel: 'Tu link',
     copy: 'Copiar',
@@ -172,7 +175,7 @@ export const es = {
     activeOne: 'Activos: {count}. Te falta 1 para {reward}.',
     activeAll: 'Activos: {count}. Alcanzaste todos los niveles.',
     rewardRule:
-      'Para los premios de Allfit Pro cuentan los activos: desde el lanzamiento crean su cuenta y registran 3 entrenamientos o comidas en sus primeros 14 días.',
+      'Para los premios de Allfit Pro cuentan los activos: desde el lanzamiento crean su cuenta y registran entrenamientos o comidas en 5 días distintos de sus primeros 14 días.',
     reset: 'Usar otro correo',
     errorEmailDisposable:
       'Ese correo es desechable. Usa uno que revises: ahí te llega la confirmación.',
@@ -207,7 +210,7 @@ export const es = {
   },
   referrals: {
     title: 'Invita y gana Allfit Pro',
-    text: 'Al unirte recibes tu propio link. Cada persona que se une con él suma a tu nivel cuando está activa: crea su cuenta en Allfit Space después del lanzamiento y registra 3 entrenamientos o comidas en sus primeros 14 días.',
+    text: 'Al unirte recibes tu propio link. Cada persona que se une con él suma a tu nivel cuando está activa: crea su cuenta en Allfit Space después del lanzamiento y registra entrenamientos o comidas en 5 días distintos de sus primeros 14 días.',
     people: '{count} referidos activos',
     // Keyed by the level (`REFERRAL_LEVELS`), never by position.
     rewards: {
@@ -258,13 +261,37 @@ export const es = {
         'Tu número queda reservado desde que confirmas tu correo. Para activarlo, crea tu cuenta en Allfit Space con el mismo correo durante la beta cerrada o en los 7 días siguientes al lanzamiento. Si no la creas en ese plazo, tu número pasa a la siguiente persona de la lista.',
         'El precio de fundador aplica al plan mensual de Allfit Pro si te suscribes en los 6 meses siguientes al lanzamiento, y se mantiene mientras no canceles, aunque el precio suba. Si cancelas, lo pierdes; un pago fallido mientras la tienda lo reintenta no cuenta como cancelación.',
         'El estatus es personal y no se transfiere. Solo se pierde si borras tu cuenta o por fraude comprobado.',
-        'Una persona que invitas suma a tu contador cuando se une con tu link o tu código y confirma su correo. Para los premios cuenta cuando está activa: crea su cuenta en Allfit Space después del lanzamiento, con el mismo correo, y registra al menos 3 entrenamientos o comidas en sus primeros 14 días. Cuenta una sola vez.',
+        'Una persona que invitas suma a tu contador cuando se une con tu link o tu código y confirma su correo. Para los premios cuenta cuando está activa: crea su cuenta en Allfit Space después del lanzamiento, con el mismo correo, y registra entrenamientos o comidas en al menos 5 días distintos de sus primeros 14 días. Cuenta una sola vez.',
         'Los niveles se suman: recibes el premio de cada nivel que alcances. Con 30 referidos activos son 1 + 2 + 3 = 6 meses de Allfit Pro. Ser Founding Member no impide ganarlos.',
         'Los meses de Allfit Pro llegan como un código de oferta de App Store o Google Play. Al terminar, la suscripción se renueva sola, salvo que la canceles antes en la tienda.',
         'No cuentan los correos desechables, los registros repetidos desde un mismo dispositivo ni las invitaciones a ti mismo.',
         'Nada se sortea: los lugares se asignan por orden y los premios por el número de referidos activos.',
       ],
     },
+  },
+  // What a client invitation email opens (TECH-360). Private: never indexed.
+  invitationLink: {
+    meta: {
+      title: 'Tu invitación | Allfit Space',
+      description: 'Abre en Allfit Space la invitación de tu gimnasio.',
+    },
+    opening: 'Abriendo tu invitación…',
+    phoneTitle: 'Tu invitación te espera en la app',
+    phoneBody:
+      'Un gimnasio te invitó a entrenar con ellos. Ábrela en Allfit Space para ver qué te proponen y decidir cada cosa.',
+    open: 'Abrir en Allfit Space',
+    noAppTitle: '¿Aún no tienes la app?',
+    noAppBody: 'Instálala y vuelve a abrir este enlace desde el correo.',
+    computerTitle: 'Ábrela desde tu teléfono',
+    computerBody:
+      'Las invitaciones se deciden en la app Allfit Space. Abre este mismo correo en tu teléfono y toca el enlace desde ahí.',
+    computerNoAppBody: 'Instálala en tu teléfono y vuelve a abrir el enlace desde el correo.',
+    expiry: 'La invitación vence a los 7 días. Nada se comparte hasta que decidas en la app.',
+    computerExpiry: 'La invitación vence a los 7 días.',
+    invalidTitle: 'Este enlace está incompleto',
+    invalidBody:
+      'Ábrelo directamente desde el correo de tu invitación. Si sigue sin funcionar, pídele a tu gimnasio que te la reenvíe.',
+    home: 'Ir a Allfit Space',
   },
   // The pages the waitlist emails link to. Private: none of them is indexed.
   linkPages: {
@@ -330,6 +357,8 @@ export const es = {
         'Si {email} está en la lista, te llega un correo con un enlace nuevo en unos minutos.',
     },
   },
+  // The account web where a person pays a gym's plan (ADR-056). Private: never indexed.
+  account: accountEs,
   nvidia: {
     member: 'Allfit One es miembro de NVIDIA Inception.',
     trademark:

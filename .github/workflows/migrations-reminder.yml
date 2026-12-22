@@ -1,0 +1,115 @@
+# Says out loud that a migration does not deploy itself (TECH-383).
+#
+# Merging ships the API to production, never the database: `Deploy database (AWS)`
+# is dispatched by hand once `Deploy AWS` has finished for that commit. Between
+# 2026-11-20 and 2026-12-11 nobody dispatched it, and 23 migrations sat in main while
+# the API that needed them ran in production, failing. Two reminders, both read-only:
+#
+# - a pull request that adds migrations gets one comment, updated on every push,
+#   naming them and the step that has to follow the merge;
+# - every push to main writes in its run summary, and as a warning, the migrations
+#   main has that the last successful database deploy did not carry.
+#
+# It reminds and never deploys: dispatching the database stays a person's decision.
+
+name: Migrations reminder
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The workflow itself counts, so a change to these rules runs on its own PR.
+    paths:
+      - 'packages/db/supabase/migrations/**'
+      - '.github/workflows/migrations-reminder.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  # The comment on the pull request.
+  pull-requests: write
+  # Reading which commit the last database deploy ran on.
+  actions: read
+
+jobs:
+  pull-request:
+    name: Migrations in this pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Three dots: only what this pull request adds, not what main gained since.
+          ADDED=$(git diff --name-only --diff-filter=A "$BASE...$HEAD" -- packages/db/supabase/migrations/)
+          if [ -z "$ADDED" ]; then
+            echo "No new migrations."
+            exit 0
+          fi
+
+          MARKER='<!-- migrations-reminder -->'
+          BODY="$MARKER
+          **This pull request adds database migrations.** Merging deploys the API, not the database.
+
+          $(echo "$ADDED" | sed 's|.*/|- `|; s|$|`|')
+
+          After merging, wait for **Deploy AWS** to finish on that commit, then dispatch **Deploy database (AWS)** the same day.
+
+          If the API code in this pull request needs these migrations, the API reaches production first and fails until the database is deployed. In that case, merge the migrations in a pull request of their own, deploy the database, and only then merge the code."
+
+          EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            -q ".[] | select(.body | startswith(\"$MARKER\")) | .id" | head -1)
+          if [ -n "$EXISTING" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$EXISTING" -f body="$BODY" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$BODY" >/dev/null
+          fi
+          echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+
+  main:
+    name: Migrations not in production
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the last database deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEPLOYED=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-database-aws.yml \
+            --status success --limit 1 --json headSha -q '.[0].headSha')
+          if [ -z "$DEPLOYED" ]; then
+            echo "::warning title=Database::No successful database deploy found to compare with."
+            exit 0
+          fi
+
+          PENDING=$(git diff --name-only --diff-filter=A "$DEPLOYED" "$GITHUB_SHA" -- packages/db/supabase/migrations/)
+          if [ -z "$PENDING" ]; then
+            echo "Production has every migration in main (last database deploy: ${DEPLOYED:0:8})." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          COUNT=$(echo "$PENDING" | wc -l)
+          echo "::warning title=Database::$COUNT migration(s) in main are not in production. Dispatch Deploy database (AWS) once Deploy AWS has finished."
+          {
+            echo "### $COUNT migration(s) in main are not in production"
+            echo
+            echo "Last successful database deploy: \`${DEPLOYED:0:8}\`. Once **Deploy AWS** has finished for this commit, dispatch **Deploy database (AWS)**."
+            echo
+            echo "$PENDING" | sed 's|.*/|- `|; s|$|`|'
+          } >> "$GITHUB_STEP_SUMMARY"

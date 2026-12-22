@@ -73,6 +73,10 @@ module "database" {
   vpc_id             = module.network.vpc_id
   private_subnet_ids = module.network.private_subnet_ids
 
+  # 2026-12-21 on db.t4g.micro (1 GB): 71 MB free and 625 MB in swap, with CPU at 27 % and
+  # the disk idle, while requests reached 77 s. Memory was the limit; a resize reboots.
+  instance_class = "db.t4g.small"
+
   environment_secret_id = aws_secretsmanager_secret.environment.arn
   master_password       = ephemeral.aws_secretsmanager_random_password.database_master.random_password
 
@@ -171,9 +175,9 @@ module "compute" {
   instance_count                  = var.instance_count
   on_demand_base_capacity         = var.on_demand_base_capacity
 
-  # Three types scored 1/10 for spot capacity in our zones; these five score 9.
-  # All Graviton with 2 vCPU and 4 GB or more, so capacity does not depend on the draw.
-  instance_types = ["t4g.medium", "t4g.large", "c6g.large", "c7g.large", "c8g.large"]
+  # These three score 9/10 for spot capacity in our zones, as the five did; c7g and c8g
+  # cost about twice a t4g.medium and price-capacity-optimized kept drawing c8g.
+  instance_types = ["t4g.medium", "t4g.large", "c6g.large"]
 }
 
 module "certificate" {
@@ -221,6 +225,7 @@ module "edge" {
   certificate_arn            = aws_acm_certificate_validation.this.certificate_arn
   origin_verify_secret       = var.origin_verify_secret
   backoffice_origin          = "https://${local.routes["backoffice-web"].hosts[0]}"
+  studio_origin              = "https://${local.routes["studio-web"].hosts[0]}"
   apps                       = local.routes
 }
 
@@ -331,6 +336,10 @@ module "services" {
         EMAIL_FROM     = "Allfit One Team <${local.email_sender}>"
         # A switch, not a credential: closing the other sessions after a password change.
         PASSWORD_CHANGE_DELIVERY_ENABLED = "true"
+        # A switch, not a credential: deleting the provider user of an erased account.
+        ACCOUNT_ERASURE_DELIVERY_ENABLED = "true"
+        # Where a client invitation's link lands: space-web's page hands it to the app.
+        CLIENT_INVITATION_PUBLIC_BASE_URL = "https://${local.routes["space-web"].hosts[0]}/"
       }
       # The image has Node and no curl.
       health_command = "node -e \"fetch('http://127.0.0.1:8090/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
@@ -350,6 +359,67 @@ module "services" {
       environment        = { DB_PORT = tostring(module.database.port) }
     }
   }
+}
+
+# From 2026-11-25 to 2026-12-21 every worker batch failed and nobody heard: client
+# invitations were switched on without their address. The two lines the worker logs for
+# that now reach the people who receive the email alarms, on the topic they confirmed.
+resource "aws_cloudwatch_log_metric_filter" "worker_batch_failures" {
+  name           = "allfitone-production-worker-batch-failures"
+  log_group_name = module.services.log_group_names["worker"]
+  # The scheduler's line, once per failed batch; the batch's own line would count twice.
+  pattern = "\"[worker] batch failed\""
+
+  metric_transformation {
+    name          = "OutboxBatchFailures"
+    namespace     = "Allfitone/Worker"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_batch_failures" {
+  alarm_name        = "allfitone-production-worker-batches-failing"
+  alarm_description = "Half the worker's batches or more failed for 10 minutes: notices, invitations and erasures are not moving. The worker log says why."
+  namespace         = "Allfitone/Worker"
+  metric_name       = "OutboxBatchFailures"
+  statistic         = "Sum"
+  period            = 300
+  # A batch runs every 15 seconds, 20 in 5 minutes: a few failures are a blip.
+  threshold           = 10
+  evaluation_periods  = 2
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.email.alerts_topic_arn]
+  ok_actions          = [module.email.alerts_topic_arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_jobs_unconfigured" {
+  name           = "allfitone-production-worker-jobs-unconfigured"
+  log_group_name = module.services.log_group_names["worker"]
+  pattern        = "\"is switched on but not configured\""
+
+  metric_transformation {
+    name          = "JobsSwitchedOnUnconfigured"
+    namespace     = "Allfitone/Worker"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
+  alarm_name          = "allfitone-production-worker-job-unconfigured"
+  alarm_description   = "A worker job is switched on without its settings, and stays off until they exist. The worker log names the job and the setting."
+  namespace           = "Allfitone/Worker"
+  metric_name         = "JobsSwitchedOnUnconfigured"
+  statistic           = "Sum"
+  period              = 300
+  threshold           = 1
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  # Logged once per start: an OK a few minutes later would not mean the job runs.
+  alarm_actions = [module.email.alerts_topic_arn]
 }
 
 module "deploy_role" {
@@ -396,7 +466,4 @@ module "design_system" {
   certificate_arn   = aws_acm_certificate_validation.this.certificate_arn
   oidc_provider_arn = module.github_oidc.provider_arn
   github_repository = "allfitone@163363230/allfitone-design-system@1309167856"
-  redirects = {
-    "/" = { location = "/ui-foundation", status = 307 }
-  }
 }

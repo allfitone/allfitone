@@ -17,10 +17,13 @@ import type {
   PlanOfferCursor,
   Subscription,
   SubscriptionCheckoutResult,
+  SubscriptionCheckoutState,
   SubscriptionCursor,
   SubscriptionDatabase,
   SubscriptionStatus,
   SubscriptionTransitionResult,
+  PaymentCursor,
+  SubscriptionPayment,
 } from '../domain/subscriptions.js'
 import type { PaymentsCommandContext } from '../domain/index.js'
 
@@ -40,6 +43,14 @@ export interface SubscriptionService {
     input: Command & { planVersionId: string; requestId: string },
   ): Promise<SubscriptionCheckoutResult>
   readMine(personId: string, input: { requestId: string }): Promise<Subscription[]>
+  listMyPayments(
+    personId: string,
+    input: { subscriptionId: string; limit: number; requestId: string } & Partial<PaymentCursor>,
+  ): Promise<Page<SubscriptionPayment>>
+  readMyCheckout(
+    personId: string,
+    input: { subscriptionId: string; requestId: string },
+  ): Promise<SubscriptionCheckoutState>
   cancel(
     personId: string,
     input: Command & { subscriptionId: string; requestId: string },
@@ -73,6 +84,8 @@ export function createSubscriptionService(database: SubscriptionDatabase): Subsc
       database.listOrganizationPlans({ personId, ...input }),
     subscribe: (personId, input) => database.subscribe({ personId, ...input }),
     readMine: (personId, input) => database.readMine({ personId, ...input }),
+    listMyPayments: (personId, input) => database.listMyPayments({ personId, ...input }),
+    readMyCheckout: (personId, input) => database.readMyCheckout({ personId, ...input }),
     cancel: (personId, input) => database.cancel({ personId, ...input }),
     listOrganizationSubscriptions: (personId, input) =>
       database.listOrganizationSubscriptions({ personId, ...input }),

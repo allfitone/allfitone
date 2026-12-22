@@ -1,5 +1,6 @@
 /** English copy. Its shape is the Spanish dictionary's, enforced by the type. */
 
+import { accountEn } from './account-en'
 import type { Dictionary } from './es'
 
 export const en: Dictionary = {
@@ -75,7 +76,7 @@ export const en: Dictionary = {
       },
       {
         title: 'Cut it off whenever you want',
-        text: 'Tap “Remove” and they stop seeing it at once. If you end things with a gym, it keeps only what you shared up to that day, and you can take that back too.',
+        text: 'Tap “Remove” and they stop seeing it at once. If you end things with a gym, it stops seeing you that day. What you shared until then is frozen: it opens only through an audited case, for a reason such as a dispute or a legal obligation, and you can take that back too.',
       },
       {
         title: 'You leave with everything',
@@ -145,8 +146,10 @@ export const en: Dictionary = {
     errorEmailInvalid: 'Check the email: it needs the form name@email.com.',
     errorConsent: 'We need your authorisation to add you.',
     failed: "We couldn't add you. Try again or write to us at {email}.",
-    joinedTitle: "You're on the list, {name}.",
-    joinedBody: 'Confirm your email with the link we sent to {email}. Your place counts from then.',
+    joinedTitle: 'One step to go, {name}.',
+    joinedBody:
+      'We sent an email to {email}. Open it and confirm: your place on the list counts from then.',
+    joinedSpam: "Can't find it? Look in spam or promotions.",
     codeLabel: 'Your code',
     linkLabel: 'Your link',
     copy: 'Copy',
@@ -161,7 +164,7 @@ export const en: Dictionary = {
     activeOne: 'Active: {count}. 1 more for {reward}.',
     activeAll: 'Active: {count}. You reached every level.',
     rewardRule:
-      'Allfit Pro rewards count active referrals: from launch, they create an account and log 3 workouts or meals in their first 14 days.',
+      'Allfit Pro rewards count active referrals: from launch, they create an account and log workouts or meals on 5 different days in their first 14 days.',
     reset: 'Use another email',
     errorEmailDisposable:
       "That's a disposable address. Use one you check: your confirmation goes there.",
@@ -196,7 +199,7 @@ export const en: Dictionary = {
   },
   referrals: {
     title: 'Invite friends, earn Allfit Pro',
-    text: 'When you join you get a link of your own. Everyone who joins through it counts toward your level once active: they create an Allfit Space account after launch and log 3 workouts or meals in their first 14 days.',
+    text: 'When you join you get a link of your own. Everyone who joins through it counts toward your level once active: they create an Allfit Space account after launch and log workouts or meals on 5 different days in their first 14 days.',
     people: '{count} active referrals',
     rewards: {
       5: '1 month of Allfit Pro',
@@ -246,13 +249,37 @@ export const en: Dictionary = {
         "Your number is reserved from the moment you confirm your email. To activate it, create your Allfit Space account with the same email during the closed beta or within 7 days of launch. If you don't create it in that time, your number passes to the next person on the list.",
         "The founder price applies to the monthly Allfit Pro plan if you subscribe within 6 months of launch, and stays yours while you don't cancel, even if the price goes up. If you cancel, you lose it; a failed payment while the store retries it is not a cancellation.",
         "The status is personal and can't be transferred. You only lose it if you delete your account or for proven fraud.",
-        'Someone you invite counts toward your total when they join with your link or code and confirm their email. For rewards they count once active: they create their Allfit Space account after launch, with the same email, and log at least 3 workouts or meals in their first 14 days. Each person counts once.',
+        'Someone you invite counts toward your total when they join with your link or code and confirm their email. For rewards they count once active: they create their Allfit Space account after launch, with the same email, and log workouts or meals on at least 5 different days in their first 14 days. Each person counts once.',
         "Levels add up: you get the reward for every level you reach. Thirty active referrals are 1 + 2 + 3 = 6 months of Allfit Pro. Being a Founding Member doesn't stop you from earning them.",
         'Months of Allfit Pro arrive as an App Store or Google Play offer code. When they end, the subscription renews automatically unless you cancel it in the store first.',
         "Disposable emails, repeated sign-ups from the same device, and inviting yourself don't count.",
         'Nothing is drawn by lot: places go by order and rewards by the number of active referrals.',
       ],
     },
+  },
+  // What a client invitation email opens (TECH-360). Private: never indexed.
+  invitationLink: {
+    meta: {
+      title: 'Your invitation | Allfit Space',
+      description: 'Open your gym’s invitation in Allfit Space.',
+    },
+    opening: 'Opening your invitation…',
+    phoneTitle: 'Your invitation is waiting in the app',
+    phoneBody:
+      'A gym invited you to train with them. Open it in Allfit Space to see what they propose and decide on each thing.',
+    open: 'Open in Allfit Space',
+    noAppTitle: 'Don’t have the app yet?',
+    noAppBody: 'Install it and open this link again from the email.',
+    computerTitle: 'Open it on your phone',
+    computerBody:
+      'Invitations are decided in the Allfit Space app. Open this same email on your phone and tap the link there.',
+    computerNoAppBody: 'Install it on your phone and open the link again from the email.',
+    expiry: 'The invitation expires after 7 days. Nothing is shared until you decide in the app.',
+    computerExpiry: 'The invitation expires after 7 days.',
+    invalidTitle: 'This link is incomplete',
+    invalidBody:
+      'Open it straight from your invitation email. If it still doesn’t work, ask your gym to send it again.',
+    home: 'Go to Allfit Space',
   },
   linkPages: {
     checking: 'Checking your link…',
@@ -316,6 +343,7 @@ export const en: Dictionary = {
       sentBody: 'If {email} is on the list, an email with a new link reaches you within minutes.',
     },
   },
+  account: accountEn,
   nvidia: {
     member: 'Allfit One is a member of NVIDIA Inception.',
     trademark:

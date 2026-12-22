@@ -17,6 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
 import { ScreenEmpty, ScreenFailure, ScreenLoading } from './screen-state'
+import { RecordId } from './record-id'
 
 import {
   Card,
@@ -25,7 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
+import { FieldError } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import {
   Select,
@@ -55,6 +56,7 @@ import { formatInstant } from '@/lib/platform-access'
 import {
   SUPPORT_OPERATION_SOURCES,
   SUPPORT_OPERATION_STATES,
+  circuitStateLabel,
   circuitSummary,
   circuitTone,
   operationStateFilterLabel,
@@ -67,7 +69,6 @@ import {
   jobHealthLine,
   jobHealthTone,
   jobLabel,
-  shortIdentifier,
   silentJobs,
   type SupportJobHealthItem,
   subjectLine,
@@ -222,7 +223,7 @@ export function SupportDiagnosis() {
             fallos del último día.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent data-card-body>
           {jobsFailed ? (
             <p data-diagnosis-jobs-unavailable>
               No se pudo leer el estado de las tareas. El resto del diagnóstico sigue abajo.
@@ -255,7 +256,7 @@ export function SupportDiagnosis() {
             caído el canal entero?» antes de perseguir un aviso suelto.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent data-card-body>
           {circuits.length === 0 ? (
             <ScreenEmpty icon="activity" title="Ningún canal ha reportado entregas">
               Todavía no hay ventanas de entrega registradas. No es una falla: es que aún no se ha
@@ -279,7 +280,9 @@ export function SupportDiagnosis() {
                       <code>{circuit.event_type}</code>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={circuitTone(circuit.state)}>{circuit.state}</Badge>
+                      <Badge variant={circuitTone(circuit.state)}>
+                        {circuitStateLabel(circuit.state)}
+                      </Badge>
                     </TableCell>
                     <TableCell>{circuit.success_count}</TableCell>
                     <TableCell>{circuit.failure_count}</TableCell>
@@ -294,7 +297,7 @@ export function SupportDiagnosis() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-diagnosis-operations>
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>
             Operaciones
@@ -305,21 +308,29 @@ export function SupportDiagnosis() {
             el dato de nadie.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="diagnosis-source">Tipo</FieldLabel>
+        <CardContent data-card-body>
+          {/* One row, like every other list. Type and state apply as soon as they change;
+              the identifier is searched, since half of one finds nothing. */}
+          <form
+            onSubmit={searchIdentifier}
+            role="search"
+            aria-label="Filtrar operaciones"
+            data-list-toolbar
+            data-diagnosis-identifier-form
+            noValidate
+          >
+            <div data-list-filter>
               <Select
                 value={source}
                 onValueChange={(next) =>
                   setSource((next ?? ANY) as SupportOperationSourceKind | typeof ANY)
                 }
               >
-                <SelectTrigger id="diagnosis-source">
+                <SelectTrigger id="diagnosis-source" aria-label="Tipo">
                   <SelectValue>{sourceFilterLabel(source)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ANY}>Todo</SelectItem>
+                  <SelectItem value={ANY}>{sourceFilterLabel(ANY)}</SelectItem>
                   {SUPPORT_OPERATION_SOURCES.map((option) => (
                     <SelectItem key={option} value={option}>
                       {sourceLabel(option)}
@@ -327,20 +338,19 @@ export function SupportDiagnosis() {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="diagnosis-state">Estado</FieldLabel>
+            </div>
+            <div data-list-filter>
               <Select
                 value={operationState}
                 onValueChange={(next) =>
                   setOperationState((next ?? ANY) as SupportOperationState | typeof ANY)
                 }
               >
-                <SelectTrigger id="diagnosis-state">
+                <SelectTrigger id="diagnosis-state" aria-label="Estado">
                   <SelectValue>{operationStateFilterLabel(operationState)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ANY}>Todo</SelectItem>
+                  <SelectItem value={ANY}>{operationStateFilterLabel(ANY)}</SelectItem>
                   {SUPPORT_OPERATION_STATES.map((option) => (
                     <SelectItem key={option} value={option}>
                       {operationStateLabel(option)}
@@ -348,37 +358,33 @@ export function SupportDiagnosis() {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
-          </FieldGroup>
-
-          <form onSubmit={searchIdentifier} data-diagnosis-identifier-form noValidate>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="diagnosis-identifier">Identificador del sujeto</FieldLabel>
-                <Input
-                  id="diagnosis-identifier"
-                  value={identifierDraft}
-                  onChange={(event) => setIdentifierDraft(event.target.value)}
-                  placeholder="019a7000-0000-7000-8000-000000000001"
-                  autoComplete="off"
-                />
-                {identifierIssue ? (
-                  <FieldError>
-                    Escribe el identificador completo, como aparece en la operación.
-                  </FieldError>
-                ) : null}
-              </Field>
-            </FieldGroup>
-            <div data-form-actions>
-              <Button type="submit" size="sm">
-                Buscar sus operaciones
-              </Button>
-              {identifier !== '' ? (
-                <Button type="button" size="sm" variant="outline" onClick={clearIdentifier}>
-                  Ver todas
-                </Button>
+            </div>
+            <div data-list-search>
+              <Input
+                id="diagnosis-identifier"
+                type="search"
+                aria-label="Identificador del sujeto"
+                aria-invalid={identifierIssue ? true : undefined}
+                aria-describedby={identifierIssue ? 'diagnosis-identifier-issue' : undefined}
+                value={identifierDraft}
+                onChange={(event) => setIdentifierDraft(event.target.value)}
+                placeholder="Identificador completo del sujeto"
+                autoComplete="off"
+              />
+              {identifierIssue ? (
+                <FieldError id="diagnosis-identifier-issue">
+                  Escribe el identificador completo, como aparece en la operación.
+                </FieldError>
               ) : null}
             </div>
+            <Button type="submit" variant="outline">
+              Buscar sus operaciones
+            </Button>
+            {identifier !== '' ? (
+              <Button type="button" variant="ghost" onClick={clearIdentifier}>
+                Ver todas
+              </Button>
+            ) : null}
           </form>
 
           {operations.length === 0 ? (
@@ -406,8 +412,8 @@ export function SupportDiagnosis() {
                       <code>{operation.label}</code>
                       {/* c1: the identifiers, whole in the title, so they can be searched. */}
                       <div data-operation-ids>
-                        <span title={operation.reference_id}>
-                          ref <code>{shortIdentifier(operation.reference_id)}</code>
+                        <span>
+                          ref <RecordId id={operation.reference_id} />
                         </span>{' '}
                         ·{' '}
                         <span title={operation.subject_id ?? undefined} data-operation-subject>

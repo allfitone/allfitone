@@ -904,6 +904,7 @@ export type Database = {
           result: Json
         }[]
       }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       global_catalog_entry_projection: {
         Args: { p_id: string; p_kind: string }
         Returns: Json
@@ -1737,6 +1738,24 @@ export type Database = {
           },
         ]
       }
+      erased_provider_subjects: {
+        Row: {
+          erased_at: string
+          provider: string
+          subject: string
+        }
+        Insert: {
+          erased_at?: string
+          provider: string
+          subject: string
+        }
+        Update: {
+          erased_at?: string
+          provider?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       fitness_profile_claims: {
         Row: {
           attribute_code: string
@@ -2259,6 +2278,41 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          category: string
+          channel: string
+          enabled: boolean
+          id: string
+          person_id: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          channel: string
+          enabled: boolean
+          id?: string
+          person_id: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          channel?: string
+          enabled?: boolean
+          id?: string
+          person_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_notification_preferences_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       onboarding_attempts: {
         Row: {
           account_id: string
@@ -2493,6 +2547,126 @@ export type Database = {
           username?: string | null
         }
         Relationships: []
+      }
+      person_notifications: {
+        Row: {
+          category: string
+          id: string
+          kind: string
+          occurred_at: string
+          organization_id: string | null
+          person_id: string
+          read_at: string | null
+          source_event_id: string
+          subject_id: string
+          subject_type: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          kind: string
+          occurred_at: string
+          organization_id?: string | null
+          person_id: string
+          read_at?: string | null
+          source_event_id: string
+          subject_id: string
+          subject_type: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          organization_id?: string | null
+          person_id?: string
+          read_at?: string | null
+          source_event_id?: string
+          subject_id?: string
+          subject_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_notifications_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      person_preferences: {
+        Row: {
+          distance_unit: string | null
+          locale: string | null
+          mass_unit: string | null
+          person_id: string
+          updated_at: string
+        }
+        Insert: {
+          distance_unit?: string | null
+          locale?: string | null
+          mass_unit?: string | null
+          person_id: string
+          updated_at?: string
+        }
+        Update: {
+          distance_unit?: string | null
+          locale?: string | null
+          mass_unit?: string | null
+          person_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_preferences_person'
+            columns: ['person_id']
+            isOneToOne: true
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      person_push_devices: {
+        Row: {
+          id: string
+          last_seen_at: string
+          person_id: string
+          platform: string
+          push_token: string
+          registered_at: string
+          retired_at: string | null
+          retired_reason: string | null
+        }
+        Insert: {
+          id: string
+          last_seen_at?: string
+          person_id: string
+          platform: string
+          push_token: string
+          registered_at?: string
+          retired_at?: string | null
+          retired_reason?: string | null
+        }
+        Update: {
+          id?: string
+          last_seen_at?: string
+          person_id?: string
+          platform?: string
+          push_token?: string
+          registered_at?: string
+          retired_at?: string | null
+          retired_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_push_devices_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
       }
       professional_credential_verifications: {
         Row: {
@@ -2752,6 +2926,38 @@ export type Database = {
         }
         Relationships: []
       }
+      surface_preferences: {
+        Row: {
+          created_at: string
+          person_id: string
+          surface: Database['identity']['Enums']['access_session_surface']
+          theme: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          person_id: string
+          surface: Database['identity']['Enums']['access_session_surface']
+          theme: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          person_id?: string
+          surface?: Database['identity']['Enums']['access_session_surface']
+          theme?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_surface_preferences_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2784,6 +2990,7 @@ export type Database = {
         }
         Returns: string
       }
+      anonymize_person: { Args: { p_person_id: string }; Returns: undefined }
       associate_onboarding_invitation: {
         Args: {
           p_account_id: string
@@ -2865,6 +3072,7 @@ export type Database = {
         }
         Returns: string
       }
+      close_access: { Args: { p_person_id: string }; Returns: string[] }
       complete_backoffice_authentication: {
         Args: {
           p_access_token_expires_at: string
@@ -3255,9 +3463,32 @@ export type Database = {
         Args: { p_person_id: string; p_type: string }
         Returns: string
       }
+      email_allowed_for_event: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
       email_change_code_hash: {
         Args: { p_code: string; p_request_id: string }
         Returns: string
+      }
+      email_locale_for_event: { Args: { p_event_id: string }; Returns: string }
+      erase_body: { Args: { p_person_id: string }; Returns: undefined }
+      erase_health: { Args: { p_person_id: string }; Returns: undefined }
+      erase_my_account: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      erase_training_profile: {
+        Args: { p_person_id: string }
+        Returns: undefined
       }
       expire_backoffice_authentication_attempts: {
         Args: { p_limit: number }
@@ -3478,6 +3709,18 @@ export type Database = {
           organization_name: string
         }[]
       }
+      list_my_notices: {
+        Args: {
+          p_before_id: string
+          p_before_occurred_at: string
+          p_filter: string
+          p_issuer: string
+          p_limit: number
+          p_provider: string
+          p_subject: string
+        }
+        Returns: Json
+      }
       list_staff_invitations: {
         Args: {
           p_cursor_created_at: string
@@ -3569,6 +3812,40 @@ export type Database = {
           provider_session_id: string
         }[]
       }
+      mark_my_notice_read: {
+        Args: {
+          p_issuer: string
+          p_notice_id: string
+          p_provider: string
+          p_subject: string
+        }
+        Returns: Json
+      }
+      notice_decision: {
+        Args: { p_kind: string; p_subject_id: string }
+        Returns: {
+          awaiting: boolean
+          expires_at: string
+        }[]
+      }
+      notice_document: { Args: { p_notice_id: string }; Returns: Json }
+      notice_names: {
+        Args: {
+          p_kind: string
+          p_organization_id: string
+          p_subject_id: string
+        }
+        Returns: Json
+      }
+      notification_categories: { Args: never; Returns: string[] }
+      notification_channel_available: {
+        Args: { p_channel: string; p_person_id: string }
+        Returns: boolean
+      }
+      notification_preferences_document: {
+        Args: { p_person_id: string }
+        Returns: Json
+      }
       open_client_category: {
         Args: {
           p_organization_id: string
@@ -3613,6 +3890,10 @@ export type Database = {
         Returns: Json
       }
       own_name_document: { Args: { p_person_id: string }; Returns: Json }
+      person_preferences_document: {
+        Args: { p_person_id: string }
+        Returns: Json
+      }
       prepare_account_link: {
         Args: { p_event_id: string }
         Returns: {
@@ -3736,6 +4017,39 @@ export type Database = {
         Args: { p_profile_id: string }
         Returns: Json
       }
+      push_device_projection: { Args: { p_device_id: string }; Returns: Json }
+      put_my_notification_preferences: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_preferences: Json
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          preferences: Json
+          replayed: boolean
+        }[]
+      }
+      put_my_preferences: {
+        Args: {
+          p_command_id: string
+          p_distance_unit: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_locale: string
+          p_mass_unit: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          preferences: Json
+          replayed: boolean
+        }[]
+      }
       put_professional_profile: {
         Args: {
           p_bio: string
@@ -3749,6 +4063,19 @@ export type Database = {
         }
         Returns: {
           profile: Json
+          replayed: boolean
+        }[]
+      }
+      put_studio_preferences: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_request_hash: string
+          p_theme: string
+        }
+        Returns: {
+          preferences: Json
           replayed: boolean
         }[]
       }
@@ -3794,6 +4121,14 @@ export type Database = {
           status: string
         }[]
       }
+      read_my_notification_preferences: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
+      read_my_preferences: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
       read_own_identity: {
         Args: { p_issuer: string; p_provider: string; p_subject: string }
         Returns: Json
@@ -3802,6 +4137,7 @@ export type Database = {
         Args: { p_issuer: string; p_provider: string; p_subject: string }
         Returns: Json
       }
+      read_studio_preferences: { Args: { p_person_id: string }; Returns: Json }
       read_training_profile: {
         Args: { p_person_id: string }
         Returns: {
@@ -3924,6 +4260,23 @@ export type Database = {
         }
         Returns: string
       }
+      register_my_push_device: {
+        Args: {
+          p_command_id: string
+          p_device_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_platform: string
+          p_provider: string
+          p_push_token: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          device: Json
+          replayed: boolean
+        }[]
+      }
       reject_password_change: {
         Args: { p_issuer: string; p_provider: string; p_subject: string }
         Returns: undefined
@@ -3947,6 +4300,7 @@ export type Database = {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: string
       }
+      require_body_photos: { Args: { p_person_id: string }; Returns: undefined }
       require_credential_verifier: {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: undefined
@@ -4050,6 +4404,17 @@ export type Database = {
           status: string
         }[]
       }
+      resolve_notice_target: {
+        Args: { p_event_type: string; p_payload: Json }
+        Returns: {
+          category: string
+          kind: string
+          organization_id: string
+          recipient: string
+          subject_id: string
+          subject_type: string
+        }[]
+      }
       resolve_or_create_access_account: {
         Args: { p_issuer: string; p_provider: string; p_subject: string }
         Returns: {
@@ -4082,6 +4447,20 @@ export type Database = {
           proposed_role_code: string
           responsible_party: Json
           status: string
+        }[]
+      }
+      retire_my_push_device: {
+        Args: {
+          p_command_id: string
+          p_device_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
         }[]
       }
       retire_professional_credential: {
@@ -4410,6 +4789,38 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'organization_roles'
             referencedColumns: ['code']
+          },
+        ]
+      }
+      organization_activations: {
+        Row: {
+          activated_at: string | null
+          activated_by_duty_assignment_id: string | null
+          activated_by_person_id: string | null
+          organization_id: string
+          requested_at: string
+        }
+        Insert: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id: string
+          requested_at?: string
+        }
+        Update: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id?: string
+          requested_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_organization_activations_organization'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -4803,6 +5214,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_organization: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       cancel_unclaimed_organization: {
         Args: {
           p_actor_person_id: string
@@ -4925,6 +5350,7 @@ export type Database = {
         }
         Returns: {
           active_member_count: number
+          awaiting_activation: boolean
           cancelled_at: string
           claimed_at: string
           created_at: string
@@ -4985,6 +5411,14 @@ export type Database = {
           code: string
           name: string
         }[]
+      }
+      organization_activation_projection: {
+        Args: { p_organization_id: string }
+        Returns: Json
+      }
+      organization_awaits_activation: {
+        Args: { p_organization_id: string }
+        Returns: boolean
       }
       organization_guest_occupancy: {
         Args: { p_organization_id: string }
@@ -6411,11 +6845,16 @@ export type Database = {
         Args: { p_assignment_id: string; p_step_id: string; p_target: Json }
         Returns: Json
       }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       fork_program_version: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: string
       }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
+      is_program_in_force: {
+        Args: { p_person_id: string; p_program_version_id: string }
+        Returns: boolean
+      }
       list_programs: {
         Args: {
           p_cursor_id: string
@@ -6475,6 +6914,17 @@ export type Database = {
       pick_routine_cover: {
         Args: { p_person_id: string; p_region: string; p_template_id: string }
         Returns: string
+      }
+      pick_routine_covers: {
+        Args: {
+          p_person_id: string
+          p_regions: string[]
+          p_template_ids: string[]
+        }
+        Returns: {
+          cover: string
+          template_id: string
+        }[]
       }
       planned_set_errors: { Args: { p_sets: Json }; Returns: string[] }
       plant_invited_program: {
