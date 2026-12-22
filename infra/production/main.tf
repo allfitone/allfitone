@@ -334,6 +334,8 @@ module "services" {
         WORKER_PORT    = "8090"
         EMAIL_PROVIDER = "ses"
         EMAIL_FROM     = "Allfit One Team <${local.email_sender}>"
+        # A switch, not a credential: the code that confirms a new email, and the change itself.
+        EMAIL_CHANGE_DELIVERY_ENABLED = "true"
         # A switch, not a credential: closing the other sessions after a password change.
         PASSWORD_CHANGE_DELIVERY_ENABLED = "true"
         # A switch, not a credential: deleting the provider user of an erased account.
