@@ -509,7 +509,7 @@ type MyAccessEventRow = {
   cursor_at: string
   occurred_at: string
   actor_kind: MyAccessEvent['actor']['kind']
-  actor_display_name: string
+  actor_display_name: string | null
   organization_id: string | null
   organization_display_name: string | null
   attendance: MyAccessEvent['attendance']
@@ -518,6 +518,7 @@ type MyAccessEventRow = {
   scope_version: number | null
   resource: string
   result: MyAccessEvent['result']
+  purpose?: MyAccessEvent['purpose']
 }
 
 /**
@@ -557,6 +558,8 @@ export function createMyAccessLogDatabase(sql: postgres.Sql = database()): MyAcc
             scope_version: row.scope_version,
             resource: row.resource,
             result: row.result,
+            // The API deploys before the migration that adds the column.
+            purpose: row.purpose ?? null,
           })),
           hasMore: rows.length > query.limit,
           last: last ? { at: last.cursor_at, id: last.id } : null,

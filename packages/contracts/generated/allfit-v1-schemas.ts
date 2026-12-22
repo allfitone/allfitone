@@ -23,7 +23,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     ],
     properties: {
       actor_person_id: {
-        $ref: '#/components/schemas/Uuid',
+        description:
+          'Who read. Null when the assistant did: it reads as itself, and no person is its author (ADR-057).',
+        type: ['string', 'null'],
+        format: 'uuid',
       },
       subject_person_id: {
         type: ['string', 'null'],
@@ -8044,6 +8047,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'scope_version',
       'resource',
       'result',
+      'purpose',
     ],
     properties: {
       occurred_at: {
@@ -8056,12 +8060,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         required: ['kind', 'display_name'],
         properties: {
           kind: {
-            description: 'A professional of an organization, or the Allfit One team.',
+            description:
+              'A professional of an organization, the Allfit One team, or the assistant, which reads as itself.',
             type: 'string',
-            enum: ['professional', 'allfit_team'],
+            enum: ['professional', 'allfit_team', 'assistant'],
           },
           display_name: {
-            type: 'string',
+            description: 'Null for the assistant, which is not a person.',
+            type: ['string', 'null'],
           },
         },
       },
@@ -8106,6 +8112,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       result: {
         type: 'string',
         enum: ['allowed', 'denied'],
+      },
+      purpose: {
+        description:
+          'What the assistant read it for: to help the person herself, or the professional who attends her in the organization. Null for a read by a person.',
+        type: ['string', 'null'],
+        enum: ['assistant_for_person', 'assistant_for_professional', null],
       },
     },
   },

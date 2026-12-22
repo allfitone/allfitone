@@ -58,6 +58,22 @@ export function modeBasis(mode: AccessMode): string {
   return MODE_BASIS[mode]
 }
 
+/** A line with no person behind it is the assistant's: it reads as itself (ADR-057). */
+export function readByAssistant(event: AccessEvent): boolean {
+  return event.actor_person_id === null
+}
+
+/** What allowed this read. The assistant rests on her consent, and a refusal on nothing. */
+export function eventBasis(event: AccessEvent): string {
+  if (!readByAssistant(event)) return modeBasis(event.access_mode)
+  if (event.result !== 'allowed') {
+    return 'El asistente pidió este dato y no estaba compartido con el profesional para quien leía.'
+  }
+  return event.scope_code === null
+    ? 'La hizo el asistente para la propia persona, que aceptó usarlo.'
+    : 'La hizo el asistente para el profesional que la atiende: la persona aceptó usarlo y tenía un permiso vigente que cubría este dato.'
+}
+
 export type ModeTone = 'destructive' | 'warning' | 'secondary'
 
 /**
