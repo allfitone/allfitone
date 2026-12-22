@@ -35,6 +35,22 @@ export type Database = {
         Args: never
         Returns: Database['identity']['Enums']['actor_kind']
       }
+      assistant_reads_for_herself: { Args: never; Returns: string }
+      assistant_recipient_attends: {
+        Args: { p_relationship_id: string }
+        Returns: boolean
+      }
+      assistant_relationship: { Args: never; Returns: string }
+      assistant_run: {
+        Args: never
+        Returns: {
+          recipient_membership_id: string
+          relationship_id: string
+          run_id: string
+          subject_person_id: string
+        }[]
+      }
+      assistant_subject: { Args: never; Returns: string }
       backoffice_idle_limit: { Args: never; Returns: string }
       backoffice_session_lifetime: { Args: never; Returns: string }
       can_access: {
@@ -131,6 +147,7 @@ export type Database = {
         Args: { p_category: string; p_subject_person_id: string }
         Returns: boolean
       }
+      run: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never
@@ -4680,7 +4697,8 @@ export type Database = {
     }
     Enums: {
       access_session_surface: 'studio' | 'backoffice'
-      actor_kind: 'anonymous' | 'account' | 'person' | 'professional' | 'worker' | 'support'
+      actor_kind:
+        'anonymous' | 'account' | 'person' | 'professional' | 'worker' | 'support' | 'assistant'
       backoffice_authentication_attempt_status:
         'pending_enrollment' | 'pending_challenge' | 'completed' | 'failed' | 'expired'
       biological_sex: 'male' | 'female'
@@ -7593,7 +7611,15 @@ export const Constants = {
   identity: {
     Enums: {
       access_session_surface: ['studio', 'backoffice'],
-      actor_kind: ['anonymous', 'account', 'person', 'professional', 'worker', 'support'],
+      actor_kind: [
+        'anonymous',
+        'account',
+        'person',
+        'professional',
+        'worker',
+        'support',
+        'assistant',
+      ],
       backoffice_authentication_attempt_status: [
         'pending_enrollment',
         'pending_challenge',
