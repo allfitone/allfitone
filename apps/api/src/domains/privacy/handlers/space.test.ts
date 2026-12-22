@@ -501,7 +501,7 @@ describe('who read her data (OP-PRV-015)', () => {
     ])
   })
 
-  test('T-PRV-API-SPACE-22 a read of the assistant has no name, and says what it was for', async () => {
+  test('T-PRV-API-SPACE-23 a read of the assistant has no name, and says what it was for', async () => {
     const reading: MyAccessEvent = {
       ...READ,
       actor: { kind: 'assistant', display_name: null },
