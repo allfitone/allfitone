@@ -62,7 +62,7 @@ const offline = async (): Promise<number> => {
   throw new Error('offline')
 }
 
-function harness(revision = 1, serverRevision = revision) {
+function harness(revision = 1, serverRevision = revision, openedWith?: string) {
   const time = clock()
   const sent: { revision: number; state: string }[] = []
   let answer: (revision: number) => Promise<number> = async (at) => at + 1
@@ -80,6 +80,7 @@ function harness(revision = 1, serverRevision = revision) {
       later: time.later,
     },
     revision,
+    openedWith,
   )
   const answers = (next: typeof answer) => {
     answer = next
@@ -98,6 +99,35 @@ describe('a session in progress is kept and sent (TECH-400)', () => {
     expect(sent).toEqual([{ revision: 1, state: 'two sets' }])
     expect(kept.at(-1)).toEqual({ revision: 2, state: 'two sets', pending: false })
     expect(sync.status()).toBe('saved')
+  })
+
+  test('T-SPC-UNIT-848 what waits is kept beside what the server holds (TECH-426)', async () => {
+    const { time, kept, answers, sync } = harness(1, 1, 'as it opened')
+    sync.update('one set')
+    expect(kept.at(-1)?.confirmed).toBe('as it opened')
+    await time.advance(SEND_DELAY_MS)
+    answers(offline)
+    sync.update('two sets')
+    await time.advance(SEND_DELAY_MS)
+    expect(kept.at(-1)).toEqual({
+      revision: 2,
+      state: 'two sets',
+      pending: true,
+      confirmed: 'one set',
+    })
+  })
+
+  test('T-SPC-UNIT-848 a change made while a save is out waits against that save', async () => {
+    const { time, kept, answers, sync } = harness(1, 1, 'as it opened')
+    let release: (() => void) | undefined
+    answers((at) => new Promise((resolve) => (release = () => resolve(at + 1))))
+    sync.update('one set')
+    await time.advance(SEND_DELAY_MS)
+    sync.update('two sets')
+    answers(offline)
+    release?.()
+    await settle()
+    expect(kept.at(-1)).toMatchObject({ state: 'two sets', confirmed: 'one set' })
   })
 
   test('T-SPC-UNIT-808 one save at a time, each under the revision the last one answered', async () => {

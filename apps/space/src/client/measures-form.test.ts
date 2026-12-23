@@ -5,6 +5,7 @@ import {
   CANONICAL_LENGTH,
   CANONICAL_MASS,
   canSubmitMeasure,
+  missingMeasure,
   declarationFor,
   displayIn,
   formatInches,
@@ -187,6 +188,17 @@ describe('canSubmitMeasure', () => {
 
   test('refuses once the session is gone, because pressing could only fail', () => {
     expect(canSubmitMeasure({ touched: true, submitting: false, sessionExpired: true })).toBe(false)
+  })
+})
+
+describe('missingMeasure', () => {
+  test.each([
+    { weight: false, height: false, missing: 'both' },
+    { weight: true, height: false, missing: 'height' },
+    { weight: false, height: true, missing: 'weight' },
+    { weight: true, height: true, missing: undefined },
+  ] as const)('T-SP-MEASURE-MISSING names what is left: $missing', ({ missing, ...touched }) => {
+    expect(missingMeasure(touched)).toBe(missing)
   })
 })
 

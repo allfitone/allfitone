@@ -128,6 +128,16 @@ export function canSubmitMeasure({
   return touched
 }
 
+/** Which wheel is still to be moved: until both are, the resting numbers are nobody's answer. */
+export function missingMeasure(touched: {
+  readonly weight: boolean
+  readonly height: boolean
+}): 'both' | 'weight' | 'height' | undefined {
+  if (!touched.weight && !touched.height) return 'both'
+  if (!touched.weight) return 'weight'
+  return touched.height ? undefined : 'height'
+}
+
 /** What the screen sends: what she read, in the unit she read it in. */
 export interface MeasureDeclaration {
   readonly value: number

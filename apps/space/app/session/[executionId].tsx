@@ -101,12 +101,15 @@ import {
 import { SPRING } from '../../src/client/motion'
 import {
   canFinish,
+  loadTyped,
   musclesLine,
+  repsTyped,
   resultsFrom,
   setsProgress,
   totalVolumeKg,
   withExtraSet,
   withoutSet,
+  withoutStray,
   workingStateFrom,
   withAddedExercises,
   withoutExercise,
@@ -147,6 +150,7 @@ import type { MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
+import { closeSession, type Ending } from '../../src/client/session-close'
 import {
   forgetSessionCopy,
   keepSessionCopy,
@@ -373,7 +377,10 @@ export default function Session() {
           ? editStateFrom(current, options)
           : (kept?.exercises ?? workingStateFrom(current, options))
         if (!editing) {
-          const syncing = syncFor(flow, executionId, current.revision_number)
+          const syncing = syncFor(flow, executionId, current.revision_number, {
+            exercises: workingStateFrom(current, options),
+            unit: opensIn,
+          })
           syncing.subscribe((status) => {
             setSaving(status)
             if (status === 'saved') setFailure(undefined)
@@ -622,42 +629,33 @@ export default function Session() {
     forgetSessionCopy(executionId)
   }
 
-  const finish = () => {
-    const syncing = sync.current
-    if (!syncing) return
+  const end = (asked: Ending, close: () => Promise<void>) => {
     restWith(undefined)
     setDeciding(false)
     setClosing(true)
-    syncing.update({ exercises, unit })
-    syncing
-      .flush()
-      .then(() => flow.finish(executionId))
-      .then(() => {
+    closeSession(asked, close, () =>
+      flow.readExecution(executionId).then((current) => current.execution_status),
+    )
+      .then((ending) => {
         closed()
         // Replaced, not pushed: the session is closed and there is no going back to it.
-        router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
+        if (ending === 'abandoned') router.dismissTo('/today')
+        else router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
       })
       .catch(() => {
         setClosing(false)
-        setFailure(said.closeFailed)
+        setFailure(asked === 'completed' ? said.closeFailed : said.leaveFailed)
       })
   }
 
-  const leave = () => {
-    restWith(undefined)
-    setDeciding(false)
-    setClosing(true)
-    flow
-      .abandon(executionId)
-      .then(() => {
-        closed()
-        router.replace('/today')
-      })
-      .catch(() => {
-        setClosing(false)
-        setFailure(said.leaveFailed)
-      })
+  const finish = () => {
+    const syncing = sync.current
+    if (!syncing) return
+    syncing.update({ exercises, unit })
+    end('completed', () => syncing.flush().then(() => flow.finish(executionId)))
   }
+
+  const leave = () => end('abandoned', () => flow.abandon(executionId))
 
   // A sheet over the session, so the timer and the sets are still there on the way back.
   const explainer = (movementId: string | null) =>
@@ -1140,6 +1138,7 @@ function syncFor(
   flow: ExecutionFlow,
   executionId: string,
   revision: number,
+  openedWith: SessionCopy,
 ): SessionSync<SessionCopy> {
   return createSessionSync<SessionCopy>(
     {
@@ -1153,6 +1152,7 @@ function syncFor(
       },
     },
     revision,
+    openedWith,
   )
 }
 
@@ -1690,14 +1690,16 @@ function SetRow({
           <Field
             value={set.load}
             label={said.loadOf(index + 1, unit)}
+            keyboard="decimal-pad"
             dimmed={done}
-            onChange={(load) => onEdit({ load })}
+            onChange={(load) => onEdit({ load: loadTyped(load) })}
           />
           <Field
             value={set.reps}
             label={said.repsOf(index + 1)}
+            keyboard="number-pad"
             dimmed={done}
-            onChange={(reps) => onEdit({ reps })}
+            onChange={(reps) => onEdit({ reps: repsTyped(reps) })}
           />
           {/* Optional, and a button rather than a field: the scale opens explained. */}
           <Pressable
@@ -1757,11 +1759,13 @@ function SetRow({
 function Field({
   value,
   label,
+  keyboard,
   dimmed,
   onChange,
 }: {
   readonly value: string
   readonly label: string
+  readonly keyboard: 'decimal-pad' | 'number-pad'
   readonly dimmed: boolean
   readonly onChange: (value: string) => void
 }) {
@@ -1770,12 +1774,12 @@ function Field({
 
   return (
     <TextInput
-      value={value}
+      value={focused ? value : withoutStray(value)}
       onChangeText={onChange}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       accessibilityLabel={label}
-      keyboardType="decimal-pad"
+      keyboardType={keyboard}
       returnKeyType="done"
       selectTextOnFocus
       maxFontSizeMultiplier={FIELD_MAX_FONT_SCALE}

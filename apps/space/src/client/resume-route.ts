@@ -7,23 +7,25 @@
  * along; this is that answer, in one place, so a third entry point cannot get it
  * wrong again.
  *
- * An unreadable answer lands on the gate rather than guessing forward: it is
- * idempotent, and nothing walks past eligibility on a guess.
+ * An unreadable answer goes to the opening, which asks again and says when there is no
+ * connection. It used to land on the adult declaration, which asked a person who finished
+ * long ago for her age and could never save it (TECH-430).
  */
 
 import {
-  ELIGIBILITY_GATE_ROUTE,
   resolveOnboardingRoute,
   type OnboardingProgress,
   type OnboardingRoute,
 } from './onboarding-steps'
 
+export const OPENING_ROUTE = '/'
+
 export async function routeAfterAuthentication(
   read: () => Promise<OnboardingProgress>,
-): Promise<OnboardingRoute> {
+): Promise<OnboardingRoute | typeof OPENING_ROUTE> {
   try {
     return resolveOnboardingRoute(await read())
   } catch {
-    return ELIGIBILITY_GATE_ROUTE
+    return OPENING_ROUTE
   }
 }

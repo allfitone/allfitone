@@ -49,6 +49,12 @@ import type {
   WeekSummary,
 } from '../domain/index.js'
 
+interface OpenSessionRow {
+  id: string
+  title: string | null
+  started_at: Date
+}
+
 interface ExecutionRow {
   executed_session_id: string
   execution_status: Execution['execution_status']
@@ -152,12 +158,16 @@ export function createExecutionDatabase(): ExecutionDatabase {
         return freeSession(row)
       }),
 
-    readOpenFreeSession: (input) =>
+    readOpenSessions: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
-        const [row] = await transaction<{ id: string | null }[]>`
-          select execution.read_open_free_session(${input.personId}::uuid) as id
+        const rows = await transaction<OpenSessionRow[]>`
+          select id, title, started_at from execution.read_open_sessions(${input.personId}::uuid)
         `
-        return row?.id ?? null
+        return rows.map((row) => ({
+          executed_session_id: row.id,
+          title: row.title,
+          started_at: row.started_at.toISOString(),
+        }))
       }),
 
     replaceResults: (input) =>

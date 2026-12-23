@@ -37,6 +37,7 @@ function harness(overrides: Partial<ContentTransport> = {}) {
     timezone?: string
     programId?: string
     withRoutines?: boolean
+    versions?: readonly string[]
   }[] = []
   let issued = 0
   const command = () => ({
@@ -84,8 +85,9 @@ function harness(overrides: Partial<ContentTransport> = {}) {
       sent.push({ command: headers.idempotencyKey })
       return { id: PROGRAM_ID, draft: { etag: 'program-etag-1' } } as never
     },
-    saveProgramDraft: async (headers, _id, etag) => {
-      sent.push({ command: headers.idempotencyKey, etag })
+    saveProgramDraft: async (headers, _id, etag, saved) => {
+      const versions = saved.sessions?.map((session) => session.template_version_id)
+      sent.push({ command: headers.idempotencyKey, etag, versions })
       return draft('program-etag-2')
     },
     publishProgram: async (headers, _id, etag, timezone) => {
@@ -433,21 +435,68 @@ describe('a routine republished while it sits in a week', () => {
     // The defect this closes: the week points at versions, publishing mints a new one,
     // and the routine vanished from the programme somebody was in the middle of
     // building — from its days and from the list of what the programme includes.
-    expect(revisedWeek(week, 'v1', 'v9')).toEqual([
+    expect(revisedWeek(week, ['v1'], 'v9')).toEqual([
       { day: 1, templateVersionId: 'v9' },
       { day: 3, templateVersionId: 'v2' },
       { day: 5, templateVersionId: 'v9' },
     ])
   })
 
+  test('T-SP-WEEK-13 and also when the week held a version older than the last one', () => {
+    // The routine was edited once and the programme kept the old one; editing it again from
+    // the programme then changed nothing (TECH-423).
+    expect(revisedWeek(week, ['v5', 'v1'], 'v9').map((day) => day.templateVersionId)).toEqual([
+      'v9',
+      'v2',
+      'v9',
+    ])
+  })
+
   test('T-SP-WEEK-11 leaves the week alone when nothing was republished', () => {
     // Publishing content that did not change answers the version that already exists.
-    expect(revisedWeek(week, 'v1', 'v1')).toEqual(week)
-    expect(revisedWeek(week, '', 'v9')).toEqual(week)
+    // The same week and not a copy: the editor reads a new one as a change to save.
+    expect(revisedWeek(week, ['v1'], 'v1')).toBe(week)
   })
 
   test('T-SP-WEEK-12 and never touches a day holding somebody else', () => {
-    expect(revisedWeek(week, 'v7', 'v9')).toEqual(week)
+    expect(revisedWeek(week, ['v7'], 'v9')).toBe(week)
+  })
+})
+
+describe('a routine edited while a programme holds it (TECH-423)', () => {
+  const held = (...versions: string[]) =>
+    ({
+      etag: 'opened-etag',
+      content: {
+        title: 'Fuerza básica',
+        notes: null,
+        repeats_forever: true,
+        sessions: versions.map((version, at) => ({
+          position: at + 1,
+          week: 1,
+          day: at + 1,
+          template_version_id: version,
+        })),
+      },
+    }) as never
+
+  test('T-SP-CONTENT-20 the programme moves onto the new version, whichever one it held', async () => {
+    const { flow, sent } = harness({ readProgramDraft: async () => held('push-1', 'pull-1') })
+
+    await flow.adoptRoutine(PROGRAM_ID, ['push-2', 'push-1'], 'push-3', 'America/Bogota')
+
+    expect(sent).toEqual([
+      { command: 'key-1', etag: 'opened-etag', versions: ['push-3', 'pull-1'] },
+      { command: 'key-2', etag: 'program-etag-2', timezone: 'America/Bogota' },
+    ])
+  })
+
+  test('T-SP-CONTENT-21 and a retry publishes even when the first try only got to save', async () => {
+    const { flow, sent } = harness({ readProgramDraft: async () => held('push-3') })
+
+    await flow.adoptRoutine(PROGRAM_ID, ['push-2'], 'push-3', 'America/Bogota')
+
+    expect(sent.at(-1)).toMatchObject({ timezone: 'America/Bogota' })
   })
 })
 

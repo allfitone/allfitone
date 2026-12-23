@@ -2,9 +2,8 @@
  * Registering a meal from the camera (R-F1…R-F5, R-M, R-A0…R-A5, ADR-041).
  *
  * Two ways in, one screen: **Foto** takes or picks a photo and Allfit recognises it;
- * **Alimentos** searches the catalogue. The hand-written form is left for correcting a
- * meal already saved. The pill above says which meal and when — guessed from the hour,
- * changed from its menu.
+ * **Alimentos** searches the catalogue. The pill above says which meal and when — guessed
+ * from the hour, changed from its menu.
  *
  * - **Recognising needs consent**, asked once, before the first photo leaves the phone.
  *   Without it, or when the model does not answer, the person is offered the search with
@@ -12,8 +11,8 @@
  * - **Nothing recognised is saved unseen.** The review lists every item with its portion
  *   and kcal, marks what is unsure with «¿Es esto?», and each item opens to adjust its
  *   amount, its food or its values. Every number is the catalogue's for those grams.
- * - **Saving** records the meal, then attaches the photo, as the hand-written form does,
- *   and hands the diary what it needs to say «Cena guardada · Deshacer».
+ * - **Saving** records the meal, then attaches the photo, and hands the diary what it needs
+ *   to say «Cena guardada · Deshacer».
  */
 
 import { Button } from '@allfitone/react-native/button'
@@ -23,14 +22,13 @@ import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Text } from '@allfitone/react-native/text'
-import { TextField } from '@allfitone/react-native/text-field'
 import { useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
@@ -49,20 +47,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   captureTotals,
   consentToAsk,
-  creditsOpenFoodFacts,
-  fromFood,
   fromRecognition,
-  withAmount,
   placeLabels,
-  isEstimated,
   mealFromCapture,
   mealTypeForHour,
   portionText,
   shownValues,
-  withFood,
   type CaptureItem,
   type Food,
-  type FrequentFood,
 } from '../../src/client/capture'
 import { clockLabel, withClock } from '../../src/client/finished'
 import {
@@ -72,13 +64,15 @@ import {
   type MealType,
 } from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
-import { openItem, takeItemOutcome } from '../../src/client/item-handover'
 import { handOverSavedMeal } from '../../src/client/saved-meal'
 import { deviceTimezone } from '../../src/client/timezone'
 import { sendMealPhoto } from '../../src/client/meal-photos'
 import { ConsentSheet, FoodTile, MealMenu } from '../../src/components/capture-sheets'
+import { FoodSearch, useFoodSearch } from '../../src/components/food-search'
+import { FoodRow, kcalOf, MealItemRow } from '../../src/components/meal-items'
 import { FIGURE_TRACKING, macroColor, MEAL_ICON } from '../../src/components/nutrition-ui'
 import { preparePhoto } from '../../src/components/prepare-photo'
+import { useMealItems } from '../../src/components/use-meal-items'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -110,8 +104,6 @@ function percent(value: number): `${number}%` {
   'worklet'
   return `${value}%`
 }
-const kcalOf = (value: number | undefined) =>
-  value === undefined ? '—' : String(Math.round(value))
 
 export default function CaptureScreen() {
   const { day: dayParam, type } = useLocalSearchParams<{ day?: string; type?: string }>()
@@ -144,7 +136,6 @@ export default function CaptureScreen() {
     if (!photoOpen && tab === 'photo' && phase === 'camera') setTab('foods')
   }, [photoOpen, tab, phase])
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [items, setItems] = useState<CaptureItem[]>([])
   const [recognizedBy, setRecognizedBy] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [consentAsked, setConsentAsked] = useState(false)
@@ -152,11 +143,16 @@ export default function CaptureScreen() {
   const [consent, setConsent] = useState({ version: '', text: '' })
   const [consentBusy, setConsentBusy] = useState(false)
   const [targets, setTargets] = useState<readonly GoalTarget[]>([])
+  const search = useFoodSearch(flow)
+  const { setQuery } = search
+  // A food just added gives way to the meal it joined.
+  const onAdded = useCallback(() => setQuery(''), [setQuery])
+  const { items, setItems, quickAdd, openFood, openEditing } = useMealItems({
+    mealType,
+    targets,
+    onAdded,
+  })
   const [leaving, setLeaving] = useState(false)
-  const [replacing, setReplacing] = useState<string | undefined>(undefined)
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
-  const [frequent, setFrequent] = useState<FrequentFood[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const [saving, setSaving] = useState(false)
   const camera = useRef<CameraView>(null)
@@ -178,32 +174,6 @@ export default function CaptureScreen() {
       active = false
     }
   }, [flow])
-
-  useEffect(() => {
-    flow
-      .frequentFoods()
-      .then((page) => setFrequent([...page.data]))
-      .catch(() => undefined)
-  }, [flow])
-
-  useEffect(() => {
-    const needle = query.trim()
-    if (needle.length === 0) {
-      setResults([])
-      return
-    }
-    let live = true
-    const timer = setTimeout(() => {
-      flow
-        .searchFoods(needle)
-        .then((page) => live && setResults([...page.data]))
-        .catch(() => live && setResults([]))
-    }, 250)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [flow, query])
 
   // ———————————————————————————————— photo
 
@@ -301,54 +271,6 @@ export default function CaptureScreen() {
     setItems((current) => current.filter((item) => item.origin === 'catalog'))
     setPhase('camera')
   }
-
-  const change = (next: CaptureItem) =>
-    setItems((current) => current.map((item) => (item.key === next.key ? next : item)))
-  const remove = (key: string) => setItems((current) => current.filter((item) => item.key !== key))
-  const addFood = (draft: CaptureItem) => {
-    void Haptics.selectionAsync()
-    setQuery('')
-    const food = draft.food
-    if (replacing && food) {
-      // The item keeps its place on the photo; the food and the amount are the new ones.
-      const replaced = (item: CaptureItem) => ({
-        ...withAmount(withFood(item, food), draft.amount, draft.unit, draft.mode),
-        edited: draft.edited,
-      })
-      setItems((current) => current.map((item) => (item.key === replacing ? replaced(item) : item)))
-      setReplacing(undefined)
-      setTab('photo')
-      return
-    }
-    setItems((current) => [...current, draft])
-  }
-
-  // An item is edited on its own screen; this opens it, and the focus effect takes it back.
-  const openEditing = (item: CaptureItem) => {
-    openItem({ item, targets, mode: 'edit', mealType })
-    router.push('/nutrition/item')
-  }
-  // The + takes the food at its usual portion, without opening it.
-  const quickAdd = (food: Food) => addFood(fromFood(food))
-  const openAdding = (food: Food) => {
-    openItem({ item: fromFood(food), targets, mode: 'add', mealType })
-    router.push('/nutrition/item')
-  }
-  useFocusEffect(
-    useCallback(() => {
-      const outcome = takeItemOutcome()
-      if (!outcome) return
-      if (outcome.kind === 'kept') change(outcome.item)
-      if (outcome.kind === 'added') addFood(outcome.item)
-      if (outcome.kind === 'removed') remove(outcome.key)
-      if (outcome.kind === 'change-food') {
-        setReplacing(outcome.item.key)
-        setQuery(outcome.item.food ? '' : outcome.item.name)
-        setTab('foods')
-      }
-      // Taken once on return: running again finds nothing and does nothing.
-    }, [addFood, change, remove]),
-  )
 
   const save = async () => {
     if (items.length === 0) return
@@ -495,17 +417,13 @@ export default function CaptureScreen() {
         <Foods
           top={pillTop + 64}
           bottom={insets.bottom + 72}
-          query={query}
-          onQuery={setQuery}
-          results={results}
-          frequent={frequent}
+          search={search}
           items={items}
           totals={totals}
           mealType={mealType}
-          replacing={replacing !== undefined}
           saving={saving}
           failure={failure}
-          onChoose={openAdding}
+          onChoose={openFood}
           onQuickAdd={quickAdd}
           onOpen={openEditing}
           onSave={() => void save()}
@@ -840,7 +758,7 @@ function Review({
         </View>
         <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
           {items.map((item) => (
-            <ItemRow key={item.key} item={item} onPress={() => onOpen(item)} />
+            <MealItemRow key={item.key} item={item} onPress={() => onOpen(item)} />
           ))}
           <Pressable accessibilityRole="button" onPress={onAdd} style={styles.addMissing}>
             <FoundationIcon name="add" size="xs" color={theme.color.icon.accent} decorative />
@@ -862,65 +780,14 @@ function Review({
   )
 }
 
-function ItemRow({ item, onPress }: { readonly item: CaptureItem; readonly onPress: () => void }) {
-  const theme = useTheme()
-  const locale = useLocale()
-  const text = useText().nutrition.capture
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={text.adjustItem(item.name, portionText(item, locale), isEstimated(item))}
-      onPress={onPress}
-      style={[styles.row, { borderBottomColor: theme.color.border.subtle }]}
-    >
-      <FoodTile icon={item.icon} food={item.food} />
-      <View style={styles.grow}>
-        <Text role="control" size="md" numberOfLines={1}>
-          {item.name}
-        </Text>
-        <View style={styles.rowChips}>
-          <View style={[styles.portion, { backgroundColor: theme.color.background.surfaceMuted }]}>
-            <Text role="body" size="xs" color="secondary">
-              {portionText(item, locale)}
-            </Text>
-            <FoundationIcon name="expand" size="xs" color={theme.color.icon.secondary} decorative />
-          </View>
-          {item.review ? (
-            <View
-              style={[
-                styles.portion,
-                { backgroundColor: withAlpha(theme.color.status.warning, 0.15) },
-              ]}
-            >
-              <Text role="control" size="xs" style={{ color: theme.color.status.warning }}>
-                {isEstimated(item) ? text.ai : item.food ? text.isThisIt : text.chooseFood}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-      <Text role="poster" tracking={FIGURE_TRACKING} size="xl">
-        {kcalOf(shownValues(item).energy)}
-        <Text role="body" size="xs" color="muted">
-          {' kcal'}
-        </Text>
-      </Text>
-    </Pressable>
-  )
-}
-
 /** R-A1…R-A4: search, what the person logs most, and the meal as it grows. */
 function Foods({
   top,
   bottom,
-  query,
-  onQuery,
-  results,
-  frequent,
+  search,
   items,
   totals,
   mealType,
-  replacing,
   saving,
   failure,
   onChoose,
@@ -930,14 +797,10 @@ function Foods({
 }: {
   readonly top: number
   readonly bottom: number
-  readonly query: string
-  readonly onQuery: (query: string) => void
-  readonly results: readonly Food[]
-  readonly frequent: readonly FrequentFood[]
+  readonly search: ReturnType<typeof useFoodSearch>
   readonly items: readonly CaptureItem[]
   readonly totals: ReturnType<typeof captureTotals>
   readonly mealType: MealType
-  readonly replacing: boolean
   readonly saving: boolean
   readonly failure: string | undefined
   readonly onChoose: (food: Food) => void
@@ -947,94 +810,37 @@ function Foods({
 }) {
   const locale = useLocale()
   const text = useText().nutrition
-  const searching = query.trim().length > 0
+  const meal = {
+    foods: items.map((item) => item.food),
+    rows: (
+      <>
+        <Text role="body" size="sm" color="secondary">
+          {text.capture.yourMeal(mealType, items.length)}
+        </Text>
+        {items.map((item) => (
+          <FoodRow
+            key={item.key}
+            icon={item.icon}
+            food={item.food}
+            name={item.name}
+            detail={portionText(item, locale)}
+            kcal={shownValues(item).energy}
+            onPress={() => onOpen(item)}
+          />
+        ))}
+      </>
+    ),
+  }
   return (
     <View style={[styles.foods, { top, bottom }]}>
-      <TextField
-        label={text.capture.search}
-        hideLabel
-        value={query}
-        onChangeText={onQuery}
-        placeholder={
-          replacing
-            ? text.capture.searchCorrect
-            : items.length > 0
-              ? text.capture.searchAnother
-              : text.capture.searchExample
-        }
-        autoCorrect={false}
-        returnKeyType="search"
+      <FoodSearch
+        search={search}
+        placeholder={items.length > 0 ? text.capture.searchAnother : text.capture.searchExample}
+        meal={items.length > 0 ? meal : undefined}
+        onOpen={onChoose}
+        onQuickAdd={onQuickAdd}
       />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.foodsList}
-        showsVerticalScrollIndicator={false}
-      >
-        {searching ? (
-          results.length > 0 ? (
-            results.map((food) => (
-              <FoodRow
-                key={food.id}
-                icon={food.icon}
-                food={food}
-                detail={defaultLine(food)}
-                onPress={() => onChoose(food)}
-                onQuickAdd={() => onQuickAdd(food)}
-              />
-            ))
-          ) : (
-            <Text role="body" size="sm" color="muted">
-              {text.capture.notFound}
-            </Text>
-          )
-        ) : items.length > 0 && !replacing ? (
-          <>
-            <Text role="body" size="sm" color="secondary">
-              {text.capture.yourMeal(mealType, items.length)}
-            </Text>
-            {items.map((item) => (
-              <FoodRow
-                key={item.key}
-                icon={item.icon}
-                food={item.food}
-                name={item.name}
-                detail={portionText(item, locale)}
-                kcal={shownValues(item).energy}
-                onPress={() => onOpen(item)}
-              />
-            ))}
-          </>
-        ) : frequent.length > 0 ? (
-          <>
-            <Text role="body" size="sm" color="secondary">
-              {text.capture.frequent}
-            </Text>
-            {frequent.map((one) => (
-              <FoodRow
-                key={one.food.id}
-                icon={one.food.icon}
-                food={one.food}
-                detail={defaultLine(one.food)}
-                onPress={() => onChoose(one.food)}
-                onQuickAdd={() => onQuickAdd(one.food)}
-              />
-            ))}
-          </>
-        ) : null}
-        {creditsOpenFoodFacts(
-          searching
-            ? results
-            : items.length > 0 && !replacing
-              ? items.map((item) => item.food)
-              : frequent.map((one) => one.food),
-        ) ? (
-          <Text role="body" size="xs" color="muted">
-            {text.capture.openFoodFacts}
-          </Text>
-        ) : null}
-      </ScrollView>
-      {!searching && !replacing ? (
+      {search.searching ? null : (
         <View style={styles.foodsFoot}>
           <View style={styles.total}>
             <Text role="display" tracking={FIGURE_TRACKING} size="5xl">
@@ -1065,84 +871,8 @@ function Foods({
             />
           ) : null}
         </View>
-      ) : null}
+      )}
     </View>
-  )
-}
-
-const defaultLine = (food: Food) => {
-  const portion = food.portions.find((one) => one.is_default) ?? food.portions[0]
-  const energy = food.nutrients.find((nutrient) => nutrient.nutrient_code === 'energy')
-  const grams = portion?.grams ?? 100
-  const kcal = energy ? ` · ${String(Math.round((energy.value_per_100g * grams) / 100))} kcal` : ''
-  const brand = food.brand ? `${food.brand} · ` : ''
-  return `${brand}${portion ? portion.label : '100 g'}${kcal}`
-}
-
-function FoodRow({
-  icon,
-  food,
-  name,
-  detail,
-  kcal,
-  onPress,
-  onQuickAdd,
-}: {
-  readonly icon: string
-  readonly food: Food | null
-  readonly name?: string
-  readonly detail: string
-  readonly kcal?: number | undefined
-  readonly onPress: () => void
-  /** The +: adds at the usual portion; the rest of the row opens the food. */
-  readonly onQuickAdd?: () => void
-}) {
-  const theme = useTheme()
-  const text = useText().nutrition.capture
-  const label = name ?? food?.name ?? ''
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${detail}`}
-      onPress={onPress}
-    >
-      <GlassPanel radius="card" style={styles.foodRow}>
-        <FoodTile icon={icon} food={food} />
-        <View style={styles.grow}>
-          <Text role="control" size="md" numberOfLines={1}>
-            {label}
-          </Text>
-          <Text role="body" size="xs" color="secondary">
-            {detail}
-          </Text>
-        </View>
-        {kcal === undefined ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={text.quickAdd(label, detail)}
-            disabled={!onQuickAdd}
-            onPress={onQuickAdd}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.plus,
-              {
-                backgroundColor: theme.color.background.surfaceMuted,
-                transform: [{ scale: pressed ? 0.92 : 1 }],
-              },
-            ]}
-          >
-            <FoundationIcon name="add" size="sm" color={theme.color.icon.primary} decorative />
-          </Pressable>
-        ) : (
-          <Text role="poster" tracking={FIGURE_TRACKING} size="xl">
-            {kcalOf(kcal)}
-            <Text role="body" size="xs" color="muted">
-              {' kcal'}
-            </Text>
-          </Text>
-        )}
-      </GlassPanel>
-    </Pressable>
   )
 }
 
@@ -1150,7 +880,6 @@ const styles = StyleSheet.create({
   decisions: { gap: 10 },
   root: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 14 },
-  grow: { flex: 1, gap: 4 },
   header: {
     position: 'absolute',
     top: 0,
@@ -1260,22 +989,6 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   swatch: { width: 8, height: 8, borderRadius: 2 },
   list: { flexGrow: 0 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowChips: { flexDirection: 'row', gap: 6 },
-  portion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
   addMissing: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1284,8 +997,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   foods: { position: 'absolute', left: 20, right: 20, gap: 12 },
-  foodsList: { gap: 10, paddingBottom: 12 },
   foodsFoot: { gap: 8 },
-  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  plus: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 })

@@ -37,6 +37,8 @@ export interface KeptSession<T> {
   readonly revision: number
   readonly state: T
   readonly pending: boolean
+  /** While pending, what the server holds instead: signing out says what would be lost. */
+  readonly confirmed?: T | undefined
 }
 
 export interface SessionSyncDependencies<T> {
@@ -78,10 +80,13 @@ interface Waiter {
 export function createSessionSync<T>(
   dependencies: SessionSyncDependencies<T>,
   openedAt: number,
+  /** The session as the server had it when it opened. */
+  openedWith?: T,
 ): SessionSync<T> {
   let revision = openedAt
   let latest: { readonly version: number; readonly state: T } | undefined
   let confirmed = 0
+  let held = openedWith
   let sending = false
   let stale = false
   let failures = 0
@@ -112,6 +117,11 @@ export function createSessionSync<T>(
 
   const unsent = () => latest !== undefined && latest.version !== confirmed
 
+  const keep = (state: T) => {
+    const pending = unsent()
+    dependencies.keep({ revision, state, pending, ...(pending ? { confirmed: held } : {}) })
+  }
+
   const settleWaiters = (cause?: unknown) => {
     const due = cause === undefined ? waiters.filter((one) => one.version <= confirmed) : waiters
     waiters = waiters.filter((one) => !due.includes(one))
@@ -121,10 +131,11 @@ export function createSessionSync<T>(
     }
   }
 
-  const succeeded = (version: number) => {
+  const succeeded = (version: number, state: T) => {
     failures = 0
     confirmed = version
-    if (!stopped && latest) dependencies.keep({ revision, state: latest.state, pending: unsent() })
+    held = state
+    if (!stopped && latest) keep(latest.state)
     settleWaiters()
     // A change made while this one was out, whose wait has already run.
     if (unsent() && !cancelTimer) void send()
@@ -157,7 +168,7 @@ export function createSessionSync<T>(
       }
       revision = await dependencies.send(revision, state)
       sending = false
-      succeeded(version)
+      succeeded(version, state)
     } catch (cause) {
       sending = false
       failed(cause)
@@ -168,7 +179,7 @@ export function createSessionSync<T>(
     update(state) {
       if (stopped) return
       latest = { version: (latest?.version ?? 0) + 1, state }
-      dependencies.keep({ revision, state, pending: true })
+      keep(state)
       if (current === 'saved' || current === 'refused') become('saving')
       sendIn(SEND_DELAY_MS)
     },

@@ -22,6 +22,11 @@ export interface SessionCopy {
   readonly unit: MassUnit
 }
 
+export interface PendingCopy {
+  readonly executionId: string
+  readonly copy: KeptSession<SessionCopy>
+}
+
 const folder = () => new Directory(Paths.document, 'session-copies')
 const fileFor = (executionId: string) => new File(folder(), `${executionId}.json`)
 
@@ -48,6 +53,24 @@ export async function readSessionCopy(
   }
 }
 
+/** The sessions with something the server has not confirmed, for signing out. */
+export async function readPendingCopies(): Promise<readonly PendingCopy[]> {
+  try {
+    const all = folder()
+    if (!all.exists) return []
+    const copies = await Promise.all(
+      all.list().map(async (file) => {
+        const executionId = file.name.replace(/\.json$/, '')
+        return { executionId, copy: await readSessionCopy(executionId) }
+      }),
+    )
+    return copies.flatMap(({ executionId, copy }) => (copy?.pending ? [{ executionId, copy }] : []))
+  } catch (cause) {
+    console.warn('[session] the copies on the phone were not read', cause)
+    return []
+  }
+}
+
 export function forgetSessionCopy(executionId: string): void {
   try {
     const file = fileFor(executionId)
@@ -69,12 +92,18 @@ export function forgetSessionCopies(): void {
 
 function keptFrom(value: unknown): KeptSession<SessionCopy> | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { revision, pending, state } = value as Partial<
+  const { revision, pending, state, confirmed } = value as Partial<
     Record<keyof KeptSession<SessionCopy>, unknown>
   >
   if (typeof revision !== 'number' || typeof pending !== 'boolean') return undefined
-  if (typeof state !== 'object' || state === null) return undefined
-  const { exercises, unit } = state as Partial<Record<keyof SessionCopy, unknown>>
+  const kept = copyFrom(state)
+  // A copy an older version wrote has no `confirmed`.
+  return kept && { revision, pending, state: kept, confirmed: copyFrom(confirmed) }
+}
+
+function copyFrom(value: unknown): SessionCopy | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { exercises, unit } = value as Partial<Record<keyof SessionCopy, unknown>>
   if (!Array.isArray(exercises) || !isMassUnit(unit)) return undefined
-  return { revision, pending, state: { exercises: exercises as WorkingExercise[], unit } }
+  return { exercises: exercises as WorkingExercise[], unit }
 }

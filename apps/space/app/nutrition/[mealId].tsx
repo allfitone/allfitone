@@ -147,9 +147,10 @@ export default function MealDetailScreen() {
       asset.mimeType === 'image/png' || asset.mimeType === 'image/webp'
         ? asset.mimeType
         : 'image/jpeg'
+    const content = asset.base64
     setBusy(true)
     flow
-      .reviseMeal(meal, { photo: { content_type: type, content: asset.base64 } })
+      .reviseMeal(meal, () => ({ photo: { content_type: type, content } }))
       .then(setMeal)
       .catch(() => setFailure(text.meal.photoFailed))
       .finally(() => setBusy(false))

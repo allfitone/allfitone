@@ -23,6 +23,7 @@ import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import type { PickedMovement } from './exercise-pick'
 import { blockAt, chainedBy, movedTo, renumbered, settled, unchained } from './chain-order'
+import { shortDate } from './pro'
 import { REST_OPENING_SECONDS, type SetKind } from './set-scheme'
 import { textFor, type Locale } from '../i18n'
 import { isMassUnit, kilogramsFrom, massIn, massLabel, type MassUnit } from '../units/units'
@@ -75,8 +76,34 @@ export function loadInput(value: number, from: MassUnit, unit: MassUnit): string
 
 /** A typed load, with either decimal mark; null for anything that is not one. */
 function typedLoad(text: string): number | null {
-  const value = Number(text.trim().replace(',', '.'))
-  return text.trim() === '' || !Number.isFinite(value) ? null : value
+  const typed = withoutStray(text.trim())
+  const value = Number(typed.replace(',', '.'))
+  return typed === '' || !Number.isFinite(value) ? null : value
+}
+
+/**
+ * What the repetitions field keeps: up to four digits, which the server can always hold.
+ *
+ * Android's number keyboard also offers the dot and the dash, and a stray one stays as a
+ * stop. Dropped at once, the digit after it joined the number: «8.5» read 85.
+ */
+export function repsTyped(text: string): string {
+  return /^\d{0,4}\D?/.exec(text)?.[0] ?? ''
+}
+
+/** What the load field keeps: the same, with one decimal mark. */
+export function loadTyped(text: string): string {
+  return /^\d*(?:[.,]\d*)?\D?/.exec(text)?.[0] ?? ''
+}
+
+/** The number without the key that stopped it: how a field reads once it is left. */
+export function withoutStray(text: string): string {
+  return text.replace(/\D$/, '')
+}
+
+/** Whole, because half a repetition is not done; an older copy may still hold one. */
+function typedReps(text: string): number {
+  return Number(withoutStray(repsTyped(text.trim())))
 }
 
 /** What a recorded set carried, as the field and as the server keeps it. */
@@ -655,8 +682,8 @@ export function totalVolumeKg(exercises: readonly WorkingExercise[], unit: MassU
       exercise.sets.reduce((inner, set) => {
         if (!set.done || set.kind === 'warmup') return inner
         const load = typedLoad(set.load) ?? 0
-        const reps = Number(set.reps)
-        if (!Number.isFinite(reps) || load <= 0 || reps <= 0) return inner
+        const reps = typedReps(set.reps)
+        if (load <= 0 || reps <= 0) return inner
         return inner + kilogramsFrom(load, unit) * reps
       }, 0),
     0,
@@ -679,6 +706,24 @@ export function elapsedLabel(seconds: number): string {
   const minutes = Math.floor(whole / 60) % 60
   const hours = Math.floor(whole / 3600)
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(whole % 60)}` : `${minutes}:${pad(whole % 60)}`
+}
+
+const DAY_SECONDS = 86_400
+
+/** How long a session has been open: its clock, or the day it started once that is no help. */
+export function openFor(
+  startedAt: string,
+  now: number,
+  locale: Locale,
+): { readonly shown: string; readonly spoken: string } {
+  const words = textFor(locale).training.today
+  const seconds = (now - Date.parse(startedAt)) / 1000
+  if (seconds >= DAY_SECONDS) {
+    const since = words.since(shortDate(startedAt, locale))
+    return { shown: since, spoken: since }
+  }
+  const clock = elapsedLabel(seconds)
+  return { shown: clock, spoken: words.elapsed(clock) }
 }
 
 /** How many muscles the line under the session's name may name before it is a list. */
@@ -754,11 +799,11 @@ export function resultsFrom(
       .filter((set) => set.done)
       .map((set) => {
         const load = loadSent(set, unit)
-        const reps = Number(set.reps)
+        const reps = typedReps(set.reps)
         return {
           order: set.order,
           ...(exercise.movementId ? { movement_id: exercise.movementId } : {}),
-          ...(Number.isFinite(reps) && reps > 0 ? { achieved_reps: reps } : {}),
+          ...(reps > 0 ? { achieved_reps: reps } : {}),
           ...(load ? { load } : {}),
           ...(set.rpe === undefined ? {} : { rpe: set.rpe }),
           kind: set.kind,
@@ -768,6 +813,26 @@ export function resultsFrom(
   )
   return { strength_sets: strength, exercises: listed }
 }
+
+/**
+ * How many ticked sets of `now` the server does not hold as they are.
+ *
+ * Counted by what each set says and not by its place: removing one renumbers the rest.
+ */
+export function unsentSets(now: ExecutionResults, held: ExecutionResults): number {
+  const left = (held.strength_sets ?? []).map(setContent)
+  return (now.strength_sets ?? []).filter((set) => {
+    const at = left.indexOf(setContent(set))
+    if (at === -1) return true
+    left.splice(at, 1)
+    return false
+  }).length
+}
+
+type SentSet = NonNullable<ExecutionResults['strength_sets']>[number]
+
+const setContent = ({ movement_id, achieved_reps, load, rpe, kind }: SentSet) =>
+  JSON.stringify([movement_id, achieved_reps, load?.value, load?.unit, rpe, kind])
 
 /** Nothing ticked is nothing to close, which is what the server refuses. */
 export function canFinish(exercises: readonly WorkingExercise[]): boolean {

@@ -14,7 +14,7 @@
 
 begin;
 
-select plan(7);
+select plan(8);
 
 insert into identity.people (id, given_name, family_name)
 values ('019ed000-0000-7000-8000-000000000001', 'Quien', 'Descarta');
@@ -70,7 +70,7 @@ select (:'program'::jsonb->>'id') as program_id,
 
 select (planning.replace_my_program_draft(
   '019ed000-0000-7000-8000-000000000001', :'program_id'::uuid, :'petag0',
-  ('{"title":"Mi semana","notes":null,"sessions":[{"position":1,"week":1,"day":1,"template_version_id":"' || (:'version_a'::jsonb->>'id') || '"},{"position":2,"week":1,"day":3,"template_version_id":"' || (:'version_b'::jsonb->>'id') || '"}]}')::jsonb,
+  ('{"title":"Mi semana","notes":null,"repeats_forever":true,"sessions":[{"position":1,"week":1,"day":1,"template_version_id":"' || (:'version_a'::jsonb->>'id') || '"},{"position":2,"week":1,"day":3,"template_version_id":"' || (:'version_b'::jsonb->>'id') || '"}]}')::jsonb,
   '84111111-1111-4111-8111-000000000008', extensions.uuid_generate_v7(),
   decode(repeat('08', 32), 'hex'))).draft as pdraft \gset
 
@@ -123,6 +123,14 @@ select is(
      and used.template_id = :'template_a'::uuid),
   0,
   'T-PLN-REL-05 y la nueva ya no la lleva');
+
+-- Sin esto, un programa sin fin pasaba a durar una semana contada desde que empezó, y
+-- desde la segunda Hoy decía «Semana libre» (TECH-423).
+select is(
+  (select repeats_forever from planning.program_versions
+   where program_id = :'program_id'::uuid order by version_number desc limit 1),
+  true,
+  'T-PLN-REL-08 y el programa sin fin sigue sin fin');
 
 -- Lo que hace que la persona no tenga que hacer nada.
 select is(

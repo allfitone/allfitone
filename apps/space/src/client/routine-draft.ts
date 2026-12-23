@@ -23,7 +23,7 @@ import {
 import type { Dictionary } from '../i18n'
 import type { SessionTemplateDraftContent } from './content'
 import type { PickedMovement } from './exercise-pick'
-import { OPENING_SETS, OPENING_UNIT, type MassUnit, type WorkingSet } from './set-scheme'
+import { MAX_LOAD, OPENING_SETS, OPENING_UNIT, type MassUnit, type WorkingSet } from './set-scheme'
 
 /**
  * Every routine a person builds in Space is strength.
@@ -59,6 +59,8 @@ export function reasonsNotToPublish(
   title: string,
   steps: readonly WorkingStep[],
   text: Dictionary['training']['issues'],
+  // As in `stepsToContent`: what an exercise with no unit of its own is loaded in.
+  opening: MassUnit = OPENING_UNIT,
 ): readonly PublishIssue[] {
   const issues: PublishIssue[] = []
 
@@ -81,6 +83,13 @@ export function reasonsNotToPublish(
     const empty = step.sets.some((one) => one.kind !== 'to_failure' && (one.reps ?? 0) < 1)
     if (empty) {
       issues.push({ title: text.emptySet(step.name), hint: text.emptySetHint })
+    }
+    const unit = step.loadUnit ?? opening
+    if (step.sets.some((one) => (one.load ?? 0) > MAX_LOAD[unit])) {
+      issues.push({
+        title: text.tooHeavy(step.name),
+        hint: text.tooHeavyHint(MAX_LOAD[unit], unit),
+      })
     }
   }
 

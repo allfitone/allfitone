@@ -4,6 +4,7 @@ import {
   choiceFor,
   formatAmount,
   parseAmount,
+  readServing,
   servingText,
   toGrams,
   switchUnit,
@@ -125,5 +126,18 @@ describe('an amount, typed as a number or a fraction, in a unit the food allows'
     expect(choiceFor(milk, 100)).toMatchObject({ amount: 100, unit: { label: 'g' } })
     expect(choiceFor(avocado, 50)).toMatchObject({ amount: 0.25, unit: { label: 'unidad' } })
     expect(choiceFor(null, 30)).toMatchObject({ amount: 30, unit: { label: 'g' } })
+  })
+
+  test('T-SPC-UNIT-856 a stored serving is read back in the unit and the way it was said (TECH-425)', () => {
+    const read = (grams: number, serving: string) => {
+      const said = readServing(milk, grams, serving)
+      return said && [said.amount, said.unit.label, said.mode]
+    }
+    expect(read(480, '2 vasos')).toEqual([2, 'vaso', 'fraction'])
+    expect(read(360, '1 ½ vasos')).toEqual([1.5, 'vaso', 'fraction'])
+    expect(read(360, '1,5 vasos')).toEqual([1.5, 'vaso', 'number'])
+    expect(read(216.5, '210 ml')).toEqual([210, 'ml', 'number'])
+    expect(read(240, 'un vaso lleno')).toBeNull()
+    expect(read(100, '1 vaso')).toBeNull()
   })
 })

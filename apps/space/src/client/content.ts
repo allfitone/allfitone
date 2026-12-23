@@ -143,6 +143,16 @@ export interface ContentFlow {
   saveProgramDraft(programId: string, content: ProgramDraftContent): Promise<ProgramDraft>
   /** Publishing leaves the author following it; the server takes or restates, never both. */
   publishProgram(programId: string, timezone: string): Promise<ProgramVersion>
+  /**
+   * Moves a programme onto the version of a routine just published, on every day it is on.
+   * `versions` are all the ones the routine has had: a programme may hold any of them.
+   */
+  adoptRoutine(
+    programId: string,
+    versions: readonly string[],
+    published: string,
+    timezone: string,
+  ): Promise<void>
   /** What the flow will send as `If-Match`, for a screen that needs to say so. */
   etagFor(id: string): string | undefined
   remember(id: string, etag: string): void
@@ -176,7 +186,7 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
     return command
   }
 
-  return {
+  const flow: ContentFlow = {
     searchMovements: (discipline, query, muscles, equipment) =>
       dependencies.transport.searchMovements(discipline, query, muscles, equipment),
     readEquipment: () => dependencies.transport.readEquipment(),
@@ -312,7 +322,21 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
       creating.delete(key)
       return version
     },
+
+    async adoptRoutine(programId, versions, published, timezone) {
+      const { content } = await flow.openProgram(programId)
+      await flow.saveProgramDraft(programId, {
+        ...content,
+        sessions: content.sessions.map((session) =>
+          versions.includes(session.template_version_id)
+            ? { ...session, template_version_id: published }
+            : session,
+        ),
+      })
+      await flow.publishProgram(programId, timezone)
+    },
   }
+  return flow
 }
 
 /**
@@ -422,18 +446,21 @@ export function programLoad(
  * no day and no row, so it disappeared from the programme somebody was in the middle of
  * building. This is the swap that keeps it there.
  *
- * Publishing content that did not change answers the version that already exists, so the
- * two ids being equal is the ordinary case and leaves the week untouched.
+ * `versions` are all the ones the routine has had, not the newest: a week may hold an older
+ * one, and matching only the newest left the day with the old exercises (TECH-423). The same
+ * week comes back when there is nothing to swap.
  */
 export function revisedWeek(
   week: readonly BaseWeekDay[],
-  replaced: string,
+  versions: readonly string[],
   published: string,
 ): readonly BaseWeekDay[] {
-  if (replaced === published || replaced === '') return week
-  return week.map((day) =>
-    day.templateVersionId === replaced ? { ...day, templateVersionId: published } : day,
-  )
+  const outdated = (day: BaseWeekDay) =>
+    day.templateVersionId !== null &&
+    day.templateVersionId !== published &&
+    versions.includes(day.templateVersionId)
+  if (!week.some(outdated)) return week
+  return week.map((day) => (outdated(day) ? { ...day, templateVersionId: published } : day))
 }
 
 export function summarizeBaseWeek(

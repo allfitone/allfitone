@@ -261,6 +261,7 @@ export const session: Dictionary['session'] = {
     readFailed: "We couldn't open this workout. Please try again.",
     repeatFailed: "We couldn't start the workout. Please try again.",
     stillOpen: 'You have another workout open. Finish or leave it before repeating this one.',
+    goToOpen: 'Go to the open workout',
     annulFailed: "We couldn't delete it. Please try again.",
     backToHistory: 'Back to history',
     title: 'Workout details',

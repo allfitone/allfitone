@@ -35,6 +35,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '../src/client'
+import { openAlone } from '../src/client/navigation'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { startPersonSession } from '../src/client/person-start-transport'
 import { introLeftMs, resolveEntryRoute, type EntryRoute } from '../src/client/session-gate'
@@ -134,7 +135,7 @@ export default function Opening() {
 
   useEffect(() => {
     if (!introOver || route === null || route === 'unreachable') return
-    router.replace(route)
+    openAlone(router, route)
   }, [introOver, route, router])
 
   const retrying = attempt > 0 && route === null

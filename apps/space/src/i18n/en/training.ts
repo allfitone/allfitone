@@ -195,6 +195,7 @@ export const training: Dictionary['training'] = {
     resume: (title) => `Back to ${title}, in progress`,
     inProgress: 'IN PROGRESS',
     elapsed: (time) => `${time} so far`,
+    since: (day) => `Since ${day}`,
     routineOf: (position, count) => `Routine ${String(position)} of ${String(count)}`,
     thisWeek: 'This week',
     of: (done, planned) => `${String(done)} of ${String(planned)}`,
@@ -267,6 +268,8 @@ export const training: Dictionary['training'] = {
     noSetsHint: 'Add at least one',
     emptySet: (exercise) => `“${exercise}” has an empty set`,
     emptySetHint: 'Give it reps',
+    tooHeavy: (exercise) => `“${exercise}” is over the maximum weight`,
+    tooHeavyHint: (most, unit) => `The maximum is ${most} ${unit}`,
   },
   sets: {
     kinds: {
@@ -400,6 +403,17 @@ export const training: Dictionary['training'] = {
       body: "It's being saved as a draft as you type. You can leave it for later or throw it away.",
       save: 'Save draft',
       discard: 'Discard routine',
+    },
+    programs: {
+      title: (programs: number): string =>
+        programs === 1 ? 'Use it in your program too?' : 'Use it in your programs too?',
+      body: (programs: readonly string[]) =>
+        programs.length === 1
+          ? `“${programs[0] ?? ''}” still has the routine as it was. What you already trained doesn't change.`
+          : `${String(programs.length)} programs still have the routine as it was. What you already trained doesn't change.`,
+      adopt: 'Use the changes',
+      keep: 'Leave it as it is',
+      failed: "The routine is saved, but we couldn't change the program. Try again.",
     },
     supersetNote:
       "They're done back to back, with no rest in between. The one you choose sits next to this one.",

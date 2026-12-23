@@ -71,7 +71,6 @@ import {
 import { trainedParts, type FigurePart } from '../../src/client/week'
 import { weekGroups, type HistoryItem } from '../../src/client/history'
 import { deviceTimezone } from '../../src/client/timezone'
-import { openSessionBar } from '../../src/client/free-training'
 import { createStartedSessions } from '../../src/client/started-sessions'
 import { programmeOf } from '../../src/client/today-programme'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
@@ -86,7 +85,6 @@ import {
   heldNotice,
   lastTimeShown,
   programDayOf,
-  sessionInProgress,
   startable,
   startLabel,
   tonnageFigure,
@@ -94,7 +92,7 @@ import {
   type RoutineCard,
   type WeekDay,
 } from '../../src/client/week-plan'
-import { elapsedLabel } from '../../src/client/session-form'
+import { openFor } from '../../src/client/session-form'
 import { forgetSessionCopy } from '../../src/client/session-copies'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
 import { PendingInvitationCard } from '../../src/components/gym-ui'
@@ -308,15 +306,9 @@ export default function Today() {
   const todayIs = useMemo(() => programDayOf(new Date()), [])
   const week = useMemo(() => weekCards(plan, todayIs), [plan, todayIs])
   const days = useMemo(() => weekDays(week, todayIs), [week, todayIs])
-  const inProgress = sessionInProgress(week)
+  // From Today and not from the week: it may be of another week or programme (TECH-421).
+  const openSession = today?.open_session ?? null
   const openFree = today?.open_free_session_id ?? null
-  const bar = openSessionBar(
-    inProgress?.routine.open_execution_id
-      ? { executionId: inProgress.routine.open_execution_id, title: inProgress.routine.title }
-      : undefined,
-    openFree,
-    text.session.freeSession,
-  )
   const [startingFree, setStartingFree] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -438,7 +430,10 @@ export default function Today() {
           unassigned ? null : { paddingHorizontal: 24, paddingTop: 20 },
           // Clear of the floating bar, which stands on Android's navigation bar: without
           // the inset, the last history row stayed under it (TECH-407).
-          { paddingBottom: contentAboveDock(insets.bottom, Platform.OS) + (bar ? SESSION_BAR : 0) },
+          {
+            paddingBottom:
+              contentAboveDock(insets.bottom, Platform.OS) + (openSession ? SESSION_BAR : 0),
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -612,16 +607,13 @@ export default function Today() {
         ) : null}
       </ScrollView>
 
-      {bar ? (
+      {openSession ? (
         <InProgress
-          executionId={bar.executionId}
           // A free session has no title of its own; a planned one carries its routine's.
-          title={inProgress ? bar.title : words.free}
+          title={openSession.title ?? words.free}
+          startedAt={openSession.started_at}
           bottom={aboveDock(insets.bottom, Platform.OS, 10)}
-          read={training.readExecution}
-          onResume={() =>
-            inProgress ? start(inProgress) : router.push(`/session/${bar.executionId}`)
-          }
+          onResume={() => router.push(`/session/${openSession.executed_session_id}`)}
           onDiscard={() => setDiscarding(true)}
         />
       ) : null}
@@ -636,7 +628,7 @@ export default function Today() {
             variant="danger"
             loading={leaving}
             onPress={() => {
-              if (bar) discard(bar.executionId)
+              if (openSession) discard(openSession.executed_session_id)
             }}
           />
           <Button
@@ -657,46 +649,30 @@ export default function Today() {
  * de la sesión baja al minimizarse, y lo que la trae de vuelta sube desde el mismo borde.
  */
 function InProgress({
-  executionId,
   title,
+  startedAt,
   bottom,
-  read,
   onResume,
   onDiscard,
 }: {
-  readonly executionId: string
   readonly title: string
+  readonly startedAt: string
   readonly bottom: number
-  readonly read: (id: string) => Promise<{ started_at: string }>
   readonly onResume: () => void
   readonly onDiscard: () => void
 }) {
   const theme = useTheme()
   const words = useText().training.today
-  const [startedAt, setStartedAt] = useState<number | undefined>(undefined)
-  const [seconds, setSeconds] = useState(0)
+  const locale = useLocale()
+  const [now, setNow] = useState(() => Date.now())
 
-  // The agenda says a session is open but not since when; the session itself does.
   useEffect(() => {
-    let active = true
-    read(executionId)
-      .then((current) => {
-        if (active) setStartedAt(Date.parse(current.started_at))
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [executionId, read])
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
 
   // From the start and not a counter, like the session screen: both show the same time.
-  useEffect(() => {
-    if (startedAt === undefined) return
-    const tick = () => setSeconds((Date.now() - startedAt) / 1000)
-    tick()
-    const timer = setInterval(tick, 1_000)
-    return () => clearInterval(timer)
-  }, [startedAt])
+  const time = openFor(startedAt, now, locale)
 
   return (
     <View
@@ -724,11 +700,9 @@ function InProgress({
             {title}
           </Text>
         </View>
-        {startedAt === undefined ? null : (
-          <Text role="data" size="md" accessibilityLabel={words.elapsed(elapsedLabel(seconds))}>
-            {elapsedLabel(seconds)}
-          </Text>
-        )}
+        <Text role="data" size="md" accessibilityLabel={time.spoken}>
+          {time.shown}
+        </Text>
         <FoundationIcon name="collapse" size="sm" color={theme.color.icon.primary} decorative />
       </Pressable>
       <IconButton icon="remove" size="sm" accessibilityLabel={words.discard} onPress={onDiscard} />

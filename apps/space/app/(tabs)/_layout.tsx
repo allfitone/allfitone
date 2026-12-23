@@ -39,6 +39,10 @@ import { useText } from '../../src/i18n/use-text'
 const PATHS = ['/today', '/train', '/food', '/profile'] as const
 const WARM_AFTER_MS = 1200
 
+// Android's back button goes to the first tab and then leaves. Unnamed, the first was the
+// first by alphabet, so back on Hoy opened Comida (TECH-427).
+export const unstable_settings = { initialRouteName: 'today' }
+
 export default function TabsLayout() {
   // `TabTrigger` hands its child the press handling but never says whether it is the
   // focused one, and `usePathname` drops the group segment — so this compares against

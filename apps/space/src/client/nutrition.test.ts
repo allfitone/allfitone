@@ -6,10 +6,6 @@ import {
   recognitionFailure,
   averageOfLogged,
   compareTarget,
-  emptyItem,
-  formFromMeal,
-  formTotals,
-  itemsFromForm,
   targetText,
   createNutritionFlow,
   dayAfterDeleting,
@@ -37,7 +33,9 @@ import {
   nutrientFigure,
   NUTRIENT_GROUP,
   type GoalTarget,
+  type MealCreate,
   type MealItem,
+  type MealPatch,
   unchangedTarget,
 } from './nutrition'
 
@@ -361,54 +359,126 @@ describe('the nutrition flow', () => {
 
     await flow.recordMeal('draft-1', draft).catch(() => undefined)
     await flow.recordMeal('draft-1', draft)
-    await flow.reviseMeal(meal(), { note: 'Otra' })
+    await flow.reviseMeal(meal(), () => ({ note: 'Otra' }))
 
     expect(sent.keys).toEqual(['key-1', 'key-1'])
     expect(sent.matches).toEqual([etagOf(meal())])
     expect(etagOf(meal())).toBe('"nutrition-meal:019f1000-0000-7000-8000-000000000101:r2"')
   })
-})
 
-describe('the meal form (N-2c, N-4d)', () => {
-  test('T-SPC-UNIT-213 a meal opens in the form with each written value, and nothing invented', () => {
-    const form = formFromMeal(meal(), 'es')
-    expect(form.items[1]).toMatchObject({
-      name: 'Arroz blanco',
-      quantity: '180',
-      values: { energy: '234', protein: '5', carbohydrates: '51' },
-      extras: [],
-    })
-    expect(form.items[1]?.values.fat).toBeUndefined()
-  })
-
-  test('T-SPC-UNIT-214 the form back to items: blanks are left out, «7,5» is seven and a half', () => {
-    const item = {
-      ...emptyItem('a'),
-      name: ' Avena ',
-      quantity: '80',
-      values: { energy: '420', protein: '7,5', fat: '' },
+  // The API as a save meets it: one answer per command, revisions checked, answers that get lost.
+  const server = (stored: NutritionMeal[] = []) => {
+    const answered = new Map<string, string>()
+    // `lost` says, answer by answer, which ones never reach the phone.
+    const api = { meals: stored, lost: [] as boolean[], refuse: false }
+    const current = () => api.meals[0] ?? meal()
+    const settle = (command: { idempotencyKey: string }, body: unknown, write: () => void) => {
+      if (api.refuse) throw new ApiError('validation-failed')
+      const before = answered.get(command.idempotencyKey)
+      if (before === undefined) write()
+      else if (before !== JSON.stringify(body)) throw new ApiError('conflict')
+      answered.set(command.idempotencyKey, JSON.stringify(body))
+      if (api.lost.shift()) throw new ApiError('unavailable')
+      return current()
     }
-    expect(itemsFromForm([item, { ...emptyItem('b'), name: '   ' }])).toEqual([
-      {
-        position: 1,
-        name: 'Avena',
-        quantity: 80,
-        quantity_unit: 'g',
-        nutrients: [
-          { nutrient_code: 'energy', value: 420, unit: 'kcal' },
-          { nutrient_code: 'protein', value: 7.5, unit: 'g' },
-        ],
+    const change = (patch: MealPatch) => {
+      const { photo, ...content } = patch
+      const now = current()
+      api.meals[0] = {
+        ...now,
+        ...content,
+        ...(photo ? { photo: { url: `https://photos/${photo.content}?signed` } } : {}),
+        revision_number: now.revision_number + 1,
+      } as NutritionMeal
+    }
+    const transport: Partial<NutritionTransport> = {
+      recordMeal: async (command, sent) =>
+        settle(command, sent, () => {
+          api.meals.push(meal({ ...sent, revision_number: 1 } as Partial<NutritionMeal>))
+        }),
+      readMeal: async () => current(),
+      reviseMeal: async (command, _id, ifMatch, patch) =>
+        settle(command, patch, () => {
+          if (ifMatch !== etagOf(current())) throw new ApiError('conflict')
+          change(patch)
+        }),
+    }
+    let issued = 0
+    const flow = createNutritionFlow({
+      transport: transport as NutritionTransport,
+      newCommand: () => {
+        issued += 1
+        return { idempotencyKey: `key-${String(issued)}`, commandId: `command-${String(issued)}` }
       },
-    ])
+    })
+    return { api, flow, change }
+  }
+  const [chicken, rice] = meal().items as [MealItem, MealItem]
+  const recording = (items: MealItem[]): MealCreate => ({
+    occurred_at: meal().occurred_at,
+    timezone: ZONE,
+    meal_type: 'lunch',
+    items,
   })
 
-  test('T-SPC-UNIT-215 the totals as they are typed', () => {
-    expect(formTotals(formFromMeal(meal(), 'es').items)).toEqual({
-      energy: 482,
-      protein: 51,
-      carbohydrates: 51,
-      fat: 5,
+  test('T-SPC-UNIT-860 a meal changed after a save nobody answered is saved once, as it is now (TECH-425)', async () => {
+    const { api, flow } = server()
+    api.lost = [true]
+    await expect(flow.recordMeal('draft-1', recording([chicken]))).rejects.toThrow()
+    // A food more, and this time it is the change whose answer is lost.
+    api.lost = [false, true]
+    await expect(flow.recordMeal('draft-1', recording([chicken, rice]))).rejects.toThrow()
+    expect(api.meals[0]?.items).toEqual([chicken, rice])
+
+    // The food is taken out again: what is on screen is what stays, in the one meal.
+    const recorded = await flow.recordMeal('draft-1', recording([chicken]))
+    expect(recorded.items).toEqual([chicken])
+    expect(api.meals).toEqual([recorded])
+  })
+
+  test('T-SPC-UNIT-861 a correction changed after its answer was lost is not a conflict', async () => {
+    const { api, flow } = server([meal()])
+    api.lost = [true]
+    await expect(flow.reviseMeal(meal(), () => ({ note: 'Una' }))).rejects.toThrow()
+    const revised = await flow.reviseMeal(meal(), () => ({ note: 'Otra' }))
+    expect(revised).toMatchObject({ note: 'Otra', revision_number: 4 })
+  })
+
+  test('T-SPC-UNIT-862 the same correction again is the one that landed, not a second one', async () => {
+    const { api, flow } = server([meal()])
+    api.lost = [true]
+    await expect(flow.reviseMeal(meal(), () => ({ note: 'Una' }))).rejects.toThrow()
+    await flow.reviseMeal(meal(), () => ({ note: 'Una' }))
+    expect(api.meals[0]).toMatchObject({ note: 'Una', revision_number: 3 })
+  })
+
+  test('T-SPC-UNIT-863 the meal’s own photo is not another device; another correction is', async () => {
+    const photo = { content_type: 'image/jpeg' as const, content: 'plate' }
+    const photoFirst = server([meal()])
+    photoFirst.change({ photo })
+    await photoFirst.flow.reviseMeal(meal(), () => ({ note: 'Mía' }))
+    expect(photoFirst.api.meals[0]).toMatchObject({
+      note: 'Mía',
+      photo: { url: 'https://photos/plate?signed' },
     })
+
+    const noteFirst = server([meal()])
+    noteFirst.change({ note: 'De otro teléfono' })
+    await noteFirst.flow.reviseMeal(meal(), () => ({ photo }))
+    expect(noteFirst.api.meals[0]?.photo?.url).toBe('https://photos/plate?signed')
+    await expect(noteFirst.flow.reviseMeal(meal(), () => ({ note: 'Mía' }))).rejects.toMatchObject({
+      failure: 'conflict',
+    })
+    expect(noteFirst.api.meals[0]?.note).toBe('De otro teléfono')
+  })
+
+  test('T-SPC-UNIT-864 a save the API refused is over: the next one is a new command', async () => {
+    const { api, flow } = server()
+    api.refuse = true
+    await expect(flow.recordMeal('draft-1', recording([chicken]))).rejects.toThrow()
+    api.refuse = false
+    expect((await flow.recordMeal('draft-1', recording([rice]))).items).toEqual([rice])
+    expect(api.meals[0]?.revision_number).toBe(1)
   })
 })
 

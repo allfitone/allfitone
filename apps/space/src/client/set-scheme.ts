@@ -31,6 +31,9 @@ export type MassUnit = 'kg' | 'lb'
 /** The catalogue's canonical mass, and what an exercise opens in. */
 export const OPENING_UNIT: MassUnit = 'kg'
 
+/** The most a set is loaded with: the same bar in either unit. */
+export const MAX_LOAD: Readonly<Record<MassUnit, number>> = { kg: 500, lb: 1100 }
+
 export interface WorkingSet {
   readonly kind: SetKind
   /** Absent for a set to failure, where the number is whatever comes out. */
@@ -79,7 +82,8 @@ export function withKind(set: WorkingSet, kind: SetKind): WorkingSet {
  */
 export function withReps(set: WorkingSet, reps: number | undefined): WorkingSet {
   const { reps: _was, ...rest } = set
-  return reps === undefined ? rest : { ...rest, reps }
+  // Whole: the server refuses half a repetition, and could not say which set it was.
+  return reps === undefined ? rest : { ...rest, reps: Math.trunc(reps) }
 }
 
 export function withLoad(set: WorkingSet, load: number | undefined): WorkingSet {

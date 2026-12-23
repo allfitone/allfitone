@@ -347,9 +347,11 @@ export default function Train() {
     setSheet(undefined)
     content
       .discardTemplate(routine.template_id)
-      .then(() =>
-        setRoutines((held) => held?.filter((one) => one.template_id !== routine.template_id)),
-      )
+      .then(() => {
+        setRoutines((held) => held?.filter((one) => one.template_id !== routine.template_id))
+        // Its programmes were republished without it, so the week on screen is an old one.
+        if (routine.programs.length > 0) void load()
+      })
       .catch((cause: unknown) =>
         setFailure(discardFailure(cause, routine.programs, text.training.save)),
       )
