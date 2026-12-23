@@ -514,6 +514,11 @@ export function createIdentityOnboardingDatabase(): IdentityOnboardingDatabase {
     async activatePerson(input) {
       return sql.begin(async (transaction) => {
         await setAccountActor(transaction, input.accountId)
+        if (input.verifiedEmail) {
+          await transaction`
+            select set_config('app.actor_verified_email', ${input.verifiedEmail.trim().toLowerCase()}, true)
+          `
+        }
         // The store is an argument only when there is one: without it the call is
         // the one a database that has not run the store's migration still answers.
         const [row] = input.store

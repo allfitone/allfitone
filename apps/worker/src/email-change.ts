@@ -222,6 +222,8 @@ export function createEmailChangeBatchProcessor(dependencies: {
       }
       const { subject, newEmail, previousEmail, keepSession } = target
       if (!subject || !newEmail || !previousEmail || !keepSession) {
+        // Failed before WorkOS hears of it: left «applying», it would block every later request.
+        await dependencies.database.failApply(message.id)
         await dependencies.queue.nack(message.id, 'invalid_delivery_projection', false)
         return 'failed'
       }
