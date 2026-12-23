@@ -226,3 +226,10 @@ for (const viewport of VIEWPORTS) {
     }
   })
 }
+
+test('llms.txt is served as text, not sent to a language', async ({ request }) => {
+  const response = await request.get('/llms.txt', { maxRedirects: 0 })
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('text/plain; charset=utf-8')
+  expect(await response.text()).toMatch(/^# Allfit Space\n/)
+})
