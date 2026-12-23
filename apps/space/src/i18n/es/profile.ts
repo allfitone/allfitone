@@ -27,7 +27,6 @@ export const profile = {
     noGym: { title: 'Sin gimnasio', caption: 'Si un gimnasio te invita, aparece aquí' },
     pastRelationships: { title: 'Relaciones anteriores', caption: 'Las que ya terminaron' },
     sharing: { title: 'Lo que compartes', caption: 'Por gimnasio y categoría' },
-    hiddenSessions: { title: 'Sesiones ocultas', caption: 'Entrenos que no compartes' },
     deleteData: { title: 'Eliminar mi cuenta', caption: 'Lo que se borra y lo que se guarda' },
     plan: { title: 'Tu plan' },
     payments: { title: 'Tus pagos' },

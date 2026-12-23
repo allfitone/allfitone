@@ -335,13 +335,6 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             onPress={() => router.push('/sharing')}
           />
           <ProfileRow
-            icon="locked"
-            title={t.rows.hiddenSessions.title}
-            caption={t.rows.hiddenSessions.caption}
-            end="open"
-            onPress={() => router.push('/hidden-sessions')}
-          />
-          <ProfileRow
             icon="remove"
             title={t.rows.deleteData.title}
             caption={t.rows.deleteData.caption}

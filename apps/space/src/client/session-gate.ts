@@ -59,7 +59,7 @@ export function resolveEntryRoute(state: EntryState): EntryRoute {
 }
 
 /** How long the opening lasts, from launch, with and without reduced motion. */
-export const INTRO_MS = 2800
+export const INTRO_MS = 2000
 export const REDUCED_INTRO_MS = 800
 
 /**

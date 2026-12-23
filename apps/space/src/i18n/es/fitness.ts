@@ -151,6 +151,20 @@ export const fitness = {
       declineNote: 'Todo funciona igual, con estimaciones menos ajustadas.',
       note: 'Cambiarlo no reescribe lo que ya registraste.',
     },
+    height: {
+      title: 'Estatura',
+      closeUnsaved: 'Cerrar sin guardar',
+      unit: 'Unidad',
+      /** Said out loud. `FT` is two letters a screen reader spells rather than reads. */
+      spoken: { cm: 'Centímetros', in: 'Pies y pulgadas' },
+      ruler: 'Regla de estatura',
+      lastTime: (reading: string, day: string) => `La última vez: ${reading}, el ${day}`,
+      first: 'Aún no registras tu estatura',
+      firstHint: 'Se activa al mover la regla',
+      tip: 'Sin zapatos, de espaldas a la pared y mirando al frente.',
+      save: 'Guardar estatura',
+      saveFailed: 'No pudimos guardar tu estatura. Inténtalo otra vez.',
+    },
   },
   versions: {
     title: 'Versiones',

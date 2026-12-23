@@ -28,7 +28,6 @@ export const profile: Dictionary['profile'] = {
     noGym: { title: 'No gym', caption: 'If a gym invites you, it shows up here' },
     pastRelationships: { title: 'Past relationships', caption: 'The ones that have ended' },
     sharing: { title: 'What you share', caption: 'By gym and category' },
-    hiddenSessions: { title: 'Hidden sessions', caption: "Workouts you don't share" },
     deleteData: { title: 'Delete my account', caption: 'What is deleted and what is kept' },
     plan: { title: 'Your plan' },
     payments: { title: 'Your payments' },
