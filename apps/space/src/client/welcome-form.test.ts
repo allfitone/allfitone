@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { canActivate, completionFor, storeOf, welcomeVariant } from './welcome-form'
+import { canActivate, closingAction, completionFor, storeOf, welcomeVariant } from './welcome-form'
 
 describe('welcomeVariant', () => {
   it('shows the woman only when female was declared', () => {
@@ -29,6 +29,15 @@ describe('completionFor', () => {
     expect(completionFor(ada, storeOf('ios')).store).toBe('app_store')
     expect(completionFor(ada, storeOf('android')).store).toBe('google_play')
     expect('store' in completionFor(ada, storeOf('web'))).toBe(false)
+  })
+})
+
+describe('closingAction', () => {
+  it('starts, reads again when the answers did not load, and signs in when the session is gone', () => {
+    expect(closingAction({ sessionExpired: false, readFailed: false })).toBe('start')
+    // The button stayed grey with nothing else to press (TECH-430).
+    expect(closingAction({ sessionExpired: false, readFailed: true })).toBe('retry')
+    expect(closingAction({ sessionExpired: true, readFailed: true })).toBe('sign-in')
   })
 })
 

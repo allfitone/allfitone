@@ -138,7 +138,7 @@ export default function InvitationScreen() {
 
   const leave = () => {
     closeDraft()
-    router.replace('/today')
+    router.dismissTo('/today')
   }
 
   if (gone) return <Unavailable onLeave={leave} />
@@ -188,7 +188,7 @@ export default function InvitationScreen() {
           },
         })
       } else {
-        router.replace('/today')
+        router.dismissTo('/today')
       }
     } catch (cause) {
       setFailure({ kind: 'decide', cause })

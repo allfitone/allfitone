@@ -55,7 +55,9 @@ export const access = {
     submit: 'Verificar',
     resent: 'Te enviamos un código nuevo.',
     resendFailed: 'No pudimos reenviar el código. Inténtalo otra vez.',
-    refused: 'El código no es válido o ya venció.',
+    /** Also what somebody reads whose code was right and whose password is an older one. */
+    refused:
+      'No pudimos entrar con ese código. Revísalo o pide otro. Si ya habías creado la cuenta, inicia sesión o cambia tu contraseña.',
     notArrived: '¿No te llegó?',
     resend: 'Reenviar',
     resendLabel: '¿No te llegó? Reenviar el código',

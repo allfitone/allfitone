@@ -62,7 +62,7 @@ export default function InvitationDone() {
         </View>
       </View>
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
-        <Button label={words.today} onPress={() => router.replace('/today')} />
+        <Button label={words.today} onPress={() => router.dismissTo('/today')} />
       </View>
     </Screen>
   )

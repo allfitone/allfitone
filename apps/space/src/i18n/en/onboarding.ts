@@ -53,6 +53,11 @@ export const onboarding: Dictionary['onboarding'] = {
     unit: 'Unit',
     spoken: { kg: 'Kilograms', lb: 'Pounds', cm: 'Centimetres', in: 'Feet' },
     note: 'This is your first progress entry. You can update it anytime.',
+    missing: {
+      both: 'Move both wheels to confirm your weight and height.',
+      weight: 'Your weight is missing. Move the wheel to confirm it.',
+      height: 'Your height is missing. Move the wheel to confirm it.',
+    },
     saveFailed: "We couldn't save your measurements. Please try again.",
   },
   continues: {

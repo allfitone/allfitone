@@ -27,16 +27,18 @@ import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, signIn, unreachable } from '../src/client'
+import { openAlone } from '../src/client/navigation'
 import { startPersonSession } from '../src/client/person-start-transport'
 import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
 import { routeAfterAuthentication } from '../src/client/resume-route'
 import { PasswordResetSheet } from '../src/components/password-reset-sheet'
+import { useFieldRef } from '../src/components/use-field-ref'
 import { useText } from '../src/i18n/use-text'
 import { KeyboardSpacer } from '../src/components/keyboard-spacer'
 
@@ -49,8 +51,13 @@ export default function SignIn() {
   const text = useText()
   const words = text.access.signInScreen
 
-  const [email, setEmail] = useState('')
+  /** `email`: the address already typed on the screen this was opened from. */
+  const params = useLocalSearchParams<{ email?: string }>()
+  const passwordField = useFieldRef()
+
+  const [email, setEmail] = useState(params.email ?? '')
   const [password, setPassword] = useState('')
+  const [shown, setShown] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<'wrong' | 'unreachable' | undefined>(undefined)
   const [resetting, setResetting] = useState(false)
@@ -66,7 +73,8 @@ export default function SignIn() {
       const session = await signIn(trimmed, password)
       await storeSession({ ...session, email: trimmed })
       startPersonSession()
-      router.replace(await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume()))
+      const route = await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume())
+      openAlone(router, route)
     } catch (cause) {
       setFailure(cause instanceof ApiError && unreachable(cause) ? 'unreachable' : 'wrong')
     } finally {
@@ -82,7 +90,7 @@ export default function SignIn() {
         icon="back"
         variant="plain"
         accessibilityLabel={text.common.back}
-        onPress={() => router.back()}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
         style={styles.back}
       />
 
@@ -109,19 +117,30 @@ export default function SignIn() {
             inputMode="email"
             textContentType="emailAddress"
             returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={passwordField.focus}
             {...(failed ? { error: '' } : {})}
           />
 
           <TextField
+            {...passwordField.attach}
             label={text.access.password}
             value={password}
             onChangeText={setPassword}
             placeholder={words.passwordPlaceholder}
             autoCapitalize="none"
             autoComplete="current-password"
-            secureTextEntry
+            secureTextEntry={!shown}
             textContentType="password"
             returnKeyType="go"
+            onSubmitEditing={() => {
+              if (canSubmit) void submit()
+            }}
+            trailing={{
+              label: shown ? text.access.createAccount.hide : text.access.createAccount.show,
+              accessibilityLabel: text.access.createAccount.toggleLabel(shown),
+              onPress: () => setShown((was) => !was),
+            }}
             {...(failed ? { error: '' } : {})}
           />
 

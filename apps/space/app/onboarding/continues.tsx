@@ -53,6 +53,7 @@ import { createSpaceOnboardingFlow } from '../../src/client/onboarding-transport
 import { lastRevisitableStep, TODAY } from '../../src/client/onboarding-steps'
 import {
   canActivate,
+  closingAction,
   completionFor,
   storeOf,
   welcomeVariant,
@@ -96,6 +97,8 @@ export default function OnboardingContinues() {
   const [activated, setActivated] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
+  const [attempt, setAttempt] = useState(0)
+  const [retrying, setRetrying] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -104,6 +107,7 @@ export default function OnboardingContinues() {
       .resume()
       .then((current) => {
         if (!active) return
+        setFailure(undefined)
         const declared = current.answers.identity.value
         if (declared) {
           setUsername(declared.username)
@@ -123,11 +127,15 @@ export default function OnboardingContinues() {
         }
         setFailure('readFailed')
       })
+      .finally(() => {
+        if (active) setRetrying(false)
+      })
 
     return () => {
       active = false
     }
-  }, [flow])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, attempt])
 
   const start = async () => {
     if (!identity) return
@@ -152,6 +160,18 @@ export default function OnboardingContinues() {
       setActivating(false)
     }
   }
+
+  const retry = () => {
+    setRetrying(true)
+    setAttempt((current) => current + 1)
+  }
+
+  const action = closingAction({ sessionExpired, readFailed: failure === 'readFailed' })
+  const button = {
+    'sign-in': { label: words.signIn, onPress: () => router.replace('/sign-in') },
+    retry: { label: text.common.retry, onPress: retry },
+    start: { label: words.continues.start, onPress: () => void start() },
+  }[action]
 
   const today = useMemo(() => new Date(), [])
   const week = useMemo(() => weekFromToday(today), [today])
@@ -246,10 +266,13 @@ export default function OnboardingContinues() {
           ) : null}
 
           <Button
-            label={sessionExpired ? words.signIn : words.continues.start}
-            loading={activating}
-            disabled={!canActivate({ identity, activating, activated, sessionExpired })}
-            onPress={sessionExpired ? () => router.replace('/sign-in') : start}
+            label={button.label}
+            loading={activating || retrying}
+            disabled={
+              action === 'start' &&
+              !canActivate({ identity, activating, activated, sessionExpired })
+            }
+            onPress={button.onPress}
           />
         </View>
       </View>

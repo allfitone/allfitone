@@ -37,6 +37,7 @@ import { isSignUpPassword, signUpRequirements } from '../src/client/password-for
 import type { Dictionary } from '../src/i18n'
 import { useText } from '../src/i18n/use-text'
 import { KeyboardSpacer } from '../src/components/keyboard-spacer'
+import { useFieldRef } from '../src/components/use-field-ref'
 
 /**
  * Only the password case is described precisely. The others are deliberately
@@ -68,6 +69,7 @@ export default function CreateAccount() {
   const text = useText()
   const words = text.access.createAccount
   const rules = text.password.rules
+  const passwordField = useFieldRef()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -97,7 +99,7 @@ export default function CreateAccount() {
         icon="back"
         variant="plain"
         accessibilityLabel={text.common.back}
-        onPress={() => router.back()}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
         style={styles.back}
       />
 
@@ -127,10 +129,13 @@ export default function CreateAccount() {
             inputMode="email"
             textContentType="emailAddress"
             returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={passwordField.focus}
             editable={!submitting}
           />
 
           <TextField
+            {...passwordField.attach}
             label={text.access.password}
             value={password}
             onChangeText={setPassword}
@@ -139,6 +144,9 @@ export default function CreateAccount() {
             secureTextEntry={!shown}
             textContentType="newPassword"
             returnKeyType="go"
+            onSubmitEditing={() => {
+              if (canSubmit) void submit()
+            }}
             editable={!submitting}
             trailing={{
               label: shown ? words.hide : words.show,

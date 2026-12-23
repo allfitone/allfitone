@@ -34,6 +34,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, register, unreachable, verifyRegistration } from '../src/client'
+import { openAlone } from '../src/client/navigation'
 import { startPersonSession } from '../src/client/person-start-transport'
 import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
@@ -86,7 +87,8 @@ export default function VerifyEmail() {
       const session = await verifyRegistration(email, password, code)
       await storeSession({ ...session, email })
       startPersonSession()
-      router.replace(await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume()))
+      const route = await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume())
+      openAlone(router, route)
     } catch (cause) {
       setFailure(
         cause instanceof ApiError && unreachable(cause) ? text.access.unreachable : words.refused,
@@ -160,7 +162,7 @@ export default function VerifyEmail() {
               label={text.access.signIn}
               variant="ghost"
               size="sm"
-              onPress={() => router.replace('/sign-in')}
+              onPress={() => router.replace({ pathname: '/sign-in', params: { email } })}
               style={styles.hintAction}
             />
           </View>

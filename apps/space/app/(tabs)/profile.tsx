@@ -35,6 +35,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
+import { openAlone } from '../../src/client/navigation'
 import { readIdentity } from '../../src/client/profile-transport'
 import { gymsAnswer, sourceLine, type ProStatus } from '../../src/client/pro'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
@@ -154,9 +155,10 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       // Nothing personal is in it, but a cache that outlives the session it was read
       // under is a cache nobody can reason about.
       forgetExerciseLibrary()
-      // Replaced, not pushed: there must be no way back into a signed-out session. The
+      // Alone, not pushed: there must be no way back into a signed-out session. The
       // notice travels with it: set here, it was set on a screen nobody saw again.
-      router.replace(
+      openAlone(
+        router,
         outcome.state === 'signed-out-locally'
           ? { pathname: '/welcome', params: { signedOut: 'locally' } }
           : '/welcome',

@@ -32,9 +32,9 @@
 
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { useTheme } from '@allfitone/react-native/theme'
-import { useRouter } from 'expo-router'
-import { useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect } from 'react'
+import { BackHandler, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -58,17 +58,31 @@ export interface OnboardingHeaderProps {
 /**
  * The arrow on its own, for screens that are not steps and so carry no bar.
  * Exported rather than copied: two arrows would drift in size and hit area.
+ *
+ * Android's back button does what the arrow does (TECH-427): a step replaces the one
+ * before it, so there is no earlier screen for the system to return to.
  */
 export function OnboardingBack({ to }: { readonly to: OnboardingStepRoute }) {
   const router = useRouter()
   const text = useText()
+  const goBack = useCallback(() => {
+    router.replace(to)
+    return true
+  }, [router, to])
+
+  useFocusEffect(
+    useCallback(() => {
+      const pressed = BackHandler.addEventListener('hardwareBackPress', goBack)
+      return () => pressed.remove()
+    }, [goBack]),
+  )
 
   return (
     <IconButton
       icon="back"
       variant="plain"
       accessibilityLabel={text.onboarding.backStep}
-      onPress={() => router.replace(to)}
+      onPress={goBack}
     />
   )
 }

@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { erasedParams, storeWarning, type ErasureRefusal } from '../../src/client/erasure'
 import { createSpaceErasureFlow } from '../../src/client/erasure-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
+import { openAlone } from '../../src/client/navigation'
 import { storeName, type ProStatus } from '../../src/client/pro'
 import { deviceStore, manageSubscription } from '../../src/client/pro-store'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
@@ -72,8 +73,7 @@ export default function EraseAccount() {
     if (outcome.state === 'failed') return setFailure('failed')
     forgetExerciseLibrary()
     // Every screen beneath belonged to the account; none of them may be gone back to.
-    router.dismissAll()
-    router.replace({ pathname: '/welcome', params: { ...erasedParams(outcome) } })
+    openAlone(router, { pathname: '/welcome', params: { ...erasedParams(outcome) } })
   }
 
   return (

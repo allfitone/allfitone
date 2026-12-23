@@ -639,7 +639,7 @@ export default function Session() {
       .then((ending) => {
         closed()
         // Replaced, not pushed: the session is closed and there is no going back to it.
-        if (ending === 'abandoned') router.replace('/today')
+        if (ending === 'abandoned') router.dismissTo('/today')
         else router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
       })
       .catch(() => {

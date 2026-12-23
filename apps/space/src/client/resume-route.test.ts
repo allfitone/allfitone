@@ -62,9 +62,9 @@ describe('routeAfterAuthentication', () => {
     ).resolves.toBe('/onboarding/continues')
   })
 
-  test('lands on the gate when the answer cannot be read, rather than guessing', async () => {
+  test('goes to the opening, which asks again, when the answer cannot be read', async () => {
     await expect(
       routeAfterAuthentication(() => Promise.reject(new Error('network'))),
-    ).resolves.toBe('/onboarding/age')
+    ).resolves.toBe('/')
   })
 })

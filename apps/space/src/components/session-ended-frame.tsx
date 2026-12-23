@@ -21,6 +21,7 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { openAlone } from '../client/navigation'
 import { sessionEnded } from '../client/session-ended'
 import { useText } from '../i18n/use-text'
 
@@ -60,7 +61,12 @@ export function SessionEndedFrame({ children }: { readonly children: ReactNode }
           ]}
         >
           <InlineAlert tone="warning" message={text.common.sessionEnded} style={styles.alert} />
-          <Button label={text.access.signIn} size="sm" onPress={() => router.replace('/sign-in')} />
+          {/* Alone: whoever signs in next may be somebody else, and must not land on these. */}
+          <Button
+            label={text.access.signIn}
+            size="sm"
+            onPress={() => openAlone(router, '/sign-in')}
+          />
         </View>
       ) : null}
     </View>
