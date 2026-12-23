@@ -99,13 +99,15 @@ export function AmountField({
     { value: 'fraction', label: '½', accessibilityLabel: words.fraction },
   ] as const
   const choices = unitChoices(food)
-  const [text, setText] = useState(formatAmount(amount, mode, locale))
+  // An item saved with no weight asks how much; a zero would be an answer nobody gave.
+  const written = amount > 0 ? formatAmount(amount, mode, locale) : ''
+  const [text, setText] = useState(written)
   const [typing, setTyping] = useState(false)
   const [picking, setPicking] = useState(false)
   // What the person is typing is theirs until they leave the field.
   useEffect(() => {
-    if (!typing) setText(formatAmount(amount, mode, locale))
-  }, [amount, mode, typing, locale])
+    if (!typing) setText(written)
+  }, [written, typing])
 
   const pickUnit = (next: UnitChoice) => {
     setPicking(false)

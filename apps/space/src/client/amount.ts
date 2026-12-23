@@ -167,6 +167,26 @@ export function storedServing(amount: number, unit: UnitChoice, mode: AmountMode
 const unitWord = (amount: number, unit: UnitChoice) =>
   unit.countable && amount > 1 ? plural(unit.label) : unit.label
 
+/** A stored serving («1 ½ tazas») in the food's own unit; null when it says it some other way. */
+export function readServing(
+  food: Food,
+  grams: number,
+  serving: string,
+): { readonly amount: number; readonly unit: UnitChoice; readonly mode: AmountMode } | null {
+  for (const unit of unitChoices(food)) {
+    const word = [unit.label, plural(unit.label)].find((one) => serving.endsWith(` ${one}`))
+    const said = word ? parseAmount(serving.slice(0, -word.length)) : null
+    if (said === null) continue
+    // Grams are kept to a tenth: the amount said is truer than the one they give back.
+    const amount = toGrams(said, unit) === grams ? said : roundTo(grams / unit.grams, 2)
+    // A whole number reads the same both ways: it opens as the unit is first offered.
+    const modes: AmountMode[] = unit.countable ? ['fraction', 'number'] : ['number', 'fraction']
+    const mode = modes.find((one) => storedServing(amount, unit, one) === serving)
+    if (mode) return { amount, unit, mode }
+  }
+  return null
+}
+
 /** Grams already known, in the food's measure when they make a quarter of one, else grams. */
 export function choiceFor(
   food: Food | null,
