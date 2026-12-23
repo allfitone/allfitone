@@ -13,7 +13,7 @@
 
 import { describe, expect, test } from 'bun:test'
 
-import { introLeftMs, resolveEntryRoute, resolveOnboardingRoute } from './session-gate'
+import { INTRO_MS, introLeftMs, resolveEntryRoute, resolveOnboardingRoute } from './session-gate'
 
 describe('resolveEntryRoute', () => {
   test('sends somebody with no session to the welcome screen', () => {
@@ -136,11 +136,17 @@ describe('resolveOnboardingRoute past the identity step', () => {
 
 describe('introLeftMs', () => {
   test('T-SPC-UNIT-261 the session check runs inside the opening, not after it', () => {
-    // Checked in 600 ms: the opening still ends at 2.8 s from launch, not 3.4 s.
-    expect(introLeftMs(600, false)).toBe(2200)
+    // Checked in 600 ms: the opening still ends at 2 s from launch, not 2.6 s.
+    expect(introLeftMs(600, false)).toBe(1400)
     // A check slower than the opening leaves the moment it answers.
     expect(introLeftMs(3500, false)).toBe(0)
     expect(introLeftMs(300, true)).toBe(500)
     expect(introLeftMs(900, true)).toBe(0)
+  })
+
+  test('T-SPC-UNIT-824 the opening never holds a person for more than two seconds', () => {
+    // TestFlight feedback: 2.8 s read as a slow app on every launch.
+    expect(INTRO_MS).toBeLessThanOrEqual(2000)
+    expect(introLeftMs(0, false)).toBeLessThanOrEqual(2000)
   })
 })

@@ -6,9 +6,9 @@
  * package. A first version clipped to a rectangle instead and the fill edge ran
  * visibly past the silhouette.
  *
- * Timings are deliberate: the fill lands at 1.5s and the sequence ends at 2.8s.
- * An earlier pass ran six hundred milliseconds slower and felt like waiting.
- * Anything longer is charming once and irritating from the second launch.
+ * Timings are deliberate: the fill lands at 1.1s and the sequence ends by 2s.
+ * At 2.8s, TestFlight testers read it as a slow app on every launch. Anything
+ * longer is charming once and irritating from the second launch.
  *
  * Where it goes next is not this screen's decision. An earlier version always
  * replaced with the welcome screen, which asked somebody who had just signed in
@@ -41,8 +41,8 @@ import { introLeftMs, resolveEntryRoute, type EntryRoute } from '../src/client/s
 import { clearSession, readSession } from '../src/client/session'
 import { useText } from '../src/i18n/use-text'
 
-const FILL_MS = 1500
-const POWERED_DELAY_MS = 2050
+const FILL_MS = 1100
+const POWERED_DELAY_MS = 1350
 
 export default function Opening() {
   const theme = useTheme()
