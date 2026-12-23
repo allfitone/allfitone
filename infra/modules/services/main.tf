@@ -12,8 +12,8 @@
  * app failing on its first request.
  *
  * A container gets an IAM role of its own only when its service names what it
- * may call in AWS; today that is the worker, which sends email through SES
- * (ADR-049). Every other container has none.
+ * may call in AWS: the API and the assistant ask Bedrock, and the worker sends
+ * email through SES (ADR-049). Every other container has none.
  */
 
 terraform {

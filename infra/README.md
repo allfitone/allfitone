@@ -28,7 +28,7 @@ Module tests run without credentials: `terraform test` inside each module.
 
 ## Releasing
 
-A merge to `main` runs `Deploy AWS`: it builds the six images tagged with the
+A merge to `main` runs `Deploy AWS`: it builds the seven images tagged with the
 commit SHA and rolls the services onto them. Dispatch it by hand to redeploy the
 current release, for example after changing the environment secret.
 

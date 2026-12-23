@@ -7,7 +7,8 @@
 #     --overrides '{"containerOverrides":[{"name":"migrator","command":["push"]}]}'
 #
 #   plan   pending migrations and the order a push would apply them in
-#   push   plan, apply, set the allfit_api password, show the history
+#   push   plan, apply, set the passwords of the service roles, show the history.
+#          The assistant's is optional: without it the role has none and cannot log in
 #   test   the pgTAP suite against this database
 #   bootstrap  the first two Backoffice administrators, each granted by the other;
 #              the role brings every duty (ADR-046). SUBJECT_A, SUBJECT_B: WorkOS
@@ -44,6 +45,11 @@ case "${1:-plan}" in
     psql "$url" --set=ON_ERROR_STOP=1 --set=role_password="$ALLFIT_API_DB_PASSWORD" <<'SQL'
 alter role allfit_api password :'role_password';
 SQL
+    if [ -n "${ALLFIT_ASSISTANT_DB_PASSWORD:-}" ]; then
+      psql "$url" --set=ON_ERROR_STOP=1 --set=role_password="$ALLFIT_ASSISTANT_DB_PASSWORD" <<'SQL'
+alter role allfit_assistant password :'role_password';
+SQL
+    fi
     supabase migration list --db-url "$url" --workdir /db
     ;;
   test)
