@@ -39,7 +39,7 @@ import { readIdentity } from '../../src/client/profile-transport'
 import { gymsAnswer, sourceLine, type ProStatus } from '../../src/client/pro'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
 import { initialsOf, paymentsCaption, planCaption } from '../../src/client/profile'
-import type { SignOutFlow } from '../../src/client/sign-out'
+import type { SignOutFlow, SignOutOutcome } from '../../src/client/sign-out'
 import { createSpaceSignOutFlow } from '../../src/client/sign-out-transport'
 import { latestOf, massTenths, tenths } from '../../src/client/body'
 import { readBodyRecords } from '../../src/client/body-transport'
@@ -50,6 +50,8 @@ import { ListLoading, PlanCardLoading } from '../../src/components/loading-shape
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
+
+type OpenWorkout = Extract<SignOutOutcome, { readonly executionId: string }>
 
 export interface ProfileSources {
   readonly readName: () => Promise<string>
@@ -136,13 +138,16 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
 
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState(false)
+  /** What the warning is about, kept while its sheet leaves. */
+  const [workout, setWorkout] = useState<OpenWorkout | undefined>(undefined)
 
   const leave = async (force: boolean) => {
     setBusy(true)
     setWarning(false)
     try {
       const outcome = await sources.signOut.signOut(force ? { force: true } : undefined)
-      if (outcome.state === 'unsynced-workout') {
+      if (outcome.state === 'unsynced-workout' || outcome.state === 'open-workout') {
+        setWorkout(outcome)
         setWarning(true)
         return
       }
@@ -386,13 +391,15 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
       <Sheet visible={warning} onDismiss={() => setWarning(false)} title={t.unsynced.title}>
         <View style={styles.sheetBody}>
           <Text role="body" size="sm" color="secondary">
-            {t.unsynced.body}
+            {workout?.state === 'unsynced-workout'
+              ? t.unsynced.unsent(workout.sets)
+              : t.unsynced.saved}
           </Text>
           <Button
             label={t.unsynced.back}
             onPress={() => {
               setWarning(false)
-              router.replace('/today')
+              if (workout) router.push(`/session/${workout.executionId}`)
             }}
           />
           <Button

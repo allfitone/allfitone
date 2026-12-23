@@ -377,7 +377,10 @@ export default function Session() {
           ? editStateFrom(current, options)
           : (kept?.exercises ?? workingStateFrom(current, options))
         if (!editing) {
-          const syncing = syncFor(flow, executionId, current.revision_number)
+          const syncing = syncFor(flow, executionId, current.revision_number, {
+            exercises: workingStateFrom(current, options),
+            unit: opensIn,
+          })
           syncing.subscribe((status) => {
             setSaving(status)
             if (status === 'saved') setFailure(undefined)
@@ -1135,6 +1138,7 @@ function syncFor(
   flow: ExecutionFlow,
   executionId: string,
   revision: number,
+  openedWith: SessionCopy,
 ): SessionSync<SessionCopy> {
   return createSessionSync<SessionCopy>(
     {
@@ -1148,6 +1152,7 @@ function syncFor(
       },
     },
     revision,
+    openedWith,
   )
 }
 

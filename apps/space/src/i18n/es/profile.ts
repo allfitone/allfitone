@@ -56,7 +56,14 @@ export const profile = {
   version: (version: string) => `Versión ${version} · Allfit Space`,
   unsynced: {
     title: 'Tienes un entrenamiento sin terminar',
-    body: 'Dejaste una sesión abierta y todavía no llegó al servidor. Si cierras sesión ahora, se pierde lo que registraste en ella.',
+    unsent: (sets: number) => {
+      if (sets === 0)
+        return 'Hiciste cambios que no se han enviado. Si cierras sesión ahora, se pierden.'
+      return sets === 1
+        ? 'Tienes 1 serie sin enviar. Si cierras sesión ahora, se pierde.'
+        : `Tienes ${sets} series sin enviar. Si cierras sesión ahora, se pierden.`
+    },
+    saved: 'Lo que registraste ya está guardado. Puedes retomarlo cuando vuelvas a entrar.',
     back: 'Volver al entrenamiento',
     signOutAnyway: 'Cerrar sesión de todas formas',
   },

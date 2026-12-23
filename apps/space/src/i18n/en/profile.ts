@@ -57,7 +57,14 @@ export const profile: Dictionary['profile'] = {
   version: (version) => `Version ${version} · Allfit Space`,
   unsynced: {
     title: 'You have an unfinished workout',
-    body: "You left a session open and it hasn't reached the server yet. If you sign out now, what you logged in it is lost.",
+    unsent: (sets) => {
+      if (sets === 0)
+        return "You made changes that haven't been sent. If you sign out now, they are lost."
+      return sets === 1
+        ? "You have 1 set that hasn't been sent. If you sign out now, it is lost."
+        : `You have ${sets} sets that haven't been sent. If you sign out now, they are lost.`
+    },
+    saved: 'What you logged is already saved. You can pick it up when you sign back in.',
     back: 'Back to the workout',
     signOutAnyway: 'Sign out anyway',
   },
