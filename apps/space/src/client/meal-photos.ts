@@ -17,7 +17,8 @@ export const mealPhotos = createPhotoUploads({
   upload: async (mealId, photo) => {
     const meal = saved.get(mealId)
     if (!meal) return
-    await flow.reviseMeal(meal, { photo: { content_type: 'image/jpeg', content: photo.base64 } })
+    const attached = { content_type: 'image/jpeg' as const, content: photo.base64 }
+    await flow.reviseMeal(meal, () => ({ photo: attached }))
     saved.delete(mealId)
   },
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

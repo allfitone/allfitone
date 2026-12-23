@@ -23,6 +23,8 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated'
 
 import {
+  canRestore,
+  inCatalogue,
   isEstimated,
   portionText,
   restoreCalculated,
@@ -95,7 +97,6 @@ export function ItemEditor({
   const locale = useLocale()
   const text = useText().nutrition.editor
   const shown = shownValues(item)
-  const edited = Object.keys(item.edited).length > 0
   const estimated = isEstimated(item)
   return (
     <>
@@ -117,7 +118,7 @@ export function ItemEditor({
           estimated={estimated}
           onEdit={(code, value) => onChange(withEdit(item, code, value))}
         />
-        {edited ? (
+        {canRestore(item) ? (
           <Animated.View
             entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
             exiting={FadeOut.duration(120)}
@@ -171,6 +172,7 @@ function ItemHero({
   const theme = useTheme()
   const locale = useLocale()
   const text = useText().nutrition
+  const portion = portionWithGrams(item, locale)
   const grams = MACRO_PARTS.map((code) => shown[code] ?? 0)
   const total = Math.max(
     1,
@@ -195,14 +197,18 @@ function ItemHero({
               kcal
             </Text>
           </View>
-          <Text role="control" size="xs" color="accent">
-            {estimated ? text.editor.estimated : text.editor.calculated}
-          </Text>
+          {estimated || inCatalogue(item) ? (
+            <Text role="control" size="xs" color="accent">
+              {estimated ? text.editor.estimated : text.editor.calculated}
+            </Text>
+          ) : null}
         </View>
       </View>
-      <Text role="body" size="sm" color="secondary">
-        {portionWithGrams(item, locale)}
-      </Text>
+      {portion ? (
+        <Text role="body" size="sm" color="secondary">
+          {portion}
+        </Text>
+      ) : null}
       <View style={styles.split}>
         {MACRO_PARTS.map((code, at) => (
           <View
@@ -218,10 +224,13 @@ function ItemHero({
         ))}
       </View>
       <View style={styles.legend}>
-        {MACRO_PARTS.map((code, at) => (
+        {MACRO_PARTS.map((code) => (
           <View key={code} style={styles.legendItem}>
             <View style={[styles.swatch, { backgroundColor: macroColor(theme, code) }]} />
-            <Text role="control" size="sm">{`${tenth(grams[at] ?? 0, locale)} g`}</Text>
+            {/* A nutrient nobody wrote is absent, never zero. */}
+            <Text role="control" size="sm">
+              {shown[code] === undefined ? '—' : `${tenth(shown[code], locale)} g`}
+            </Text>
             <Text role="body" size="sm" color="muted">
               {text.macroLegend[code]}
             </Text>

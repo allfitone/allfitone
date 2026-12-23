@@ -8,16 +8,17 @@
  * written, and a nutrient nobody wrote is absent; the day's «restante» is computed
  * against the goal only where both exist.
  *
- * **A record keeps its key until it lands**, held per draft, so a retry over a dropped
- * connection answers the meal already recorded instead of logging it twice. A correction
- * is a new command every time, and names the revision it read in `If-Match`.
+ * **A save nobody answered may have landed** (TECH-425). Its command is kept as it was sent
+ * and sent again before anything else about that meal: a retry answers the meal already
+ * recorded instead of logging it twice, and what the person changed since goes after it, as
+ * a correction. A correction names the revision it read in `If-Match`.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 import type { CommandHeaders } from '@allfitone/contracts/commands'
 
 import { intlLocale, textFor, type Dictionary, type Locale } from '../i18n'
-import { ApiError } from './api-error'
+import { ApiError, unreachable } from './api-error'
 
 export type NutritionMeal = AllfitV1Schemas['NutritionMeal']
 export type MealItem = NutritionMeal['items'][number]
@@ -28,6 +29,8 @@ export type MealCreate = AllfitV1Schemas['NutritionMealCreate']
 export type MealPatch = Omit<AllfitV1Schemas['NutritionMealPatch'], 'remove_photo'> & {
   readonly remove_photo?: boolean
 }
+/** What to change of a meal, given the version it will replace; null when nothing is left. */
+export type MealChange = (from: NutritionMeal) => MealPatch | null
 export type MealPage = AllfitV1Schemas['NutritionMealPage']
 export type DailySummary = AllfitV1Schemas['NutritionDailySummary']
 export type DailySummaryPage = AllfitV1Schemas['NutritionDailySummaryPage']
@@ -593,8 +596,8 @@ export interface NutritionFlow {
   recordMeal(draft: string, meal: MealCreate): Promise<NutritionMeal>
   readMeal(mealId: string): Promise<NutritionMeal>
   listMeals(from: string, to: string): Promise<MealPage>
-  /** Corrects the meal as it was read; a 409 means it changed somewhere else. */
-  reviseMeal(read: NutritionMeal, patch: MealPatch): Promise<NutritionMeal>
+  /** Corrects the meal as it was read; a 409 means that part of it changed somewhere else. */
+  reviseMeal(read: NutritionMeal, change: MealChange): Promise<NutritionMeal>
   /** Null once deleted; a legal hold may keep it, and then it says why and until when. */
   deleteMeal(mealId: string): Promise<MealDeletionHeld | null>
   readDays(from: string, to: string, timezone: string): Promise<DailySummaryPage>
@@ -608,6 +611,44 @@ export interface NutritionFlow {
   readConsent(): Promise<RecognitionConsentState>
   acceptConsent(version: string): Promise<RecognitionConsentState>
 }
+
+interface Recording {
+  readonly command: CommandHeaders
+  readonly meal: MealCreate
+  /** A change was sent after it, so the meal may no longer be the one recorded. */
+  readonly corrected: boolean
+}
+interface Revision {
+  readonly command: CommandHeaders
+  readonly read: NutritionMeal
+  readonly patch: MealPatch
+}
+
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other)
+const isConflict = (cause: unknown) => cause instanceof ApiError && cause.failure === 'conflict'
+/** The API said no, so nothing was saved; without an answer nobody knows. */
+const refused = (cause: unknown) => cause instanceof ApiError && !unreachable(cause)
+
+const CONTENT = ['meal_type', 'note', 'items'] as const
+// The address is signed again on every read; the photo is what comes before the signature.
+const photoOf = (meal: NutritionMeal) => meal.photo?.url.split('?')[0]
+
+/** Whether what a patch replaces is still as it was read, though the meal has moved on. */
+function stillStands(patch: MealPatch, read: NutritionMeal, now: NutritionMeal): boolean {
+  const replacesContent = CONTENT.some((part) => part in patch)
+  const replacesPhoto = 'photo' in patch || patch.remove_photo === true
+  return (
+    (!replacesContent || CONTENT.every((part) => same(read[part], now[part]))) &&
+    (!replacesPhoto || photoOf(read) === photoOf(now))
+  )
+}
+
+const contentOf = ({ meal_type, note = null, items, recognized_by }: MealCreate): MealPatch => ({
+  meal_type,
+  note,
+  items,
+  ...(recognized_by ? { recognized_by } : {}),
+})
 
 export function createNutritionFlow(dependencies: {
   readonly transport: NutritionTransport
@@ -625,12 +666,71 @@ export function createNutritionFlow(dependencies: {
     return answer
   }
 
+  const recordings = new Map<string, Recording>()
+  const revisions = new Map<string, Revision>()
+
+  // A meal's photo goes up on its own and moves the revision: that is not another device.
+  const sendRevision = async ({ command, read, patch }: Revision): Promise<NutritionMeal> => {
+    let from = read
+    for (;;) {
+      try {
+        return await transport.reviseMeal(command, read.id, etagOf(from), patch)
+      } catch (cause) {
+        if (!isConflict(cause)) throw cause
+        const now = await transport.readMeal(read.id)
+        const moved = now.revision_number !== from.revision_number
+        if (!moved || !stillStands(patch, read, now)) throw cause
+        from = now
+      }
+    }
+  }
+
+  const settleRevision = async (revision: Revision): Promise<NutritionMeal> => {
+    const { id } = revision.read
+    revisions.set(id, revision)
+    try {
+      const revised = await sendRevision(revision)
+      revisions.delete(id)
+      return revised
+    } catch (cause) {
+      if (refused(cause)) revisions.delete(id)
+      throw cause
+    }
+  }
+
+  const reviseMeal = async (read: NutritionMeal, change: MealChange): Promise<NutritionMeal> => {
+    const unanswered = revisions.get(read.id)
+    const settled = unanswered ? await settleRevision(unanswered) : undefined
+    if (settled && same(unanswered?.patch, change(read))) return settled
+    const from = settled ?? read
+    const patch = change(from)
+    return patch ? settleRevision({ command: newCommand(), read: from, patch }) : from
+  }
+
+  const recordMeal = async (draft: string, meal: MealCreate): Promise<NutritionMeal> => {
+    const first = recordings.get(draft) ?? { command: newCommand(), meal, corrected: false }
+    recordings.set(draft, first)
+    let recorded: NutritionMeal
+    try {
+      recorded = await transport.recordMeal(first.command, first.meal)
+    } catch (cause) {
+      // Kept on a conflict: the command may still be on its way, and a new one logs it twice.
+      if (refused(cause) && !isConflict(cause)) recordings.delete(draft)
+      throw cause
+    }
+    if (first.corrected || !same(first.meal, meal)) {
+      recordings.set(draft, { ...first, corrected: true })
+      recorded = await reviseMeal(recorded, () => contentOf(meal))
+    }
+    recordings.delete(draft)
+    return recorded
+  }
+
   return {
-    recordMeal: (draft, meal) =>
-      once(`record:${draft}`, (command) => transport.recordMeal(command, meal)),
+    recordMeal,
     readMeal: (mealId) => transport.readMeal(mealId),
     listMeals: (from, to) => transport.listMeals(from, to),
-    reviseMeal: (read, patch) => transport.reviseMeal(newCommand(), read.id, etagOf(read), patch),
+    reviseMeal,
     deleteMeal: (mealId) =>
       once(`delete:${mealId}`, (command) => transport.deleteMeal(command, mealId)),
     readDays: (from, to, timezone) => transport.readDays(from, to, timezone),
@@ -648,78 +748,6 @@ export function createNutritionFlow(dependencies: {
       once(`consent:${version}`, (command) => transport.acceptConsent(command, version)),
   }
 }
-
-// ———————————————————————————————————————— the meal form (N-2c, N-4d)
-
-/** Fibre and water are offered on demand: most meals record neither. */
-export type Extra = 'fiber' | 'water'
-export interface FormItem {
-  readonly key: string
-  readonly name: string
-  /** Grams, as typed. */
-  readonly quantity: string
-  readonly values: Partial<Record<NutrientCode, string>>
-  readonly extras: readonly Extra[]
-}
-
-export const emptyItem = (key: string): FormItem => ({
-  key,
-  name: '',
-  quantity: '',
-  values: {},
-  extras: [],
-})
-
-const typed = (value: number, locale: Locale) =>
-  value.toLocaleString(intlLocale(locale), { useGrouping: false, maximumFractionDigits: 10 })
-const parsed = (text: string | undefined): number | null => {
-  if (text === undefined || text.trim() === '') return null
-  const value = Number(text.trim().replace(',', '.'))
-  return Number.isFinite(value) && value >= 0 ? value : null
-}
-
-/** A meal in the form: each value as it was written, and nothing it did not have. */
-export function formFromMeal(
-  meal: NutritionMeal,
-  locale: Locale,
-): { readonly items: readonly FormItem[] } {
-  return {
-    items: meal.items.map((item) => {
-      const values: Partial<Record<NutrientCode, string>> = {}
-      for (const nutrient of item.nutrients)
-        values[nutrient.nutrient_code] = typed(nutrient.value, locale)
-      return {
-        key: `item-${String(item.position)}`,
-        name: item.name,
-        quantity: item.quantity === null ? '' : typed(item.quantity, locale),
-        values,
-        extras: (['fiber', 'water'] as const).filter((extra) => values[extra] !== undefined),
-      }
-    }),
-  }
-}
-
-/** The form's items as the contract takes them; an item without a name is not one. */
-export function itemsFromForm(items: readonly FormItem[]): MealItem[] {
-  return items
-    .filter((item) => item.name.trim() !== '')
-    .map((item, index) => {
-      const quantity = parsed(item.quantity)
-      return {
-        position: index + 1,
-        name: item.name.trim(),
-        quantity: quantity !== null && quantity > 0 ? quantity : null,
-        quantity_unit: quantity !== null && quantity > 0 ? 'g' : null,
-        nutrients: NUTRIENTS.flatMap((code) => {
-          const value = parsed(item.values[code])
-          return value === null ? [] : [{ nutrient_code: code, value, unit: UNIT_OF[code] }]
-        }),
-      } as MealItem
-    })
-}
-
-/** What the meal adds up to while it is typed. */
-export const formTotals = (items: readonly FormItem[]): Totals => mealTotals(itemsFromForm(items))
 
 // ———————————————————————————————————————— a proposal (N-3b)
 
