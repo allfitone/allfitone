@@ -73,11 +73,6 @@ function stateOf(
   return routine.done ? 'done' : 'pending'
 }
 
-/** The session left open, which Hoy keeps in view while it is minimised. */
-export function sessionInProgress(cards: readonly RoutineCard[]): RoutineCard | undefined {
-  return cards.find((card) => card.state === 'open')
-}
-
 export type WeekPlanFailure = 'expired' | 'unassigned' | 'failed'
 
 /**

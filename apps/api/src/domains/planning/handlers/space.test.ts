@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { allfitV1ContractManifest, allfitV1ContractSchemas } from '@allfitone/contracts'
+import {
+  allfitV1ContractManifest,
+  allfitV1ContractSchemas,
+  type AllfitV1Schemas,
+} from '@allfitone/contracts'
 import Ajv2020 from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 import { Hono } from 'hono'
@@ -341,7 +345,7 @@ function harness(overrides?: {
   }
   const executions = {
     readWeekSummary: async () => weekSummary,
-    readOpenFreeSession: async () => null,
+    readOpenSessions: async () => [],
     ...overrides?.executions,
   } as unknown as SpaceExecutionService
   const app = new Hono()
@@ -1118,15 +1122,35 @@ describe('GET /space/v1/today', () => {
     assertMatchesContract('SpaceToday', body)
   })
 
-  test('T-PLN-API-168 names the free session still open, so Today resumes it', async () => {
-    const open = '019e4000-0000-7000-8000-000000000999'
+  const free = {
+    executed_session_id: '019e4000-0000-7000-8000-000000000999',
+    title: null,
+    started_at: '2026-12-01T12:00:00.000Z',
+  }
+  const planned = {
+    executed_session_id: '019e4000-0000-7000-8000-000000000998',
+    title: 'Pierna',
+    started_at: '2026-12-20T12:00:00.000Z',
+  }
+  test.each([
+    [
+      'the last one started, and the free one the older apps ask for',
+      [planned, free],
+      planned,
+      free.executed_session_id,
+    ],
+    ['a free one', [free], free, free.executed_session_id],
+    ['a planned one, which the older apps do not see here', [planned], planned, null],
+    ['none', [], null, null],
+  ])('T-PLN-API-168 names the session left open: %s', async (_case, open, shown, freeId) => {
     const response = await harness({
-      executions: { readOpenFreeSession: async () => open },
+      executions: { readOpenSessions: async () => open },
     }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
 
     expect(response.status).toBe(200)
-    const body = (await response.json()) as { open_free_session_id: string | null }
-    expect(body.open_free_session_id).toBe(open)
+    const body = (await response.json()) as AllfitV1Schemas['SpaceToday']
+    expect(body.open_session).toEqual(shown)
+    expect(body.open_free_session_id).toBe(freeId)
     assertMatchesContract('SpaceToday', body)
   })
 

@@ -78,19 +78,21 @@ export function spacePlanningRoutes(
       const requestId = c.req.header('x-request-id') ?? ''
       // Composed, not centralised: each domain answers for its own, and the surface
       // joins them because the screen cannot draw any of them without the others.
-      const [named, session, week, progress, openFree] = await Promise.all([
+      const [named, session, week, progress, open] = await Promise.all([
         planning().readProfileAndAssignment({ personId, requestId }),
         planning().readTodaySession({ personId, timezone, requestId }),
         executions().readWeekSummary({ personId, timezone, requestId }),
         planning().readWeekProgress({ personId, timezone, requestId }),
-        executions().readOpenFreeSession({ personId, requestId }),
+        executions().readOpenSessions({ personId, requestId }),
       ])
       return c.json(
         {
           profile: named.profile,
           current_assignment: named.current_assignment,
           session,
-          open_free_session_id: openFree,
+          open_session: open[0] ?? null,
+          // The apps installed before `open_session` know only this one.
+          open_free_session_id: open.find((one) => one.title === null)?.executed_session_id ?? null,
           // Execution answers for what was trained; Planning answers for what was
           // planned. Execution's own counts are person-wide — every programme at once —
           // and this screen names one programme, so the counts come from Planning.

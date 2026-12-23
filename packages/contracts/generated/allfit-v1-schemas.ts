@@ -16619,6 +16619,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceOpenSession: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['executed_session_id', 'title', 'started_at'],
+    properties: {
+      executed_session_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      title: {
+        type: ['string', 'null'],
+        description: 'The routine it came from; null for a free session, which has none.',
+      },
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
   SpaceOwnBiologicalSex: {
     type: 'object',
     additionalProperties: false,
@@ -18497,10 +18515,29 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   SpaceToday: {
     type: 'object',
     additionalProperties: false,
-    required: ['profile', 'current_assignment', 'session', 'week', 'open_free_session_id'],
+    required: [
+      'profile',
+      'current_assignment',
+      'session',
+      'week',
+      'open_session',
+      'open_free_session_id',
+    ],
     properties: {
       profile: {
         $ref: '#/components/schemas/SpaceTrainingProfile',
+      },
+      open_session: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/SpaceOpenSession',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The session the person left open, whatever its week or its programme: the last one started when there are several (`HU-SP-053`).',
       },
       open_free_session_id: {
         oneOf: [

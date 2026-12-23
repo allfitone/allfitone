@@ -8351,12 +8351,21 @@ export interface components {
     }
     SpaceToday: {
       profile: components['schemas']['SpaceTrainingProfile']
+      /** @description The session the person left open, whatever its week or its programme: the last one started when there are several (`HU-SP-053`). */
+      open_session: components['schemas']['SpaceOpenSession'] | null
       /** @description The free session still open, if there is one: what «Entrenamiento libre» resumes instead of starting another (OP-EXE-004). */
       open_free_session_id: components['schemas']['UuidV7'] | null
       current_assignment: components['schemas']['SpaceProgramAssignment'] | null
       /** @description Null on a day the program does not ask for anything. A rest day is an answer, not an absence. */
       session: components['schemas']['SpaceTodaySession'] | null
       week: components['schemas']['SpaceWeekSummary']
+    }
+    SpaceOpenSession: {
+      executed_session_id: components['schemas']['UuidV7']
+      /** @description The routine it came from; null for a free session, which has none. */
+      title: string | null
+      /** Format: date-time */
+      started_at: string
     }
     SpaceTodaySession: {
       planned_session_id: components['schemas']['UuidV7']

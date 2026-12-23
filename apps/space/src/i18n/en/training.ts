@@ -195,6 +195,7 @@ export const training: Dictionary['training'] = {
     resume: (title) => `Back to ${title}, in progress`,
     inProgress: 'IN PROGRESS',
     elapsed: (time) => `${time} so far`,
+    since: (day) => `Since ${day}`,
     routineOf: (position, count) => `Routine ${String(position)} of ${String(count)}`,
     thisWeek: 'This week',
     of: (done, planned) => `${String(done)} of ${String(planned)}`,
