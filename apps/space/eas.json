@@ -32,7 +32,8 @@
     "production": {},
     "testflight": {
       "ios": {
-        "appleTeamId": "G835M525X7"
+        "appleTeamId": "G835M525X7",
+        "ascAppId": "6850466793"
       }
     }
   }
