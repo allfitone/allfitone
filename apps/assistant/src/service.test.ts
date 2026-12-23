@@ -1,7 +1,15 @@
 import { afterEach, expect, test } from 'bun:test'
 
 import type { Inbox, InboxState } from './inbox.js'
-import { createLook, healthStatus, reasonOf, startService, type Entry } from './service.js'
+import {
+  CENSUS_EVERY_MS,
+  createCensus,
+  createLook,
+  healthStatus,
+  reasonOf,
+  startService,
+  type Entry,
+} from './service.js'
 
 const quiet: InboxState = { level: 'off', pending: 0, lateSeconds: 0, deadLastDay: 0 }
 
@@ -89,6 +97,7 @@ test('T-ITL-SERVICE-06 waiting is healthy, and stopping ends the look in flight 
           finish = () => reject(refused('28P01'))
         })
       },
+      takeCensus: () => Promise.reject(new Error('nobody counts while it stops')),
       close: () => {
         closed = true
         return Promise.resolve()
@@ -112,8 +121,9 @@ test('T-ITL-SERVICE-06 waiting is healthy, and stopping ends the look in flight 
   expect(looks).toBe(1)
 })
 
-test('T-ITL-SERVICE-07 it looks again by itself', async () => {
+test('T-ITL-SERVICE-07 it looks again by itself, and asks for the census once', async () => {
   let looks = 0
+  let counts = 0
   const twice = new Promise<void>((resolve) => {
     services.push(
       startService({
@@ -122,6 +132,10 @@ test('T-ITL-SERVICE-07 it looks again by itself', async () => {
             looks += 1
             if (looks === 2) resolve()
             return Promise.resolve(quiet)
+          },
+          takeCensus: () => {
+            counts += 1
+            return Promise.resolve(0)
           },
           close: () => Promise.resolve(),
         },
@@ -133,4 +147,41 @@ test('T-ITL-SERVICE-07 it looks again by itself', async () => {
   })
   await twice
   expect(looks).toBeGreaterThanOrEqual(2)
+  expect(counts).toBe(1)
+})
+
+test('T-ITL-SERVICE-10 every hour it asks for the census, and says only what was counted', async () => {
+  const answers: (number | Error)[] = [14, 0, refused('57014'), 2]
+  const entries: Entry[] = []
+  let time = 1_000
+  let asked = 0
+  const census = createCensus(
+    {
+      takeCensus: () => {
+        asked += 1
+        const next = answers.shift() ?? 0
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+      },
+    },
+    (entry) => entries.push(entry),
+    () => time,
+  )
+
+  await census()
+  time += CENSUS_EVERY_MS - 1
+  await census()
+  expect(asked).toBe(1)
+
+  time += 1
+  await census()
+  time += CENSUS_EVERY_MS
+  await census()
+  time += CENSUS_EVERY_MS
+  await census()
+  expect(asked).toBe(4)
+  expect(entries).toEqual([
+    { event: 'census', days: 14 },
+    { event: 'census_failed', code: '57014' },
+    { event: 'census', days: 2 },
+  ])
 })

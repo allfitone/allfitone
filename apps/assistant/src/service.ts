@@ -2,9 +2,10 @@
  * The assistant as a long-lived container (ECS), apart from the worker so that a fault here
  * never holds an email or a payment (ADR-057, decision 13).
  *
- * This version evaluates nobody: it looks at its inbox every thirty seconds and says how
- * far it is let out and how late the inbox runs, which is what the alarms read. The rules
- * arrive with phase 1, and only then does it claim a person.
+ * It looks at its inbox every thirty seconds and says how far it is let out and how late the
+ * inbox runs, which is what the alarms read. Every hour it asks for the census, which counts
+ * the days that closed and nobody counted: sums, about nobody, at any level. It claims no
+ * person yet.
  *
  * It starts before its migration or its password may have arrived. That is a wait, not a
  * failure: the container stays healthy, says why it waits and looks again.
@@ -15,12 +16,15 @@ import { createServer, type Server } from 'node:http'
 import type { Inbox } from './inbox.js'
 
 export const LOOK_EVERY_MS = 30_000
+export const CENSUS_EVERY_MS = 3_600_000
 
 /** One line of JSON: the metric filters of `infra/production` read these fields. */
 export type Entry =
   | { event: 'level'; level: string }
   | { event: 'inbox'; level: string; pending: number; late_seconds: number; dead_last_day: number }
   | { event: 'waiting'; code: string }
+  | { event: 'census'; days: number }
+  | { event: 'census_failed'; code: string }
 
 export interface Service {
   server: Server
@@ -56,6 +60,25 @@ export function createLook(inbox: Pick<Inbox, 'read'>, log: (entry: Entry) => vo
   }
 }
 
+/** Asking again costs nothing: a day already counted is not counted twice. */
+export function createCensus(
+  inbox: Pick<Inbox, 'takeCensus'>,
+  log: (entry: Entry) => void,
+  now: () => number = Date.now,
+) {
+  let next = 0
+  return async (): Promise<void> => {
+    if (now() < next) return
+    next = now() + CENSUS_EVERY_MS
+    try {
+      const days = await inbox.takeCensus()
+      if (days > 0) log({ event: 'census', days })
+    } catch (error) {
+      log({ event: 'census_failed', code: reasonOf(error) })
+    }
+  }
+}
+
 export function healthStatus(method?: string, path?: string, running = true): number {
   if (method !== 'GET' || path !== '/health') return 404
   return running ? 200 : 503
@@ -69,11 +92,13 @@ export function startService(options: {
 }): Service {
   const stopping = new AbortController()
   const look = createLook(options.inbox, options.log)
+  const census = createCensus(options.inbox, options.log)
 
   // The next wait starts when the look ends, so two never overlap.
   const looking = (async () => {
     while (!stopping.signal.aborted) {
       await look()
+      if (!stopping.signal.aborted) await census()
       if (!stopping.signal.aborted) await pause(options.everyMs ?? LOOK_EVERY_MS, stopping.signal)
     }
   })()

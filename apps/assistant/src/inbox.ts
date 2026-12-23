@@ -16,6 +16,8 @@ export interface InboxState {
 
 export interface Inbox {
   read(): Promise<InboxState>
+  /** Counts the closed days nobody counted, and answers how many it counted. */
+  takeCensus(): Promise<number>
   close(): Promise<void>
 }
 
@@ -46,6 +48,18 @@ export function createInbox(databaseUrl: string): Inbox {
           lateSeconds: row.late_seconds,
           deadLastDay: row.dead_last_day,
         }
+      })
+    },
+    async takeCensus() {
+      return sql.begin(async (transaction) => {
+        // It reads the people with Allfit Pro one by one, which no look has to wait ten seconds for.
+        await transaction`select set_config('app.actor_kind', 'assistant', true),
+                                 set_config('statement_timeout', '600000', true)`
+        const [row] = await transaction<{ days: number }[]>`
+          select intelligence.take_census() as days
+        `
+        if (!row) throw new Error('the census answered nothing')
+        return row.days
       })
     },
     close: () => sql.end({ timeout: 5 }),
