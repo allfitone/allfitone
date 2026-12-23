@@ -306,14 +306,16 @@ export function ProgramEditor({
   // nothing renders from it.
   const awaiting = useRef<number | undefined>(undefined)
   /**
-   * The routine somebody left to go and edit, and the version it held while it sat here.
+   * The routine somebody left to go and edit, and the versions it had until then.
    *
    * The week points at **versions**, and republishing mints a new one — so a routine
    * already on a Monday came back as a version this week had never heard of, matched
-   * nothing, and vanished from the day and from the list. Remembering which version was
+   * nothing, and vanished from the day and from the list. Remembering which versions were
    * being replaced is what lets it keep its place.
    */
-  const revising = useRef<{ templateId: string; versionId: string } | undefined>(undefined)
+  const revising = useRef<{ templateId: string; versions: readonly string[] } | undefined>(
+    undefined,
+  )
 
   /**
    * Puts a newly written routine on the day it was written for.
@@ -335,12 +337,11 @@ export function ProgramEditor({
     if (!written) return
 
     // A routine that was already in the week and has just been republished keeps every
-    // day it was on. Publishing the same content answers the version that exists, so
-    // nothing moves when nothing changed.
+    // day it was on, whichever of its versions the day held.
     if (revised && revised.templateId === written.templateId) {
-      if (revised.versionId === written.versionId) return
       setWeek((current) => {
-        const next = revisedWeek(current, revised.versionId, written.versionId)
+        const next = revisedWeek(current, revised.versions, written.versionId)
+        if (next === current) return current
         setSaved(false)
         schedule(titled.current, next, repeated.current)
         return next
@@ -676,13 +677,16 @@ export function ProgramEditor({
                 days={daysOf(routine)}
                 muscles={muscles}
                 onPress={() => {
-                  // Said before leaving, because on the way back the version it held is
-                  // no longer anywhere: the new one has replaced it in the list.
                   revising.current = {
                     templateId: routine.template_id,
-                    versionId: routine.template_version_id ?? '',
+                    versions: routine.versions,
                   }
-                  router.push(`/routines/${routine.template_id}`)
+                  // This programme takes the change on the way back, so the routine's
+                  // editor does not ask about it.
+                  router.push({
+                    pathname: '/routines/[templateId]',
+                    params: { templateId: routine.template_id, programId: identity.current },
+                  })
                 }}
               />
             ))

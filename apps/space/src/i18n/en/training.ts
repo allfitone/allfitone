@@ -404,6 +404,17 @@ export const training: Dictionary['training'] = {
       save: 'Save draft',
       discard: 'Discard routine',
     },
+    programs: {
+      title: (programs: number): string =>
+        programs === 1 ? 'Use it in your program too?' : 'Use it in your programs too?',
+      body: (programs: readonly string[]) =>
+        programs.length === 1
+          ? `“${programs[0] ?? ''}” still has the routine as it was. What you already trained doesn't change.`
+          : `${String(programs.length)} programs still have the routine as it was. What you already trained doesn't change.`,
+      adopt: 'Use the changes',
+      keep: 'Leave it as it is',
+      failed: "The routine is saved, but we couldn't change the program. Try again.",
+    },
     supersetNote:
       "They're done back to back, with no rest in between. The one you choose sits next to this one.",
     menu: {

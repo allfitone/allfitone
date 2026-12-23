@@ -7424,6 +7424,17 @@ export type Database = {
         Args: { p_version_id: string }
         Returns: Json
       }
+      sessions_asked: {
+        Args: { p_assignment_id: string; p_program_version_id: string }
+        Returns: {
+          composition_id: string
+          program_day: number
+          scheduled_at: string
+          template_id: string
+          template_version_id: string
+          week_starts_on: string
+        }[]
+      }
       set_my_program_cover: {
         Args: {
           p_command_id: string
