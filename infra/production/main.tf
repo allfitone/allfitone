@@ -541,7 +541,7 @@ resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
 }
 
 # The assistant writes one line of JSON at each look, every 30 seconds. While it is `off` it
-# reports no figures, so only the last two of these can ring.
+# reports no figures, so only the last three of these can ring.
 locals {
   assistant_alarms = {
     dead = {
@@ -580,6 +580,15 @@ locals {
       threshold   = 1
       evaluations = 1
       description = "The assistant could not count what its rules would open. It tries again every hour and counts up to fourteen days late; the log says the code, and 57014 is that it took more than ten minutes."
+    }
+    purge = {
+      field       = null
+      event       = "purge_failed"
+      metric      = "PurgeFailures"
+      statistic   = "Sum"
+      threshold   = 1
+      evaluations = 1
+      description = "The assistant could not delete what outlived its term: inbox rows of a month and signals of a year. It tries again every hour."
     }
   }
 }

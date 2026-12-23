@@ -5,6 +5,8 @@
 
 import postgres from 'postgres'
 
+import { reasonOf } from './reason.js'
+
 export interface InboxState {
   /** `off`, `shadow`, `internal`, `beta` or `on`: how far the assistant is let out. */
   level: string
@@ -14,11 +16,29 @@ export interface InboxState {
   deadLastDay: number
 }
 
+/** What measuring one person changed. `failed` is why she could not be measured. */
+export interface Measure {
+  opened: number
+  closed: number
+  failed: string | null
+}
+
 export interface Inbox {
   read(): Promise<InboxState>
   /** Counts the closed days nobody counted, and answers how many it counted. */
   takeCensus(): Promise<number>
+  /** The next person whose events went quiet, or null when nobody waits. */
+  evaluateNext(): Promise<Measure | null>
+  /** The next person whose local day ended, or null when nobody is left. */
+  sweepNext(): Promise<Measure | null>
+  /** Deletes what outlived its term, and answers how many rows. */
+  purge(): Promise<number>
   close(): Promise<void>
+}
+
+/** The database keeps codes that start with a letter; those of PostgreSQL may not. */
+export function releaseCode(error: unknown): string {
+  return `sql_${reasonOf(error).toLowerCase()}`
 }
 
 export function createInbox(databaseUrl: string): Inbox {
@@ -30,6 +50,13 @@ export function createInbox(databaseUrl: string): Inbox {
     connection: { application_name: 'assistant', statement_timeout: 10_000 },
     onnotice: () => undefined,
   })
+
+  /** One transaction that says who asks, as every function of the assistant demands. */
+  const ask = <Answer>(work: (transaction: postgres.TransactionSql) => Promise<Answer>) =>
+    sql.begin(async (transaction) => {
+      await transaction`select set_config('app.actor_kind', 'assistant', true)`
+      return work(transaction)
+    }) as Promise<Answer>
 
   return {
     async read() {
@@ -51,16 +78,50 @@ export function createInbox(databaseUrl: string): Inbox {
       })
     },
     async takeCensus() {
-      return sql.begin(async (transaction) => {
-        // It reads the people with Allfit Pro one by one, which no look has to wait ten seconds for.
-        await transaction`select set_config('app.actor_kind', 'assistant', true),
-                                 set_config('statement_timeout', '600000', true)`
+      return ask(async (transaction) => {
+        // It reads the people with Allfit Pro one by one, which takes longer than a look may.
+        await transaction`select set_config('statement_timeout', '600000', true)`
         const [row] = await transaction<{ days: number }[]>`
           select intelligence.take_census() as days
         `
         if (!row) throw new Error('the census answered nothing')
         return row.days
       })
+    },
+    async evaluateNext() {
+      // The claim commits by itself: if the service dies here, it ends in five minutes.
+      const [claim] = await ask(
+        (transaction) => transaction<{ claim_id: string }[]>`
+          select claim_id from intelligence.claim_subject()`,
+      )
+      if (!claim) return null
+      try {
+        return await ask(async (transaction) => {
+          const [measured] = await transaction<{ opened: number; closed: number }[]>`
+            select opened, closed from intelligence.evaluate_claim(${claim.claim_id}::uuid)`
+          await transaction`select intelligence.settle_claim(${claim.claim_id}::uuid)`
+          return { opened: measured?.opened ?? 0, closed: measured?.closed ?? 0, failed: null }
+        })
+      } catch (error) {
+        await ask(
+          (transaction) => transaction`
+            select intelligence.release_claim(${claim.claim_id}::uuid, ${releaseCode(error)})`,
+        )
+        return { opened: 0, closed: 0, failed: reasonOf(error) }
+      }
+    },
+    async sweepNext() {
+      const [measured] = await ask(
+        (transaction) => transaction<Measure[]>`
+          select opened, closed, failed from intelligence.sweep_next()`,
+      )
+      return measured ? { ...measured } : null
+    },
+    async purge() {
+      const [row] = await ask(
+        (transaction) => transaction<{ gone: number }[]>`select intelligence.purge() as gone`,
+      )
+      return row?.gone ?? 0
     },
     close: () => sql.end({ timeout: 5 }),
   }

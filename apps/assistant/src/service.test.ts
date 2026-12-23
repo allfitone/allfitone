@@ -1,17 +1,26 @@
 import { afterEach, expect, test } from 'bun:test'
 
-import type { Inbox, InboxState } from './inbox.js'
+import { releaseCode, type Inbox, type InboxState, type Measure } from './inbox.js'
+import { reasonOf } from './reason.js'
 import {
-  CENSUS_EVERY_MS,
-  createCensus,
+  createChores,
   createLook,
+  createRounds,
   healthStatus,
-  reasonOf,
+  HOUR_MS,
+  PEOPLE_A_LOOK,
   startService,
   type Entry,
 } from './service.js'
 
 const quiet: InboxState = { level: 'off', pending: 0, lateSeconds: 0, deadLastDay: 0 }
+
+const idle: Omit<Inbox, 'read' | 'close'> = {
+  takeCensus: () => Promise.resolve(0),
+  evaluateNext: () => Promise.resolve(null),
+  sweepNext: () => Promise.resolve(null),
+  purge: () => Promise.resolve(0),
+}
 
 /** Answers each look with the next of these; an error is thrown. */
 function answering(...answers: (InboxState | Error)[]): Pick<Inbox, 'read'> {
@@ -97,7 +106,7 @@ test('T-ITL-SERVICE-06 waiting is healthy, and stopping ends the look in flight 
           finish = () => reject(refused('28P01'))
         })
       },
-      takeCensus: () => Promise.reject(new Error('nobody counts while it stops')),
+      ...idle,
       close: () => {
         closed = true
         return Promise.resolve()
@@ -133,6 +142,7 @@ test('T-ITL-SERVICE-07 it looks again by itself, and asks for the census once', 
             if (looks === 2) resolve()
             return Promise.resolve(quiet)
           },
+          ...idle,
           takeCensus: () => {
             counts += 1
             return Promise.resolve(0)
@@ -150,38 +160,149 @@ test('T-ITL-SERVICE-07 it looks again by itself, and asks for the census once', 
   expect(counts).toBe(1)
 })
 
-test('T-ITL-SERVICE-10 every hour it asks for the census, and says only what was counted', async () => {
-  const answers: (number | Error)[] = [14, 0, refused('57014'), 2]
+test('T-ITL-SERVICE-10 every hour it counts and purges, and says only what it did', async () => {
+  const days: (number | Error)[] = [14, 0, refused('57014'), 2]
+  const rows: (number | Error)[] = [0, 3, 1, refused('40P01')]
+  const answer = (from: (number | Error)[]) => () => {
+    const next = from.shift() ?? 0
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+  }
   const entries: Entry[] = []
   let time = 1_000
-  let asked = 0
-  const census = createCensus(
-    {
-      takeCensus: () => {
-        asked += 1
-        const next = answers.shift() ?? 0
-        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
-      },
-    },
+  const chores = createChores(
+    { takeCensus: answer(days), purge: answer(rows) },
     (entry) => entries.push(entry),
     () => time,
   )
 
-  await census()
-  time += CENSUS_EVERY_MS - 1
-  await census()
-  expect(asked).toBe(1)
+  await chores()
+  time += HOUR_MS - 1
+  await chores()
+  expect(days).toHaveLength(3)
 
   time += 1
-  await census()
-  time += CENSUS_EVERY_MS
-  await census()
-  time += CENSUS_EVERY_MS
-  await census()
-  expect(asked).toBe(4)
+  await chores()
+  time += HOUR_MS
+  await chores()
+  time += HOUR_MS
+  await chores()
   expect(entries).toEqual([
     { event: 'census', days: 14 },
+    { event: 'purge', rows: 3 },
     { event: 'census_failed', code: '57014' },
+    { event: 'purge', rows: 1 },
     { event: 'census', days: 2 },
+    { event: 'purge_failed', code: '40P01' },
   ])
+})
+
+/** Answers with these people, one a call, and then with nobody. */
+const line = (people: (Measure | Error)[]) => () => {
+  const next = people.shift() ?? null
+  return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+}
+const found = (opened: number, closed = 0, failed: string | null = null): Measure => ({
+  opened,
+  closed,
+  failed,
+})
+
+test('T-ITL-SERVICE-11 it measures who is due and says how many, never who', async () => {
+  const entries: Entry[] = []
+  const rounds = createRounds(
+    {
+      evaluateNext: line([found(2), found(0, 1)]),
+      sweepNext: line([found(1), found(0, 0, '22023')]),
+    },
+    (entry) => entries.push(entry),
+  )
+  await rounds()
+  await rounds()
+  expect(entries).toEqual([
+    { event: 'measured', after: 'events', people: 2, opened: 2, closed: 1, failed: 0 },
+    { event: 'measured', after: 'day', people: 2, opened: 1, closed: 0, failed: 1 },
+  ])
+})
+
+test('T-ITL-SERVICE-12 the day is swept once an hour, and at the next look while people are left', async () => {
+  const people = Array.from({ length: PEOPLE_A_LOOK + 1 }, () => found(0))
+  let time = 1_000
+  let heard = 0
+  const rounds = createRounds(
+    {
+      evaluateNext: () => {
+        heard += 1
+        return Promise.resolve(null)
+      },
+      sweepNext: line(people),
+    },
+    () => {},
+    { now: () => time },
+  )
+  await rounds()
+  expect(people).toHaveLength(1)
+  await rounds()
+  expect(people).toHaveLength(0)
+
+  people.push(found(0))
+  await rounds()
+  expect(people).toHaveLength(1)
+  time += HOUR_MS
+  await rounds()
+  expect(people).toHaveLength(0)
+  expect(heard).toBe(4)
+})
+
+test('T-ITL-SERVICE-13 without its database it says so, keeps what it measured and tries at the next look', async () => {
+  const entries: Entry[] = []
+  const rounds = createRounds(
+    {
+      evaluateNext: () => Promise.resolve(null),
+      sweepNext: line([found(1), refused('ECONNRESET'), found(3)]),
+    },
+    (entry) => entries.push(entry),
+  )
+  await rounds()
+  await rounds()
+  expect(entries).toEqual([
+    { event: 'waiting', code: 'ECONNRESET' },
+    { event: 'measured', after: 'day', people: 1, opened: 1, closed: 0, failed: 0 },
+    { event: 'measured', after: 'day', people: 1, opened: 3, closed: 0, failed: 0 },
+  ])
+})
+
+test('T-ITL-SERVICE-14 off, it measures nobody', async () => {
+  const levels = ['off', 'off', 'shadow']
+  const measured: string[] = []
+  const done = new Promise<void>((resolve) => {
+    let level = 'off'
+    services.push(
+      startService({
+        inbox: {
+          ...idle,
+          read: () => {
+            level = levels.shift() ?? 'shadow'
+            return Promise.resolve({ ...quiet, level })
+          },
+          evaluateNext: () => {
+            measured.push(level)
+            resolve()
+            return Promise.resolve(null)
+          },
+          close: () => Promise.resolve(),
+        },
+        port: 0,
+        everyMs: 5,
+        log: () => {},
+      }),
+    )
+  })
+  await done
+  expect(measured[0]).toBe('shadow')
+  expect(levels).toHaveLength(0)
+})
+
+test('T-ITL-SERVICE-15 what could not be measured goes back with a code the inbox accepts', () => {
+  expect(releaseCode(refused('22023'))).toBe('sql_22023')
+  expect(releaseCode(new Error('db.internal'))).toBe('sql_unknown')
 })

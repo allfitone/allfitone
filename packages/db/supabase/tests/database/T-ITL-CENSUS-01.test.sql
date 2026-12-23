@@ -4,7 +4,7 @@
 -- nobody anything, and it is what has to run before anything else does.
 begin;
 
-select plan(17);
+select plan(18);
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
   select ('019f5d00-0000-7000-8000-' || family || lpad(n::text, 9, '0'))::uuid
@@ -153,6 +153,17 @@ end
 $$;
 select is(array[pg_temp.gyms_seen(3), pg_temp.gyms_seen(1)], array[1, 0],
   'T-ITL-CENSUS-17 her gym is seen with her scope open, and not with another''s');
+
+-- One of them trains where no clock exists: the census of everybody else goes on.
+update execution.executed_sessions set timezone = 'Mars/Olympus_Mons' where person_id = pg_temp.id('001', 2);
+delete from intelligence.signal_census where census_on = pg_temp.day(1);
+select set_config('app.actor_kind', 'assistant', true);
+select intelligence.take_census();
+select is(
+  (select jsonb_build_object('evaluated', people_evaluated, 'unread', people_unread, 'open', people_open)
+   from intelligence.signal_census where kind = 'missed-sessions' and census_on = pg_temp.day(1)),
+  '{"evaluated":2,"unread":1,"open":1}'::jsonb,
+  'T-ITL-CENSUS-18 who cannot be read is told apart, and stops nobody');
 
 select * from finish();
 rollback;
