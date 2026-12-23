@@ -46,7 +46,8 @@ declare answer jsonb;
 begin
   perform pg_temp.assist();
   perform set_config('role', 'allfit_assistant', true);
-  select to_jsonb(row) into answer from intelligence.sweep_next() as row;
+  -- What the gate decides is `T-ITL-GATE-01`.
+  select to_jsonb(row) - array['proposals', 'notices', 'silenced'] into answer from intelligence.sweep_next() as row;
   perform set_config('role', 'postgres', true);
   return answer;
 end
@@ -57,7 +58,7 @@ begin
   perform pg_temp.assist();
   perform set_config('role', 'allfit_assistant', true);
   select claim_id into claim from intelligence.claim_subject();
-  select to_jsonb(row) into answer from intelligence.evaluate_claim(claim) as row;
+  select to_jsonb(row) - array['proposals', 'notices', 'silenced'] into answer from intelligence.evaluate_claim(claim) as row;
   if claim is not null then answer := answer || jsonb_build_object('settled', intelligence.settle_claim(claim)); end if;
   perform set_config('role', 'postgres', true);
   return answer;

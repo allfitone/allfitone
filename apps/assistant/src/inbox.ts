@@ -20,7 +20,20 @@ export interface InboxState {
 export interface Measure {
   opened: number
   closed: number
+  /** What the gate let through about her, and what it silenced. */
+  proposals: number
+  notices: number
+  silenced: number
   failed: string | null
+}
+
+const NOTHING: Measure = {
+  opened: 0,
+  closed: 0,
+  proposals: 0,
+  notices: 0,
+  silenced: 0,
+  failed: null,
 }
 
 export interface Inbox {
@@ -97,23 +110,23 @@ export function createInbox(databaseUrl: string): Inbox {
       if (!claim) return null
       try {
         return await ask(async (transaction) => {
-          const [measured] = await transaction<{ opened: number; closed: number }[]>`
-            select opened, closed from intelligence.evaluate_claim(${claim.claim_id}::uuid)`
+          const [measured] = await transaction<Omit<Measure, 'failed'>[]>`
+            select opened, closed, proposals, notices, silenced from intelligence.evaluate_claim(${claim.claim_id}::uuid)`
           await transaction`select intelligence.settle_claim(${claim.claim_id}::uuid)`
-          return { opened: measured?.opened ?? 0, closed: measured?.closed ?? 0, failed: null }
+          return { ...NOTHING, ...measured }
         })
       } catch (error) {
         await ask(
           (transaction) => transaction`
             select intelligence.release_claim(${claim.claim_id}::uuid, ${releaseCode(error)})`,
         )
-        return { opened: 0, closed: 0, failed: reasonOf(error) }
+        return { ...NOTHING, failed: reasonOf(error) }
       }
     },
     async sweepNext() {
       const [measured] = await ask(
         (transaction) => transaction<Measure[]>`
-          select opened, closed, failed from intelligence.sweep_next()`,
+          select opened, closed, proposals, notices, silenced, failed from intelligence.sweep_next()`,
       )
       return measured ? { ...measured } : null
     },

@@ -5,7 +5,7 @@
  * It looks at its inbox every thirty seconds and says how far it is let out and how late the
  * inbox runs, which is what the alarms read. Let out, it measures the people who consented:
  * at each look, those whose events went quiet, and every hour, those whose local day ended.
- * What it finds is kept as signals, and nobody is told.
+ * What it finds is kept as signals, the gate decides about each, and nobody is told.
  *
  * Every hour, at any level, it asks for the census of the days that closed, which is sums
  * about nobody, and deletes what outlived its term.
@@ -39,6 +39,9 @@ export type Entry =
       people: number
       opened: number
       closed: number
+      proposals: number
+      notices: number
+      silenced: number
       failed: number
     }
 
@@ -107,7 +110,15 @@ export function createRounds(
 
   /** Answers whether somebody may be left. */
   async function round(after: 'events' | 'day', measureNext: () => Promise<Measure | null>) {
-    const total = { people: 0, opened: 0, closed: 0, failed: 0 }
+    const total = {
+      people: 0,
+      opened: 0,
+      closed: 0,
+      proposals: 0,
+      notices: 0,
+      silenced: 0,
+      failed: 0,
+    }
     let left = true
     try {
       while (left && total.people < PEOPLE_A_LOOK && !options.signal?.aborted) {
@@ -118,6 +129,9 @@ export function createRounds(
           total.people += 1
           total.opened += measured.opened
           total.closed += measured.closed
+          total.proposals += measured.proposals
+          total.notices += measured.notices
+          total.silenced += measured.silenced
           if (measured.failed) total.failed += 1
         }
       }

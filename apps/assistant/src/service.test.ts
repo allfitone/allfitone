@@ -205,6 +205,9 @@ const found = (opened: number, closed = 0, failed: string | null = null): Measur
   opened,
   closed,
   failed,
+  proposals: 0,
+  notices: opened,
+  silenced: closed,
 })
 
 test('T-ITL-SERVICE-11 it measures who is due and says how many, never who', async () => {
@@ -219,8 +222,28 @@ test('T-ITL-SERVICE-11 it measures who is due and says how many, never who', asy
   await rounds()
   await rounds()
   expect(entries).toEqual([
-    { event: 'measured', after: 'events', people: 2, opened: 2, closed: 1, failed: 0 },
-    { event: 'measured', after: 'day', people: 2, opened: 1, closed: 0, failed: 1 },
+    {
+      event: 'measured',
+      after: 'events',
+      people: 2,
+      opened: 2,
+      closed: 1,
+      proposals: 0,
+      notices: 2,
+      silenced: 1,
+      failed: 0,
+    },
+    {
+      event: 'measured',
+      after: 'day',
+      people: 2,
+      opened: 1,
+      closed: 0,
+      proposals: 0,
+      notices: 1,
+      silenced: 0,
+      failed: 1,
+    },
   ])
 })
 
@@ -266,8 +289,28 @@ test('T-ITL-SERVICE-13 without its database it says so, keeps what it measured a
   await rounds()
   expect(entries).toEqual([
     { event: 'waiting', code: 'ECONNRESET' },
-    { event: 'measured', after: 'day', people: 1, opened: 1, closed: 0, failed: 0 },
-    { event: 'measured', after: 'day', people: 1, opened: 3, closed: 0, failed: 0 },
+    {
+      event: 'measured',
+      after: 'day',
+      people: 1,
+      opened: 1,
+      closed: 0,
+      proposals: 0,
+      notices: 1,
+      silenced: 0,
+      failed: 0,
+    },
+    {
+      event: 'measured',
+      after: 'day',
+      people: 1,
+      opened: 3,
+      closed: 0,
+      proposals: 0,
+      notices: 3,
+      silenced: 0,
+      failed: 0,
+    },
   ])
 })
 
