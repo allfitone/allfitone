@@ -3,9 +3,12 @@
  * never holds an email or a payment (ADR-057, decision 13).
  *
  * It looks at its inbox every thirty seconds and says how far it is let out and how late the
- * inbox runs, which is what the alarms read. Every hour it asks for the census, which counts
- * the days that closed and nobody counted: sums, about nobody, at any level. It claims no
- * person yet.
+ * inbox runs, which is what the alarms read. Let out, it measures the people who consented:
+ * at each look, those whose events went quiet, and every hour, those whose local day ended.
+ * What it finds is kept as signals, and nobody is told.
+ *
+ * Every hour, at any level, it asks for the census of the days that closed, which is sums
+ * about nobody, and deletes what outlived its term.
  *
  * It starts before its migration or its password may have arrived. That is a wait, not a
  * failure: the container stays healthy, says why it waits and looks again.
@@ -13,10 +16,13 @@
 
 import { createServer, type Server } from 'node:http'
 
-import type { Inbox } from './inbox.js'
+import type { Inbox, Measure } from './inbox.js'
+import { reasonOf } from './reason.js'
 
 export const LOOK_EVERY_MS = 30_000
-export const CENSUS_EVERY_MS = 3_600_000
+export const HOUR_MS = 3_600_000
+/** So that a long line of people never keeps the next look, which the alarms wait for. */
+export const PEOPLE_A_LOOK = 50
 
 /** One line of JSON: the metric filters of `infra/production` read these fields. */
 export type Entry =
@@ -25,27 +31,31 @@ export type Entry =
   | { event: 'waiting'; code: string }
   | { event: 'census'; days: number }
   | { event: 'census_failed'; code: string }
+  | { event: 'purge'; rows: number }
+  | { event: 'purge_failed'; code: string }
+  | {
+      event: 'measured'
+      after: 'events' | 'day'
+      people: number
+      opened: number
+      closed: number
+      failed: number
+    }
 
 export interface Service {
   server: Server
   stop(): Promise<void>
 }
 
-/** The code of PostgreSQL or of the network, never the message: it may quote an address. */
-export function reasonOf(error: unknown): string {
-  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
-  return typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'unknown'
-}
-
 export function createLook(inbox: Pick<Inbox, 'read'>, log: (entry: Entry) => void) {
   let known: string | undefined
-  return async (): Promise<void> => {
+  return async (): Promise<string | undefined> => {
     try {
       const state = await inbox.read()
       if (state.level !== known) log({ event: 'level', level: state.level })
       known = state.level
       // Off, nothing is claimed: what may be left there is late for nobody.
-      if (state.level === 'off') return
+      if (state.level === 'off') return known
       log({
         event: 'inbox',
         level: state.level,
@@ -57,25 +67,72 @@ export function createLook(inbox: Pick<Inbox, 'read'>, log: (entry: Entry) => vo
       known = undefined
       log({ event: 'waiting', code: reasonOf(error) })
     }
+    return known
   }
 }
 
-/** Asking again costs nothing: a day already counted is not counted twice. */
-export function createCensus(
-  inbox: Pick<Inbox, 'takeCensus'>,
+/** What runs every hour at any level. Asking again costs nothing: what is done is not redone. */
+export function createChores(
+  inbox: Pick<Inbox, 'takeCensus' | 'purge'>,
   log: (entry: Entry) => void,
   now: () => number = Date.now,
 ) {
   let next = 0
   return async (): Promise<void> => {
     if (now() < next) return
-    next = now() + CENSUS_EVERY_MS
+    next = now() + HOUR_MS
     try {
       const days = await inbox.takeCensus()
       if (days > 0) log({ event: 'census', days })
     } catch (error) {
       log({ event: 'census_failed', code: reasonOf(error) })
     }
+    try {
+      const rows = await inbox.purge()
+      if (rows > 0) log({ event: 'purge', rows })
+    } catch (error) {
+      log({ event: 'purge_failed', code: reasonOf(error) })
+    }
+  }
+}
+
+/** Measures who is due, one person at a time. It logs how many, never who. */
+export function createRounds(
+  inbox: Pick<Inbox, 'evaluateNext' | 'sweepNext'>,
+  log: (entry: Entry) => void,
+  options: { signal?: AbortSignal; now?: () => number } = {},
+) {
+  const now = options.now ?? Date.now
+  let nextSweep = 0
+
+  /** Answers whether somebody may be left. */
+  async function round(after: 'events' | 'day', measureNext: () => Promise<Measure | null>) {
+    const total = { people: 0, opened: 0, closed: 0, failed: 0 }
+    let left = true
+    try {
+      while (left && total.people < PEOPLE_A_LOOK && !options.signal?.aborted) {
+        const measured = await measureNext()
+        if (!measured) {
+          left = false
+        } else {
+          total.people += 1
+          total.opened += measured.opened
+          total.closed += measured.closed
+          if (measured.failed) total.failed += 1
+        }
+      }
+    } catch (error) {
+      log({ event: 'waiting', code: reasonOf(error) })
+    }
+    if (total.people > 0) log({ event: 'measured', after, ...total })
+    return left
+  }
+
+  return async (): Promise<void> => {
+    await round('events', () => inbox.evaluateNext())
+    if (now() < nextSweep) return
+    // With people left it goes on at the next look instead of waiting an hour.
+    if (!(await round('day', () => inbox.sweepNext()))) nextSweep = now() + HOUR_MS
   }
 }
 
@@ -92,13 +149,15 @@ export function startService(options: {
 }): Service {
   const stopping = new AbortController()
   const look = createLook(options.inbox, options.log)
-  const census = createCensus(options.inbox, options.log)
+  const chores = createChores(options.inbox, options.log)
+  const rounds = createRounds(options.inbox, options.log, { signal: stopping.signal })
 
   // The next wait starts when the look ends, so two never overlap.
   const looking = (async () => {
     while (!stopping.signal.aborted) {
-      await look()
-      if (!stopping.signal.aborted) await census()
+      const level = await look()
+      if (level && level !== 'off' && !stopping.signal.aborted) await rounds()
+      if (!stopping.signal.aborted) await chores()
       if (!stopping.signal.aborted) await pause(options.everyMs ?? LOOK_EVERY_MS, stopping.signal)
     }
   })()
