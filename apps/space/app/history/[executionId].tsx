@@ -113,6 +113,8 @@ export default function FinishedSessionScreen() {
   })
   /** What an action left to say; a read that failed has its own state, and retries. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  /** The session that holds a repeat back, once Today says which it is. */
+  const [openSession, setOpenSession] = useState<string | undefined>(undefined)
   const [readFailed, setReadFailed] = useState(false)
   const { attempt, retrying, retry, settled } = useRetry()
   /** One sheet for the menu and its delete step: iOS will not present a second while the first leaves. */
@@ -157,18 +159,19 @@ export default function FinishedSessionScreen() {
     setSheet(undefined)
     setRepeating(true)
     setFailure(undefined)
+    setOpenSession(undefined)
     flow
       .repeat(executionId, timeZone)
       .then((opened) =>
         router.replace({ pathname: '/session/[executionId]', params: { executionId: opened } }),
       )
-      .catch((cause: unknown) =>
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'conflict'
-            ? said.stillOpen
-            : said.repeatFailed,
-        ),
-      )
+      .catch(async (cause: unknown) => {
+        const refused = cause instanceof ApiError && cause.failure === 'conflict'
+        // Without the answer the notice still says why; only the way there is missing.
+        const today = refused ? await flow.readToday(timeZone).catch(() => undefined) : undefined
+        setOpenSession(today?.open_session?.executed_session_id)
+        setFailure(refused ? said.stillOpen : said.repeatFailed)
+      })
       .finally(() => setRepeating(false))
   }
   const share = () => {
@@ -209,6 +212,14 @@ export default function FinishedSessionScreen() {
           {/* Corrections a coach proposed for this session and still waiting on her. */}
           <PendingCorrections executionId={executionId} />
           {failure ? <InlineAlert message={failure} /> : null}
+          {failure && openSession ? (
+            <Button
+              label={said.goToOpen}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push(`/session/${openSession}`)}
+            />
+          ) : null}
           <View style={styles.sectionHead}>
             <Text role="eyebrow" size="xs" color="muted" uppercase>
               {said.exercises}

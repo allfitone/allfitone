@@ -210,6 +210,7 @@ export const training = {
     resume: (title: string) => `Volver a ${title}, en curso`,
     inProgress: 'EN CURSO',
     elapsed: (time: string) => `Llevas ${time}`,
+    since: (day: string) => `Desde el ${day}`,
     routineOf: (position: number, count: number) =>
       `Rutina ${String(position)} de ${String(count)}`,
     thisWeek: 'Esta semana',

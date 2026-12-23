@@ -285,6 +285,7 @@ export const session = {
     readFailed: 'No pudimos abrir este entreno. Inténtalo otra vez.',
     repeatFailed: 'No pudimos empezar el entreno. Inténtalo otra vez.',
     stillOpen: 'Tienes otro entreno abierto. Termínalo o déjalo antes de repetir este.',
+    goToOpen: 'Ir al entreno abierto',
     annulFailed: 'No pudimos eliminarlo. Inténtalo otra vez.',
     backToHistory: 'Volver al historial',
     title: 'Detalle del entreno',

@@ -14,6 +14,7 @@ import {
   withSetRpe,
   canFinish,
   musclesLine,
+  openFor,
   clockParts,
   elapsedLabel,
   loadTyped,
@@ -21,6 +22,7 @@ import {
   resultsFrom,
   setsProgress,
   totalVolumeKg,
+  unsentSets,
   withAddedExercises,
   withExtraSet,
   withoutSet,
@@ -310,6 +312,16 @@ describe('what the screen can say about a session in progress', () => {
     expect(elapsedLabel(65)).toBe('1:05')
     expect(elapsedLabel(3_725)).toBe('1:02:05')
     expect(elapsedLabel(-4)).toBe('0:00')
+  })
+
+  test('T-SPC-UNIT-850 a session open for more than a day says since when', () => {
+    const start = new Date(2026, 11, 11, 18, 30)
+    const at = (seconds: number, locale: 'es' | 'en' = 'es') =>
+      openFor(start.toISOString(), start.getTime() + seconds * 1000, locale)
+
+    expect(at(86_399)).toEqual({ shown: '23:59:59', spoken: 'Llevas 23:59:59' })
+    expect(at(86_400)).toEqual({ shown: 'Desde el 11 dic', spoken: 'Desde el 11 dic' })
+    expect(at(12 * 86_400, 'en').shown).toBe('Since Dec 11')
   })
 
   test('T-SPC-UNIT-147 past an hour the clock leads with hours and minutes, seconds aside', () => {
@@ -1022,5 +1034,45 @@ describe('what a set lets be typed (TECH-422)', () => {
     const [set] = resultsFrom(typed('8,', '62.5-'), 'kg').strength_sets ?? []
 
     expect(set).toMatchObject({ achieved_reps: 8, load: { value: 62.5, unit: 'kg' } })
+  })
+})
+
+describe('how many ticked sets the server does not have (TECH-426)', () => {
+  const results = (exercises: readonly WorkingExercise[]) => resultsFrom(exercises, 'kg')
+  const opened = workingStateFrom(execution())
+  const two = withTick(withTick(opened, 1, 1), 1, 2)
+
+  test.each([
+    ['none when it has them all', two, two, 0],
+    ['each one ticked since', withTick(withTick(two, 1, 3), 2, 5), two, 2],
+    ['one twin more, though it says the same as the others', withTick(two, 1, 3), two, 1],
+    ['one it has with another effort', withSetRpe(two, 1, 2, 9), two, 1],
+    ['none for one removed, though the rest are renumbered', withoutSet(two, 1, 1), two, 0],
+    ['all when it has none', two, opened, 2],
+  ])('T-SPC-UNIT-849 %s', (_case, now, held, expected) => {
+    expect(unsentSets(results(now), results(held))).toBe(expected)
+  })
+
+  test('T-SPC-UNIT-849 a set the server gives back reads as the one that was sent', () => {
+    const loaded = two.map((one) => ({
+      ...one,
+      sets: one.sets.map((set) => (set.done ? { ...set, load: '62,5' } : set)),
+    }))
+    const sent = results(withSetRpe(loaded, 1, 2, 9))
+    const back = execution({
+      results: (sent.strength_sets ?? []).map((set) => ({
+        family: 'strength',
+        set_order: set.order,
+        movement_id: set.movement_id,
+        achieved_reps: set.achieved_reps,
+        load_value: set.load?.value,
+        load_unit_code: set.load?.unit,
+        rpe: set.rpe,
+        kind: set.kind,
+      })),
+    })
+
+    expect(sent.strength_sets).toHaveLength(2)
+    expect(unsentSets(sent, results(workingStateFrom(back)))).toBe(0)
   })
 })
