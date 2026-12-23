@@ -1,9 +1,13 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 
 import { createExecutionFlow, type ExecutionTransport } from './execution'
 
 const PLANNED = '019e4000-0000-7000-8000-000000000401'
 const EXECUTION = '019e4000-0000-7000-8000-000000000501'
+
+afterEach(() => {
+  setSystemTime()
+})
 
 function harness(overrides: Partial<ExecutionTransport> = {}) {
   const sent: { keys: string[]; commands: string[] } = { keys: [], commands: [] }
@@ -169,13 +173,15 @@ describe('starting a session', () => {
     expect(await flow.start(PLANNED, 'America/Bogota')).toBe(EXECUTION)
   })
 
-  test('T-SPC-UNIT-52 retries with the key it already claimed', async () => {
+  test('T-SPC-UNIT-52 retries with the key it already claimed, and the same start time', async () => {
     // Unlike a program choice, a second training session is not something a person
     // can undo: a retry must answer the one already open.
     const used: string[] = []
+    const startedAt: string[] = []
     const { flow } = harness({
-      startAttempt: async (command) => {
+      startAttempt: async (command, _planned, start) => {
         used.push(command.idempotencyKey)
+        startedAt.push(start.started_at)
         if (used.length === 1) throw new Error('connection dropped')
         return {
           id: EXECUTION,
@@ -187,9 +193,13 @@ describe('starting a session', () => {
       },
     })
 
+    setSystemTime(new Date('2026-09-01T12:00:00.000Z'))
     await expect(flow.start(PLANNED, 'America/Bogota')).rejects.toThrow('connection dropped')
+    setSystemTime(new Date('2026-09-01T12:00:20.000Z'))
     expect(await flow.start(PLANNED, 'America/Bogota')).toBe(EXECUTION)
     expect(used).toEqual(['key-1', 'key-1'])
+    // The body is hashed with the key: another time is another command, and is refused.
+    expect(startedAt).toEqual(['2026-09-01T12:00:00.000Z', '2026-09-01T12:00:00.000Z'])
   })
 
   test('T-SPC-UNIT-53 claims a new key once a session actually started', async () => {
@@ -365,11 +375,18 @@ describe('a finished session (ADR-038)', () => {
       },
     })
 
+    setSystemTime(new Date('2026-09-01T12:00:00.000Z'))
     await flow.repeat(EXECUTION, 'America/Bogota').catch(() => undefined)
+    setSystemTime(new Date('2026-09-01T12:00:20.000Z'))
     expect(await flow.repeat(EXECUTION, 'America/Bogota')).toBe('repeated')
     await flow.repeat(EXECUTION, 'America/Bogota')
 
     expect(sent.keys).toEqual(['key-1', 'key-1', 'key-2'])
     expect(starts[0]?.timezone).toBe('America/Bogota')
+    expect(starts.map((one) => one.started_at)).toEqual([
+      '2026-09-01T12:00:00.000Z',
+      '2026-09-01T12:00:00.000Z',
+      '2026-09-01T12:00:20.000Z',
+    ])
   })
 })
