@@ -28,6 +28,8 @@ insert into answers values
   ('consents', 'kept'),
   -- About nobody.
   ('consent_versions', 'impersonal'),
+  ('signal_rules', 'impersonal'),
+  ('signal_census', 'impersonal'),
   ('exposure', 'impersonal');
 
 create function pg_temp.unanswered() returns text[] language sql as $$
