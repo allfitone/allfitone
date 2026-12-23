@@ -541,7 +541,7 @@ resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
 }
 
 # The assistant writes one line of JSON at each look, every 30 seconds. While it is `off` it
-# reports no figures, so only the last of these can ring.
+# reports no figures, so only the last two of these can ring.
 locals {
   assistant_alarms = {
     dead = {
@@ -571,6 +571,15 @@ locals {
       threshold   = 8
       evaluations = 6
       description = "The assistant has not reached its database for 30 minutes. The log says the code: 28P01 is its password, 42883 or 42501 a migration that has not been applied."
+    }
+    census = {
+      field       = null
+      event       = "census_failed"
+      metric      = "CensusFailures"
+      statistic   = "Sum"
+      threshold   = 1
+      evaluations = 1
+      description = "The assistant could not count what its rules would open. It tries again every hour and counts up to fourteen days late; the log says the code, and 57014 is that it took more than ten minutes."
     }
   }
 }

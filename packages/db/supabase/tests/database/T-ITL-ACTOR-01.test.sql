@@ -237,8 +237,8 @@ select is(
      and has_schema_privilege('allfit_assistant', space.oid, 'usage')
      and has_function_privilege('allfit_assistant', routine.oid, 'execute')),
   array['intelligence.claim_subject', 'intelligence.exposure_level', 'intelligence.inbox_health',
-        'intelligence.read_exercise_history', 'intelligence.release_claim', 'intelligence.settle_claim'],
-  'T-ITL-ACTOR-04 and of every function of the platform it can execute only its reads and its inbox');
+        'intelligence.read_exercise_history', 'intelligence.release_claim', 'intelligence.settle_claim', 'intelligence.take_census'],
+  'T-ITL-ACTOR-04 and of every function of the platform it can execute only its reads, its inbox and its census');
 
 -- Only for this transaction: pgTAP lives there.
 grant usage on schema extensions to allfit_assistant;
