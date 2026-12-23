@@ -216,8 +216,8 @@ are four views of the same domain, not four backends. Business rules live in
 PostgreSQL — RLS, constraint triggers, functions — because the last line of
 defence over health data must not depend on the application being correctly
 written. The mandatory counterpart is one door to the database: `allfit_api` is
-the only role that acts for people. `allfit_assistant` executes the reads of the
-assistant and nothing else.
+the only role that acts for people. `allfit_assistant` executes the `intelligence`
+functions granted to it by name and nothing else.
 
 Ports and adapters apply to the identity provider and the queue, not to the
 database.

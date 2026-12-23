@@ -4,13 +4,15 @@
 -- erases her account. The summary goes, and the answer that arrives afterwards is not
 -- kept. Her runs stay as figures and her consent as evidence. Berta's training is under a
 -- legal hold, so her summary, which retells it, stays too. The neighbour loses nothing.
+-- What was waiting in the inbox goes for both: it is work to do, not evidence of anything,
+-- and the erasure itself, which ends plans and access, writes nothing new there.
 --
 -- The last test reads the catalogue: a new table of `intelligence` that points at a
 -- person fails here until somebody decides what an erasure does with it.
 
 begin;
 
-select plan(9);
+select plan(10);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('01a39800-0000-7000-8000-000000000051', 'Ana', 'Resumida', 'active'),
@@ -19,7 +21,12 @@ values ('01a39800-0000-7000-8000-000000000051', 'Ana', 'Resumida', 'active'),
 
 insert into intelligence.consent_versions (version) values ('2099-03-01');
 insert into intelligence.consents (person_id, text_version)
-values ('01a39800-0000-7000-8000-000000000051', '2099-03-01');
+values ('01a39800-0000-7000-8000-000000000051', '2099-03-01'),
+       ('01a39800-0000-7000-8000-000000000053', '2099-03-01');
+insert into intelligence.exposure (level) values ('shadow');
+select system.enqueue_outbox_event('executed_session', extensions.uuid_generate_v7(),
+  'execution.session_completed.v1', jsonb_build_object('person_id', heard.person_id, 'timezone', 'America/Bogota'))
+from (values ('01a39800-0000-7000-8000-000000000051'), ('01a39800-0000-7000-8000-000000000053')) as heard(person_id);
 
 insert into intelligence.runs (
   id, capability, actor_person_id, subject_person_id, contract, week_starts_on,
@@ -91,10 +98,14 @@ select is(
   1::bigint, 'a hold over her training keeps the summary that retells it');
 
 select is(
+  (select count(*) from intelligence.inbox) + (select count(*) from intelligence.subject_state),
+  0::bigint, 'nothing of either waits in the inbox, with a hold or without it');
+
+select is(
   (select count(*) from intelligence.weekly_summaries where person_id = '01a39800-0000-7000-8000-000000000052'),
   1::bigint, 'the neighbour keeps hers');
 
--- Deleted: weekly_summaries. Kept: runs (figures) and consents (evidence).
+-- Deleted: weekly_summaries, inbox and subject_state. Kept: runs (figures) and consents (evidence).
 select set_eq(
   $$ select relation.relname::text
      from pg_constraint as link
@@ -102,7 +113,7 @@ select set_eq(
      where link.contype = 'f'
        and link.confrelid = 'identity.people'::regclass
        and relation.relnamespace = 'intelligence'::regnamespace $$,
-  array['weekly_summaries', 'runs', 'consents'],
+  array['weekly_summaries', 'inbox', 'subject_state', 'runs', 'consents'],
   'every table of the assistant about a person has an answer to an erasure');
 
 select * from finish();

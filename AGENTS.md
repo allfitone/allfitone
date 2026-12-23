@@ -309,7 +309,7 @@ Consequences you must respect:
 - **One runtime role for people, and one that only reads for the assistant.**
   `allfit_api` serves every surface; there is no per-surface role and no direct
   client access. `allfit_assistant` (ADR-057) has no privilege on any table or
-  command: it executes the `intelligence` reads granted to it by name, and
+  command: it executes the `intelligence` functions granted to it by name, and
   `T-ITL-ACTOR-04` fails when it can execute anything else.
 - Supabase is used **only as PostgreSQL**. No `auth.uid()`, no `anon`/
   `authenticated` roles, no proprietary features. This is what keeps the database
