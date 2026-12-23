@@ -263,11 +263,11 @@ const NO_HOSTING = {
 // An app never imports another app. Shared code goes to packages/, and
 // duplicated logic across apps is exactly what this prevents.
 //
-// Generated per app so each one blocks the OTHER four and never itself: a
+// Generated per app so each one blocks all the OTHERS and never itself: a
 // blanket pattern would reject a legitimate `./space/...` inside apps/space.
 // Both spellings are covered — the workspace name and a relative path that
 // traverses into a sibling app.
-const APPS = ['api', 'worker', 'studio-web', 'backoffice-web', 'space']
+const APPS = ['api', 'worker', 'assistant', 'studio-web', 'backoffice-web', 'space']
 
 const noOtherApps = (self) => ({
   group: APPS.filter((a) => a !== self).flatMap((a) => [

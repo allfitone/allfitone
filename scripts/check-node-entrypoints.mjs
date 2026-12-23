@@ -38,6 +38,9 @@ const apps = [
   // The module graph of dist/server.js, without opening a port.
   { name: 'apps/api', entry: 'apps/api/dist/application.js' },
   { name: 'apps/worker', entry: 'apps/worker/dist/main.js' },
+  // The module graph of dist/container.js, without starting its clock.
+  { name: 'apps/assistant', entry: 'apps/assistant/dist/service.js' },
+  { name: 'apps/assistant', entry: 'apps/assistant/dist/inbox.js' },
 ]
 
 const readJson = async (file) => JSON.parse(await fs.readFile(path.join(root, file), 'utf8'))

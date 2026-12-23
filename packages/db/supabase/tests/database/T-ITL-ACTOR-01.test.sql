@@ -236,8 +236,8 @@ select is(
      and not exists (select 1 from pg_depend as part where part.objid = routine.oid and part.deptype = 'e')
      and has_schema_privilege('allfit_assistant', space.oid, 'usage')
      and has_function_privilege('allfit_assistant', routine.oid, 'execute')),
-  array['intelligence.claim_subject', 'intelligence.inbox_health', 'intelligence.read_exercise_history',
-        'intelligence.release_claim', 'intelligence.settle_claim'],
+  array['intelligence.claim_subject', 'intelligence.exposure_level', 'intelligence.inbox_health',
+        'intelligence.read_exercise_history', 'intelligence.release_claim', 'intelligence.settle_claim'],
   'T-ITL-ACTOR-04 and of every function of the platform it can execute only its reads and its inbox');
 
 -- Only for this transaction: pgTAP lives there.

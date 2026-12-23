@@ -55,6 +55,11 @@ const UNITS: Record<string, [one: string, many: string]> = {
   weeks: ['semana', 'semanas'],
   days: ['día', 'días'],
   months: ['mes', 'meses'],
+  programs: ['programa', 'programas'],
+  routines: ['rutina', 'rutinas'],
+  proposals: ['propuesta', 'propuestas'],
+  notices: ['aviso', 'avisos'],
+  summaries: ['resumen', 'resúmenes'],
 }
 
 export type Tone = 'success' | 'warning' | 'secondary'

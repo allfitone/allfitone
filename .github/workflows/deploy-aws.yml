@@ -1,7 +1,7 @@
 # Ships main to the ECS services in AWS.
 #
-# A merge to main builds the six images, tagged with the commit SHA, and rolls
-# the five services onto them. CI already ran on the pull request: a commit only
+# A merge to main builds the seven images, tagged with the commit SHA, and rolls
+# the six services onto them. CI already ran on the pull request: a commit only
 # reaches main green, which is why this does not wait for another run.
 #
 # Run it by hand to redeploy what is already released, without building — after
@@ -47,6 +47,7 @@ jobs:
         include:
           - { image: api, dockerfile: node-service, args: 'APP=api ENTRY=server.js' }
           - { image: worker, dockerfile: node-service, args: 'APP=worker ENTRY=container.js' }
+          - { image: assistant, dockerfile: node-service, args: 'APP=assistant ENTRY=container.js' }
           - { image: studio-web, dockerfile: next, args: 'APP=studio-web' }
           - { image: backoffice-web, dockerfile: next, args: 'APP=backoffice-web' }
           - { image: space-web, dockerfile: next, args: 'APP=space-web' }
@@ -142,7 +143,7 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          for app in api worker studio-web backoffice-web space-web migrator; do
+          for app in api worker assistant studio-web backoffice-web space-web migrator; do
             family="${FAMILY_PREFIX}${app}"
             aws ecs describe-task-definition --task-definition "$family" --output json \
               | bun infra/scripts/src/render.ts "$TAG" > "next-${app}.json"
@@ -153,10 +154,11 @@ jobs:
           done
 
       # One service at a time, backend first: a web never runs against an older API.
-      # The circuit breaker rolls a failing service back; the loop stops there.
+      # The circuit breaker rolls a failing service back; the loop stops there. The assistant
+      # goes last, so that nothing people use waits for it.
       - name: Roll the services
         run: |
-          for app in worker api studio-web backoffice-web space-web; do
+          for app in worker api studio-web backoffice-web space-web assistant; do
             arn=$(grep "^${app}=" revisions.env | cut -d= -f2-)
             aws ecs update-service --cluster "$CLUSTER" --service "$app" \
               --task-definition "$arn" --query service.serviceName --output text

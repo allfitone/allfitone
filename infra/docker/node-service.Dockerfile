@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Image for a Node service of the monorepo: the API or the worker.
+# Image for a Node service of the monorepo: the API, the worker or the assistant.
 #
 #   docker build -f infra/docker/node-service.Dockerfile \
 #     --build-arg APP=api --build-arg ENTRY=server.js -t allfitone-api .
@@ -39,9 +39,11 @@ RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
  && bun install --frozen-lockfile --production --ignore-scripts
 # Node loads only `dist` (every export points there), so that and the manifest
 # are all a workspace package contributes; curation data and tests stay behind.
+# A service that imports no workspace package leaves `packages/*` matching nothing.
 RUN mkdir -p /runtime \
  && cp package.json /runtime/ && cp -R node_modules /runtime/ \
  && for dir in packages/* "apps/${APP}"; do \
+      [ -d "${dir}" ] || continue; \
       mkdir -p "/runtime/${dir}" && cp "${dir}/package.json" "/runtime/${dir}/" \
       && cp -R "${dir}/dist" "/runtime/${dir}/" \
       && if [ -d "${dir}/node_modules" ]; then cp -R "${dir}/node_modules" "/runtime/${dir}/"; fi; \
