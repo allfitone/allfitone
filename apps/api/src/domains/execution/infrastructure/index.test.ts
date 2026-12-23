@@ -234,6 +234,35 @@ describe('the summary read (ADR-036)', () => {
   })
 })
 
+describe('the sessions left open (TECH-421)', () => {
+  test('T-EXE-API-34 answers them in the order PostgreSQL gives, a free one without title', async () => {
+    const captured: CapturedQuery[] = []
+    const at = new Date('2026-12-20T12:00:00.000Z')
+    await setDatabase(
+      recordingDatabase(captured, (text) =>
+        text.includes('read_open_sessions')
+          ? [
+              { id: EXECUTION_ID, title: 'Pierna', started_at: at },
+              { id: MOVEMENT_ID, title: null, started_at: at },
+            ]
+          : [],
+      ),
+    )
+
+    const open = await createExecutionDatabase().readOpenSessions({
+      personId: PERSON_ID,
+      requestId: 'request',
+    })
+
+    expect(open).toEqual([
+      { executed_session_id: EXECUTION_ID, title: 'Pierna', started_at: at.toISOString() },
+      { executed_session_id: MOVEMENT_ID, title: null, started_at: at.toISOString() },
+    ])
+    const read = captured.find((one) => one.strings.join('$').includes('read_open_sessions'))
+    expect(read?.values).toEqual([PERSON_ID])
+  })
+})
+
 describe('the history binding', () => {
   test('T-EXE-API-HIST-09 sends every filter in the function order, a missing one as null', async () => {
     const captured: CapturedQuery[] = []

@@ -34,7 +34,7 @@ import type {
 export interface SpaceExecutionService {
   startAttempt: ExecutionDatabase['startAttempt']
   startFreeSession: ExecutionDatabase['startFreeSession']
-  readOpenFreeSession: ExecutionDatabase['readOpenFreeSession']
+  readOpenSessions: ExecutionDatabase['readOpenSessions']
   replaceResults: ExecutionDatabase['replaceResults']
   finalize: ExecutionDatabase['finalize']
   abandon: ExecutionDatabase['abandon']
@@ -67,7 +67,7 @@ export function createSpaceExecutionService(
   return {
     startAttempt: (input) => database.startAttempt(input),
     startFreeSession: (input) => database.startFreeSession(input),
-    readOpenFreeSession: (input) => database.readOpenFreeSession(input),
+    readOpenSessions: (input) => database.readOpenSessions(input),
     replaceResults: (input) => database.replaceResults(input),
     finalize: (input) => database.finalize(input),
     abandon: (input) => database.abandon(input),

@@ -10,6 +10,7 @@ import type { AllfitV1Schemas } from '@allfitone/contracts'
 export type Execution = AllfitV1Schemas['SpaceExecution']
 export type Attempt = AllfitV1Schemas['Attempt']
 export type FreeSession = AllfitV1Schemas['FreeSession']
+export type OpenSession = AllfitV1Schemas['SpaceOpenSession']
 export type ResultsState = AllfitV1Schemas['ExecutionResultsState']
 export type Finalized = AllfitV1Schemas['ExecutionFinalized']
 export type Abandoned = AllfitV1Schemas['ExecutionAbandoned']
@@ -82,7 +83,8 @@ export interface ExecutionDatabase {
       captureSource: string
     },
   ): Promise<FreeSession>
-  readOpenFreeSession(input: { personId: string; requestId: string }): Promise<string | null>
+  /** Every session left open, the last one started first; a free one has no title. */
+  readOpenSessions(input: { personId: string; requestId: string }): Promise<readonly OpenSession[]>
   replaceResults(
     input: ExecutionCommand & {
       personId: string
