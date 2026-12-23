@@ -99,7 +99,7 @@ export default function CreateAccount() {
         icon="back"
         variant="plain"
         accessibilityLabel={text.common.back}
-        onPress={() => router.back()}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
         style={styles.back}
       />
 

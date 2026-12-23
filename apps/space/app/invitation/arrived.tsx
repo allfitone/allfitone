@@ -43,10 +43,10 @@ export default function InvitationArrived() {
         if (!active) return
         const found = pending.find((item) => item.id === id) ?? pending[0]
         if (found) setInvitation(found)
-        else router.replace('/today')
+        else router.dismissTo('/today')
       })
       .catch(() => {
-        if (active) router.replace('/today')
+        if (active) router.dismissTo('/today')
       })
     return () => {
       active = false
@@ -91,7 +91,11 @@ export default function InvitationArrived() {
           label={words.decide}
           onPress={() => router.replace({ pathname: '/invitation', params: { id: invitation.id } })}
         />
-        <Button label={words.notNow} variant="secondary" onPress={() => router.replace('/today')} />
+        <Button
+          label={words.notNow}
+          variant="secondary"
+          onPress={() => router.dismissTo('/today')}
+        />
         <Text role="body" size="xs" color="muted" align="center">
           {words.waits(shortDate(invitation.expires_at, locale))}
         </Text>

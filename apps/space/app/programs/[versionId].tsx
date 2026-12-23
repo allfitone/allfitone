@@ -155,7 +155,7 @@ export default function ProgramVersion() {
         timezone: deviceTimezone(),
         adopt_nutrition: detail.nutrition !== null && adoptNutrition,
       })
-      router.replace('/today')
+      router.dismissTo('/today')
     } catch (cause: unknown) {
       if (upgrade.handled(cause)) return
       // Taken meanwhile, from another screen: the footer says so instead of an error.

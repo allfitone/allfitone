@@ -15,6 +15,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import type { ErasedParams } from '../client/erasure'
 import { forgetExerciseLibrary } from '../client/exercise-library'
+import { openAlone } from '../client/navigation'
 import { accountErased } from '../client/session-ended'
 import { forgetThisPhone } from '../client/sign-out-transport'
 
@@ -29,8 +30,7 @@ export function ErasedAccountWatcher(): null {
     void forgetThisPhone().then(() => {
       forgetExerciseLibrary()
       // Every screen beneath belonged to the account; none of them may be gone back to.
-      if (router.canDismiss()) router.dismissAll()
-      router.replace({ pathname: '/welcome', params: { ...CLOSED_EVERYWHERE } })
+      openAlone(router, { pathname: '/welcome', params: { ...CLOSED_EVERYWHERE } })
     })
   }, [erased, router])
 

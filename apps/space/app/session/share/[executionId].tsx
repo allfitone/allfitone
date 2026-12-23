@@ -164,7 +164,8 @@ export default function ShareSessionScreen() {
   }, [executionId, timeZone, attempt, settled])
 
   // From a session's detail it goes back there; right after training, to Hoy.
-  const done = () => (back === '1' && router.canGoBack() ? router.back() : router.replace('/today'))
+  const done = () =>
+    back === '1' && router.canGoBack() ? router.back() : router.dismissTo('/today')
 
   const scale = cardScale(width, height - insets.top - insets.bottom - CHROME)
   const cardWidth = CARD_WIDTH * scale

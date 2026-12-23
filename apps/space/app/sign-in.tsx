@@ -32,6 +32,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, signIn, unreachable } from '../src/client'
+import { openAlone } from '../src/client/navigation'
 import { startPersonSession } from '../src/client/person-start-transport'
 import { storeSession } from '../src/client/session'
 import { createSpaceOnboardingFlow } from '../src/client/onboarding-transport'
@@ -73,7 +74,7 @@ export default function SignIn() {
       await storeSession({ ...session, email: trimmed })
       startPersonSession()
       const route = await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume())
-      router.replace(route)
+      openAlone(router, route)
     } catch (cause) {
       setFailure(cause instanceof ApiError && unreachable(cause) ? 'unreachable' : 'wrong')
     } finally {
@@ -89,7 +90,7 @@ export default function SignIn() {
         icon="back"
         variant="plain"
         accessibilityLabel={text.common.back}
-        onPress={() => router.back()}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
         style={styles.back}
       />
 

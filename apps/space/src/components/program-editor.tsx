@@ -470,7 +470,7 @@ export function ProgramEditor({
       // read as a jolt — the tab already selected underneath. Going to Entrenar changed
       // the screen *and* the tab in one frame, and a tab change does not animate by
       // design, so half the motion was missing and the other half looked broken.
-      router.replace('/today')
+      router.dismissTo('/today')
     } catch (cause: unknown) {
       setFailure(saveFailure(cause, text.training.save))
     }
