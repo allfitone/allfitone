@@ -22,6 +22,7 @@ insert into answers values
   ('weekly_summaries', 'erased'),
   ('inbox', 'erased'),
   ('subject_state', 'erased'),
+  ('signals', 'erased'),
   -- Figures of what was spent, with nothing she did.
   ('runs', 'kept'),
   -- Evidence of what she authorized.
@@ -124,6 +125,8 @@ create function pg_temp.kept_about(n integer, relationship uuid) returns void la
   values (('019f5b00-0000-7000-8000-' || lpad((70 + n)::text, 12, '0'))::uuid, 'signal-response',
     ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'signal-response/1', relationship,
     case when relationship is not null then '019f5b00-0000-7000-8000-000000000212'::uuid end);
+  insert into intelligence.signals (subject_person_id, kind, subject_kind, rule_version, evidence)
+  values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'missed-sessions', 'training', 1, '{"days_without_training":8}');
   select system.enqueue_outbox_event('executed_session', extensions.uuid_generate_v7(), 'execution.session_completed.v1',
     jsonb_build_object('person_id', '019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'), 'timezone', 'America/Bogota'));
 $$;
@@ -167,7 +170,7 @@ select lives_ok(
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'erased'),
-  '{"inbox": 0, "subject_state": 0, "weekly_summaries": 0}'::jsonb,
+  '{"inbox": 0, "signals": 0, "subject_state": 0, "weekly_summaries": 0}'::jsonb,
   'T-ITL-ERASE-09 what is said to be erased is');
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
@@ -192,7 +195,7 @@ select lives_ok(
     'f5b00000-0000-4000-8000-000000000052', 'f5b00000-0000-7000-8000-000000000052', decode(repeat('c9', 32), 'hex')) $$,
   'T-ITL-ERASE-13 her neighbour takes back the consent');
 select is(pg_temp.rows_about(2),
-  '{"inbox": 0, "subject_state": 0, "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
+  '{"inbox": 0, "signals": 0, "subject_state": 0, "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
   'T-ITL-ERASE-14 what was waiting goes, and the summaries stay until they are deleted one by one');
 
 select * from finish();
