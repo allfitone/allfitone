@@ -75,7 +75,9 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { ApiError } from '../../src/client'
+import type { MyRoutine } from '../../src/client/content'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
+import { deviceTimezone } from '../../src/client/timezone'
 import { edgeScroll, nextOffset } from '../../src/client/drag-order'
 import { createQueue } from '../../src/client/queue'
 import { discardFailure, saveFailure } from '../../src/client/save-failure'
@@ -182,6 +184,7 @@ function kindAt(steps: readonly WorkingStep[], sheet: Sheeted | undefined) {
 type Sheeted =
   | { readonly kind: 'leaving' }
   | { readonly kind: 'discarding' }
+  | { readonly kind: 'programs'; readonly versionId: string }
   | { readonly kind: 'menu'; readonly position: number }
   | { readonly kind: 'rest'; readonly position: number }
   | { readonly kind: 'superset'; readonly position: number }
@@ -199,7 +202,8 @@ export default function RoutineEditor() {
   const upgrade = useUpgradeSheet(features)
   const offerPro = upgrade.offer
   const saves = useMemo(() => createQueue(), [])
-  const params = useLocalSearchParams<{ templateId: string }>()
+  /** `programId`: the programme this was opened from, which takes the change by itself. */
+  const params = useLocalSearchParams<{ templateId: string; programId?: string }>()
 
   const [templateId, setTemplateId] = useState<string | undefined>(
     params.templateId === 'new' ? undefined : params.templateId,
@@ -236,6 +240,11 @@ export default function RoutineEditor() {
    * publishing its own leaves it null — as the database plainly shows.
    */
   const [editing, setEditing] = useState(false)
+  // As it was when the screen opened: its versions, and the programmes that hold one.
+  const [known, setKnown] = useState<MyRoutine | undefined>(undefined)
+  const followed = (known?.programs ?? []).filter((one) => one.program_id !== params.programId)
+  const [adopting, setAdopting] = useState(false)
+  const [adoptFailed, setAdoptFailed] = useState(false)
   // Presentation, not prescription: the draft carries a movement's identifier and
   // nothing about how it looks, so the picture is looked up rather than stored.
   const [previews, setPreviews] = useState<ReadonlyMap<string, string | null>>(new Map())
@@ -424,7 +433,7 @@ export default function RoutineEditor() {
       // Asked for before the draft, because it decides what this screen is: writing
       // one that does not exist yet, or editing one somebody may already be training
       // from. Everything below reads differently depending on the answer.
-      const known = mine.find((routine) => routine.template_id === id)
+      const existing = mine.find((routine) => routine.template_id === id)
       const draft = await flow.openTemplate(id)
       if (!active) return
       const names = new Map(library.movements.map((movement) => [movement.id, movement.name]))
@@ -435,7 +444,8 @@ export default function RoutineEditor() {
       setSteps(
         stepsFromContent(draft.content, (movementId) => names.get(movementId) ?? words.exercise),
       )
-      setEditing(known?.template_version_id != null)
+      setEditing(existing?.template_version_id != null)
+      setKnown(existing)
       setSaved(true)
     }
 
@@ -540,10 +550,41 @@ export default function RoutineEditor() {
       // programme waiting to put this on a Monday — cannot work out which routine was
       // just written by looking at a list, and does not have to.
       offerPublishedRoutine({ templateId, versionId: version.id })
+      // A programme keeps the version it was built with, so it would go on asking for the
+      // old exercises without saying so (TECH-423). Nothing to ask when nothing changed.
+      if (version.id !== known?.template_version_id && followed.length > 0) {
+        return setSheet({ kind: 'programs', versionId: version.id })
+      }
       router.back()
     } catch (cause: unknown) {
       setFailure(saveFailure(cause, text.training.save))
     }
+  }
+
+  const adopt = async (versionId: string) => {
+    setAdopting(true)
+    setAdoptFailed(false)
+    try {
+      for (const program of followed) {
+        await flow.adoptRoutine(
+          program.program_id,
+          known?.versions ?? [],
+          versionId,
+          deviceTimezone(),
+        )
+      }
+      closeSheet()
+    } catch {
+      setAdoptFailed(true)
+    } finally {
+      setAdopting(false)
+    }
+  }
+
+  /** The routine is already published by the time programmes are asked about, so it leaves. */
+  const closeSheet = () => {
+    setSheet(undefined)
+    if (sheet?.kind === 'programs') router.back()
   }
 
   /**
@@ -589,6 +630,7 @@ export default function RoutineEditor() {
   }
 
   const sheetTitle = () => {
+    if (sheet?.kind === 'programs') return words.programs.title(followed.length)
     return sheet === undefined ? '' : words.sheets[sheet.kind]
   }
 
@@ -914,11 +956,27 @@ export default function RoutineEditor() {
           presented a modal while another was still dismissing, which iOS refuses: the
           new sheet never appeared and the old one's invisible layer kept eating every
           touch. Everything froze, and nothing was on screen to say why. */}
-      <Sheet
-        visible={sheet !== undefined}
-        onDismiss={() => setSheet(undefined)}
-        title={sheetTitle()}
-      >
+      <Sheet visible={sheet !== undefined} onDismiss={closeSheet} title={sheetTitle()}>
+        {sheet?.kind === 'programs' ? (
+          <View style={styles.sheet}>
+            <Text role="body" size="md" color="secondary">
+              {words.programs.body(followed.map((program) => program.title))}
+            </Text>
+            {adoptFailed ? <InlineAlert message={words.programs.failed} /> : null}
+            <Button
+              label={words.programs.adopt}
+              loading={adopting}
+              onPress={() => void adopt(sheet.versionId)}
+            />
+            <Button
+              label={words.programs.keep}
+              variant="secondary"
+              disabled={adopting}
+              onPress={closeSheet}
+            />
+          </View>
+        ) : null}
+
         {sheet?.kind === 'discarding' ? (
           <View style={styles.sheet}>
             <Text role="body" size="md" color="secondary">

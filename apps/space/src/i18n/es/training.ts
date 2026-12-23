@@ -420,6 +420,18 @@ export const training = {
       save: 'Guardar borrador',
       discard: 'Descartar rutina',
     },
+    /** Asked once the edited routine is saved, about the programmes that hold it. */
+    programs: {
+      title: (programs: number): string =>
+        programs === 1 ? '¿Usarla también en tu programa?' : '¿Usarla también en tus programas?',
+      body: (programs: readonly string[]) =>
+        programs.length === 1
+          ? `«${programs[0] ?? ''}» sigue con la rutina como estaba. Lo que ya entrenaste no cambia.`
+          : `${String(programs.length)} programas siguen con la rutina como estaba. Lo que ya entrenaste no cambia.`,
+      adopt: 'Usar los cambios',
+      keep: 'Dejarlo como está',
+      failed: 'La rutina está guardada, pero no pudimos cambiar el programa. Inténtalo otra vez.',
+    },
     supersetNote:
       'Se hacen seguidos, sin descanso entre medias. El que elijas queda al lado de este.',
     menu: {
