@@ -1,0 +1,197 @@
+-- What the assistant keeps about a person, when she erases her account or takes back her
+-- consent (ADR-057, «Data and erasure»; TECH-414).
+--
+-- The first part reads the catalogue, so a new table of `intelligence` fails here until
+-- somebody says what an erasure does with it, and so does a key that could stop one. Both
+-- readings are shown to work against a table made up for it.
+--
+-- The second gives Ana a row in every table that can be about a person, one of them a run
+-- made for her coach, and erases her account through the only door there is.
+--
+-- With a legal hold: `T-PRV-ERASE-04`.
+begin;
+
+select plan(14);
+
+-- ---------------------------------------------------------------------------
+-- Every table has an answer
+-- ---------------------------------------------------------------------------
+
+create temp table answers (name text primary key, answer text not null);
+insert into answers values
+  ('weekly_summaries', 'erased'),
+  ('inbox', 'erased'),
+  ('subject_state', 'erased'),
+  -- Figures of what was spent, with nothing she did.
+  ('runs', 'kept'),
+  -- Evidence of what she authorized.
+  ('consents', 'kept'),
+  -- About nobody.
+  ('consent_versions', 'impersonal'),
+  ('exposure', 'impersonal');
+
+create function pg_temp.unanswered() returns text[] language sql as $$
+  select coalesce(array_agg(relation.relname::text order by relation.relname), '{}')
+  from pg_class as relation
+  where relation.relnamespace = 'intelligence'::regnamespace
+    and relation.relkind in ('r', 'p', 'm')
+    and not exists (select 1 from answers where answers.name = relation.relname)
+$$;
+
+-- A table said to be about nobody that holds a key to somebody, or a column named as one.
+create function pg_temp.not_so_impersonal() returns text[] language sql as $$
+  select coalesce(array_agg(distinct relation.relname::text), '{}')
+  from pg_class as relation
+  join answers on answers.name = relation.relname and answers.answer = 'impersonal'
+  join pg_attribute as field on field.attrelid = relation.oid and field.attnum > 0 and not field.attisdropped
+  where relation.relnamespace = 'intelligence'::regnamespace
+    and (field.attname ~ '(person|relationship|membership|run)_id$' or field.atttypid = 'jsonb'::regtype)
+$$;
+
+-- Keys that would refuse a deletion outside `intelligence`. The person is closed and never
+-- deleted, and a relationship and a membership end: those rows stay, so nothing is refused.
+create function pg_temp.keys_that_can_refuse() returns text[] language sql as $$
+  select coalesce(array_agg(link.conname::text order by link.conname), '{}')
+  from pg_constraint as link
+  join pg_class as target on target.oid = link.confrelid
+  where link.contype = 'f' and link.connamespace = 'intelligence'::regnamespace
+    and target.relnamespace <> 'intelligence'::regnamespace
+    and link.confdeltype in ('a', 'r')
+    and link.confrelid not in (
+      'identity.people'::regclass, 'relationships.service_relationships'::regclass,
+      'organizations.organization_memberships'::regclass)
+$$;
+
+select is(pg_temp.unanswered(), '{}'::text[],
+  'T-ITL-ERASE-01 every table of the assistant says what an erasure does with it');
+select is(pg_temp.not_so_impersonal(), '{}'::text[],
+  'T-ITL-ERASE-02 and none that says it is about nobody points at somebody');
+select is(pg_temp.keys_that_can_refuse(), '{}'::text[],
+  'T-ITL-ERASE-03 no key of the assistant can refuse what an erasure deletes elsewhere');
+
+savepoint made_up;
+create table intelligence.made_up (
+  id uuid primary key, person_id uuid not null,
+  executed_session_id uuid constraint fk_made_up_session references execution.executed_sessions (id)
+);
+select is(pg_temp.unanswered(), array['made_up'],
+  'T-ITL-ERASE-04 a table nobody thought about is found, even with no key to the person');
+select is(pg_temp.keys_that_can_refuse(), array['fk_made_up_session'],
+  'T-ITL-ERASE-05 and so is a key that would keep her session from being erased');
+insert into answers values ('made_up', 'impersonal');
+select is(pg_temp.not_so_impersonal(), array['made_up'],
+  'T-ITL-ERASE-06 and calling it nobody''s does not hide it');
+rollback to savepoint made_up;
+
+-- ---------------------------------------------------------------------------
+-- An account with a row in every one of them
+-- ---------------------------------------------------------------------------
+
+insert into identity.people (id, given_name, family_name, status)
+values ('019f5b00-0000-7000-8000-000000000001', 'Ana', 'Entrena', 'active'),
+       ('019f5b00-0000-7000-8000-000000000002', 'Bruno', 'Vecino', 'active'),
+       ('019f5b00-0000-7000-8000-000000000012', 'Camilo', 'Coach', 'active');
+insert into organizations.organizations (id, type_code, display_name, responsible_party)
+values ('019f5b00-0000-7000-8000-000000000101', 'gym', 'Gimnasio del borrado',
+  '{"party_kind":"legal_entity","party_name":"Gimnasio del borrado SAS","purpose":"studio_operations"}');
+insert into organizations.organization_memberships (id, organization_id, person_id, status)
+values ('019f5b00-0000-7000-8000-000000000212', '019f5b00-0000-7000-8000-000000000101',
+  '019f5b00-0000-7000-8000-000000000012', 'active');
+insert into organizations.membership_roles (membership_id, role_code)
+values ('019f5b00-0000-7000-8000-000000000212', 'coach');
+insert into relationships.service_relationships (id, person_id, organization_id, status, started_at)
+values ('019f5b00-0000-7000-8000-000000000701', '019f5b00-0000-7000-8000-000000000001',
+  '019f5b00-0000-7000-8000-000000000101', 'active', clock_timestamp() - interval '30 days');
+
+insert into intelligence.exposure (level) values ('shadow');
+insert into intelligence.consent_versions (version) values ('2099-07-01');
+
+-- Ana and her neighbour, the same: a consent, a summary, a run for the coach and an event.
+create function pg_temp.kept_about(n integer, relationship uuid) returns void language sql as $$
+  insert into intelligence.consents (person_id, text_version)
+  values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, '2099-07-01');
+  insert into intelligence.runs (id, capability, actor_person_id, subject_person_id, contract, week_starts_on,
+    started_at, finished_at, outcome, model, input_tokens, output_tokens)
+  select ('019f5b00-0000-7000-8000-' || lpad((60 + n)::text, 12, '0'))::uuid, 'weekly-summary', who, who, 'weekly-summary/1',
+    '2026-12-07', now(), clock_timestamp(), 'answered', 'bedrock/test-model', 900, 200
+  from (values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid)) as person(who);
+  insert into intelligence.weekly_summaries (person_id, week_starts_on, run_id, overview, training, sources, model)
+  select subject_person_id, week_starts_on, id, 'Entrenaste tres veces.', 'Tres sesiones.', array['training'], model
+  from intelligence.runs where id = ('019f5b00-0000-7000-8000-' || lpad((60 + n)::text, 12, '0'))::uuid;
+  insert into intelligence.runs (id, capability, subject_person_id, contract, relationship_id, recipient_membership_id)
+  values (('019f5b00-0000-7000-8000-' || lpad((70 + n)::text, 12, '0'))::uuid, 'signal-response',
+    ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'signal-response/1', relationship,
+    case when relationship is not null then '019f5b00-0000-7000-8000-000000000212'::uuid end);
+  select system.enqueue_outbox_event('executed_session', extensions.uuid_generate_v7(), 'execution.session_completed.v1',
+    jsonb_build_object('person_id', '019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'), 'timezone', 'America/Bogota'));
+$$;
+select pg_temp.kept_about(1, '019f5b00-0000-7000-8000-000000000701');
+select pg_temp.kept_about(2, null);
+
+-- How many rows each table holds about a person, whatever the table calls her.
+create function pg_temp.rows_about(n integer) returns jsonb language plpgsql as $$
+declare
+  one record;
+  total bigint;
+  counted jsonb := '{}';
+begin
+  for one in
+    select answers.name, (
+      select field.attname from pg_attribute as field
+      where field.attrelid = ('intelligence.' || answers.name)::regclass
+        and field.attname in ('person_id', 'subject_person_id')
+    ) as who
+    from answers where answers.answer <> 'impersonal'
+  loop
+    execute format('select count(*) from intelligence.%I where %I = $1', one.name, one.who)
+    into total using ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid;
+    counted := counted || jsonb_build_object(one.name, total);
+  end loop;
+  return counted;
+end
+$$;
+select is(
+  (select array_agg(key order by key) from jsonb_each_text(pg_temp.rows_about(1)) where value = '0'), null,
+  'T-ITL-ERASE-07 Ana has a row in every table that can be about her');
+create temp table before_it as select pg_temp.rows_about(2) as neighbour;
+
+select set_config('app.actor_kind', 'person', true),
+       set_config('app.actor_person_id', '019f5b00-0000-7000-8000-000000000001', true),
+       set_config('app.request_id', extensions.uuid_generate_v7()::text, true);
+select lives_ok(
+  $$ select * from identity.erase_my_account('019f5b00-0000-7000-8000-000000000001',
+    'f5b00000-0000-4000-8000-000000000051', 'f5b00000-0000-7000-8000-000000000051', decode(repeat('c8', 32), 'hex')) $$,
+  'T-ITL-ERASE-08 nothing the assistant keeps stops her erasure');
+select is(
+  (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
+   join answers on answers.name = about.key and answers.answer = 'erased'),
+  '{"inbox": 0, "subject_state": 0, "weekly_summaries": 0}'::jsonb,
+  'T-ITL-ERASE-09 what is said to be erased is');
+select is(
+  (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
+   join answers on answers.name = about.key and answers.answer = 'kept'),
+  '{"consents": 1, "runs": 2}'::jsonb,
+  'T-ITL-ERASE-10 and what is said to be kept stays');
+select is(
+  (select array_agg(field.attname::text order by field.attname) from pg_attribute as field
+   where field.attrelid in ('intelligence.runs'::regclass, 'intelligence.consents'::regclass)
+     and field.attnum > 0 and not field.attisdropped and field.atttypid in ('jsonb'::regtype, 'json'::regtype)), null,
+  'T-ITL-ERASE-11 with nowhere in it to write down what she did');
+select is(pg_temp.rows_about(2), (select neighbour from before_it),
+  'T-ITL-ERASE-12 her neighbour loses nothing');
+
+-- ---------------------------------------------------------------------------
+-- Taking back the consent
+-- ---------------------------------------------------------------------------
+
+select set_config('app.actor_person_id', '019f5b00-0000-7000-8000-000000000002', true);
+select lives_ok(
+  $$ select intelligence.withdraw_consent('019f5b00-0000-7000-8000-000000000002',
+    'f5b00000-0000-4000-8000-000000000052', 'f5b00000-0000-7000-8000-000000000052', decode(repeat('c9', 32), 'hex')) $$,
+  'T-ITL-ERASE-13 her neighbour takes back the consent');
+select is(pg_temp.rows_about(2),
+  '{"inbox": 0, "subject_state": 0, "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
+  'T-ITL-ERASE-14 what was waiting goes, and the summaries stay until they are deleted one by one');
+
+select * from finish();
+rollback;
