@@ -11,7 +11,7 @@
 -- With a legal hold: `T-PRV-ERASE-04`.
 begin;
 
-select plan(14);
+select plan(16);
 
 -- ---------------------------------------------------------------------------
 -- Every table has an answer
@@ -23,6 +23,10 @@ insert into answers values
   ('inbox', 'erased'),
   ('subject_state', 'erased'),
   ('signals', 'erased'),
+  ('gate_decisions', 'erased'),
+  -- Her preferences: they go with the account and not with the consent.
+  ('settings', 'erased'),
+  ('mutes', 'erased'),
   -- Figures of what was spent, with nothing she did.
   ('runs', 'kept'),
   -- Evidence of what she authorized.
@@ -31,6 +35,7 @@ insert into answers values
   ('consent_versions', 'impersonal'),
   ('signal_rules', 'impersonal'),
   ('signal_census', 'impersonal'),
+  ('gate_outcomes', 'impersonal'),
   ('exposure', 'impersonal');
 
 create function pg_temp.unanswered() returns text[] language sql as $$
@@ -127,6 +132,15 @@ create function pg_temp.kept_about(n integer, relationship uuid) returns void la
     case when relationship is not null then '019f5b00-0000-7000-8000-000000000212'::uuid end);
   insert into intelligence.signals (subject_person_id, kind, subject_kind, rule_version, evidence)
   values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'missed-sessions', 'training', 1, '{"days_without_training":8}');
+  insert into intelligence.gate_decisions (signal_id, subject_person_id, relationship_id, recipient_membership_id, answer, reason, is_shadow)
+  select signal.id, signal.subject_person_id, relationship,
+    case when relationship is not null then '019f5b00-0000-7000-8000-000000000212'::uuid end, 'suppress', 'muted', true
+  from intelligence.signals as signal where signal.subject_person_id = ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid;
+  insert into intelligence.settings (person_id, level)
+  values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'flags');
+  -- Her coach silenced something about each of them.
+  insert into intelligence.mutes (membership_id, subject_person_id, signal_kind)
+  values ('019f5b00-0000-7000-8000-000000000212', ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'progress');
   select system.enqueue_outbox_event('executed_session', extensions.uuid_generate_v7(), 'execution.session_completed.v1',
     jsonb_build_object('person_id', '019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'), 'timezone', 'America/Bogota'));
 $$;
@@ -170,7 +184,8 @@ select lives_ok(
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'erased'),
-  '{"inbox": 0, "signals": 0, "subject_state": 0, "weekly_summaries": 0}'::jsonb,
+  '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 0, "mutes": 0, "subject_state": 0,
+    "weekly_summaries": 0}'::jsonb,
   'T-ITL-ERASE-09 what is said to be erased is');
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
@@ -195,8 +210,25 @@ select lives_ok(
     'f5b00000-0000-4000-8000-000000000052', 'f5b00000-0000-7000-8000-000000000052', decode(repeat('c9', 32), 'hex')) $$,
   'T-ITL-ERASE-13 her neighbour takes back the consent');
 select is(pg_temp.rows_about(2),
-  '{"inbox": 0, "signals": 0, "subject_state": 0, "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
+  '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 1, "mutes": 1, "subject_state": 0,
+    "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
   'T-ITL-ERASE-14 what was waiting goes, and the summaries stay until they are deleted one by one');
+
+-- ---------------------------------------------------------------------------
+-- The account of a professional
+-- ---------------------------------------------------------------------------
+
+insert into intelligence.settings (membership_id, level) values ('019f5b00-0000-7000-8000-000000000212', 'off');
+insert into intelligence.settings (organization_id, level) values ('019f5b00-0000-7000-8000-000000000101', 'flags');
+select set_config('app.actor_person_id', '019f5b00-0000-7000-8000-000000000012', true);
+set local role allfit_owner;
+select intelligence.erase_person('019f5b00-0000-7000-8000-000000000012');
+set local role postgres;
+select is((select count(*)::integer from intelligence.settings where membership_id is not null)
+          + (select count(*)::integer from intelligence.mutes where membership_id is not null), 0,
+  'T-ITL-ERASE-15 what a professional chose goes with their account');
+select is((select array_agg(level) from intelligence.settings), array['flags', 'flags'],
+  'T-ITL-ERASE-16 and neither the maximum of the gym nor the level of a client does');
 
 select * from finish();
 rollback;
