@@ -56,6 +56,12 @@ export const onboarding = {
     /** Said out loud. `FT` is two letters a screen reader spells rather than reads. */
     spoken: { kg: 'Kilos', lb: 'Libras', cm: 'Centímetros', in: 'Pies' },
     note: 'Es tu primer registro de progreso. Podrás actualizarlo cuando quieras.',
+    /** What the grey button waits for, said to someone the resting number already fits too. */
+    missing: {
+      both: 'Mueve las dos ruedas para confirmar tu peso y tu estatura.',
+      weight: 'Falta tu peso. Mueve la rueda para confirmarlo.',
+      height: 'Falta tu estatura. Mueve la rueda para confirmarla.',
+    },
     saveFailed: 'No pudimos guardar tus medidas. Inténtalo otra vez.',
   },
   continues: {

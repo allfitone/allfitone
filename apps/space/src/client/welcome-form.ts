@@ -56,6 +56,15 @@ export interface ActivationState {
   readonly sessionExpired: boolean
 }
 
+/** What the button of the last step does. Without her name there is nothing to activate, so it reads again. */
+export function closingAction(state: {
+  readonly sessionExpired: boolean
+  readonly readFailed: boolean
+}): 'sign-in' | 'retry' | 'start' {
+  if (state.sessionExpired) return 'sign-in'
+  return state.readFailed ? 'retry' : 'start'
+}
+
 export function canActivate({
   identity,
   activating,

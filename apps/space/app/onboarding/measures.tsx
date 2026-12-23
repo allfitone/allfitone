@@ -53,6 +53,7 @@ import {
   CANONICAL_MASS,
   canSubmitMeasure,
   displayIn,
+  missingMeasure,
   readingFor,
   RESTING_HEIGHT_CM,
   RESTING_WEIGHT_KG,
@@ -136,6 +137,8 @@ export default function OnboardingMeasures() {
   const submittable =
     canSubmitMeasure({ touched: weightTouched, submitting, sessionExpired }) &&
     canSubmitMeasure({ touched: heightTouched, submitting, sessionExpired })
+
+  const missing = missingMeasure({ weight: weightTouched, height: heightTouched })
 
   const submit = async () => {
     setSubmitting(true)
@@ -270,7 +273,8 @@ export default function OnboardingMeasures() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Note>{words.measures.note}</Note>
+        {/* One note, so finishing does not move the wheels: first what is left, then what it is for. */}
+        <Note>{missing ? words.measures.missing[missing] : words.measures.note}</Note>
 
         {failure ? <InlineAlert message={failures[failure]} style={styles.alert} /> : null}
 

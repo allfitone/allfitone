@@ -54,7 +54,8 @@ export const access: Dictionary['access'] = {
     submit: 'Verify',
     resent: 'We sent you a new code.',
     resendFailed: "We couldn't resend the code. Please try again.",
-    refused: 'The code is invalid or has expired.',
+    refused:
+      "We couldn't sign you in with that code. Check it or ask for another. If you had already created the account, sign in or change your password.",
     notArrived: "Didn't get it?",
     resend: 'Resend',
     resendLabel: "Didn't get it? Resend the code",

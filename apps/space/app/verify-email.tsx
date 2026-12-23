@@ -86,7 +86,8 @@ export default function VerifyEmail() {
       const session = await verifyRegistration(email, password, code)
       await storeSession({ ...session, email })
       startPersonSession()
-      router.replace(await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume()))
+      const route = await routeAfterAuthentication(() => createSpaceOnboardingFlow().resume())
+      router.replace(route)
     } catch (cause) {
       setFailure(
         cause instanceof ApiError && unreachable(cause) ? text.access.unreachable : words.refused,
@@ -160,7 +161,7 @@ export default function VerifyEmail() {
               label={text.access.signIn}
               variant="ghost"
               size="sm"
-              onPress={() => router.replace('/sign-in')}
+              onPress={() => router.replace({ pathname: '/sign-in', params: { email } })}
               style={styles.hintAction}
             />
           </View>
