@@ -197,6 +197,25 @@ test('T-WRK-EMAIL-06 when WorkOS refuses, the request fails and nothing else hap
   expect(seen.rejected).toEqual([['event-9', 'email_change_rejected', false]])
 })
 
+test('T-WRK-EMAIL-11 without a previous address to warn, the request fails before WorkOS', async () => {
+  const seen = trace()
+
+  await processor(seen, EMAIL_CHANGE_APPLY_TOPIC, {
+    database: {
+      prepareApply: async () => ({
+        state: 'ready',
+        subject: 'user_camila',
+        newEmail: 'nueva@example.test',
+        keepSession: 'session_main',
+      }),
+    },
+  })()
+
+  expect(seen.steps).toEqual(['fail-apply event-9'])
+  expect(seen.emails).toEqual([])
+  expect(seen.rejected).toEqual([['event-9', 'invalid_delivery_projection', false]])
+})
+
 test('T-WRK-EMAIL-07 a WorkOS outage retries without completing', async () => {
   const seen = trace()
 

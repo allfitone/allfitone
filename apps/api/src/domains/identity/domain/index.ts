@@ -293,6 +293,8 @@ export interface IdentityOnboardingDatabase {
       familyName: string
       termsAccepted: boolean
       privacyNoticeAccepted: boolean
+      /** What the provider verified, for a person this call creates. Never the client's word. */
+      verifiedEmail?: string
       /** The store of the phone the onboarding was completed on, when the app says. */
       store?: ActivationStore
     },

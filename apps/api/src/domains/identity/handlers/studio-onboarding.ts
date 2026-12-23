@@ -128,6 +128,9 @@ export function studioOnboardingRoutes(
         familyName,
         termsAccepted: body.terms_accepted,
         privacyNoticeAccepted: body.privacy_notice_accepted,
+        ...(accountIdentity.identity.verifiedEmail
+          ? { verifiedEmail: accountIdentity.identity.verifiedEmail }
+          : {}),
         ...command,
       })
       return c.json({ registration_status: 'complete' as const })
