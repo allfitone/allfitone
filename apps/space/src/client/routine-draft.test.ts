@@ -480,4 +480,22 @@ describe('the routine draft in English and in pounds (TECH-44)', () => {
     }
     expect(target.sets[0]).toMatchObject({ target_load_value: 135, target_load_unit_code: 'lb' })
   })
+
+  test('T-SP-ROUTINE-37 a load past the most is said, in the unit it is loaded in', () => {
+    const loaded = (load: number, loadUnit?: 'kg' | 'lb'): WorkingStep => ({
+      ...step(1, 'Prensa', 1),
+      sets: [{ kind: 'normal', reps: 8, load }],
+      ...(loadUnit ? { loadUnit } : {}),
+    })
+    const tooHeavy = (hint: string) => [{ title: '«Prensa» pasa del peso máximo', hint }]
+
+    expect(reasonsNotToPublish('Pierna', [loaded(600, 'kg')], es)).toEqual(
+      tooHeavy('El máximo es 500 kg'),
+    )
+    expect(reasonsNotToPublish('Pierna', [loaded(600, 'lb')], es)).toEqual([])
+    expect(reasonsNotToPublish('Pierna', [loaded(1200)], es, 'lb')).toEqual(
+      tooHeavy('El máximo es 1100 lb'),
+    )
+    expect(reasonsNotToPublish('Pierna', [loaded(500, 'kg')], es)).toEqual([])
+  })
 })

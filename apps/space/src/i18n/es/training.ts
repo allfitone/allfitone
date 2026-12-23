@@ -282,6 +282,8 @@ export const training = {
     noSetsHint: 'Añádele al menos una',
     emptySet: (exercise: string) => `«${exercise}» tiene una serie vacía`,
     emptySetHint: 'Ponle repeticiones',
+    tooHeavy: (exercise: string) => `«${exercise}» pasa del peso máximo`,
+    tooHeavyHint: (most: number, unit: string) => `El máximo es ${most} ${unit}`,
   },
   sets: {
     kinds: {

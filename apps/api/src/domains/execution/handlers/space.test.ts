@@ -550,6 +550,25 @@ describe('PUT /space/v1/executions/{id}/results', () => {
     expect(response.status).toBe(409)
   })
 
+  test('T-EXE-API-EXER-06 a number it cannot store is her request, not an outage', async () => {
+    // 22P02 is «8.5» as an integer, 22003 one that does not fit. A 503 had the app retry
+    // for ever (TECH-422).
+    for (const code of ['22P02', '22003']) {
+      const refusing = harness({
+        replaceResults: async () => {
+          throw Object.assign(new Error('invalid input syntax for type integer'), { code })
+        },
+      })
+      const response = await refusing.request(`/space/v1/executions/${EXECUTION_ID}/results`, {
+        method: 'PUT',
+        headers: { ...commanded, 'if-match': '2' },
+        body: JSON.stringify(results),
+      })
+
+      expect(response.status).toBe(400)
+    }
+  })
+
   test('T-EXE-API-EXER-03 takes the exercise list with the sets', async () => {
     const withList = {
       ...results,

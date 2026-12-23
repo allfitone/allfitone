@@ -75,8 +75,34 @@ export function loadInput(value: number, from: MassUnit, unit: MassUnit): string
 
 /** A typed load, with either decimal mark; null for anything that is not one. */
 function typedLoad(text: string): number | null {
-  const value = Number(text.trim().replace(',', '.'))
-  return text.trim() === '' || !Number.isFinite(value) ? null : value
+  const typed = withoutStray(text.trim())
+  const value = Number(typed.replace(',', '.'))
+  return typed === '' || !Number.isFinite(value) ? null : value
+}
+
+/**
+ * What the repetitions field keeps: up to four digits, which the server can always hold.
+ *
+ * Android's number keyboard also offers the dot and the dash, and a stray one stays as a
+ * stop. Dropped at once, the digit after it joined the number: «8.5» read 85.
+ */
+export function repsTyped(text: string): string {
+  return /^\d{0,4}\D?/.exec(text)?.[0] ?? ''
+}
+
+/** What the load field keeps: the same, with one decimal mark. */
+export function loadTyped(text: string): string {
+  return /^\d*(?:[.,]\d*)?\D?/.exec(text)?.[0] ?? ''
+}
+
+/** The number without the key that stopped it: how a field reads once it is left. */
+export function withoutStray(text: string): string {
+  return text.replace(/\D$/, '')
+}
+
+/** Whole, because half a repetition is not done; an older copy may still hold one. */
+function typedReps(text: string): number {
+  return Number(withoutStray(repsTyped(text.trim())))
 }
 
 /** What a recorded set carried, as the field and as the server keeps it. */
@@ -655,8 +681,8 @@ export function totalVolumeKg(exercises: readonly WorkingExercise[], unit: MassU
       exercise.sets.reduce((inner, set) => {
         if (!set.done || set.kind === 'warmup') return inner
         const load = typedLoad(set.load) ?? 0
-        const reps = Number(set.reps)
-        if (!Number.isFinite(reps) || load <= 0 || reps <= 0) return inner
+        const reps = typedReps(set.reps)
+        if (load <= 0 || reps <= 0) return inner
         return inner + kilogramsFrom(load, unit) * reps
       }, 0),
     0,
@@ -754,11 +780,11 @@ export function resultsFrom(
       .filter((set) => set.done)
       .map((set) => {
         const load = loadSent(set, unit)
-        const reps = Number(set.reps)
+        const reps = typedReps(set.reps)
         return {
           order: set.order,
           ...(exercise.movementId ? { movement_id: exercise.movementId } : {}),
-          ...(Number.isFinite(reps) && reps > 0 ? { achieved_reps: reps } : {}),
+          ...(reps > 0 ? { achieved_reps: reps } : {}),
           ...(load ? { load } : {}),
           ...(set.rpe === undefined ? {} : { rpe: set.rpe }),
           kind: set.kind,

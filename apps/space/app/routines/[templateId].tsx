@@ -501,7 +501,7 @@ export default function RoutineEditor() {
     schedule(title, next)
   }
 
-  const issues = reasonsNotToPublish(title, steps, text.training.issues)
+  const issues = reasonsNotToPublish(title, steps, text.training.issues, mass)
   const publishable = issues.length === 0 && templateId !== undefined
 
   /**
@@ -1213,7 +1213,6 @@ function SetTable({
             accessibilityLabel={words.loadOf(order + 1, unit)}
             value={one.load}
             unit={unit}
-            max={500}
             onChange={(load) => edit(order, withLoad(one, load))}
           />
           <IconButton

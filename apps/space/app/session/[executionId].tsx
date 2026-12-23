@@ -101,12 +101,15 @@ import {
 import { SPRING } from '../../src/client/motion'
 import {
   canFinish,
+  loadTyped,
   musclesLine,
+  repsTyped,
   resultsFrom,
   setsProgress,
   totalVolumeKg,
   withExtraSet,
   withoutSet,
+  withoutStray,
   workingStateFrom,
   withAddedExercises,
   withoutExercise,
@@ -1690,14 +1693,16 @@ function SetRow({
           <Field
             value={set.load}
             label={said.loadOf(index + 1, unit)}
+            keyboard="decimal-pad"
             dimmed={done}
-            onChange={(load) => onEdit({ load })}
+            onChange={(load) => onEdit({ load: loadTyped(load) })}
           />
           <Field
             value={set.reps}
             label={said.repsOf(index + 1)}
+            keyboard="number-pad"
             dimmed={done}
-            onChange={(reps) => onEdit({ reps })}
+            onChange={(reps) => onEdit({ reps: repsTyped(reps) })}
           />
           {/* Optional, and a button rather than a field: the scale opens explained. */}
           <Pressable
@@ -1757,11 +1762,13 @@ function SetRow({
 function Field({
   value,
   label,
+  keyboard,
   dimmed,
   onChange,
 }: {
   readonly value: string
   readonly label: string
+  readonly keyboard: 'decimal-pad' | 'number-pad'
   readonly dimmed: boolean
   readonly onChange: (value: string) => void
 }) {
@@ -1770,12 +1777,12 @@ function Field({
 
   return (
     <TextInput
-      value={value}
+      value={focused ? value : withoutStray(value)}
       onChangeText={onChange}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       accessibilityLabel={label}
-      keyboardType="decimal-pad"
+      keyboardType={keyboard}
       returnKeyType="done"
       selectTextOnFocus
       maxFontSizeMultiplier={FIELD_MAX_FONT_SCALE}

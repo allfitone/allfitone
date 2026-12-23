@@ -267,6 +267,8 @@ export const training: Dictionary['training'] = {
     noSetsHint: 'Add at least one',
     emptySet: (exercise) => `“${exercise}” has an empty set`,
     emptySetHint: 'Give it reps',
+    tooHeavy: (exercise) => `“${exercise}” is over the maximum weight`,
+    tooHeavyHint: (most, unit) => `The maximum is ${most} ${unit}`,
   },
   sets: {
     kinds: {
