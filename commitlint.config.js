@@ -13,6 +13,7 @@ export default {
         // apps
         'api',
         'worker',
+        'assistant',
         'studio-web',
         'backoffice-web',
         'space',

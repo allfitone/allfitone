@@ -45,6 +45,13 @@
         "sharp": "0.35.5",
       },
     },
+    "apps/assistant": {
+      "name": "@allfitone/assistant",
+      "version": "0.0.0",
+      "dependencies": {
+        "postgres": "3.4.9",
+      },
+    },
     "apps/backoffice-web": {
       "name": "@allfitone/backoffice-web",
       "version": "0.0.0",
@@ -273,6 +280,8 @@
     "@allfitone/ai-provider": ["@allfitone/ai-provider@workspace:packages/ai-provider"],
 
     "@allfitone/api": ["@allfitone/api@workspace:apps/api"],
+
+    "@allfitone/assistant": ["@allfitone/assistant@workspace:apps/assistant"],
 
     "@allfitone/auth-provider": ["@allfitone/auth-provider@workspace:packages/auth-provider"],
 
