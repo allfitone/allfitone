@@ -42,6 +42,7 @@ import {
   heightDeclaration,
   markOffset,
   offsetFor,
+  rulerLayout,
   TICK_GAP,
   tickFor,
   valueAt,
@@ -51,7 +52,6 @@ import {
   displayIn,
   readingFor,
   RESTING_HEIGHT_CM,
-  runFor,
   toCanonical,
   unitFromSaved,
   type LengthUnit,
@@ -113,7 +113,7 @@ export default function HeightScreen() {
   }, [])
 
   const shown = displayIn(centimetres, unit)
-  const ticks = useMemo(() => [...runFor(unit)].reverse(), [unit])
+  const layout = useMemo(() => rulerLayout(unit, mark, FIGURE_HEIGHT), [unit, mark])
 
   // Follows the value when something other than a scroll moves it: a unit, a load.
   useEffect(() => {
@@ -215,18 +215,23 @@ export default function HeightScreen() {
               showsVerticalScrollIndicator={false}
               snapToInterval={TICK_GAP}
               decelerationRate="fast"
+              bounces={false}
+              overScrollMode="never"
               scrollEventThrottle={16}
               contentOffset={{ x: 0, y: offsetFor(shown, unit) }}
-              contentContainerStyle={{ paddingTop: mark, paddingBottom: FIGURE_HEIGHT - mark }}
+              contentContainerStyle={{
+                paddingTop: layout.paddingTop,
+                paddingBottom: layout.paddingBottom,
+              }}
               onScroll={track}
               onScrollEndDrag={released}
               onMomentumScrollEnd={settle}
               importantForAccessibility="no-hide-descendants"
             >
-              {ticks.map((value) => {
+              {layout.rows.map(({ value, selectable }) => {
                 const tick = tickFor(value, unit)
                 return (
-                  <View key={value} style={styles.row}>
+                  <View key={value} style={[styles.row, !selectable && styles.beyond]}>
                     <View
                       style={[
                         styles.tick,
@@ -239,7 +244,7 @@ export default function HeightScreen() {
                         },
                       ]}
                     />
-                    {tick.kind === 'major' ? (
+                    {selectable && tick.kind === 'major' ? (
                       <Text role="display" size="sm" color="muted" style={styles.label}>
                         {tick.label}
                       </Text>
@@ -321,6 +326,7 @@ const styles = StyleSheet.create({
   figure: { width: FIGURE_WIDTH, height: FIGURE_HEIGHT },
   ruler: { width: RULER_WIDTH, height: FIGURE_HEIGHT, overflow: 'hidden' },
   row: { height: TICK_GAP },
+  beyond: { opacity: 0.35 },
   tick: { position: 'absolute', left: 0, top: -1, height: 2, borderRadius: 1 },
   label: { position: 'absolute', left: 30, top: -10 },
   mark: { position: 'absolute', left: 0, right: 0, height: 2, borderRadius: 1 },

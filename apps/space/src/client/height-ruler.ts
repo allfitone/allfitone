@@ -65,6 +65,39 @@ export function tickFor(value: number, unit: LengthUnit): Tick {
   return value % (major / 2) === 0 ? { kind: 'mid' } : { kind: 'minor' }
 }
 
+export type RulerRow = { readonly value: number; readonly selectable: boolean }
+
+export type RulerLayout = {
+  readonly paddingTop: number
+  readonly paddingBottom: number
+  readonly above: number
+  readonly below: number
+  readonly rows: readonly RulerRow[]
+}
+
+/**
+ * The rows the ruler draws. Past either end of the scale it keeps drawing ticks that
+ * cannot be chosen, so at 130 cm the window is still full of ruler, not empty padding.
+ */
+export function rulerLayout(unit: LengthUnit, mark: number, windowHeight: number): RulerLayout {
+  const { min, max } = SCALES[unit]
+  const above = Math.floor(mark / TICK_GAP)
+  // The shortest row's own gap is part of the window under the mark.
+  const rest = Math.max(0, windowHeight - mark - TICK_GAP)
+  const below = Math.floor(rest / TICK_GAP)
+  const rows = Array.from({ length: above + (max - min + 1) + below }, (_, index) => {
+    const value = max + above - index
+    return { value, selectable: value >= min && value <= max }
+  })
+  return {
+    paddingTop: mark - above * TICK_GAP,
+    paddingBottom: rest - below * TICK_GAP,
+    above,
+    below,
+    rows,
+  }
+}
+
 /** What the screen sends: what she read, in the unit she read it in; the database converts. */
 export function heightDeclaration(
   canonical: number,

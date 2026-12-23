@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from 'bun:test'
 
-import { displayIn, toCanonical } from './measures-form'
+import { displayIn, SCALES, toCanonical } from './measures-form'
 import {
   HEAD_TOP,
   TICK_GAP,
@@ -14,6 +14,7 @@ import {
   heightDeclaration,
   markOffset,
   offsetFor,
+  rulerLayout,
   tickFor,
   valueAt,
 } from './height-ruler'
@@ -58,6 +59,34 @@ describe('the ruler under the mark', () => {
     expect(tickFor(72, 'in')).toEqual({ kind: 'major', label: '6′ 0″' })
     expect(tickFor(66, 'in')).toEqual({ kind: 'mid' })
     expect(tickFor(67, 'in')).toEqual({ kind: 'minor' })
+  })
+
+  test('T-SPC-UNIT-832 at either end the ruler still reaches the edge of its window', () => {
+    // TestFlight: at 130 cm the ruler stopped at the mark and left a hole beside the legs.
+    for (const unit of ['cm', 'in'] as const) {
+      for (const sex of ['female', 'male'] as const) {
+        const height = 340
+        const mark = markOffset(sex, height)
+        const { min, max } = SCALES[unit]
+        const layout = rulerLayout(unit, mark, height)
+        // Ticks, not empty padding, fill above the tallest and below the shortest.
+        expect(layout.paddingTop).toBeGreaterThanOrEqual(0)
+        expect(layout.paddingTop).toBeLessThan(TICK_GAP)
+        expect(layout.paddingBottom).toBeGreaterThanOrEqual(0)
+        expect(layout.paddingBottom).toBeLessThan(TICK_GAP)
+        // The tallest still rests under the mark at offset 0, the shortest at its own offset.
+        expect(layout.paddingTop + layout.above * TICK_GAP).toBeCloseTo(mark, 6)
+        const rows = layout.above + (max - min + 1) + layout.below
+        expect(layout.rows).toHaveLength(rows)
+        expect(layout.paddingTop + rows * TICK_GAP + layout.paddingBottom).toBeCloseTo(
+          offsetFor(min, unit) + height,
+          6,
+        )
+        expect(layout.rows[0]).toEqual({ value: max + layout.above, selectable: false })
+        expect(layout.rows[layout.above]).toEqual({ value: max, selectable: true })
+        expect(layout.rows[rows - 1]).toEqual({ value: min - layout.below, selectable: false })
+      }
+    }
   })
 })
 
