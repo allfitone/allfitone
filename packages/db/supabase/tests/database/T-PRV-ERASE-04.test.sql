@@ -7,12 +7,11 @@
 -- What was waiting in the inbox goes for both: it is work to do, not evidence of anything,
 -- and the erasure itself, which ends plans and access, writes nothing new there.
 --
--- The last test reads the catalogue: a new table of `intelligence` that points at a
--- person fails here until somebody decides what an erasure does with it.
+-- That every table of the assistant has an answer to an erasure: `T-ITL-ERASE-01`.
 
 begin;
 
-select plan(10);
+select plan(9);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('01a39800-0000-7000-8000-000000000051', 'Ana', 'Resumida', 'active'),
@@ -104,17 +103,6 @@ select is(
 select is(
   (select count(*) from intelligence.weekly_summaries where person_id = '01a39800-0000-7000-8000-000000000052'),
   1::bigint, 'the neighbour keeps hers');
-
--- Deleted: weekly_summaries, inbox and subject_state. Kept: runs (figures) and consents (evidence).
-select set_eq(
-  $$ select relation.relname::text
-     from pg_constraint as link
-     join pg_class as relation on relation.oid = link.conrelid
-     where link.contype = 'f'
-       and link.confrelid = 'identity.people'::regclass
-       and relation.relnamespace = 'intelligence'::regnamespace $$,
-  array['weekly_summaries', 'inbox', 'subject_state', 'runs', 'consents'],
-  'every table of the assistant about a person has an answer to an erasure');
 
 select * from finish();
 rollback;
