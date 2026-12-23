@@ -48,14 +48,15 @@ apply to the database — see [Database](#8-database).
 Do not conflate these:
 
 - **Repository** — where code lives. One monorepo.
-- **Deployable** — what ships as a unit. Six of them.
+- **Deployable** — what ships as a unit. Seven of them.
 
-One repository producing six deployables is the normal case, not a compromise.
+One repository producing seven deployables is the normal case, not a compromise.
 
 | Deployable       | Source                | How it ships                                |
 | ---------------- | --------------------- | ------------------------------------------- |
 | `api`            | `apps/api`            | Node container on ECS, behind the ALB       |
 | `worker`         | `apps/worker`         | Node container on ECS with its own schedule |
+| `assistant`      | `apps/assistant`      | Node container on ECS with its own schedule |
 | `studio-web`     | `apps/studio-web`     | Next container on ECS, behind CloudFront    |
 | `backoffice-web` | `apps/backoffice-web` | Next container on ECS, behind CloudFront    |
 | `space`          | `apps/space`          | EAS Build to app stores                     |
@@ -85,6 +86,7 @@ If a split is ever needed, it happens **by domain** and only on measured evidenc
 apps/
   api/            Hono + TypeScript · the four REST surfaces
   worker/         Outbox consumers and scheduled jobs
+  assistant/      The assistant's own service, as the role `allfit_assistant`
   studio-web/     Client of /studio/v1
   backoffice-web/ Client of /backoffice/v1
   space/          Expo · client of /space/v1

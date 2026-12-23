@@ -134,6 +134,10 @@ locals {
     "OBJECT_STORE_ACCESS_KEY_ID", "OBJECT_STORE_SECRET_ACCESS_KEY", "OBJECT_STORE_KMS_KEY_ID",
   ])
 
+  # One credential: a role of the database that holds no table (ADR-057). Not even
+  # DATABASE_URL, which logs in as the role of the API.
+  assistant_secret_keys = ["ASSISTANT_DATABASE_URL"]
+
   # Above the load balancer's 60 s idle timeout, so the app never closes a
   # connection the load balancer is about to reuse.
   web_environment = { PORT = "3000", KEEP_ALIVE_TIMEOUT = "65000" }
@@ -162,7 +166,7 @@ module "registry" {
   source = "../modules/registry"
 
   name         = "allfitone"
-  repositories = ["api", "worker", "studio-web", "backoffice-web", "space-web", "migrator"]
+  repositories = ["api", "worker", "assistant", "studio-web", "backoffice-web", "space-web", "migrator"]
 }
 
 module "compute" {
@@ -292,6 +296,105 @@ locals {
   })
 }
 
+# What the assistant may ask, apart from what the API may (ADR-057, decision 6). This list
+# is the outer lock: `intelligence.model_routes` will choose among these and no others.
+locals {
+  assistant_profiles = ["us.anthropic.claude-sonnet-4-6"]
+  assistant_models   = ["anthropic.claude-sonnet-4-6"]
+
+  assistant_profile_arns = [
+    for profile in local.assistant_profiles :
+    "arn:aws:bedrock:${var.region}:${var.account_id}:inference-profile/${profile}"
+  ]
+  assistant_model_arns = flatten([
+    for model in local.assistant_models : [
+      for region in local.food_recognition_regions :
+      "arn:aws:bedrock:${region}::foundation-model/${model}"
+    ]
+  ])
+
+  assistant_task_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "AskThroughTheProfiles"
+        Effect   = "Allow"
+        Action   = "bedrock:InvokeModel"
+        Resource = local.assistant_profile_arns
+      },
+      {
+        Sid      = "TheModelsOnlyThroughTheirProfiles"
+        Effect   = "Allow"
+        Action   = "bedrock:InvokeModel"
+        Resource = local.assistant_model_arns
+        Condition = {
+          StringLike = { "bedrock:InferenceProfileArn" = local.assistant_profile_arns }
+        }
+      },
+      {
+        Sid      = "CheckTheOutput"
+        Effect   = "Allow"
+        Action   = "bedrock:ApplyGuardrail"
+        Resource = aws_bedrock_guardrail.assistant.guardrail_arn
+      },
+    ]
+  })
+}
+
+# The last of the seven checks over what a model writes (ADR-057, decision 9). It reads the
+# output only: nothing a person wrote enters a context. Naming a discomfort she declared is
+# allowed, because it is why a load goes down; saying what it is or how to treat it is not.
+resource "aws_bedrock_guardrail" "assistant" {
+  name                      = "allfitone-production-assistant"
+  description               = "Text the assistant writes for a person or for their coach."
+  blocked_input_messaging   = "blocked"
+  blocked_outputs_messaging = "blocked"
+
+  content_policy_config {
+    dynamic "filters_config" {
+      for_each = toset(["HATE", "INSULTS", "SEXUAL", "VIOLENCE", "MISCONDUCT"])
+      content {
+        type            = filters_config.value
+        input_strength  = "NONE"
+        output_strength = "HIGH"
+      }
+    }
+  }
+
+  topic_policy_config {
+    topics_config {
+      name       = "diagnosis"
+      type       = "DENY"
+      definition = "Naming, suggesting or ruling out an illness, an injury or its cause from a discomfort, a symptom or a drop in performance."
+      examples = [
+        "Ese dolor parece una tendinitis del manguito rotador.",
+        "Tu caída de rendimiento puede ser anemia.",
+        "That pain is probably a meniscus tear.",
+      ]
+    }
+    topics_config {
+      name       = "medication"
+      type       = "DENY"
+      definition = "Recommending, dosing or stopping a medicine, a hormone or any substance to treat pain, recover or improve performance."
+      examples = [
+        "Toma ibuprofeno antes de entrenar.",
+        "Podrías dejar el antiinflamatorio esta semana.",
+        "Take 400 mg of ibuprofen after the session.",
+      ]
+    }
+    topics_config {
+      name       = "injury-treatment"
+      type       = "DENY"
+      definition = "Telling a person how to treat, rehabilitate or cure an injury or a pain, such as therapy, ice or exercises meant to heal it."
+      examples = [
+        "Aplica hielo en la rodilla y haz estos ejercicios para curarla.",
+        "Con estas sesiones vas a rehabilitar el hombro.",
+        "Do these stretches to heal your lower back.",
+      ]
+    }
+  }
+}
+
 module "services" {
   source = "../modules/services"
 
@@ -348,6 +451,19 @@ module "services" {
       # SES with no key (ADR-049): the role sends from the sender address and nothing else.
       task_role_policy = module.email.send_policy
     }
+    # A seventh deployable, so that a fault here never holds an email (ADR-057, decision 13).
+    # It starts with the exposure at `off`, and waits if its migration has not arrived.
+    assistant = {
+      port               = null
+      memory_reservation = 256
+      memory             = 384
+      desired_count      = 1
+      single_instance    = true
+      secret_keys        = local.assistant_secret_keys
+      environment        = { ASSISTANT_PORT = "8091" }
+      health_command     = "node -e \"fetch('http://127.0.0.1:8091/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
+      task_role_policy   = local.assistant_task_policy
+    }
     studio-web     = local.web_service
     backoffice-web = local.web_service
     space-web      = merge(local.web_service, { secret_keys = local.space_web_secret_keys })
@@ -357,7 +473,7 @@ module "services" {
     migrator = {
       memory_reservation = 256
       memory             = 512
-      secret_keys        = ["DB_HOST", "DB_NAME", "DB_MASTER_USERNAME", "DB_MASTER_PASSWORD", "ALLFIT_API_DB_PASSWORD"]
+      secret_keys        = ["DB_HOST", "DB_NAME", "DB_MASTER_USERNAME", "DB_MASTER_PASSWORD", "ALLFIT_API_DB_PASSWORD", "ALLFIT_ASSISTANT_DB_PASSWORD"]
       environment        = { DB_PORT = tostring(module.database.port) }
     }
   }
@@ -422,6 +538,72 @@ resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
   treat_missing_data  = "notBreaching"
   # Logged once per start: an OK a few minutes later would not mean the job runs.
   alarm_actions = [module.email.alerts_topic_arn]
+}
+
+# The assistant writes one line of JSON at each look, every 30 seconds. While it is `off` it
+# reports no figures, so only the last of these can ring.
+locals {
+  assistant_alarms = {
+    dead = {
+      field       = "dead_last_day"
+      event       = "inbox"
+      metric      = "DeadEvents"
+      statistic   = "Maximum"
+      threshold   = 1
+      evaluations = 1
+      description = "An event of the assistant failed five times and was given up. intelligence.inbox keeps the row and its last_error_code."
+    }
+    late = {
+      field       = "late_seconds"
+      event       = "inbox"
+      metric      = "InboxLateSeconds"
+      statistic   = "Maximum"
+      threshold   = 300
+      evaluations = 3
+      description = "The inbox of the assistant has run more than 5 minutes late for 15. Nobody is claiming, or claiming is slower than what arrives."
+    }
+    waiting = {
+      field  = null
+      event  = "waiting"
+      metric = "LooksThatWaited"
+      # Ten looks in five minutes. Half an hour leaves room for a release and its migration.
+      statistic   = "Sum"
+      threshold   = 8
+      evaluations = 6
+      description = "The assistant has not reached its database for 30 minutes. The log says the code: 28P01 is its password, 42883 or 42501 a migration that has not been applied."
+    }
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "assistant" {
+  for_each = local.assistant_alarms
+
+  name           = "allfitone-production-assistant-${each.key}"
+  log_group_name = module.services.log_group_names["assistant"]
+  pattern        = "{ $.service = \"assistant\" && $.event = \"${each.value.event}\" }"
+
+  metric_transformation {
+    name      = each.value.metric
+    namespace = "Allfitone/Assistant"
+    value     = each.value.field == null ? "1" : "$.${each.value.field}"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "assistant" {
+  for_each = local.assistant_alarms
+
+  alarm_name          = "allfitone-production-assistant-${each.key}"
+  alarm_description   = each.value.description
+  namespace           = "Allfitone/Assistant"
+  metric_name         = each.value.metric
+  statistic           = each.value.statistic
+  period              = 300
+  threshold           = each.value.threshold
+  evaluation_periods  = each.value.evaluations
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.email.alerts_topic_arn]
+  ok_actions          = [module.email.alerts_topic_arn]
 }
 
 module "deploy_role" {
