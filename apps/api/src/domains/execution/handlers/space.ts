@@ -575,7 +575,10 @@ function failure(c: Context, cause: unknown): Response {
     console.warn('[execution] space command refused', { code, detail: String(cause).slice(0, 160) })
     if (code === '42501') return fail(c, 'forbidden')
     if (code === 'P0002') return fail(c, 'not-found')
-    if (code === '22023' || code === '23514') return fail(c, 'invalid-request')
+    // 22P02 and 22003: a number that is not what the column holds, such as 8.5 repetitions.
+    if (code === '22023' || code === '23514' || code === '22P02' || code === '22003') {
+      return fail(c, 'invalid-request')
+    }
     // A stale revision is a conflict, not a failure: the client re-reads and retries.
     if (code === '40001' || code === '23505') return fail(c, 'conflict')
     // Not in the state the read needs: a summary of a session still open, or a repeat

@@ -16,12 +16,15 @@ import {
   musclesLine,
   clockParts,
   elapsedLabel,
+  loadTyped,
+  repsTyped,
   resultsFrom,
   setsProgress,
   totalVolumeKg,
   withAddedExercises,
   withExtraSet,
   withoutSet,
+  withoutStray,
   workingStateFrom,
   type Execution,
   type WorkingExercise,
@@ -971,5 +974,53 @@ describe('loads in the person unit (TECH-44)', () => {
     ]
     expect(totalVolumeKg(typed, 'kg')).toBe(1000)
     expect(totalVolumeKg(typed, 'lb')).toBeCloseTo(453.59237, 5)
+  })
+})
+
+describe('what a set lets be typed (TECH-422)', () => {
+  const typed = (reps: string, load = '60'): WorkingExercise[] => [
+    {
+      position: 1,
+      movementId: MOVEMENT,
+      movement: 'Press de banca',
+      sets: [{ order: 1, load, reps, done: true, previous: '—', kind: 'normal' }],
+    },
+  ]
+
+  /** Android's number keyboard also offers the dot, the comma, the dash and the space. */
+  const pressing = (keep: (text: string) => string, keys: string) =>
+    [...keys].reduce((field, key) => keep(field + key), '')
+
+  test('T-SPC-UNIT-844 repetitions are whole: a digit after a stray key never joins them', () => {
+    for (const keys of ['8.5', '8,5', '8-10', '8 5']) {
+      expect(withoutStray(pressing(repsTyped, keys))).toBe('8')
+    }
+    expect(withoutStray(pressing(repsTyped, '12'))).toBe('12')
+    expect(withoutStray(pressing(repsTyped, '.5'))).toBe('')
+    // More than the server can hold used to block the session the same way.
+    expect(repsTyped('99999999999')).toBe('9999')
+  })
+
+  test('T-SPC-UNIT-845 a load keeps one decimal mark, and nothing after a stray key', () => {
+    for (const [keys, kept] of [
+      ['62,5', '62,5'],
+      ['62.', '62'],
+      ['62.5.5', '62.5'],
+      ['6-2', '6'],
+      ['', ''],
+    ] as const) {
+      expect(withoutStray(pressing(loadTyped, keys))).toBe(kept)
+    }
+  })
+
+  test('T-SPC-UNIT-846 a copy kept with «8.5» is sent whole, so the session saves again', () => {
+    expect(resultsFrom(typed('8.5'), 'kg').strength_sets?.[0]?.achieved_reps).toBe(8)
+    expect(totalVolumeKg(typed('8.5'), 'kg')).toBe(480)
+  })
+
+  test('T-SPC-UNIT-847 a stray key left in a field does not lose what was typed', () => {
+    const [set] = resultsFrom(typed('8,', '62.5-'), 'kg').strength_sets ?? []
+
+    expect(set).toMatchObject({ achieved_reps: 8, load: { value: 62.5, unit: 'kg' } })
   })
 })

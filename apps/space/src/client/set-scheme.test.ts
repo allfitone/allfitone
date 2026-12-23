@@ -82,6 +82,8 @@ describe('changing what a set is', () => {
     })
     expect('load' in withLoad({ kind: 'normal', reps: 8, load: 60 }, undefined)).toBe(false)
     expect(withReps({ kind: 'normal', reps: 8 }, undefined)).toEqual({ kind: 'normal' })
+    // «8,5» was refused as a fault of ours, without saying which set (TECH-422).
+    expect(withReps({ kind: 'normal', reps: 8 }, 8.5)).toEqual({ kind: 'normal', reps: 8 })
   })
 
   test('T-SP-SETS-12 zero is a weight somebody meant, so it survives', () => {
