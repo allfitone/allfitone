@@ -8,8 +8,9 @@
  * datum and has to say which and why (`OP-IDN-013`).
  *
  * **The body is a series, not a claim.** Weight and height are the last record of
- * «Cuerpo» and open it; the biological sex is a column of the person and is corrected
- * here (`OP-IDN-064`).
+ * «Cuerpo». Weight opens «Cuerpo»; height opens its own screen, because «Cuerpo» cannot
+ * record it. The biological sex is a column of the person and is corrected here
+ * (`OP-IDN-064`).
  *
  * After a save the profile is read again rather than patched: the server decides which
  * version is shown, and guessing it here would show something it did not choose.
@@ -149,7 +150,7 @@ export function FitnessProfileScreen({ sources }: { readonly sources: FitnessSou
               label={t.rows.height}
               {...(height ? { value: `${decimal(height.value, locale)} cm` } : {})}
               origin={t.provenance.person_declared}
-              onPress={() => router.push('/body')}
+              onPress={() => router.push({ pathname: '/me/height', params: sex ? { sex } : {} })}
             />
           </FitnessGroup>
         ) : null}
