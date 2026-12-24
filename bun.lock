@@ -269,7 +269,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@allfitone/ai-provider": "workspace:*",
-        "zod": "4.6.5",
+        "zod": "4.6.7",
       },
     },
   },
