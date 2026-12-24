@@ -1,8 +1,9 @@
 /**
  * The assistant's use cases for the person herself: her AI consent (HU-SP-124,
  * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the proposals over
- * her own routine (`proposals.ts`, which also holds the coach's side) and how much she
- * asked to be told (`settings.ts`, which also holds a professional's and a gym's).
+ * her own routine (`proposals.ts`, which also holds the coach's side), how much she asked
+ * to be told (`settings.ts`, which also holds a professional's and a gym's) and what the
+ * assistant said and knows (`notes.ts`, which also holds what a coach was told).
  *
  * The rules live in PostgreSQL: one consent in force, history kept, only the person
  * decides. This layer adds the one thing the database cannot know, which text is in
@@ -23,9 +24,16 @@ import {
   type IntelligenceCommand,
   type IntelligenceConsent,
   type IntelligenceDatabase,
+  type NotesDatabase,
   type ProposalDatabase,
   type SettingsDatabase,
 } from '../domain/index.js'
+import {
+  createClientNoticesService,
+  createMyNotesService,
+  type ClientNoticesService,
+  type MyNotesService,
+} from './notes.js'
 import {
   createClientProposalsService,
   createMyProposalsService,
@@ -51,10 +59,13 @@ export interface ConsentService {
 export type SpaceIntelligenceService = ConsentService &
   WeeklySummaryService &
   MyProposalsService &
-  MySettingsService
+  MySettingsService &
+  MyNotesService
 
 /** What Studio asks of the assistant: no consent text and no model sit behind any of it. */
-export type StudioIntelligenceService = ClientProposalsService & ProfessionalSettingsService
+export type StudioIntelligenceService = ClientProposalsService &
+  ProfessionalSettingsService &
+  ClientNoticesService
 
 export function createConsentService(
   database: ConsentDatabase,
@@ -91,14 +102,16 @@ export function createSpaceIntelligenceService(
     ...createWeeklySummaryService(database, currentConsent, summarizer),
     ...createMyProposalsService(database),
     ...createMySettingsService(database),
+    ...createMyNotesService(database),
   }
 }
 
 export function createStudioIntelligenceService(
-  database: ProposalDatabase & SettingsDatabase,
+  database: ProposalDatabase & SettingsDatabase & NotesDatabase,
 ): StudioIntelligenceService {
   return {
     ...createClientProposalsService(database),
     ...createProfessionalSettingsService(database),
+    ...createClientNoticesService(database),
   }
 }

@@ -1,6 +1,7 @@
 /**
- * PostgreSQL access for the assistant: the AI consent and the weekly summary here, and
- * the proposals in `proposals.ts`.
+ * PostgreSQL access for the assistant: the AI consent and the weekly summary here, the
+ * proposals in `proposals.ts`, the levels and mutes in `settings.ts` and what it said in
+ * `notes.ts`.
  *
  * Every call is a closed function: the runtime role has no privilege on the tables of
  * `intelligence`. Each runs in a transaction that names the person as the actor, and the
@@ -22,6 +23,7 @@ import {
   type SummaryOpening,
   type WeeklySummary,
 } from '../domain/index.js'
+import { createNotesDatabase } from './notes.js'
 import { createProposalDatabase } from './proposals.js'
 import { createSettingsDatabase } from './settings.js'
 import { transact } from './transaction.js'
@@ -161,6 +163,7 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
 
     ...createProposalDatabase(sql),
     ...createSettingsDatabase(sql),
+    ...createNotesDatabase(sql),
   }
 }
 

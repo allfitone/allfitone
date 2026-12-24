@@ -14,7 +14,9 @@ import {
   SummaryDisposed,
   SummaryUnavailable,
   type IntelligenceConsent,
+  type IntelligenceMemory,
   type IntelligenceMute,
+  type IntelligenceNote,
   type IntelligenceProposal,
   type IntelligenceProposalState,
   type WeeklySummary,
@@ -111,6 +113,38 @@ const quiet: IntelligenceMute = {
   muted_at: '2026-12-24T15:00:00.654321+00:00',
 }
 
+const NOTE = '019f1400-0000-7000-8000-000000000a01'
+const note: IntelligenceNote = {
+  id: NOTE,
+  signal_kind: 'progress',
+  movement: { id: '019f1400-0000-7000-8000-000000000301', name: 'Sentadilla' },
+  language: 'es',
+  message: 'Subiste {q1} en {m1} este mes.',
+  figures: { q1: { kind: 'load', value: 5, unit: 'kg' } },
+  created_at: '2026-12-23T18:00:00.123456+00:00',
+  reaction: null,
+}
+const memory: IntelligenceMemory = {
+  declared: [
+    {
+      attribute_code: 'primary_training_goal',
+      value: 'strength',
+      declared_at: '2026-11-01T12:00:00+00:00',
+    },
+  ],
+  limitations: [
+    {
+      id: '019f1400-0000-7000-8000-000000000b01',
+      type: 'pain',
+      area: 'knee',
+      since: '2026-12-01T12:00:00+00:00',
+    },
+  ],
+  mutes: [quiet],
+  notes: [{ ...note, reaction: 'not_useful' }],
+  proposals: [waiting],
+}
+
 function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails = false): Hono {
   const service: SpaceIntelligenceService = {
     readConsent: async () => nothing,
@@ -126,6 +160,14 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     setMyLevel: async ({ level }) => ({ value: level, replayed: false }),
     listMyMutes: async () => [quiet],
     setMyMute: async () => ({ value: [quiet], replayed: false }),
+    listMyNotes: async () => ({ data: [note], nextBefore: null }),
+    deleteMyNote: async () => ({ replayed: false }),
+    reactToMyNote: async ({ noteId, reaction }) => ({
+      value: { id: noteId, reaction, reacted_at: '2026-12-24T15:00:00.654321+00:00', muted: false },
+      replayed: false,
+    }),
+    readMyMemory: async () => memory,
+    forgetMyProposal: async () => ({ replayed: false }),
     ...overrides,
   }
   const actors: SpaceActorResolver = {
@@ -173,7 +215,7 @@ const code = async (response: Response) =>
   ((await response.json()) as { type: string }).type.split('/').at(-1)
 
 describe('the Space intelligence surface honours the contract', () => {
-  test('T-ITL-API-01 declares the consent, the summary, the proposal and the setting operations, each once', () => {
+  test('T-ITL-API-01 declares the consent, the summary, the proposal, the setting and the note operations, each once', () => {
     const declared = allfitV1ContractManifest.operations
       .filter((operation) => operation.path.startsWith('/space/v1/intelligence'))
       .map((operation) => `${operation.allfitOperation} ${operation.method} ${operation.path}`)
@@ -187,9 +229,14 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-010 POST /space/v1/intelligence/proposals/{proposalId}/confirmation',
       'OP-ITL-011 GET /space/v1/intelligence/proposals',
       'OP-ITL-012 POST /space/v1/intelligence/proposals/{proposalId}/dismissal',
+      'OP-ITL-016 DELETE /space/v1/intelligence/notes/{noteId}',
+      'OP-ITL-016 GET /space/v1/intelligence/notes',
+      'OP-ITL-017 PUT /space/v1/intelligence/notes/{noteId}/reaction',
       'OP-ITL-018 DELETE /space/v1/intelligence/mutes/{signalKind}',
       'OP-ITL-018 GET /space/v1/intelligence/mutes',
       'OP-ITL-018 PUT /space/v1/intelligence/mutes/{signalKind}',
+      'OP-ITL-019 DELETE /space/v1/intelligence/proposals/{proposalId}',
+      'OP-ITL-019 GET /space/v1/intelligence/memory',
       'OP-ITL-020 GET /space/v1/intelligence/level',
       'OP-ITL-020 PUT /space/v1/intelligence/level',
     ])
@@ -211,6 +258,11 @@ describe('the Space intelligence surface honours the contract', () => {
       ['GET', '/mutes'],
       ['PUT', '/mutes/progress'],
       ['DELETE', '/mutes/progress'],
+      ['GET', '/notes'],
+      ['DELETE', `/notes/${NOTE}`],
+      ['PUT', `/notes/${NOTE}/reaction`],
+      ['GET', '/memory'],
+      ['DELETE', `/proposals/${PROPOSAL}`],
     ] as const) {
       const response = await send(harness(), method, path, {})
       expect(response.status).toBe(401)
@@ -922,6 +974,231 @@ describe('she chooses how much the assistant tells her (OP-ITL-020, OP-ITL-018; 
       expect(new Set(said).size).toBe(1)
       return said[0]
     }
+    expect(await refusal('23505')).toBe('409 conflict ')
+    expect(await refusal('40001')).toBe('409 idempotency-in-progress 1')
+    expect(await refusal('42501')).toBe('403 forbidden ')
+    expect(await refusal('22023')).toBe('422 validation-failed ')
+    expect(await refusal('XX000')).toBe('503 upstream-unavailable ')
+  })
+})
+
+describe('what the assistant said to her and what it knows (OP-ITL-016, 017 and 019)', () => {
+  test('T-ITL-API-61 her notes come in pages as the person the token resolves to, in the contract’s shape', async () => {
+    const asked: unknown[] = []
+    const NEXT = '019f1400-0000-7000-8000-000000000a00'
+    const app = harness({
+      listMyNotes: async (input) => {
+        asked.push(input)
+        return { data: [note], nextBefore: input.before === null ? NEXT : null }
+      },
+    })
+    const first = await send(app, 'GET', '/notes?limit=1', authorized)
+    expect(first.status).toBe(200)
+    expect(first.headers.get('cache-control')).toBe('private, no-store')
+    const page = (await first.json()) as { data: unknown; page: { next_cursor: string } }
+    assertMatchesContract('IntelligenceNotePage', page)
+    expect(page.data).toEqual([note])
+    expect(page.page).toMatchObject({ has_more: true })
+    // The cursor is opaque, and it is the note the next page starts before.
+    expect(page.page.next_cursor).not.toContain(NEXT)
+    const last = await send(app, 'GET', `/notes?cursor=${page.page.next_cursor}`, authorized)
+    const end = await last.json()
+    assertMatchesContract('IntelligenceNotePage', end)
+    expect(end).toEqual({ data: [note], page: { next_cursor: null, has_more: false } })
+    expect(asked).toEqual([
+      { personId: PERSON, before: null, limit: 1 },
+      { personId: PERSON, before: NEXT, limit: 20 },
+    ])
+
+    // A page out of range, a cursor that is not ours for this list, or a name in the query.
+    const week = Buffer.from(JSON.stringify({ before: WEEK }), 'utf8').toString('base64url')
+    for (const query of [
+      'limit=0',
+      'limit=51',
+      'limit=x',
+      'cursor=bm90LW91cnM',
+      `cursor=${week}`,
+      `person_id=${PERSON}`,
+    ]) {
+      expect((await send(app, 'GET', `/notes?${query}`, authorized)).status).toBe(400)
+    }
+    expect((await send(harness({}, true), 'GET', '/notes', authorized)).status).toBe(403)
+    expect(asked).toHaveLength(2)
+  })
+
+  test('T-ITL-API-62 answering a note is a JSON command that names one of two and nothing else', async () => {
+    const react = (app: Hono, body: unknown, headers: Record<string, string> = json, id = NOTE) =>
+      send(app, 'PUT', `/notes/${id}/reaction`, headers, body)
+    expect((await react(harness(), { reaction: 'useful' }, commanded)).status).toBe(415)
+    expect(
+      (
+        await react(
+          harness(),
+          { reaction: 'useful' },
+          { ...authorized, 'content-type': 'application/json' },
+        )
+      ).status,
+    ).toBe(400)
+    for (const body of [
+      'useful',
+      {},
+      { reaction: 'meh' },
+      { reaction: null },
+      { reaction: 'useful', why: 'x' },
+    ]) {
+      expect((await react(harness(), body)).status).toBe(400)
+    }
+    expect((await react(harness(), { reaction: 'useful' }, json, 'not-a-note')).status).toBe(400)
+
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const OTHER = '019f1400-0000-7000-8000-000000000a02'
+    const app = harness({
+      reactToMyNote: async ({ requestHash, ...input }) => {
+        said.push(input)
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return {
+          value: {
+            id: input.noteId,
+            reaction: input.reaction,
+            reacted_at: '2026-12-24T15:00:00.654321+00:00',
+            muted: input.reaction === 'not_useful',
+          },
+          replayed: hashes.length === 2,
+        }
+      },
+    })
+    const response = await react(app, { reaction: 'not_useful' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('IntelligenceNoteAnswer', body)
+    expect(body).toEqual({
+      id: NOTE,
+      reaction: 'not_useful',
+      reacted_at: '2026-12-24T15:00:00.654321+00:00',
+      muted: true,
+    })
+    const again = await react(app, { reaction: 'not_useful' })
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    expect(await (await react(app, { reaction: 'useful' })).json()).toMatchObject({ muted: false })
+    await react(app, { reaction: 'useful' }, json, OTHER)
+    const command = { personId: PERSON, idempotencyKey: KEY, commandId: COMMAND }
+    expect(said).toEqual([
+      { ...command, noteId: NOTE, reaction: 'not_useful' },
+      { ...command, noteId: NOTE, reaction: 'not_useful' },
+      { ...command, noteId: NOTE, reaction: 'useful' },
+      { ...command, noteId: OTHER, reaction: 'useful' },
+    ])
+    // Another answer, and the same answer to another note, are other requests.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(new Set(hashes).size).toBe(3)
+  })
+
+  test('T-ITL-API-63 deleting a note and forgetting a proposal have no body and leave nothing to read back', async () => {
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const noting =
+      (name: string) =>
+      async ({ requestHash, ...input }: { requestHash: Uint8Array }) => {
+        said.push([name, input])
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return { replayed: hashes.length === 2 }
+      }
+    const app = harness({
+      deleteMyNote: noting('deleteMyNote'),
+      forgetMyProposal: noting('forgetMyProposal'),
+    })
+    const deleted = await send(app, 'DELETE', `/notes/${NOTE}`, commanded)
+    expect(deleted.status).toBe(204)
+    expect(deleted.headers.get('cache-control')).toBe('no-store')
+    expect(deleted.headers.get('idempotent-replay')).toBeNull()
+    expect(await deleted.text()).toBe('')
+    const again = await send(app, 'DELETE', `/notes/${NOTE}`, commanded)
+    expect([again.status, again.headers.get('idempotent-replay')]).toEqual([204, 'true'])
+    const forgotten = await send(app, 'DELETE', `/proposals/${PROPOSAL}`, commanded)
+    expect(forgotten.status).toBe(204)
+    expect(forgotten.headers.get('cache-control')).toBe('no-store')
+    expect(await forgotten.text()).toBe('')
+    const command = { personId: PERSON, idempotencyKey: KEY, commandId: COMMAND }
+    expect(said).toEqual([
+      ['deleteMyNote', { ...command, noteId: NOTE }],
+      ['deleteMyNote', { ...command, noteId: NOTE }],
+      ['forgetMyProposal', { ...command, proposalId: PROPOSAL }],
+    ])
+    // The path feeds the hash: the key that deleted a note forgets no proposal.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(hashes[2]).not.toBe(hashes[0])
+
+    // What is not an id, or a command without its headers, reaches nobody.
+    for (const path of ['/notes/the-last-one', '/proposals/the-last-one']) {
+      expect((await send(app, 'DELETE', path, commanded)).status).toBe(400)
+    }
+    for (const path of [`/notes/${NOTE}`, `/proposals/${PROPOSAL}`]) {
+      expect((await send(app, 'DELETE', path, authorized)).status).toBe(400)
+    }
+    expect(said).toHaveLength(3)
+  })
+
+  test('T-ITL-API-64 what the assistant knows about her is read as herself, in the contract’s shape', async () => {
+    const asked: unknown[] = []
+    const app = harness({
+      readMyMemory: async (input) => {
+        asked.push(input)
+        return memory
+      },
+    })
+    const response = await send(app, 'GET', '/memory', authorized)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceMemory', body)
+    expect(body).toEqual(memory)
+    // A discomfort never carries her words: the contract has no place for them.
+    expect(() =>
+      assertMatchesContract('IntelligenceMemory', {
+        ...memory,
+        limitations: [{ ...memory.limitations[0], description: 'Me duele al bajar' }],
+      }),
+    ).toThrow('violates the contract')
+    expect(asked).toEqual([{ personId: PERSON }])
+    // Nothing in the request can name whose memory this is.
+    expect((await send(app, 'GET', `/memory?person_id=${PERSON}`, authorized)).status).toBe(400)
+    expect((await send(harness({}, true), 'GET', '/memory', authorized)).status).toBe(403)
+    expect(asked).toHaveLength(1)
+  })
+
+  test('T-ITL-API-65 what PostgreSQL refuses of a note or of forgetting keeps its meaning on the wire', async () => {
+    const refusing = (sqlState: string) => async (): Promise<never> =>
+      Promise.reject(Object.assign(new Error('x'), { code: sqlState }))
+    const refusal = async (sqlState: string) => {
+      const app = harness({
+        listMyNotes: refusing(sqlState),
+        deleteMyNote: refusing(sqlState),
+        reactToMyNote: refusing(sqlState),
+        readMyMemory: refusing(sqlState),
+        forgetMyProposal: refusing(sqlState),
+      })
+      const answers = [
+        await send(app, 'GET', '/notes', authorized),
+        await send(app, 'DELETE', `/notes/${NOTE}`, commanded),
+        await send(app, 'PUT', `/notes/${NOTE}/reaction`, json, { reaction: 'useful' }),
+        await send(app, 'GET', '/memory', authorized),
+        await send(app, 'DELETE', `/proposals/${PROPOSAL}`, commanded),
+      ]
+      const said = await Promise.all(
+        answers.map(async (answer) =>
+          [answer.status, await code(answer), answer.headers.get('retry-after')].join(' '),
+        ),
+      )
+      expect(new Set(said).size).toBe(1)
+      return said[0]
+    }
+    // Not hers, written to her coach, or gone: simply not there.
+    expect(await refusal('P0002')).toBe('404 not-found ')
+    // A proposal that still waits is decided before it is forgotten.
+    expect(await refusal('55000')).toBe('409 conflict ')
     expect(await refusal('23505')).toBe('409 conflict ')
     expect(await refusal('40001')).toBe('409 idempotency-in-progress 1')
     expect(await refusal('42501')).toBe('403 forbidden ')
