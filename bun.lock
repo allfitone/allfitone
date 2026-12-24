@@ -1,5 +1,6 @@
 {
   "lockfileVersion": 1,
+  "configVersion": 0,
   "workspaces": {
     "": {
       "name": "allfitone",
@@ -190,6 +191,14 @@
         "jose": "^6.2.8",
       },
     },
+    "packages/coaching-proposals": {
+      "name": "@allfitone/coaching-proposals",
+      "version": "0.0.0",
+      "dependencies": {
+        "@allfitone/ai-provider": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/contracts": {
       "name": "@allfitone/contracts",
       "version": "0.0.0",
@@ -288,6 +297,8 @@
     "@allfitone/backoffice-web": ["@allfitone/backoffice-web@workspace:apps/backoffice-web"],
 
     "@allfitone/brand": ["@allfitone/brand@0.4.1", "", { "peerDependencies": { "react": ">=19" }, "bin": { "allfitone-brand-assets": "scripts/sync-assets.mjs" } }, "sha512-AjlUMJbHlNET6JUXufwe1Hg9RNRNRi3tVjAx2vmz0AowinCUbJy94d7XDAKoIHepkZgXbzpJbV50XFTwJLorgw=="],
+
+    "@allfitone/coaching-proposals": ["@allfitone/coaching-proposals@workspace:packages/coaching-proposals"],
 
     "@allfitone/contracts": ["@allfitone/contracts@workspace:packages/contracts"],
 

@@ -194,6 +194,7 @@ apps/
 packages/
   ai-provider/      Port and adapters for the model vendors (AI Gateway, Bedrock)
   auth-provider/    Port and adapter for the identity provider
+  coaching-proposals/ What the assistant may propose to change in a plan
   contracts/        OpenAPI specification and generated DTOs
   db/               Migrations, schema and types
   food-recognition/ Meal-photo recognition, a task over the model port

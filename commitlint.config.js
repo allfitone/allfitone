@@ -30,6 +30,7 @@ export default {
         'payment-gateway',
         'food-recognition',
         'weekly-summary',
+        'coaching-proposals',
         'ai-provider',
         // domains inside apps/api
         'identity',

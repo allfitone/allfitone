@@ -1,0 +1,27 @@
+{
+  "name": "@allfitone/coaching-proposals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the assistant may propose to change in a plan, and the check that holds it to that",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src",
+    "eval": "bun --env-file=../../.env.local eval/run.ts"
+  },
+  "dependencies": {
+    "@allfitone/ai-provider": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
