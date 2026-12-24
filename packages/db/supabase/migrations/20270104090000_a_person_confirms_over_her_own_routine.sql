@@ -455,9 +455,9 @@ begin
     return null;
   end if;
 
+  -- The question her library answers as `has_unpublished_changes`.
   select held.* into draft from planning.session_template_drafts as held where held.template_id = template.id;
   if draft.id is null
-     or cardinality(planning.session_content_errors(draft.content, null, template.discipline_code, true)) > 0
      or extensions.digest(convert_to(planning.canonical_session_content(draft.content)::text, 'UTF8'), 'sha256')
         is distinct from step.content_hash then
     raise exception 'her routine has changes she has not published' using errcode = '55000',
