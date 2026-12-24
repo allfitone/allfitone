@@ -27,6 +27,7 @@
 [data-global-catalogue],
 [data-legal-holds],
 [data-organization-directory],
+[data-assistant-runs],
 [data-organization-file],
 [data-organization-handover],
 [data-panel-home],
@@ -511,6 +512,86 @@
 [data-census-unread] {
   font-size: var(--afo-font-size-sm);
   color: var(--afo-color-text-muted, currentColor);
+}
+
+/* What the assistant wrote reads as text: what it is on the left, the words beside it. */
+[data-shadow-texts],
+[data-shadow-changes] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-shadow-texts] > li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 72ch);
+  gap: var(--afo-space-2) var(--afo-space-6);
+  padding-block: var(--afo-space-4);
+  border-top: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-shadow-texts] > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-shadow-texts] > li:last-child {
+  padding-bottom: 0;
+}
+
+[data-shadow-meta],
+[data-shadow-body] {
+  display: grid;
+  gap: var(--afo-space-2);
+  align-content: start;
+}
+
+[data-shadow-meta] {
+  gap: var(--afo-space-1);
+}
+
+[data-shadow-written] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-2);
+  margin-block-start: var(--afo-space-1);
+}
+
+[data-shadow-meta] > span,
+[data-shadow-for-person] > span,
+[data-shadow-changes],
+[data-runs-empty] {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+[data-shadow-message],
+[data-shadow-for-person],
+[data-runs-empty] {
+  margin: 0;
+}
+
+[data-shadow-for-person] {
+  padding-inline-start: var(--afo-space-3);
+  border-inline-start: 2px solid var(--afo-color-border-subtle);
+}
+
+[data-shadow-for-person] > span {
+  display: block;
+}
+
+[data-shadow-changes] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--afo-space-1) var(--afo-space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 48rem) {
+  [data-shadow-texts] > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 [data-organization-directory-filters],

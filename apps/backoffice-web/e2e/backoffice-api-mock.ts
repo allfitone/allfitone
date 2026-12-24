@@ -2,6 +2,7 @@ import type { BrowserContext, Route } from '@playwright/test'
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 type SignalCensus = AllfitV1Schemas['SignalCensus']
+type AssistantRuns = AllfitV1Schemas['AssistantRuns']
 
 const BACKOFFICE_ORIGIN = 'http://127.0.0.1:3102'
 
@@ -39,6 +40,7 @@ export interface BackofficeFixture {
   billingFollowUp?: BillingFollowUpFixture
   business?: BusinessFixture
   signalCensus?: SignalCensusFixture
+  assistantRuns?: AssistantRunsFixture
   verification?: VerificationFixture
   breakGlass?: BreakGlassFixture
   requests: MockRequest[]
@@ -1192,6 +1194,145 @@ export function signalCensusRecord(overrides: Partial<SignalCensus> = {}): Signa
   }
 }
 
+export interface AssistantRunsFixture {
+  refusal?: { status: number; code: string }
+  runs?: AssistantRuns
+}
+
+/** Nine days in shadow, inside every limit: what is left is time and proposals. */
+export function assistantRunsRecord(overrides: Partial<AssistantRuns> = {}): AssistantRuns {
+  const perDay = [
+    [9, 7, 1, 1],
+    [11, 9, 2, 0],
+    [8, 7, 1, 0],
+    [12, 10, 1, 1],
+    [7, 6, 1, 0],
+    [10, 8, 1, 1],
+    [9, 8, 1, 0],
+    [6, 5, 1, 0],
+    [4, 4, 0, 0],
+  ]
+  const text = (
+    order: number,
+    written: Omit<AssistantRuns['texts'][number], 'id' | 'language'>,
+  ): AssistantRuns['texts'][number] => ({
+    id: `019a5000-0000-7000-8000-${String(200 + order).padStart(12, '0')}`,
+    language: 'es',
+    ...written,
+  })
+  return {
+    generated_at: new Date().toISOString(),
+    days_needed: 14,
+    without_model_limit: 0.2,
+    refused_limit: 0.15,
+    proposals_needed: 30,
+    summary: {
+      days_counted: 9,
+      runs: 76,
+      by_model: 64,
+      by_rule: 9,
+      cancelled: 3,
+      broken: 0,
+      without_model_share: 0.1233,
+      drafts: 71,
+      refused_share: 0.0986,
+      proposals_in_shadow: 21,
+      cost_usd: 0.8742,
+      verdict: 'waiting',
+    },
+    days: Array.from({ length: 14 }, (_, back) => {
+      const [runs = 0, byModel = 0, byRule = 0, cancelled = 0] = perDay[back] ?? []
+      return {
+        day: new Date(Date.UTC(2026, 11, 24 - back)).toISOString().slice(0, 10),
+        runs,
+        by_model: byModel,
+        by_rule: byRule,
+        cancelled,
+        broken: 0,
+        cost_usd: Number((byModel * 0.01366).toFixed(4)),
+      }
+    }),
+    reasons: [
+      { reason: 'not-for-a-model', runs: 5 },
+      { reason: 'answer-refused', runs: 3 },
+      { reason: 'signal-over', runs: 2 },
+      { reason: 'model-unavailable', runs: 1 },
+      { reason: 'no-longer-allowed', runs: 1 },
+    ],
+    texts: [
+      text(1, {
+        kind: 'proposal',
+        written_by: 'model',
+        written_on: '2026-12-24',
+        signal_kind: 'stalled-progress',
+        recipient: 'professional',
+        message:
+          'Tu cliente lleva 3 semanas sin subir en Press de banca: hizo 80 kg las tres veces y las últimas repeticiones le costaron más. Propongo bajar a 75 kg esta semana para que complete todas las series y volver a subir desde ahí.',
+        for_person:
+          'Esta semana bajamos el Press de banca a 75 kg. La idea es que completes todas las series con buena técnica y volvamos a subir la próxima.',
+        changes: [{ kind: 'target_load', from: 80, to: 75, unit: 'kg' }],
+      }),
+      text(2, {
+        kind: 'notice',
+        written_by: 'model',
+        written_on: '2026-12-24',
+        signal_kind: 'progress',
+        recipient: 'self',
+        message:
+          'Hiciste 62,5 kg en Sentadilla, tu mejor marca. Llevas 4 semanas cumpliendo el plan completo.',
+        for_person: null,
+        changes: [],
+      }),
+      text(3, {
+        kind: 'notice',
+        written_by: 'rule',
+        written_on: '2026-12-23',
+        signal_kind: 'missed-sessions',
+        recipient: 'professional',
+        message:
+          'Tu cliente lleva 9 días sin entrenar. Un mensaje tuyo puede ayudar a retomar el ritmo.',
+        for_person: null,
+        changes: [],
+      }),
+      text(4, {
+        kind: 'proposal',
+        written_by: 'model',
+        written_on: '2026-12-23',
+        signal_kind: 'performance-drop',
+        recipient: 'professional',
+        message:
+          'Tu cliente bajó en un ejercicio propio: de 10 repeticiones a 7 con la misma carga en las dos últimas sesiones. Propongo quitar una serie esta semana y ver si recupera.',
+        for_person:
+          'Esta semana hacemos una serie menos en ese ejercicio. Quiero ver cómo te sientes con menos volumen.',
+        changes: [{ kind: 'target_sets', from: 4, to: 3, unit: null }],
+      }),
+      text(5, {
+        kind: 'notice',
+        written_by: 'model',
+        written_on: '2026-12-22',
+        signal_kind: 'nutrition-gap',
+        recipient: 'self',
+        message:
+          'Llevas 4 de los últimos 7 días por debajo de tu meta de proteína: 96 g en promedio, y la meta es 140 g.',
+        for_person: null,
+        changes: [],
+      }),
+      text(6, {
+        kind: 'notice',
+        written_by: 'rule',
+        written_on: '2026-12-22',
+        signal_kind: 'plan-ending',
+        recipient: 'professional',
+        message:
+          'El plan de tu cliente termina el 27 de diciembre y no tiene otro después. Es momento de preparar el siguiente.',
+        for_person: null,
+        changes: [],
+      }),
+    ],
+    ...overrides,
+  }
+}
+
 export interface BusinessMetricFixture {
   key: string
   availability: 'available' | 'below_threshold' | 'not_modelled'
@@ -2172,6 +2313,12 @@ export async function mockBackofficeApi(
       const { refusal, census } = fixture.signalCensus ?? {}
       if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
       else await fulfill(route, 200, census ?? signalCensusRecord())
+      return
+    }
+    if (request.path === '/backoffice/v1/support/assistant-runs') {
+      const { refusal, runs } = fixture.assistantRuns ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, runs ?? assistantRunsRecord())
       return
     }
     if (
