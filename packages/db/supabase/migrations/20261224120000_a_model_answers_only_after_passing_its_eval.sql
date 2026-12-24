@@ -125,20 +125,33 @@ create index idx_model_routes_challenger on intelligence.model_routes (challenge
 comment on table intelligence.model_routes is
   'Which model answers for a role. The newest row counts; its models passed the role''s evaluation.';
 
-do $owners$
-declare
-  relation text;
-begin
-  foreach relation in array array['model_catalog', 'model_roles', 'model_evaluations', 'model_routes'] loop
-    execute format('alter table intelligence.%I owner to allfit_owner', relation);
-    execute format('alter table intelligence.%I enable row level security', relation);
-    execute format('alter table intelligence.%I force row level security', relation);
-    execute format('revoke all on intelligence.%I from public, allfit_api, allfit_assistant', relation);
-    execute format('create policy %I on intelligence.%I for select to allfit_owner using (true)',
-      relation || '_select_owner', relation);
-  end loop;
-end
-$owners$;
+alter table intelligence.model_catalog owner to allfit_owner;
+alter table intelligence.model_catalog enable row level security;
+alter table intelligence.model_catalog force row level security;
+revoke all on intelligence.model_catalog from public, allfit_api, allfit_assistant;
+create policy model_catalog_select_owner on intelligence.model_catalog
+  for select to allfit_owner using (true);
+
+alter table intelligence.model_roles owner to allfit_owner;
+alter table intelligence.model_roles enable row level security;
+alter table intelligence.model_roles force row level security;
+revoke all on intelligence.model_roles from public, allfit_api, allfit_assistant;
+create policy model_roles_select_owner on intelligence.model_roles
+  for select to allfit_owner using (true);
+
+alter table intelligence.model_evaluations owner to allfit_owner;
+alter table intelligence.model_evaluations enable row level security;
+alter table intelligence.model_evaluations force row level security;
+revoke all on intelligence.model_evaluations from public, allfit_api, allfit_assistant;
+create policy model_evaluations_select_owner on intelligence.model_evaluations
+  for select to allfit_owner using (true);
+
+alter table intelligence.model_routes owner to allfit_owner;
+alter table intelligence.model_routes enable row level security;
+alter table intelligence.model_routes force row level security;
+revoke all on intelligence.model_routes from public, allfit_api, allfit_assistant;
+create policy model_routes_select_owner on intelligence.model_routes
+  for select to allfit_owner using (true);
 
 -- ---------------------------------------------------------------------------
 -- The lock
