@@ -11,7 +11,7 @@
 -- With a legal hold: `T-PRV-ERASE-04`.
 begin;
 
-select plan(16);
+select plan(17);
 
 -- ---------------------------------------------------------------------------
 -- Every table has an answer
@@ -24,11 +24,16 @@ insert into answers values
   ('subject_state', 'erased'),
   ('signals', 'erased'),
   ('gate_decisions', 'erased'),
+  ('notices', 'erased'),
+  ('proposals', 'erased'),
+  ('proposal_changes', 'erased'),
   -- Her preferences: they go with the account and not with the consent.
   ('settings', 'erased'),
   ('mutes', 'erased'),
   -- Figures of what was spent, with nothing she did.
   ('runs', 'kept'),
+  -- The same of each step, and its words emptied.
+  ('run_steps', 'kept'),
   -- Evidence of what she authorized.
   ('consents', 'kept'),
   -- About nobody.
@@ -40,7 +45,8 @@ insert into answers values
   ('model_catalog', 'impersonal'),
   ('model_roles', 'impersonal'),
   ('model_evaluations', 'impersonal'),
-  ('model_routes', 'impersonal');
+  ('model_routes', 'impersonal'),
+  ('spend_days', 'impersonal');
 
 create function pg_temp.unanswered() returns text[] language sql as $$
   select coalesce(array_agg(relation.relname::text order by relation.relname), '{}')
@@ -150,6 +156,17 @@ create function pg_temp.kept_about(n integer, relationship uuid) returns void la
 $$;
 select pg_temp.kept_about(1, '019f5b00-0000-7000-8000-000000000701');
 select pg_temp.kept_about(2, null);
+-- What that run did and left. The plan a change points to is not made: it is not looked at.
+set local session_replication_role = replica;
+insert into intelligence.run_steps (run_id, position, subject_person_id, attempt, kind, outcome, duration_ms, content)
+select id, 1, subject_person_id, 1, 'context', 'read', 40, '{"signal":"missed-sessions"}' from intelligence.runs where capability = 'signal-response';
+insert into intelligence.notices (run_id, subject_person_id, signal_kind, written_by, language, message, figures, is_shadow)
+select id, subject_person_id, 'missed-sessions', 'rule', 'es', 'Hace días que no entrenas.', '{}', true from intelligence.runs where capability = 'signal-response';
+insert into intelligence.proposals (run_id, subject_person_id, signal_kind, change, assignment_id, status, language, message, figures)
+select id, subject_person_id, 'stalled-progress', 'routine', id, 'shadow', 'es', 'Baja un poco.', '{}' from intelligence.runs where capability = 'signal-response';
+insert into intelligence.proposal_changes (proposal_id, subject_person_id, kind, planned_step_id, from_value, to_value)
+select id, subject_person_id, 'target_sets', run_id, 4, 3 from intelligence.proposals;
+set local session_replication_role = origin;
 
 -- How many rows each table holds about a person, whatever the table calls her.
 create function pg_temp.rows_about(n integer) returns jsonb language plpgsql as $$
@@ -189,18 +206,20 @@ select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'erased'),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 0, "mutes": 0, "subject_state": 0,
-    "weekly_summaries": 0}'::jsonb,
+    "weekly_summaries": 0, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
   'T-ITL-ERASE-09 what is said to be erased is');
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'kept'),
-  '{"consents": 1, "runs": 2}'::jsonb,
+  '{"consents": 1, "runs": 2, "run_steps": 1}'::jsonb,
   'T-ITL-ERASE-10 and what is said to be kept stays');
 select is(
   (select array_agg(field.attname::text order by field.attname) from pg_attribute as field
    where field.attrelid in ('intelligence.runs'::regclass, 'intelligence.consents'::regclass)
      and field.attnum > 0 and not field.attisdropped and field.atttypid in ('jsonb'::regtype, 'json'::regtype)), null,
   'T-ITL-ERASE-11 with nowhere in it to write down what she did');
+select is((select array_agg(content is null order by subject_person_id) from intelligence.run_steps), array[true, false],
+  'T-ITL-ERASE-17 and the words of its steps emptied, hers and nobody else''s');
 select is(pg_temp.rows_about(2), (select neighbour from before_it),
   'T-ITL-ERASE-12 her neighbour loses nothing');
 
@@ -215,7 +234,7 @@ select lives_ok(
   'T-ITL-ERASE-13 her neighbour takes back the consent');
 select is(pg_temp.rows_about(2),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 1, "mutes": 1, "subject_state": 0,
-    "weekly_summaries": 1, "runs": 2, "consents": 1}'::jsonb,
+    "weekly_summaries": 1, "runs": 2, "consents": 1, "run_steps": 1, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
   'T-ITL-ERASE-14 what was waiting goes, and the summaries stay until they are deleted one by one');
 
 -- ---------------------------------------------------------------------------
