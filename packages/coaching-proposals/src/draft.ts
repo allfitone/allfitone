@@ -86,6 +86,8 @@ export type Drafted = { readonly requests: readonly Request[]; readonly figures:
 export interface DraftSettings {
   readonly model: string
   readonly signal?: AbortSignal | undefined
+  /** Waited for before going on, so nothing is asked that was not written down. */
+  readonly onRequest?: ((request: Request) => Promise<void>) | undefined
 }
 
 export async function draftFor(
@@ -118,13 +120,15 @@ export async function draftFor(
     if (inputSpent >= BUDGET.inputTokens) return fallback('out-of-tokens')
 
     const asked = performance.now()
-    const report = (
+    const report = async (
       outcome: Request['outcome'],
       usage: TurnUsage | null,
       problems: readonly Problem[] = [],
-    ) => {
-      requests.push({ outcome, usage, problems, ms: Math.round(performance.now() - asked) })
+    ): Promise<void> => {
+      const request = { outcome, usage, problems, ms: Math.round(performance.now() - asked) }
+      requests.push(request)
       if (usage) inputSpent += usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
+      await settings.onRequest?.(request)
     }
 
     let answer: TurnAnswer<Answer>
@@ -144,7 +148,7 @@ export async function draftFor(
       })
     } catch (cause) {
       if (!(cause instanceof ModelError)) throw cause
-      report(cause.failure, cause.usage)
+      await report(cause.failure, cause.usage)
       // Cut short or out of form: there is no call to correct.
       if (cause.failure === 'invalid-answer') return fallback('answer-refused')
       return fallback(cause.failure === 'rejected' ? 'model-rejected' : 'model-unavailable')
@@ -152,22 +156,22 @@ export async function draftFor(
 
     let results: ToolResult[]
     if (answer.kind === 'calls') {
-      report('calls', answer.usage)
+      await report('calls', answer.usage)
       const calls = answer.calls
       results = await Promise.all(calls.map((call, at) => run(call, at < readsLeft)))
       readsLeft = Math.max(0, readsLeft - calls.length)
     } else if (answer.kind === 'malformed') {
-      report('malformed', answer.usage)
+      await report('malformed', answer.usage)
       const { calls, reason } = answer
       results = calls.map(({ id }) => ({ id, value: reason, failed: true }))
       refused = true
     } else {
       const checked = check(answer.value, prepared)
       if (checked.draft) {
-        report('final', answer.usage)
+        await report('final', answer.usage)
         return { kind: 'draft', draft: checked.draft, requests, figures: ledger.figures }
       }
-      report('refused', answer.usage, checked.problems)
+      await report('refused', answer.usage, checked.problems)
       const value = { correct_and_answer_again: checked.corrections }
       results = answer.calls.map(({ id }) => ({ id, value, failed: true }))
       refused = true

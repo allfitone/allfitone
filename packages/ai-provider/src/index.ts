@@ -1,11 +1,13 @@
 export {
   ModelError,
   type ConversingModel,
+  type GuardVerdict,
   type LanguageModel,
   type ModelAnswer,
   type ModelFailure,
   type ModelRequest,
   type Part,
+  type TextGuard,
   type Tool,
   type ToolCall,
   type ToolResult,

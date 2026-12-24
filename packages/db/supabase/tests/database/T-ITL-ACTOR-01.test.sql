@@ -238,13 +238,15 @@ select is(
      and has_function_privilege('allfit_assistant', routine.oid, 'execute')),
   array['intelligence.begin_run', 'intelligence.claim_subject', 'intelligence.evaluate_claim', 'intelligence.exposure_level',
         'intelligence.finish_run', 'intelligence.inbox_health', 'intelligence.model_for',
-        'intelligence.purge', 'intelligence.read_adherence', 'intelligence.read_exercise_history',
+        'intelligence.purge', 'intelligence.read_adherence', 'intelligence.read_movement_history',
         'intelligence.read_nutrition_days', 'intelligence.read_signal', 'intelligence.read_told', 'intelligence.record_step', 'intelligence.release_claim', 'intelligence.settle_claim',
         'intelligence.sweep_next', 'intelligence.take_census'],
   'T-ITL-ACTOR-04 and of every function of the platform it can execute only its reads, its inbox, its clock and its runs');
 
--- Only for this transaction: pgTAP lives there.
+-- Only for this transaction: pgTAP lives there, and the read of any movement stands for all
+-- of them, which the service calls through `read_movement_history`.
 grant usage on schema extensions to allfit_assistant;
+grant execute on function intelligence.read_exercise_history(uuid, uuid, integer) to allfit_assistant;
 set local role allfit_assistant;
 select pg_temp.assist('019f5800-0000-7000-8000-000000000c01');
 select throws_ok($$ select count(*) from execution.executed_sessions $$, '42501', null,

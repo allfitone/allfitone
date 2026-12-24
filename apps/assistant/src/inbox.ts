@@ -54,16 +54,17 @@ export function releaseCode(error: unknown): string {
   return `sql_${reasonOf(error).toLowerCase()}`
 }
 
-export function createInbox(databaseUrl: string): Inbox {
-  // One connection: the service looks at one thing at a time.
-  const sql = postgres(databaseUrl, {
+/** Two connections: the reads a model asks for at once, and nothing else runs together. */
+export const connect = (databaseUrl: string): postgres.Sql =>
+  postgres(databaseUrl, {
     prepare: false,
-    max: 1,
+    max: 2,
     connect_timeout: 10,
     connection: { application_name: 'assistant', statement_timeout: 10_000 },
     onnotice: () => undefined,
   })
 
+export function createInbox(sql: postgres.Sql): Inbox {
   /** One transaction that says who asks, as every function of the assistant demands. */
   const ask = <Answer>(work: (transaction: postgres.TransactionSql) => Promise<Answer>) =>
     sql.begin(async (transaction) => {

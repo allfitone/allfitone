@@ -127,6 +127,17 @@ export interface ConversingModel {
   turn<T>(request: TurnRequest<T>): Promise<TurnAnswer<T>>
 }
 
+export type GuardVerdict = 'allowed' | 'blocked'
+
+/** A last reading of what a model wrote, by something that did not write it. */
+export interface TextGuard {
+  /** Fails closed with `ModelError`: a text nobody read is not an allowed one. */
+  review(
+    texts: readonly string[],
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<GuardVerdict>
+}
+
 /**
  * - `unavailable`: the vendor did not answer in time, or could not now; later may work.
  * - `invalid-answer`: it answered, but not in the shape asked for.

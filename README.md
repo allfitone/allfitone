@@ -19,7 +19,7 @@ Be aware of the actual state before you start:
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api`               | The four surfaces mounted — `/space/v1`, `/studio/v1`, `/backoffice/v1`, `/catalog/v1` — plus a readiness `GET /health`             |
 | `apps/worker`            | Cron-invoked outbox jobs: invitation delivery, Backoffice authentication cleanup and account recovery                               |
-| `apps/assistant`         | The assistant's service: it watches its inbox and evaluates nobody yet                                                              |
+| `apps/assistant`         | The assistant's service: it measures signals and writes about them                                                                  |
 | `apps/studio-web`        | Hosted login, profile, organizations and invitations                                                                                |
 | `apps/backoffice-web`    | Password and TOTP sign-in; the home panel, people, gyms, catalogue, plans, permissions, team, access log, break glass and diagnosis |
 | `apps/space`             | Headless client of `/space/v1`: registration, sign-in and password recovery                                                         |
