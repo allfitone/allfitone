@@ -45,7 +45,7 @@ import {
 import type { StudioIntelligenceService } from '../application/index.js'
 import { studioIntelligenceService } from '../dependencies.js'
 import {
-  CHANGE_KINDS,
+  confirmedChanges,
   DISMISSAL_REASONS,
   type ConfirmedChange,
   type DismissalReason,
@@ -217,25 +217,6 @@ function confirmationRequest(body: unknown): ConfirmationRequest | undefined {
   if (changes === undefined || observation === undefined) return undefined
   // An adjustment takes values and an observation takes words: no proposal takes both.
   return changes && observation ? undefined : { changes, observation }
-}
-
-/** One positive value per kind the list knows; sets and repetitions are whole numbers. */
-function confirmedChanges(sent: unknown): ConfirmedChange[] | undefined {
-  if (!Array.isArray(sent) || sent.length < 1 || sent.length > CHANGE_KINDS.length) return undefined
-  const items: unknown[] = sent
-  const changes: ConfirmedChange[] = []
-  for (const item of items) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
-    if (Object.keys(item).length !== 2 || !('kind' in item) || !('value' in item)) return undefined
-    const kind = CHANGE_KINDS.find((known) => known === item.kind)
-    const value = item.value
-    if (!kind || typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
-      return undefined
-    if (kind !== 'target_load' && !Number.isInteger(value)) return undefined
-    if (changes.some((change) => change.kind === kind)) return undefined
-    changes.push({ kind, value })
-  }
-  return changes
 }
 
 /** His words for an observation, trimmed: as long as one written by hand may be. */

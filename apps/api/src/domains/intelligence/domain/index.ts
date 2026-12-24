@@ -117,9 +117,7 @@ export const DISMISSAL_REASONS: readonly DismissalReason[] = [
   'other',
 ]
 
-export type ConfirmedChange = NonNullable<
-  AllfitV1Schemas['IntelligenceProposalConfirmation']['changes']
->[number]
+export type ConfirmedChange = AllfitV1Schemas['IntelligenceConfirmedChange']
 
 /** What a proposal may change in a plan. PostgreSQL holds the same list. */
 export const CHANGE_KINDS: readonly ConfirmedChange['kind'][] = [
@@ -127,6 +125,28 @@ export const CHANGE_KINDS: readonly ConfirmedChange['kind'][] = [
   'target_sets',
   'target_reps',
 ]
+
+/**
+ * The values a confirmation brings, as either surface reads them: one positive number per
+ * kind, whole for sets and repetitions. Undefined for anything else.
+ */
+export function confirmedChanges(sent: unknown): ConfirmedChange[] | undefined {
+  if (!Array.isArray(sent) || sent.length < 1 || sent.length > CHANGE_KINDS.length) return undefined
+  const items: unknown[] = sent
+  const changes: ConfirmedChange[] = []
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
+    if (Object.keys(item).length !== 2 || !('kind' in item) || !('value' in item)) return undefined
+    const kind = CHANGE_KINDS.find((known) => known === item.kind)
+    const value = item.value
+    if (!kind || typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+      return undefined
+    if (kind !== 'target_load' && !Number.isInteger(value)) return undefined
+    if (changes.some((change) => change.kind === kind)) return undefined
+    changes.push({ kind, value })
+  }
+  return changes
+}
 
 /** The coach, resolved from the session, and the client the path names. */
 export interface ClientProposalQuery {
@@ -166,6 +186,14 @@ export interface ProposalDatabase {
   dismissMyProposal(
     input: IntelligenceCommand & { personId: string; proposalId: string; reason: DismissalReason },
   ): Promise<ProposalDismissal>
+  /** `OP-ITL-010`. Null values apply it to her own routine as it was written. */
+  confirmMyProposal(
+    input: IntelligenceCommand & {
+      personId: string
+      proposalId: string
+      changes: readonly ConfirmedChange[] | null
+    },
+  ): Promise<ProposalConfirmation>
   /** `OP-ITL-007`. The read is recorded, allowed or refused, before it answers. */
   listClientProposals(input: ClientProposalQuery & { requestId: string }): Promise<ClientProposals>
   /** `OP-ITL-008`. */
@@ -197,6 +225,17 @@ export class ConsentTextNotInForce extends Error {
   constructor() {
     super('the consent text named is not the one in force')
     this.name = 'ConsentTextNotInForce'
+  }
+}
+
+/**
+ * Her routine has changes she has not published, so no proposal is applied over it.
+ * Nothing changed and the proposal still waits.
+ */
+export class RoutineHasUnpublishedChanges extends Error {
+  constructor() {
+    super('the routine has changes that were not published')
+    this.name = 'RoutineHasUnpublishedChanges'
   }
 }
 

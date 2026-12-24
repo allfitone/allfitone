@@ -6,8 +6,8 @@
  * Everything that matters here is PostgreSQL's: who a proposal was written for, whether
  * she shares her training, whether it still waits, and the record of the read. This
  * layer names the use cases for each surface and adds nothing to them. A proposal changes
- * no plan by being read or dismissed. Only a confirmation does, and only the coach's is
- * served: whoever trains alone confirms over her own routine through another operation.
+ * no plan by being read or dismissed. Only a confirmation does: the coach's over the plan
+ * he manages for her, and her own over a routine that is hers. Neither reaches the other's.
  */
 
 import type { ProposalDatabase } from '../domain/index.js'
@@ -15,6 +15,7 @@ import type { ProposalDatabase } from '../domain/index.js'
 export interface MyProposalsService {
   listMyProposals: ProposalDatabase['listMyProposals']
   dismissMyProposal: ProposalDatabase['dismissMyProposal']
+  confirmMyProposal: ProposalDatabase['confirmMyProposal']
 }
 
 export interface StudioIntelligenceService {
@@ -27,6 +28,7 @@ export function createMyProposalsService(database: ProposalDatabase): MyProposal
   return {
     listMyProposals: (input) => database.listMyProposals(input),
     dismissMyProposal: (input) => database.dismissMyProposal(input),
+    confirmMyProposal: (input) => database.confirmMyProposal(input),
   }
 }
 

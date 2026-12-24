@@ -1,7 +1,7 @@
 /**
  * `/space/v1/intelligence`: the person's AI consent and her weekly summaries
  * (`OP-ITL-001..006`; HU-SP-124 to HU-SP-127; ADR-053), and the proposals over her own
- * routine, read and dismissed (`OP-ITL-011`, `OP-ITL-012`; HU-SP-130; ADR-057).
+ * routine, read, dismissed and applied (`OP-ITL-010` to `OP-ITL-012`; HU-SP-130; ADR-057).
  *
  * The token is verified and resolved to a person; nothing in a request can name whose
  * consent or whose week this is. Structure is checked here and answers 400; a version
@@ -10,6 +10,12 @@
  *
  * The withdrawal and the deletion have no body: their request hash covers the method and
  * the path, as every Space command's does, so two commands never hash the same.
+ *
+ * **Applying a proposal decides nothing here.** Whether the routine is hers, whether it
+ * moved since the proposal was written and what is published are PostgreSQL's answers. One
+ * the plan moved under comes back ended as `superseded` with nothing written, and that is
+ * a 409 like any other that no longer waits. A routine with changes she has not published
+ * is a 409 of its own, because she can publish or discard them and apply it again.
  *
  * **A summary that cannot be given is 503 and says nothing else.** Which rule a refused
  * answer broke is logged as a closed value for whoever operates this; what the model
@@ -41,9 +47,11 @@ import {
 import type { SpaceIntelligenceService } from '../application/index.js'
 import { spaceIntelligenceService } from '../dependencies.js'
 import {
+  confirmedChanges,
   ConsentRequired,
   ConsentTextNotInForce,
   DISMISSAL_REASONS,
+  RoutineHasUnpublishedChanges,
   SummaryCeilingReached,
   SummaryDisposed,
   SummaryUnavailable,
@@ -238,6 +246,40 @@ export function spaceIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-010`.
+  routes.post('/intelligence/proposals/:proposalId/confirmation', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const proposalId = c.req.param('proposalId')
+    const fields = exactObject(await readJson(c), [], ['changes'])
+    const changes = fields && 'changes' in fields ? confirmedChanges(fields.changes) : null
+    // The same values in another order are the same request.
+    const sorted = changes && [...changes].sort((a, b) => a.kind.localeCompare(b.kind))
+    const command = spaceCommand(c, { changes: sorted ?? null })
+    if (!UUID.test(proposalId) || !fields || changes === undefined || !command) {
+      return problem(c, 'invalid-request')
+    }
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const confirmed = await intelligence().confirmMyProposal({
+        personId,
+        proposalId,
+        changes,
+        ...command,
+      })
+      // Her routine moved since it was written: it ended as superseded and nothing entered.
+      if (confirmed.state.status !== 'confirmed') return problem(c, 'conflict')
+      if (confirmed.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(confirmed.state)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
   return routes
 }
 
@@ -280,6 +322,7 @@ function failure(c: Context, error: unknown): Response {
     return problem(c, 'validation-failed', 'This consent text is not the one in force')
   }
   if (error instanceof ConsentRequired) return problem(c, 'consent-required')
+  if (error instanceof RoutineHasUnpublishedChanges) return problem(c, 'unpublished-changes')
   if (error instanceof SummaryCeilingReached) {
     return problem(c, 'rate-limited', undefined, { renews_at: error.renewsAt })
   }

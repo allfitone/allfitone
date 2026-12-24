@@ -1,5 +1,5 @@
 /**
- * How the proposals reach PostgreSQL (`OP-ITL-007`, `008`, `009`, `011`, `012`).
+ * How the proposals reach PostgreSQL (`OP-ITL-007` to `OP-ITL-012`).
  *
  * The handler tests mock the service and the pgTAP tests call the functions directly, so
  * neither would notice a binding in the wrong position: the coach and the client swapped,
@@ -9,7 +9,11 @@
 import { describe, expect, test } from 'bun:test'
 import type postgres from 'postgres'
 
-import type { IntelligenceProposal, IntelligenceProposalState } from '../domain/index.js'
+import {
+  RoutineHasUnpublishedChanges,
+  type IntelligenceProposal,
+  type IntelligenceProposalState,
+} from '../domain/index.js'
 import { createProposalDatabase } from './proposals.js'
 
 interface CapturedQuery {
@@ -30,6 +34,21 @@ function recordingDatabase(
     {
       begin: (operation: (transaction: unknown) => Promise<unknown>) => operation(client),
       // What the driver would send as JSON, kept visible to the assertions.
+      json: (value: unknown) => ({ json: value }),
+    },
+  )
+  return client as unknown as ReturnType<typeof postgres>
+}
+
+/** A database that refuses the command the way PostgreSQL does: a state and what it names. */
+function refusingDatabase(code: string, detail: string): ReturnType<typeof postgres> {
+  const client = Object.assign(
+    (strings: TemplateStringsArray) =>
+      strings.join('$').includes('set_config')
+        ? Promise.resolve([{}])
+        : Promise.reject(Object.assign(new Error('refused'), { code, detail })),
+    {
+      begin: (operation: (transaction: unknown) => Promise<unknown>) => operation(client),
       json: (value: unknown) => ({ json: value }),
     },
   )
@@ -216,6 +235,60 @@ describe('the proposals, as the database is asked for them', () => {
     expect(plain[1]?.values.slice(4, 6)).toEqual([null, 'Te espero.'])
   })
 
+  test('T-ITL-API-44 her confirmation binds her values as JSON before the command, as herself', async () => {
+    const confirmed = { ...STATE, status: 'confirmed', reason: null } as const
+    const values = [{ kind: 'target_load', value: 72.5 }] as const
+    const captured: CapturedQuery[] = []
+    const database = createProposalDatabase(
+      recordingDatabase(captured, { ...confirmed, replayed: false }),
+    )
+    expect(
+      await database.confirmMyProposal({
+        personId: CLIENT,
+        proposalId: PROPOSAL,
+        changes: values,
+        ...COMMAND,
+      }),
+    ).toEqual({ state: confirmed, replayed: false })
+    const { actor, requestId, call } = ran(captured)
+    expect([actor, requestId]).toEqual([CLIENT, ''])
+    expect(call?.text).toContain('intelligence.confirm_my_proposal(')
+    expect(call?.values).toEqual([
+      CLIENT,
+      PROPOSAL,
+      { json: values },
+      COMMAND.idempotencyKey,
+      COMMAND.commandId,
+      HASH,
+    ])
+
+    // As written: no values, never an empty list.
+    const plain: CapturedQuery[] = []
+    await createProposalDatabase(
+      recordingDatabase(plain, { ...confirmed, replayed: true }),
+    ).confirmMyProposal({ personId: CLIENT, proposalId: PROPOSAL, changes: null, ...COMMAND })
+    expect(plain[1]?.values[2]).toBeNull()
+  })
+
+  test('T-ITL-API-45 a routine with changes she has not published is told apart from a proposal that ended', async () => {
+    const asking = { personId: CLIENT, proposalId: PROPOSAL, changes: null, ...COMMAND }
+    expect(
+      createProposalDatabase(refusingDatabase('55000', 'unpublished_changes')).confirmMyProposal(
+        asking,
+      ),
+    ).rejects.toBeInstanceOf(RoutineHasUnpublishedChanges)
+    // Every other refusal keeps its state, for the surface to answer as it answers the rest.
+    for (const [state, detail] of [
+      ['55000', 'confirmed'],
+      ['55000', 'not_own_routine'],
+      ['22023', 'unpublished_changes'],
+    ] as const) {
+      expect(
+        createProposalDatabase(refusingDatabase(state, detail)).confirmMyProposal(asking),
+      ).rejects.toMatchObject({ code: state, detail })
+    }
+  })
+
   test('T-ITL-API-33 a database that answers nothing is a failure, never an empty list', async () => {
     const silent = createProposalDatabase(recordingDatabase([], null))
     expect(silent.listMyProposals({ personId: CLIENT })).rejects.toThrow('PostgreSQL')
@@ -236,6 +309,14 @@ describe('the proposals, as the database is asked for them', () => {
         proposalId: PROPOSAL,
         changes: null,
         observation: null,
+        ...COMMAND,
+      }),
+    ).rejects.toThrow('PostgreSQL')
+    expect(
+      silent.confirmMyProposal({
+        personId: CLIENT,
+        proposalId: PROPOSAL,
+        changes: null,
         ...COMMAND,
       }),
     ).rejects.toThrow('PostgreSQL')
