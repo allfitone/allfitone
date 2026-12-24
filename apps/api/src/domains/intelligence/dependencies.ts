@@ -8,10 +8,13 @@ import { createWeeklySummarizerFromEnv } from '@allfitone/weekly-summary'
 
 import {
   createSpaceIntelligenceService,
+  createStudioIntelligenceService,
   type SpaceIntelligenceService,
+  type StudioIntelligenceService,
 } from './application/index.js'
 import { CURRENT_CONSENT_VERSION } from './domain/index.js'
 import { createIntelligenceDatabase } from './infrastructure/index.js'
+import { createProposalDatabase } from './infrastructure/proposals.js'
 
 let cached: SpaceIntelligenceService | undefined
 
@@ -22,4 +25,12 @@ export function spaceIntelligenceService(): SpaceIntelligenceService {
     createWeeklySummarizerFromEnv(process.env),
   )
   return cached
+}
+
+let cachedStudio: StudioIntelligenceService | undefined
+
+/** Studio decides proposals and nothing else: no consent text and no model sit behind it. */
+export function studioIntelligenceService(): StudioIntelligenceService {
+  cachedStudio ??= createStudioIntelligenceService(createProposalDatabase())
+  return cachedStudio
 }

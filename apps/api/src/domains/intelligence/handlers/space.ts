@@ -1,6 +1,7 @@
 /**
  * `/space/v1/intelligence`: the person's AI consent and her weekly summaries
- * (`OP-ITL-001..006`; HU-SP-124 to HU-SP-127; ADR-053).
+ * (`OP-ITL-001..006`; HU-SP-124 to HU-SP-127; ADR-053), and the proposals over her own
+ * routine, read and dismissed (`OP-ITL-011`, `OP-ITL-012`; HU-SP-130; ADR-057).
  *
  * The token is verified and resolved to a person; nothing in a request can name whose
  * consent or whose week this is. Structure is checked here and answers 400; a version
@@ -42,6 +43,7 @@ import { spaceIntelligenceService } from '../dependencies.js'
 import {
   ConsentRequired,
   ConsentTextNotInForce,
+  DISMISSAL_REASONS,
   SummaryCeilingReached,
   SummaryDisposed,
   SummaryUnavailable,
@@ -53,6 +55,8 @@ const IANA_TIME_ZONE = /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/
 const MAX_TIME_ZONE = 100
 const SUMMARY_PAGE = { default: 20, maximum: 50 }
 const SUMMARY_QUERY = new Set(['limit', 'cursor'])
+const NO_QUERY: ReadonlySet<string> = new Set()
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export function spaceIntelligenceRoutes(
   injectedService?: SpaceIntelligenceService,
@@ -185,6 +189,50 @@ export function spaceIntelligenceRoutes(
       const personId = await actors().personFor(token.subject)
       await intelligence().deleteWeeklySummary({ personId, weekStartsOn, ...command })
       return c.body(null, 204)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-011`.
+  routes.get('/intelligence/proposals', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json({ data: await intelligence().listMyProposals({ personId }) })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-012`.
+  routes.post('/intelligence/proposals/:proposalId/dismissal', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const proposalId = c.req.param('proposalId')
+    const body = await readJson(c)
+    const given = exactObject(body, ['reason'])?.reason
+    const reason = DISMISSAL_REASONS.find((one) => one === given)
+    const command = spaceCommand(c, body)
+    if (!UUID.test(proposalId) || !reason || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const dismissed = await intelligence().dismissMyProposal({
+        personId,
+        proposalId,
+        reason,
+        ...command,
+      })
+      if (dismissed.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(dismissed.state)
     } catch (error) {
       return failure(c, error)
     }
