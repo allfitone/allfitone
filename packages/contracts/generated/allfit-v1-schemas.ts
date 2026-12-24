@@ -7781,6 +7781,98 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['off', 'flags', 'proposes'],
   },
+  IntelligenceMemory: {
+    description:
+      'Everything the assistant keeps or reads about a person. `declared` and `limitations` are read as the assistant reads them.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['declared', 'limitations', 'mutes', 'notes', 'proposals'],
+    properties: {
+      declared: {
+        type: 'array',
+        maxItems: 200,
+        description: 'What she declared about her training and still holds.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attribute_code', 'value', 'declared_at'],
+          properties: {
+            attribute_code: {
+              type: 'string',
+              maxLength: 64,
+              description: 'What it is about, such as `primary_training_goal`.',
+            },
+            value: {
+              type: 'string',
+              maxLength: 200,
+            },
+            declared_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      limitations: {
+        type: 'array',
+        maxItems: 200,
+        description:
+          'The discomforts she holds today, the latest first: their kind and area, never her words.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'type', 'area', 'since'],
+          properties: {
+            id: {
+              $ref: '#/components/schemas/UuidV7',
+            },
+            type: {
+              $ref: '#/components/schemas/HealthContextType',
+            },
+            area: {
+              oneOf: [
+                {
+                  $ref: '#/components/schemas/HealthContextBodyArea',
+                },
+                {
+                  type: 'null',
+                },
+              ],
+            },
+            since: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      mutes: {
+        type: 'array',
+        maxItems: 6,
+        description: 'The kinds of signal she muted. Never what a professional muted about her.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceMute',
+        },
+      },
+      notes: {
+        type: 'array',
+        maxItems: 20,
+        description: 'Her latest notes, the newest first.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceNote',
+        },
+      },
+      proposals: {
+        type: 'array',
+        maxItems: 20,
+        description:
+          'The latest proposals over her own routine, the newest first. Never one written for a professional.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceProposal',
+        },
+      },
+    },
+  },
   IntelligenceMute: {
     type: 'object',
     additionalProperties: false,
@@ -7805,6 +7897,237 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         maxItems: 6,
         items: {
           $ref: '#/components/schemas/IntelligenceMute',
+        },
+      },
+    },
+  },
+  IntelligenceNote: {
+    description: 'What the assistant wrote to the person about what she logged.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'signal_kind',
+      'movement',
+      'language',
+      'message',
+      'figures',
+      'created_at',
+      'reaction',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      movement: {
+        description:
+          'The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: 'string',
+        maxLength: 400,
+        description:
+          "What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's.",
+      },
+      figures: {
+        description: 'Each figure the words cite, by its reference.',
+        type: 'object',
+        additionalProperties: {
+          $ref: '#/components/schemas/IntelligenceFigure',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      reaction: {
+        description: 'What she answered to it; null until she does.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceNoteReactionName',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceNoteAnswer: {
+    description: 'What she answered to a note, and whether its kind is muted for her now.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'reaction', 'reacted_at', 'muted'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      reaction: {
+        $ref: '#/components/schemas/IntelligenceNoteReactionName',
+      },
+      reacted_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      muted: {
+        type: 'boolean',
+        description:
+          'Whether she mutes the kind of this note now: true from the third `not_useful` in a row to notes of that kind, and for as long as she keeps it muted.',
+      },
+    },
+  },
+  IntelligenceNotePage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 50,
+        items: {
+          $ref: '#/components/schemas/IntelligenceNote',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  IntelligenceNoteReaction: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reaction'],
+    properties: {
+      reaction: {
+        $ref: '#/components/schemas/IntelligenceNoteReactionName',
+      },
+    },
+  },
+  IntelligenceNoteReactionName: {
+    description: 'Whether a note served her. «Me sirve» is `useful`, «no me sirve» `not_useful`.',
+    type: 'string',
+    enum: ['useful', 'not_useful'],
+  },
+  IntelligenceNotice: {
+    description: 'What the assistant told a professional about one client.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'signal_kind',
+      'movement',
+      'language',
+      'message',
+      'figures',
+      'created_at',
+      'seen_at',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      movement: {
+        description:
+          'The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: 'string',
+        maxLength: 400,
+        description:
+          "What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's.",
+      },
+      figures: {
+        description: 'Each figure the words cite, by its reference.',
+        type: 'object',
+        additionalProperties: {
+          $ref: '#/components/schemas/IntelligenceFigure',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      seen_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When he marked it seen; null until he does.',
+      },
+    },
+  },
+  IntelligenceNoticeAcknowledgement: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'seen_at'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      seen_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  IntelligenceNoticeList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceNotice',
         },
       },
     },
