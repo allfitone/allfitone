@@ -17,7 +17,13 @@ name: CI
 # Requiring branches to be up to date before merging closes that, and costs
 # nothing. Restore `push: branches: [main]` if this ever bites.
 #
-# Drafts run nothing (Verify's `if`); marking one ready for review starts the run.
+# Drafts run nothing (the `if` of Scope and Verify); marking one ready for review
+# starts the run.
+#
+# The three kinds of check start together. Database and Studio E2E used to wait
+# for Verify, so that a failed lint never paid for Playwright; this repository is
+# public and pays nothing for its minutes, and the wait cost every pull request
+# that touched the database or Studio about five minutes (measured 2026-12-24).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -28,13 +34,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Also decides which heavy jobs run: a separate job billed a minute for seconds
-  # of work, and waiting on Verify means a failed lint never pays for Playwright.
-  verify:
-    name: Verify
+  # Decides which heavy jobs run. A job of its own, so they start in seconds.
+  scope:
+    name: Scope
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     outputs:
       database: ${{ steps.scope.outputs.database }}
       studio: ${{ steps.scope.outputs.studio }}
@@ -42,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history so commitlint and the scope can diff against the base.
+          # Full history so the scope can diff against the base.
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
@@ -77,6 +82,22 @@ jobs:
 
           echo "database=$database" >> "$GITHUB_OUTPUT"
           echo "studio=$studio" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so commitlint can read every commit of the pull request.
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
 
       - name: Cache turbo
         uses: actions/cache@v4
@@ -126,8 +147,8 @@ jobs:
 
   database:
     name: Database
-    needs: verify
-    if: needs.verify.outputs.database == 'true'
+    needs: scope
+    if: needs.scope.outputs.database == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -192,8 +213,8 @@ jobs:
 
   studio-e2e:
     name: Studio E2E (${{ matrix.shard }}/4)
-    needs: verify
-    if: needs.verify.outputs.studio == 'true'
+    needs: scope
+    if: needs.scope.outputs.studio == 'true'
     runs-on: ubuntu-latest
     # A runner has four cores, so Playwright runs two workers, and running in
     # parallel inside one runner was not enough: at 1 714 cases the sweep took
