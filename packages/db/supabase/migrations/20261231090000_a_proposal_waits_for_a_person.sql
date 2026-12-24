@@ -15,7 +15,7 @@
 -- her access log. OP-ITL-011 lists her own to whoever trains alone; she never sees what was
 -- written for a professional. OP-ITL-008 and OP-ITL-012 dismiss, with one reason of a closed
 -- list, and tell nobody. A dismissal answers how the proposal ended and none of its words,
--- so a command never stands for a read.
+-- so a command never stands for a read, and whether it had already been answered.
 --
 -- **The sessions a proposal rests on are not stored.** They are her finished sessions with
 -- working sets of that movement in the six weeks before it was written, read when the card
@@ -422,7 +422,7 @@ begin
   if answer is null then
     raise exception 'proposal not found' using errcode = 'P0002';
   end if;
-  return answer;
+  return answer || jsonb_build_object('replayed', not receipt.claimed);
 end
 $function$;
 
@@ -470,7 +470,7 @@ begin
   if answer is null then
     raise exception 'proposal not found' using errcode = 'P0002';
   end if;
-  return answer;
+  return answer || jsonb_build_object('replayed', not receipt.claimed);
 end
 $function$;
 

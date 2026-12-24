@@ -336,11 +336,12 @@ select is((select array_agg(pg_temp.said(n) order by n) from generate_series(1, 
 
 savepoint dismissed;
 create temp table answered as select pg_temp.dismisses(11, 1, 3, 'already_handled', 7) as answer;
-select is((select answer - 'id' - 'created_at' - 'expires_at' - 'settled_at' from answered), '{"status": "dismissed", "reason": "already_handled"}'::jsonb,
+select is((select answer - 'id' - 'created_at' - 'expires_at' - 'settled_at' from answered),
+  '{"status": "dismissed", "reason": "already_handled", "replayed": false}'::jsonb,
   'T-ITL-PROPOSAL-13 Camilo dismisses the observation, and the answer says how it ended and none of its words');
 select is(pg_temp.said(3), 'dismissed already_handled', 'T-ITL-PROPOSAL-14 it stops waiting');
-select is(pg_temp.dismisses(11, 1, 3, 'already_handled', 7), (select answer from answered),
-  'T-ITL-PROPOSAL-IDEM-01 dismissing again with the same key answers the same');
+select is(pg_temp.dismisses(11, 1, 3, 'already_handled', 7), (select answer || '{"replayed": true}' from answered),
+  'T-ITL-PROPOSAL-IDEM-01 dismissing again with the same key answers the same, and says it was already answered');
 select is(pg_temp.dismisses(11, 1, 3, 'already_handled', 7, 2) ->> 'error', '23505', 'T-ITL-PROPOSAL-IDEM-02 the same key for another request is refused');
 select is(pg_temp.dismisses(11, 1, 3, 'not_now', 8) ->> 'error', '55000', 'T-ITL-PROPOSAL-15 one that already ended is not dismissed again');
 select is((select (answer ->> 'settled_at')::timestamptz from answered), (select settled_at from pg_temp.proposal(3)),
@@ -350,7 +351,8 @@ select is(pg_temp.mine(1) -> 'proposals', '[]'::jsonb, 'T-ITL-PROPOSAL-17 and An
 
 create temp table declined as select pg_temp.declines(2, 2, 'not_now', 9) as answer;
 select is((select answer ->> 'status' from declined) || ' ' || pg_temp.said(2), 'dismissed dismissed not_now', 'T-ITL-PROPOSAL-18 Bea says not now to hers');
-select is(pg_temp.declines(2, 2, 'not_now', 9), (select answer from declined), 'T-ITL-PROPOSAL-IDEM-04 and saying it again with the same key answers the same');
+select is(pg_temp.declines(2, 2, 'not_now', 9), (select answer || '{"replayed": true}' from declined),
+  'T-ITL-PROPOSAL-IDEM-04 and saying it again with the same key answers the same');
 
 -- What it is does not move after it ended.
 select is(array[
