@@ -35,6 +35,10 @@ values (pg_temp.id('005', 11), pg_temp.id('004', 1), pg_temp.id('001', 1), pg_te
 insert into catalog.movements (id, discipline_code, name, normalized_name, content_scope, owner_person_id, status) values
   (pg_temp.id('006', 1), 'test_strength', 'Press del contexto', 'press del contexto', 'global', null, 'published'),
   (pg_temp.id('006', 2), 'test_strength', 'El press de mi primo', 'el press de mi primo', 'person', pg_temp.id('001', 1), 'published');
+-- A clean database has no muscles; one with the catalogue loaded keeps its own.
+insert into catalog.muscles (code, name, region, status)
+values ('chest', 'Pecho', 'upper', 'published'), ('triceps', 'Tríceps', 'upper', 'published')
+on conflict (code) do nothing;
 insert into catalog.movement_muscles (movement_id, muscle_id, is_primary)
 select pg_temp.id('006', 1), id, code = 'chest' from catalog.muscles where code in ('chest', 'triceps');
 
