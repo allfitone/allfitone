@@ -42,6 +42,7 @@
 
 import {
   AccessDeniedException,
+  ApplyGuardrailCommand,
   BedrockRuntimeClient,
   BedrockRuntimeServiceException,
   ConverseCommand,
@@ -63,6 +64,7 @@ import {
   type ConversingModel,
   type LanguageModel,
   type Part,
+  type TextGuard,
   type Turn,
   type TurnRequest,
   type TurnUsage,
@@ -91,14 +93,47 @@ const ATTEMPTS = 2
 const MAX_OUTPUT_TOKENS = 8_192
 const MAX_OPTIONAL = 12
 
-export function createBedrockModel(settings: BedrockSettings): LanguageModel & ConversingModel {
-  const client = new BedrockRuntimeClient({
-    region: settings.region,
-    ...(settings.endpoint ? { endpoint: settings.endpoint } : {}),
-    ...(settings.credentials ? { credentials: settings.credentials } : {}),
+type Connection = Pick<BedrockSettings, 'region' | 'endpoint' | 'credentials'>
+
+const clientFor = ({ region, endpoint, credentials }: Connection): BedrockRuntimeClient =>
+  new BedrockRuntimeClient({
+    region,
+    ...(endpoint ? { endpoint } : {}),
+    ...(credentials ? { credentials } : {}),
     maxAttempts: ATTEMPTS,
     requestHandler: new NodeHttpHandler({ connectionTimeout: CONNECT_TIMEOUT_MS }),
   })
+
+const GUARD_TIMEOUT_MS = 5_000
+
+/** A Bedrock guardrail over what a model wrote. `version` is a number, never the draft. */
+export function createBedrockGuard(
+  settings: Connection & { readonly guardrail: string; readonly version: string },
+): TextGuard {
+  const client = clientFor(settings)
+  return {
+    async review(texts, options) {
+      const deadline = AbortSignal.timeout(GUARD_TIMEOUT_MS)
+      try {
+        const { action } = await client.send(
+          new ApplyGuardrailCommand({
+            guardrailIdentifier: settings.guardrail,
+            guardrailVersion: settings.version,
+            source: 'OUTPUT',
+            content: texts.map((text) => ({ text: { text } })),
+          }),
+          { abortSignal: options?.signal ? AbortSignal.any([options.signal, deadline]) : deadline },
+        )
+        return action === 'NONE' ? 'allowed' : 'blocked'
+      } catch (cause) {
+        throw failed(cause)
+      }
+    },
+  }
+}
+
+export function createBedrockModel(settings: BedrockSettings): LanguageModel & ConversingModel {
+  const client = clientFor(settings)
   const asTool = settings.shape === 'tool'
   return {
     async answer(request) {
