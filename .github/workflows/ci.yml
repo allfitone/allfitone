@@ -171,11 +171,10 @@ jobs:
           DB_POLICY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bun run check:db-policy -- --base "$DB_POLICY_BASE_SHA"
 
+      # A new machine has no database to reset: starting it applies every migration
+      # and the seed. The reset that used to follow applied them all a second time.
       - name: Start Supabase
         run: bun run db:start
-
-      - name: Reset database
-        run: bun run db:reset
 
       - name: Lint database
         run: bun run db:lint
