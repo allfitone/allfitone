@@ -19,7 +19,7 @@ import {
 } from '@allfitone/ai-provider'
 import { z } from 'zod'
 
-import { ANSWER, check, PROBLEMS, type Draft, type Problem } from './check.js'
+import { answerFor, check, type Answer, type Draft, type Problem } from './check.js'
 import { prepare, shownRows, type Material, type Row } from './document.js'
 import type { Figures } from './figures.js'
 import { opening, SYSTEM } from './prompt.js'
@@ -94,6 +94,7 @@ export async function draftFor(
   material: Material,
   settings: DraftSettings,
 ): Promise<Drafted> {
+  const schema = answerFor(material)
   const prepared = prepare(material)
   const { ledger } = prepared
   const turns: Turn[] = [
@@ -126,14 +127,14 @@ export async function draftFor(
       if (usage) inputSpent += usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
     }
 
-    let answer: TurnAnswer<z.infer<typeof ANSWER>>
+    let answer: TurnAnswer<Answer>
     try {
       answer = await model.turn({
         model: settings.model,
         system: SYSTEM,
         tools: TOOLS,
         turns,
-        schema: ANSWER,
+        schema,
         // A refused draft is corrected, not researched again.
         mustAnswer: refused || turn === BUDGET.turns || readsLeft === 0,
         cache: 'prefix',
@@ -167,7 +168,7 @@ export async function draftFor(
         return { kind: 'draft', draft: checked.draft, requests, figures: ledger.figures }
       }
       report('refused', answer.usage, checked.problems)
-      const value = { correct_and_answer_again: checked.problems.map((code) => PROBLEMS[code]) }
+      const value = { correct_and_answer_again: checked.corrections }
       results = answer.calls.map(({ id }) => ({ id, value, failed: true }))
       refused = true
     }

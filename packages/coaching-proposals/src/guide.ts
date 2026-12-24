@@ -8,6 +8,8 @@
  * Its shares are of the value in the plan. A load only ever goes down in this version.
  */
 
+/** The prompt, the checks and this guide together. It changes when any of them does. */
+export const CONTRACT = 'signal-response/1'
 export const GUIDE_VERSION = 'adjustment-guide/1'
 
 export const BODY_AREAS = [

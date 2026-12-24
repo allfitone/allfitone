@@ -11,6 +11,7 @@ export {
 } from './changes.js'
 export {
   BODY_AREAS,
+  CONTRACT,
   GUIDE_VERSION,
   type AdjustableSignal,
   type BodyArea,
@@ -33,8 +34,10 @@ export {
   count,
   date,
   load,
+  nutrient,
   paint,
   render,
+  type Counted,
   type Figure,
   type FigureId,
   type Figures,

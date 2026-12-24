@@ -8,7 +8,7 @@
  */
 
 import { allowedChanges, silenceOf, type Change, type Silence, type Situation } from './changes.js'
-import { count, load, Ledger, type Figure, type FigureId, type Language } from './figures.js'
+import { count, load, Ledger, shown, type Figure, type FigureId, type Language } from './figures.js'
 import type { BodyArea } from './guide.js'
 
 export const SIGNALS = [
@@ -37,6 +37,8 @@ export interface Material {
   /** Who reads it, and so who decides. */
   readonly recipient: 'professional' | 'self'
   readonly language: Language
+  /** Whether a professional attends her: who trains alone is never sent to one. */
+  readonly accompanied: boolean
   /** Null when the signal is not about one movement. */
   readonly movement: string | null
   /** Set only when the signal is one a change may answer and the step is known. */
@@ -63,13 +65,39 @@ export interface Prepared {
   readonly document: string
 }
 
+/** Whether the person needs a text of her own beside the professional's. */
+export function wantsForPerson(
+  { recipient, signal }: Pick<Material, 'recipient' | 'signal'>,
+  withChange: boolean,
+): boolean {
+  return recipient === 'professional' && (withChange || signal === 'missed-sessions')
+}
+
+function forPersonRule(material: Material): string {
+  if (wantsForPerson(material, false)) return 'write it'
+  return wantsForPerson(material, true)
+    ? 'write it if you choose a change; if not, null'
+    : 'not wanted: write only message'
+}
+
 export function shownRows(rows: readonly Row[], ledger: Ledger): unknown[] {
-  return rows.map(({ about, figures }) => ({
-    about,
-    ...Object.fromEntries(
-      Object.entries(figures).map(([name, figure]) => [name, figure && ledger.show(figure)]),
-    ),
-  }))
+  return rows.map(({ about, figures }) => {
+    const row: Record<string, string | null> = { about }
+    const ids: FigureId[] = []
+    let day: FigureId | undefined
+    for (const [name, figure] of Object.entries(figures)) {
+      if (figure === null) {
+        row[name] = null
+        continue
+      }
+      const id = ledger.add(figure)
+      row[name] = shown(id, figure)
+      if (figure.kind === 'date') day ??= id
+      else ids.push(id)
+    }
+    if (day) ledger.bind(day, ids)
+    return row
+  })
 }
 
 export function prepare(material: Material): Prepared {
@@ -80,7 +108,7 @@ export function prepare(material: Material): Prepared {
   const asFigure = (change: Change): Figure =>
     change.kind === 'target_load' && (unit === 'kg' || unit === 'lb')
       ? load(change.to, unit)
-      : count(change.to)
+      : count(change.to, change.kind === 'target_sets' ? 'sets' : 'reps')
 
   const offered = new Map<string, Offered>()
   const choices = (situation ? allowedChanges(situation) : []).map((change, at) => {
@@ -91,7 +119,7 @@ export function prepare(material: Material): Prepared {
     return {
       id,
       kind: change.kind,
-      to: `{${reference}} = ${String(change.to)} ${unitOf(figure)}`.trim(),
+      to: shown(reference, figure),
     }
   })
   const silence = situation ? silenceOf(situation) : null
@@ -100,6 +128,8 @@ export function prepare(material: Material): Prepared {
     signal: material.signal,
     reader: material.recipient === 'self' ? 'the person who trains' : 'their professional',
     write_in: material.language === 'es' ? 'Spanish' : 'English',
+    has_a_professional: material.accompanied,
+    for_person: forPersonRule(material),
     movement: material.movement === null ? null : { reference: '{m1}', name: material.movement },
     plan_step: step
       ? shownRows(
@@ -107,8 +137,8 @@ export function prepare(material: Material): Prepared {
             {
               about: 'what the plan asks now',
               figures: {
-                sets: step.sets === null ? null : count(step.sets),
-                reps: step.reps === null ? null : count(step.reps),
+                sets: step.sets === null ? null : count(step.sets, 'sets'),
+                reps: step.reps === null ? null : count(step.reps, 'reps'),
                 load: step.load && asFigure({ kind: 'target_load', to: step.load.value }),
               },
             },
@@ -126,5 +156,3 @@ export function prepare(material: Material): Prepared {
   }
   return { material, ledger, offered, silence, document: JSON.stringify(document, null, 1) }
 }
-
-const unitOf = (figure: Figure): string => (figure.kind === 'load' ? figure.unit : '')

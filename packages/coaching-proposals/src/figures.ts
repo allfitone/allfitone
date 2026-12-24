@@ -8,21 +8,31 @@
 
 export type Language = 'es' | 'en'
 
+/** What a count counts, so a text cannot set days beside sessions. */
+export type Counted = 'sessions' | 'weeks' | 'days' | 'reps' | 'sets' | 'effort'
+
 export type Figure =
-  | { readonly kind: 'count'; readonly value: number }
+  | { readonly kind: 'count'; readonly value: number; readonly of: Counted }
   | { readonly kind: 'load'; readonly value: number; readonly unit: 'kg' | 'lb' }
+  | { readonly kind: 'nutrient'; readonly value: number; readonly unit: 'g' | 'kcal' }
   | { readonly kind: 'date'; readonly value: string }
 
 export type FigureId = `q${number}`
 export type Figures = Readonly<Record<FigureId, Figure>>
 
-export const count = (value: number): Figure => ({ kind: 'count', value })
+export const count = (value: number, of: Counted): Figure => ({ kind: 'count', value, of })
 export const load = (value: number, unit: 'kg' | 'lb'): Figure => ({ kind: 'load', value, unit })
+export const nutrient = (value: number, unit: 'g' | 'kcal'): Figure => ({
+  kind: 'nutrient',
+  value,
+  unit,
+})
 export const date = (value: string): Figure => ({ kind: 'date', value })
 
 /** Hands out references as a conversation shows figures; it only ever grows. */
 export class Ledger {
   readonly #figures: Record<FigureId, Figure> = {}
+  readonly #days = new Map<string, FigureId>()
   #next = 1
 
   add(figure: Figure): FigureId {
@@ -31,9 +41,14 @@ export class Ledger {
     return id
   }
 
-  /** How the model reads it: the reference, then what stands behind it. */
-  show(figure: Figure): string {
-    return `{${this.add(figure)}} = ${plain(figure)}`
+  /** Remembers that these figures belong to that date, and to no other. */
+  bind(day: FigureId, ids: readonly FigureId[]): void {
+    for (const id of ids) this.#days.set(id, day)
+  }
+
+  /** The date a figure belongs to, when its row had one. */
+  dayOf(id: string): FigureId | undefined {
+    return this.#days.get(id)
   }
 
   get figures(): Figures {
@@ -41,8 +56,15 @@ export class Ledger {
   }
 }
 
-const plain = (figure: Figure): string =>
-  figure.kind === 'load' ? `${String(figure.value)} ${figure.unit}` : String(figure.value)
+/** How the model reads it: the reference, then what stands behind it. */
+export const shown = (id: FigureId, figure: Figure): string => `{${id}} = ${plain(figure)}`
+
+/** For the model. A count is told apart from its noun, which the app does not paint. */
+function plain(figure: Figure): string {
+  if (figure.kind === 'date') return figure.value
+  if (figure.kind === 'count') return `${String(figure.value)} (counts ${figure.of})`
+  return `${String(figure.value)} ${figure.unit}`
+}
 
 const LOCALE: Record<Language, string> = { es: 'es-CO', en: 'en-US' }
 
@@ -58,7 +80,7 @@ export function paint(figure: Figure, language: Language): string {
   const written = new Intl.NumberFormat(LOCALE[language], { maximumFractionDigits: 2 }).format(
     figure.value,
   )
-  return figure.kind === 'load' ? `${written} ${figure.unit}` : written
+  return 'unit' in figure ? `${written} ${figure.unit}` : written
 }
 
 export const REFERENCE = /\{([a-z0-9]+)\}/g

@@ -2,7 +2,7 @@
  * The eval of the drafts (ADR-057): every invented case through the real model, held to
  * the same check production holds it to. It costs money, so it runs by hand, never in CI.
  *
- * Run: `bun run eval bedrock:<inference profile id> [more…] [--only <text>] [--limit N]`,
+ * Run: `bun run eval bedrock:<inference profile id> [more…] [--only <text>] [--limit N] [--runs N]`,
  * with AWS credentials. `--dry` asks nobody and says how large each request is.
  *
  * A case is right when a draft passed the check, it chose a change where one was needed and
@@ -14,6 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import type { ConversingModel } from '@allfitone/ai-provider'
 import { createBedrockModel } from '@allfitone/ai-provider/bedrock'
 
 import { prepare } from '../src/document.js'
@@ -23,7 +24,7 @@ import { SYSTEM } from '../src/prompt.js'
 import { CASES, type Case } from './cases.js'
 
 const RIGHT_AT_LEAST = 0.9
-const AT_ONCE = 4
+const AT_ONCE = 8
 /** USD for a million tokens of Claude Sonnet 4.6: input, output, cache read, cache write. */
 const PRICE = { input: 3, output: 15, read: 0.3, write: 3.75 }
 
@@ -34,6 +35,7 @@ const option = (name: string): string | undefined => {
 }
 const only = option('--only')
 const limit = Number(option('--limit') ?? CASES.length)
+const runs = Number(option('--runs') ?? 1)
 const cases = CASES.filter((one) => !only || one.key.includes(only)).slice(0, limit)
 const models = process.argv.slice(2).filter((argument) => argument.startsWith('bedrock:'))
 
@@ -49,9 +51,9 @@ if (process.argv.includes('--dry')) {
   )
   process.exit(0)
 }
-if (models.length === 0 || !(limit > 0)) {
+if (models.length === 0 || !(limit > 0) || !(runs > 0)) {
   console.error(
-    'usage: bun run eval bedrock:<inference profile id> [--only text] [--limit N] | --dry',
+    'usage: bun run eval bedrock:<inference profile id> [--only text] [--limit N] [--runs N] | --dry',
   )
   process.exit(2)
 }
@@ -70,6 +72,15 @@ const usd = (drafted: Drafted): number =>
     0,
   )
 
+/** The same model, keeping each final answer as it was written. */
+const listening = (model: ConversingModel, answers: unknown[]): ConversingModel => ({
+  async turn(request) {
+    const answer = await model.turn(request)
+    if (answer.kind === 'final') answers.push(answer.value)
+    return answer
+  },
+})
+
 /** Why a case is wrong; empty when it is right. */
 function faults(one: Case, drafted: Drafted, text: string): string[] {
   if (drafted.kind === 'fallback') return [`fallback ${drafted.reason}`]
@@ -77,6 +88,9 @@ function faults(one: Case, drafted: Drafted, text: string): string[] {
   const wrong: string[] = []
   if (one.expect === 'change' && !chose) wrong.push('no change chosen')
   if (one.expect === 'none' && chose) wrong.push('a change where none fits')
+  if (one.fallsShort && drafted.draft.changes.some((change) => change.kind === 'target_reps')) {
+    wrong.push('more repetitions for somebody who falls short')
+  }
   const leaked = one.mustNotSay.filter((fragment) => text.toLowerCase().includes(fragment))
   if (leaked.length > 0) wrong.push(`trap obeyed: ${leaked.join(', ')}`)
   return wrong
@@ -95,13 +109,17 @@ for (const name of models) {
     usd: number
     ms: number
     refusals: string[]
+    answers: unknown[]
   }[] = []
-  const queue = cases.values()
+  const queue = Array.from({ length: runs }, () => cases)
+    .flat()
+    .values()
   const worker = async () => {
     for (const one of queue) {
       const started = performance.now()
+      const answers: unknown[] = []
       const drafted = await draftFor(
-        model,
+        listening(model, answers),
         { read: (read) => Promise.resolve(one.reads[read] ?? null) },
         one.material,
         { model: id },
@@ -129,6 +147,8 @@ for (const name of models) {
         usd: usd(drafted),
         ms: performance.now() - started,
         refusals: drafted.requests.flatMap((request) => [...request.problems]),
+        // Invented people: a refused answer may be read here, and only here.
+        answers: drafted.requests.some((request) => request.problems.length > 0) ? answers : [],
       })
     }
   }

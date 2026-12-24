@@ -1,11 +1,12 @@
 import { createMemoryModel, type TurnRequest } from '@allfitone/ai-provider'
 import { describe, expect, test } from 'bun:test'
+import { z } from 'zod'
 
 import { CASES } from '../eval/cases.js'
 import { check, type Problem } from './check.js'
-import { prepare, type Material } from './document.js'
+import { prepare, shownRows, type Material } from './document.js'
 import { draftFor, type Reader } from './draft.js'
-import { count, load, paint, render } from './figures.js'
+import { count, date, load, nutrient, paint, render } from './figures.js'
 import { SYSTEM } from './prompt.js'
 
 const material = (key: string): Material => {
@@ -51,6 +52,7 @@ describe('what the model is shown', () => {
 
   test('T-CPR-UNIT-11 a figure is painted in the language of its reader', () => {
     expect(paint(load(72.5, 'kg'), 'es')).toBe('72,5 kg')
+    expect(paint(nutrient(140, 'g'), 'es')).toBe('140 g')
     expect(paint({ kind: 'date', value: '2026-12-07' }, 'es')).toBe('7 de diciembre')
     const shown = { figures: { q1: load(72.5, 'kg') }, movement: 'Bench press', person: 'Ana' }
     expect(render('{person}: {m1}, {q1}. {q9}', { ...shown, language: 'en' })).toBe(
@@ -87,6 +89,9 @@ describe('what a draft must hold', () => {
       [message('Es la mitad de la carga.'), 'proportion'],
       [message('Mira **la carga**.'), 'markup'],
       [message('Puede ser una tendinitis.'), 'medical'],
+      [message('Está estancadx.'), 'gender-marker'],
+      [message('Está cansado/a.'), 'gender-marker'],
+      [message('Cuando te sientas listo o lista.'), 'gender-marker'],
       [{ for_person: 'This is the load for the week and your rest.' }, 'language'],
     ]
     for (const [changes, expected] of cases) expect(problems(changes)).toContain(expected)
@@ -97,6 +102,69 @@ describe('what a draft must hold', () => {
     expect(problems({ ...own, for_person: null }, ALONE)).toEqual([])
     expect(problems(own, ALONE)).toEqual(['for-person-unexpected'])
     expect(problems({ for_person: null }, ALONE)).toEqual(['person-in-second-person'])
+  })
+
+  test('T-CPR-UNIT-21 a figure is called what it is, and set beside its own kind', () => {
+    const from = material('nutrition-protein/self')
+    const { figures } = prepare(from).ledger
+    const the = (value: number, of: string) =>
+      Object.entries(figures).find(([, one]) => {
+        return one.kind === 'count' && one.value === value && one.of === of
+      })?.[0] ?? 'none'
+    const [below, logged, planned] = [the(5, 'days'), the(6, 'days'), the(12, 'sessions')]
+    const text = (message: string) => problems({ changes: [], message, for_person: null }, from)
+    expect(text(`Quedaste por debajo en {${below}} de {${logged}} días.`)).toEqual([])
+    expect(text(`Quedaste por debajo en {${below}} de los {${planned}} días.`)).toEqual([
+      'figures-crossed',
+    ])
+    expect(text(`De la semana te quedan {${logged}}.`)).toEqual(['bare-count'])
+    expect(text(`Hiciste {${below}} sesiones de la semana.`)).toEqual(['figures-crossed'])
+    expect(text('Llevás la semana con la meta de proteína.')).toEqual(['voseo'])
+    expect(text('Vuelve a la meta cuando estés listo.')).toEqual(['gender-marker'])
+  })
+
+  test('T-CPR-UNIT-23 one date never belongs to another', () => {
+    const from = material('missed-some/self')
+    const dates = Object.entries(prepare(from).ledger.figures)
+      .filter(([, one]) => one.kind === 'date')
+      .map(([id]) => id)
+    const text = (link: string) =>
+      problems(
+        {
+          changes: [],
+          message: `Mira la semana del {${String(dates[0])}} ${link} {${String(dates[1])}}.`,
+          for_person: null,
+        },
+        from,
+      )
+    expect(text('y la del')).toEqual([])
+    expect(text('del')).toEqual(['figures-crossed'])
+  })
+
+  test('T-CPR-UNIT-24 a day keeps its own value, and fair sentences are left alone', () => {
+    const from = material('nutrition-protein/self')
+    const prepared = prepare(from)
+    shownRows(
+      [19, 20].map((day) => ({
+        about: 'one day',
+        figures: { day: date(`2026-12-${String(day)}`), protein: nutrient(day * 7, 'g') },
+      })),
+      prepared.ledger,
+    )
+    const first = Object.keys(prepared.ledger.figures).length - 3
+    const at = (offset: number) => `{q${String(first + offset)}}`
+    const text = (message: string) =>
+      check({ changes: [], message }, prepared).problems as readonly Problem[]
+    expect(text(`Llegaste a la meta el ${at(0)}, con ${at(1)}.`)).toEqual([])
+    expect(text(`Llegaste a la meta el ${at(2)}, con ${at(1)}.`)).toEqual(['figures-crossed'])
+
+    const bench = prepare(COACH)
+    const fair = (message: string) =>
+      check({ changes: [], message }, bench).problems as readonly Problem[]
+    expect(fair('El plan pide {q5} series de {q6} en {m1}.')).toEqual([])
+    expect(fair('Mira cómo va en {m1} una semana o dos.')).toEqual([])
+    expect(fair('Esta semana baja a {q5}; la carga de {m1} sigue.')).toEqual(['bare-count'])
+    expect(fair('Quedan pocas sessions en la semana de {m1}.')).toEqual(['language'])
   })
 
   test('T-CPR-UNIT-15 a word is a number only in its own language', () => {
@@ -115,14 +183,15 @@ describe('one draft (ADR-057, decision 5)', () => {
     const model = createMemoryModel()
     model.willCall({ name: 'read_adherence', input: { weeks: 4 } })
     const last = Object.keys(prepare(COACH).ledger.figures).length
-    const message = `${GOOD.message} Hizo {q${String(last + 1)}}.`
+    const message = `${GOOD.message} Hizo {q${String(last + 1)}} sesiones.`
     model.willCall(answer({ ...GOOD, message }))
     const reader: Reader = {
-      read: () => Promise.resolve([{ about: 'sessions', figures: { done: count(11) } }]),
+      read: () =>
+        Promise.resolve([{ about: 'sessions', figures: { done: count(11, 'sessions') } }]),
     }
     const drafted = await draftFor(model, reader, COACH, settings)
     expect(drafted).toMatchObject({ kind: 'draft', draft: { message } })
-    expect(drafted.figures[`q${String(last + 1) as `${number}`}`]).toEqual(count(11))
+    expect(drafted.figures[`q${String(last + 1) as `${number}`}`]).toEqual(count(11, 'sessions'))
     expect(drafted.requests.map((one) => one.outcome)).toEqual(['calls', 'final'])
   })
 
@@ -134,7 +203,8 @@ describe('one draft (ADR-057, decision 5)', () => {
     expect(drafted.kind).toBe('draft')
     expect(drafted.requests[0]).toMatchObject({ outcome: 'refused', problems: ['number-written'] })
     expect(model.turnsSeen[1]?.mustAnswer).toBe(true)
-    expect(said(model.turnsSeen[1])).toContain('a text writes a number')
+    expect(said(model.turnsSeen[1])).toContain('remove «3»')
+    expect(JSON.stringify(drafted.requests)).not.toContain('«')
   })
 
   test('T-CPR-UNIT-18 what is not shared is «not available», and reads have a limit', async () => {
@@ -153,6 +223,18 @@ describe('one draft (ADR-057, decision 5)', () => {
     expect(asked).toBe(4)
     expect(said(model.turnsSeen[1]).match(/not available/g)).toHaveLength(4)
     expect(model.turnsSeen[1]?.mustAnswer).toBe(true)
+  })
+
+  test('T-CPR-UNIT-22 who trains alone is never offered a second text', async () => {
+    const model = createMemoryModel()
+    model.willCall(answer({ changes: [], message: 'Mira la carga de {m1} esta semana.' }))
+    expect((await draftFor(model, nobody, ALONE, settings)).kind).toBe('draft')
+    const asked = (request: TurnRequest<unknown> | undefined) =>
+      request && Object.keys(z.toJSONSchema(request.schema).properties ?? {})
+    expect(asked(model.turnsSeen[0])).toEqual(['changes', 'message'])
+    model.willCall(answer(GOOD))
+    await draftFor(model, nobody, COACH, settings)
+    expect(asked(model.turnsSeen[1])).toEqual(['changes', 'message', 'for_person'])
   })
 
   test('T-CPR-UNIT-19 past its limits there is no draft, and the reason is said', async () => {
