@@ -7641,6 +7641,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     maxLength: 100,
     pattern: '^(?:UTC|[A-Za-z_]+(?:/[A-Za-z0-9_+\\-]+)+)$',
   },
+  IntelligenceConfirmedChange: {
+    description: 'The value whoever confirms gives one change a proposal brings.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'value'],
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['target_load', 'target_sets', 'target_reps'],
+      },
+      value: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        description:
+          'Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries.',
+      },
+    },
+  },
   IntelligenceConsent: {
     type: 'object',
     additionalProperties: false,
@@ -7931,21 +7949,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           'The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed.',
         items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['kind', 'value'],
-          properties: {
-            kind: {
-              type: 'string',
-              enum: ['target_load', 'target_sets', 'target_reps'],
-            },
-            value: {
-              type: 'number',
-              exclusiveMinimum: 0,
-              description:
-                'Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries.',
-            },
-          },
+          $ref: '#/components/schemas/IntelligenceConfirmedChange',
         },
       },
       observation: {
@@ -8044,6 +8048,23 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     enum: ['pending', 'confirmed', 'dismissed', 'expired', 'superseded', 'cancelled'],
     description:
       "`pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.",
+  },
+  IntelligenceRoutineConfirmation: {
+    description: 'Empty to apply it as it was written. `changes` applies it with her own values.',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      changes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 3,
+        description:
+          'The value she applies for a change the proposal brings, at most one per kind. A change she does not name enters as proposed.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceConfirmedChange',
+        },
+      },
+    },
   },
   InterfaceTheme: {
     type: 'string',

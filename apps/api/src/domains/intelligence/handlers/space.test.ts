@@ -9,6 +9,7 @@ import type { SpaceIntelligenceService } from '../application/index.js'
 import {
   ConsentRequired,
   ConsentTextNotInForce,
+  RoutineHasUnpublishedChanges,
   SummaryCeilingReached,
   SummaryDisposed,
   SummaryUnavailable,
@@ -98,6 +99,12 @@ const declined: IntelligenceProposalState = {
   reason: 'not_now',
 }
 
+const applied: IntelligenceProposalState = {
+  ...declined,
+  status: 'confirmed',
+  reason: null,
+}
+
 function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails = false): Hono {
   const service: SpaceIntelligenceService = {
     readConsent: async () => nothing,
@@ -108,6 +115,7 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     deleteWeeklySummary: async () => undefined,
     listMyProposals: async () => [waiting],
     dismissMyProposal: async () => ({ state: declined, replayed: false }),
+    confirmMyProposal: async () => ({ state: applied, replayed: false }),
     ...overrides,
   }
   const actors: SpaceActorResolver = {
@@ -166,6 +174,7 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-004 POST /space/v1/intelligence/weekly-summaries',
       'OP-ITL-005 GET /space/v1/intelligence/weekly-summaries',
       'OP-ITL-006 DELETE /space/v1/intelligence/weekly-summaries/{weekStartsOn}',
+      'OP-ITL-010 POST /space/v1/intelligence/proposals/{proposalId}/confirmation',
       'OP-ITL-011 GET /space/v1/intelligence/proposals',
       'OP-ITL-012 POST /space/v1/intelligence/proposals/{proposalId}/dismissal',
     ])
@@ -612,5 +621,139 @@ describe('the proposals over her own routine on the Space surface (HU-SP-130)', 
     expect(await refusal('55000')).toEqual([409, 'conflict'])
     expect(await refusal('23505')).toEqual([409, 'conflict'])
     expect(await refusal('42501')).toEqual([403, 'forbidden'])
+  })
+
+  const apply = (
+    app: Hono,
+    body: unknown,
+    headers: Record<string, string> = json,
+    proposal = PROPOSAL,
+  ) => send(app, 'POST', `/proposals/${proposal}/confirmation`, headers, body)
+
+  test('T-ITL-API-42 applying is a JSON command that brings nothing, or her values for what it changes', async () => {
+    expect((await apply(harness(), {}, commanded)).status).toBe(415)
+    expect(
+      (await apply(harness(), {}, { ...authorized, 'content-type': 'application/json' })).status,
+    ).toBe(400)
+    for (const body of [
+      [],
+      'yes',
+      { changes: [] },
+      { changes: 'target_load' },
+      { changes: [{ kind: 'target_load' }] },
+      { changes: [{ kind: 'target_load', value: 0 }] },
+      { changes: [{ kind: 'target_load', value: '75' }] },
+      { changes: [{ kind: 'target_sets', value: 2.5 }] },
+      { changes: [{ kind: 'rounds', value: 3 }] },
+      { changes: [{ kind: 'target_load', value: 75, unit: 'lb' }] },
+      {
+        changes: [
+          { kind: 'target_reps', value: 8 },
+          { kind: 'target_reps', value: 10 },
+        ],
+      },
+      // Her words are for nobody: only a coach sends an observation.
+      { observation: 'Hoy no.' },
+      { changes: [{ kind: 'target_reps', value: 10 }], note: 'x' },
+    ]) {
+      expect((await apply(harness(), body)).status).toBe(400)
+    }
+    expect((await apply(harness(), {}, json, 'that-one')).status).toBe(400)
+
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const app = harness({
+      confirmMyProposal: async ({ requestHash, ...input }) => {
+        said.push(input)
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return { state: applied, replayed: hashes.length === 2 }
+      },
+    })
+    assertMatchesContract('IntelligenceRoutineConfirmation', {})
+    const response = await apply(app, {})
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('IntelligenceProposalState', body)
+    expect(body).toEqual(applied)
+    expect((await apply(app, {})).headers.get('idempotent-replay')).toBe('true')
+
+    const hers = {
+      changes: [
+        { kind: 'target_sets', value: 3 },
+        { kind: 'target_load', value: 72.5 },
+      ],
+    }
+    assertMatchesContract('IntelligenceRoutineConfirmation', hers)
+    expect((await apply(app, hers)).status).toBe(200)
+    const command = {
+      personId: PERSON,
+      proposalId: PROPOSAL,
+      idempotencyKey: KEY,
+      commandId: COMMAND,
+    }
+    expect(said).toEqual([
+      { ...command, changes: null },
+      { ...command, changes: null },
+      { ...command, changes: hers.changes },
+    ])
+
+    // The same values in another order are the same request; another proposal is not.
+    await apply(app, { changes: [...hers.changes].reverse() })
+    await apply(app, hers, json, '019f1400-0000-7000-8000-000000000902')
+    expect(hashes[3]).toBe(hashes[2])
+    expect(new Set(hashes).size).toBe(3)
+  })
+
+  test('T-ITL-API-43 a plan that moved is a conflict, and changes she has not published say so', async () => {
+    const superseded: IntelligenceProposalState = {
+      ...applied,
+      status: 'superseded',
+      reason: 'plan_changed',
+    }
+    for (const replayed of [false, true]) {
+      const moved = await apply(
+        harness({ confirmMyProposal: async () => ({ state: superseded, replayed }) }),
+        {},
+      )
+      expect([moved.status, await code(moved)]).toEqual([409, 'conflict'])
+      expect(moved.headers.get('cache-control')).toBe('no-store')
+    }
+
+    const unpublished = await apply(
+      harness({
+        confirmMyProposal: async () => Promise.reject(new RoutineHasUnpublishedChanges()),
+      }),
+      {},
+    )
+    expect(unpublished.status).toBe(409)
+    const problem = await unpublished.json()
+    assertMatchesContract('Problem', problem)
+    expect(problem).toMatchObject({
+      type: 'https://errors.allfit.invalid/unpublished-changes',
+      title: 'The routine has changes that were not published',
+    })
+
+    const refusal = async (sqlState: string) => {
+      const response = await apply(
+        harness({
+          confirmMyProposal: async () =>
+            Promise.reject(Object.assign(new Error('x'), { code: sqlState })),
+        }),
+        {},
+      )
+      return [response.status, await code(response), response.headers.get('retry-after')]
+    }
+    // Written for a professional, somebody else's, or in shadow.
+    expect(await refusal('P0002')).toEqual([404, 'not-found', null])
+    // It already ended, waited more than fourteen days, or is over a plan that is not hers.
+    expect(await refusal('55000')).toEqual([409, 'conflict', null])
+    expect(await refusal('23505')).toEqual([409, 'conflict', null])
+    // Values that exercise does not take, or that leave her routine as it is.
+    expect(await refusal('22023')).toEqual([422, 'validation-failed', null])
+    expect(await refusal('42501')).toEqual([403, 'forbidden', null])
+    expect(await refusal('40001')).toEqual([409, 'idempotency-in-progress', '1'])
+    expect(await refusal('XX000')).toEqual([503, 'upstream-unavailable', null])
   })
 })

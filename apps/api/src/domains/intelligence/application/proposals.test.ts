@@ -38,6 +38,10 @@ function harness() {
       asked.push(['dismissMyProposal', input])
       return dismissed
     },
+    confirmMyProposal: async (input) => {
+      asked.push(['confirmMyProposal', input])
+      return confirmed
+    },
     listClientProposals: async (input) => {
       asked.push(['listClientProposals', input])
       return { outcome: 'found', proposals: [] }
@@ -67,11 +71,23 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
       ...command,
     } as const
     expect(await service.dismissMyProposal(saying)).toEqual(dismissed)
+    const applying = {
+      personId: CLIENT,
+      proposalId: PROPOSAL,
+      changes: [{ kind: 'target_reps', value: 10 }],
+      ...command,
+    } as const
+    expect(await service.confirmMyProposal(applying)).toEqual(confirmed)
     expect(asked).toEqual([
       ['listMyProposals', { personId: CLIENT }],
       ['dismissMyProposal', saying],
+      ['confirmMyProposal', applying],
     ])
-    expect(Object.keys(service).sort()).toEqual(['dismissMyProposal', 'listMyProposals'])
+    expect(Object.keys(service).sort()).toEqual([
+      'confirmMyProposal',
+      'dismissMyProposal',
+      'listMyProposals',
+    ])
   })
 
   test('T-ITL-API-UNIT-20 the coach reads, dismisses and confirms only what is asked about one client', async () => {
@@ -102,7 +118,8 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
       'confirmClientProposal',
       'dismissClientProposal',
     ])
-    // Confirming over her own routine is another operation, and not the coach's.
+    // Each confirms only what was written for them: his plan for her, or her own routine.
     expect(Object.keys(createMyProposalsService(database))).not.toContain('confirmClientProposal')
+    expect(Object.keys(service)).not.toContain('confirmMyProposal')
   })
 })

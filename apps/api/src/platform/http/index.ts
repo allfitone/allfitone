@@ -72,6 +72,8 @@ export type ApiErrorCode =
   | 'account-has-platform-role'
   /** The person's service with the organization is paused; nobody there contributes (HU-SP-083). */
   | 'service-paused'
+  /** Her routine has changes she has not published; a proposal is not applied over it (HU-SP-130). */
+  | 'unpublished-changes'
 
 const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   unauthenticated: 401,
@@ -105,6 +107,7 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   'account-owns-organization': 409,
   'account-has-platform-role': 409,
   'service-paused': 409,
+  'unpublished-changes': 409,
 }
 
 const TITLE: Record<ApiErrorCode, string> = {
@@ -139,6 +142,7 @@ const TITLE: Record<ApiErrorCode, string> = {
   'account-owns-organization': 'The account owns an organization',
   'account-has-platform-role': 'The account holds a platform role',
   'service-paused': "The person's service with this organization is paused",
+  'unpublished-changes': 'The routine has changes that were not published',
 }
 
 /**

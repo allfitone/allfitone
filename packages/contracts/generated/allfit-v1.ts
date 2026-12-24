@@ -5243,6 +5243,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/proposals/{proposalId}/confirmation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Apply a proposal to the person's own routine
+     * @description HU-SP-130. Whoever trains without a professional applies a proposal that waits for her, and only then does anything of hers change. It enters as an edit of her own would: that exercise changes, her routine gains a version, every programme of hers that held it gains one too, and the sessions she has left ask the change. What she already trained stays as it was. She may send other values for the changes it brings, in the routine's unit and counted in working sets; a warm-up is never touched.
+     *
+     *     If she published her routine again after the proposal was written, or the programme she follows no longer holds it, nothing is overwritten: the proposal ends as `superseded` and the answer is 409. So is one that already ended or waited more than fourteen days, and one over a plan a gym left her, which is not hers to change and can only be dismissed; the list says how each stands. A routine with changes she has not published is 409 `unpublished-changes`: nothing was applied and the proposal still waits. One written for a professional, of somebody else, or in shadow, is 404. Values that exercise does not take, and values that leave her routine as it is, are 422. The answer says how it ended and none of its words.
+     */
+    post: operations['confirmIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals': {
     parameters: {
       query?: never
@@ -12587,14 +12609,21 @@ export interface components {
     /** @description Empty to confirm it as it was written. `changes` confirms an adjustment with other values, and `observation` an observation with other words; never both. */
     IntelligenceProposalConfirmation: {
       /** @description The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed. */
-      changes?: {
-        /** @enum {string} */
-        kind: 'target_load' | 'target_sets' | 'target_reps'
-        /** @description Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries. */
-        value: number
-      }[]
+      changes?: components['schemas']['IntelligenceConfirmedChange'][]
       /** @description What he sends her instead of the words proposed. */
       observation?: string
+    }
+    /** @description Empty to apply it as it was written. `changes` applies it with her own values. */
+    IntelligenceRoutineConfirmation: {
+      /** @description The value she applies for a change the proposal brings, at most one per kind. A change she does not name enters as proposed. */
+      changes?: components['schemas']['IntelligenceConfirmedChange'][]
+    }
+    /** @description The value whoever confirms gives one change a proposal brings. */
+    IntelligenceConfirmedChange: {
+      /** @enum {string} */
+      kind: 'target_load' | 'target_sets' | 'target_reps'
+      /** @description Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries. */
+      value: number
     }
     NutritionMealPage: {
       data: components['schemas']['NutritionMeal'][]
@@ -15002,6 +15031,25 @@ export interface components {
          * @example {
          *       "type": "https://errors.allfit.invalid/service-paused",
          *       "title": "The person's service with this organization is paused",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The proposal no longer waits, her plan moved since it was written or it is over a plan that is not hers to change (`conflict`); her routine has changes she has not published (`unpublished-changes`); or the idempotency identity was reused or is still in progress (`conflict`, `idempotency-in-progress`) */
+    RoutineConfirmationConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/unpublished-changes",
+         *       "title": "The routine has changes that were not published",
          *       "status": 409,
          *       "request_id": "01JEXAMPLE0000000000000000"
          *     }
@@ -24842,6 +24890,47 @@ export interface operations {
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
       415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  confirmIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceRoutineConfirmation']
+      }
+    }
+    responses: {
+      /** @description The proposal, confirmed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['RoutineConfirmationConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }
