@@ -2,10 +2,10 @@
 --
 -- Ana trains at a gym and Camilo is her coach; Dora can cover for him. Bea pays Allfit Pro
 -- and trains alone. The clock is the 20th of this month at noon, so that a month and a day
--- have room on both sides.
+-- have room on both sides. Eva, at the end, has no plan of any kind.
 begin;
 
-select plan(62);
+select plan(67);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -300,6 +300,8 @@ end
 $$;
 savepoint plans;
 select pg_temp.opens(2, 'performance-drop', 'movement', 50);
+-- At `shadow` her plan is not asked, so these four are asked where she would be told.
+insert into intelligence.exposure (level) values ('on');
 select is(pg_temp.with_plan(null, null), 'suppress, plan', 'T-ITL-GATE-40 a plan that does not declare them opens nothing');
 select is(pg_temp.with_plan('[false,null]', '[true,8]'), 'notice, plan', 'T-ITL-GATE-41 without proposals it is told');
 select is(pg_temp.with_plan('[true,4]', '[false,null]'), 'proposal, allowed', 'T-ITL-GATE-42 without notices it is proposed');
@@ -414,6 +416,25 @@ select is((select to_jsonb(row) from intelligence.sweep_next() as row),
 set local role postgres;
 select is((select answer || ', ' || reason from intelligence.gate_decisions), 'notice, allowed',
   'T-ITL-GATE-62 and what was decided stays written down');
+
+-- ---------------------------------------------------------------------------
+-- In shadow nobody is asked for a plan
+-- ---------------------------------------------------------------------------
+
+rollback to savepoint plans;
+insert into identity.people (id, given_name, family_name, status) values (pg_temp.id('001', 3), 'Eva', 'Libre', 'active');
+savepoint unasked;
+select pg_temp.opens(2, 'performance-drop', 'movement', 50), pg_temp.opens(3, 'missed-sessions');
+select is(pg_temp.with_plan(null, null), 'proposal, allowed', 'T-ITL-GATE-63 in shadow a plan that declares nothing is not asked');
+select is(pg_temp.with_plan('[true,0]', '[true,0]'), 'proposal, allowed', 'T-ITL-GATE-64 nor one that closes them');
+select is(pg_temp.gated(3) ->> 'missed-sessions to her', 'notice, allowed', 'T-ITL-GATE-65 nor who has no plan at all');
+insert into intelligence.exposure (level) values ('internal');
+select is(jsonb_build_array(pg_temp.with_plan(null, null), pg_temp.gated(3) ->> 'missed-sessions to her'),
+  '["suppress, plan", "suppress, plan"]'::jsonb, 'T-ITL-GATE-66 past shadow all of them are, told or not');
+rollback to savepoint unasked;
+select pg_temp.opens(2, 'performance-drop', 'movement', 50), pg_temp.features(null, null), pg_temp.told(2, 'proposal', 4);
+select is(pg_temp.gated(2) ->> 'performance-drop to her', 'notice, proposals_used',
+  'T-ITL-GATE-67 and its ceilings are the agreed numbers');
 
 select * from finish();
 rollback;
