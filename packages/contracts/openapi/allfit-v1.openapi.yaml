@@ -14466,6 +14466,46 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /backoffice/v1/support/assistant-runs:
+    get:
+      tags: [Backoffice Support]
+      operationId: readBackofficeAssistantRuns
+      x-allfit-operation: OP-ITL-022
+      x-allfit-cache: no-store
+      summary: Read what the assistant did and wrote in shadow
+      description: >-
+        The last fourteen days of the runs of the assistant: how each ended, what its
+        requests to a model cost, and whether that stays inside the limits that let
+        the assistant move on. With them, the last texts kept in shadow, as their
+        recipient would read them.
+
+        A text travels without its person: neither who it is about nor who would
+        receive it is here, and a movement somebody named is not named. Reading
+        them is still reading about somebody, so each person behind the page gets a
+        line in the access log.
+
+        Requires `view_platform_metrics`.
+      security:
+        - backofficeCookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The runs by day, newest first, and the texts in shadow
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantRuns'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /backoffice/v1/platform-plans:
     get:
       tags: [Backoffice Commercial]
@@ -33227,6 +33267,258 @@ components:
           type: integer
           minimum: 0
           description: People whose data could not be read. They are in no other figure.
+    AssistantRuns:
+      type: object
+      additionalProperties: false
+      description: >-
+        What the assistant did in its last fourteen days and the last texts it kept in
+        shadow. A share is null while there is nothing to divide by.
+      required:
+        - generated_at
+        - days_needed
+        - without_model_limit
+        - refused_limit
+        - proposals_needed
+        - summary
+        - days
+        - reasons
+        - texts
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        days_needed:
+          type: integer
+          minimum: 1
+        without_model_limit:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share of what is written that a rule has to stay under.
+        refused_limit:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share of the drafts of a model that the refused ones have to stay under.
+        proposals_needed:
+          type: integer
+          minimum: 1
+          description: How many proposals in shadow somebody has to read.
+        summary:
+          $ref: '#/components/schemas/AssistantRunsSummary'
+        days:
+          type: array
+          maxItems: 14
+          items:
+            $ref: '#/components/schemas/AssistantRunsDay'
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantRunsReason'
+        texts:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AssistantShadowText'
+    AssistantRunsSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - days_counted
+        - runs
+        - by_model
+        - by_rule
+        - cancelled
+        - broken
+        - without_model_share
+        - drafts
+        - refused_share
+        - proposals_in_shadow
+        - cost_usd
+        - verdict
+      properties:
+        days_counted:
+          type: integer
+          minimum: 0
+          description: Days since the first run, up to `days_needed`.
+        runs:
+          type: integer
+          minimum: 0
+          description: Runs that ended in the fourteen days.
+        by_model:
+          type: integer
+          minimum: 0
+          description: Of those, how many left a text a model wrote.
+        by_rule:
+          type: integer
+          minimum: 0
+          description: How many left the notice of a rule instead.
+        cancelled:
+          type: integer
+          minimum: 0
+          description: How many ended with nothing to tell, such as a signal that was over.
+        broken:
+          type: integer
+          minimum: 0
+          description: How many were given up after every try.
+        without_model_share:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: '`by_rule` over what was written.'
+        drafts:
+          type: integer
+          minimum: 0
+          description: Drafts a model handed in, accepted or not.
+        refused_share:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: The share of those drafts the check refused.
+        proposals_in_shadow:
+          type: integer
+          minimum: 0
+        cost_usd:
+          type: number
+          minimum: 0
+          description: What the requests of the fourteen days cost.
+        verdict:
+          $ref: '#/components/schemas/AssistantRunsVerdict'
+    AssistantRunsVerdict:
+      type: string
+      description: >-
+        `exceeded` with a broken run or over a limit; otherwise `waiting` until there
+        are enough days and proposals, and then `met`. Whether a proposal would do
+        harm is for whoever reads them to say.
+      enum: [waiting, met, exceeded]
+    AssistantRunsDay:
+      type: object
+      additionalProperties: false
+      required: [day, runs, by_model, by_rule, cancelled, broken, cost_usd]
+      properties:
+        day:
+          type: string
+          format: date
+        runs:
+          type: integer
+          minimum: 0
+        by_model:
+          type: integer
+          minimum: 0
+        by_rule:
+          type: integer
+          minimum: 0
+        cancelled:
+          type: integer
+          minimum: 0
+        broken:
+          type: integer
+          minimum: 0
+        cost_usd:
+          type: number
+          minimum: 0
+    AssistantRunsReason:
+      type: object
+      additionalProperties: false
+      description: Why runs did not end in a text of a model, the commonest first.
+      required: [reason, runs]
+      properties:
+        reason:
+          type: string
+          enum:
+            - model-unavailable
+            - model-rejected
+            - answer-refused
+            - out-of-turns
+            - out-of-time
+            - out-of-tokens
+            - guardrail
+            - no-model
+            - day-ceiling
+            - attempts
+            - not-for-a-model
+            - signal-over
+            - no-longer-allowed
+            - consent-withdrawn
+        runs:
+          type: integer
+          minimum: 1
+    AssistantShadowText:
+      type: object
+      additionalProperties: false
+      description: >-
+        One text kept in shadow, with its figures painted in its language. The person
+        is «tu cliente» or «your client» where the text names her.
+      required:
+        - id
+        - kind
+        - written_by
+        - written_on
+        - signal_kind
+        - recipient
+        - language
+        - message
+        - for_person
+        - changes
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [proposal, notice]
+        written_by:
+          type: string
+          enum: [model, rule]
+        written_on:
+          type: string
+          format: date
+        signal_kind:
+          type: string
+          enum:
+            - missed-sessions
+            - stalled-progress
+            - performance-drop
+            - progress
+            - nutrition-gap
+            - plan-ending
+        recipient:
+          type: string
+          description: Who would read it, her professional or she herself.
+          enum: [professional, self]
+        language:
+          type: string
+          enum: [es, en]
+        message:
+          type: string
+          maxLength: 1000
+        for_person:
+          type: [string, 'null']
+          maxLength: 1000
+          description: What her professional could send her, when the text is for one.
+        changes:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/AssistantShadowChange'
+    AssistantShadowChange:
+      type: object
+      additionalProperties: false
+      description: One value of a plan the proposal would change.
+      required: [kind, from, to, unit]
+      properties:
+        kind:
+          type: string
+          enum: [target_load, target_reps, target_sets]
+        from:
+          type: number
+          exclusiveMinimum: 0
+        to:
+          type: number
+          exclusiveMinimum: 0
+        unit:
+          type: [string, 'null']
+          enum: [kg, lb, null]
     SupportBusinessPanel:
       type: object
       additionalProperties: false
