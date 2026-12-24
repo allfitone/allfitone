@@ -30,11 +30,11 @@ export type WeeklySummaryAnswer = AllfitV1Schemas['WeeklySummaryAnswer']
 export type ConsentRow = Omit<IntelligenceConsent, 'current_version'>
 
 /**
- * The text a person must hold for any capability to run. None exists yet: it is written
- * with the first capability's model and reviewed before it is published (ADR-053, open
- * questions). While this is null no consent can be given and nothing runs.
+ * The text a person must hold for any capability to run, by the date a migration published
+ * it. Its words are in `allfitone-docs`, with the stories of Space. Another text is another
+ * version here and the migration that publishes it; null closes the consent for everyone.
  */
-export const CURRENT_CONSENT_VERSION: string | null = null
+export const CURRENT_CONSENT_VERSION: string | null = '2026-12-23'
 
 export interface IntelligenceCommand {
   idempotencyKey: string
