@@ -281,10 +281,66 @@ export interface SettingsDatabase {
   ): Promise<Settled<IntelligenceMute[]>>
 }
 
+export type IntelligenceNote = AllfitV1Schemas['IntelligenceNote']
+export type IntelligenceNotice = AllfitV1Schemas['IntelligenceNotice']
+export type NoteReaction = AllfitV1Schemas['IntelligenceNoteReactionName']
+export type NoteAnswer = AllfitV1Schemas['IntelligenceNoteAnswer']
+export type IntelligenceMemory = AllfitV1Schemas['IntelligenceMemory']
+export type NoticeAcknowledgement = AllfitV1Schemas['IntelligenceNoticeAcknowledgement']
+
+/** What a person may answer to a note. PostgreSQL holds the same list and has the last word. */
+export const NOTE_REACTIONS: readonly NoteReaction[] = ['useful', 'not_useful']
+
+export interface NotePage {
+  data: IntelligenceNote[]
+  /** The note the next page starts before; null on the last page. */
+  nextBefore: string | null
+}
+
+/** Nothing shared names the category it would take; everything else is the answer. */
+export type ClientNotices =
+  | { outcome: 'found'; notices: IntelligenceNotice[] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
+/** A command that leaves nothing to read back: only whether it had been answered. */
+export interface Forgotten {
+  replayed: boolean
+}
+
+/**
+ * What the assistant said, read and answered by whoever it was said to (ADR-057, decisions
+ * 8 and 12): a note was written to the person, a notice to whoever attends her.
+ */
+export interface NotesDatabase {
+  /** `OP-ITL-016`. Only what was written to her, never what her professional was told. */
+  listMyNotes(input: { personId: string; before: string | null; limit: number }): Promise<NotePage>
+  /** `OP-ITL-016`. */
+  deleteMyNote(
+    input: IntelligenceCommand & { personId: string; noteId: string },
+  ): Promise<Forgotten>
+  /** `OP-ITL-017`. The answer says whether the kind of the note is muted for her now. */
+  reactToMyNote(
+    input: IntelligenceCommand & { personId: string; noteId: string; reaction: NoteReaction },
+  ): Promise<Settled<NoteAnswer>>
+  /** `OP-ITL-019`. Nothing that belongs to whoever attends her. */
+  readMyMemory(input: { personId: string }): Promise<IntelligenceMemory>
+  /** `OP-ITL-019`. One that still waits is refused: it is decided first. */
+  forgetMyProposal(
+    input: IntelligenceCommand & { personId: string; proposalId: string },
+  ): Promise<Forgotten>
+  /** `OP-ITL-023`. The read is recorded, allowed or refused, before it answers. */
+  listClientNotices(input: ClientProposalQuery & { requestId: string }): Promise<ClientNotices>
+  /** `OP-ITL-013`. Seen stays as it was first seen. */
+  acknowledgeClientNotice(
+    input: IntelligenceCommand & ClientProposalQuery & { noticeId: string },
+  ): Promise<Settled<NoticeAcknowledgement>>
+}
+
 export type IntelligenceDatabase = ConsentDatabase &
   WeeklySummaryDatabase &
   ProposalDatabase &
-  SettingsDatabase
+  SettingsDatabase &
+  NotesDatabase
 
 export interface WeeklySummaryList {
   data: WeeklySummary[]

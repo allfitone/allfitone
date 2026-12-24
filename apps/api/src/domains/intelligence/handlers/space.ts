@@ -2,7 +2,9 @@
  * `/space/v1/intelligence`: the person's AI consent and her weekly summaries
  * (`OP-ITL-001..006`; HU-SP-124 to HU-SP-127; ADR-053), and the proposals over her own
  * routine, read, dismissed and applied (`OP-ITL-010` to `OP-ITL-012`; HU-SP-130; ADR-057),
- * and how much she asked to be told (`OP-ITL-018`, `OP-ITL-020`; HU-SP-132).
+ * how much she asked to be told (`OP-ITL-018`, `OP-ITL-020`; HU-SP-132), and the notes
+ * written to her and what the assistant knows about her (`OP-ITL-016`, `OP-ITL-017`,
+ * `OP-ITL-019`; HU-SP-129, HU-SP-133).
  *
  * The token is verified and resolved to a person; nothing in a request can name whose
  * consent or whose week this is. Structure is checked here and answers 400; a version
@@ -22,6 +24,11 @@
  * kind of signal, in the path, with no body: muting is a PUT and lifting a DELETE, so the
  * same key never serves both. Neither takes her consent back, and no route of a
  * professional reads either.
+ *
+ * **A note is answered, deleted and paged by its id, and nothing here decides whose it
+ * is.** Which notes are hers, what three «no me sirve» in a row mute and what forgetting a
+ * proposal keeps are PostgreSQL's answers; one that still waits is a 409, because she
+ * decides it first. Deleting and forgetting answer 204 with nothing to read back.
  *
  * **A summary that cannot be given is 503 and says nothing else.** Which rule a refused
  * answer broke is logged as a closed value for whoever operates this; what the model
@@ -58,6 +65,7 @@ import {
   ConsentTextNotInForce,
   DISMISSAL_REASONS,
   LEVELS,
+  NOTE_REACTIONS,
   RoutineHasUnpublishedChanges,
   SIGNAL_KINDS,
   SummaryCeilingReached,
@@ -71,6 +79,7 @@ const IANA_TIME_ZONE = /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/
 const MAX_TIME_ZONE = 100
 const SUMMARY_PAGE = { default: 20, maximum: 50 }
 const SUMMARY_QUERY = new Set(['limit', 'cursor'])
+const NOTE_PAGE = { default: 20, maximum: 50 }
 const NO_QUERY: ReadonlySet<string> = new Set()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -149,7 +158,7 @@ export function spaceIntelligenceRoutes(
     if (!token) return problem(c, 'unauthenticated')
 
     const limit = pageSize(c.req.query('limit'), SUMMARY_PAGE.maximum, SUMMARY_PAGE.default)
-    const before = weekBefore(c.req.query('cursor'))
+    const before = cursorValue(c.req.query('cursor'), isCalendarDate)
     if (!onlyQueryKeys(c, SUMMARY_QUERY) || limit === undefined || before === undefined) {
       return problem(c, 'invalid-request')
     }
@@ -364,6 +373,109 @@ export function spaceIntelligenceRoutes(
   routes.put('/intelligence/mutes/:signalKind', mute(true))
   routes.delete('/intelligence/mutes/:signalKind', mute(false))
 
+  // `OP-ITL-016`.
+  routes.get('/intelligence/notes', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+
+    const limit = pageSize(c.req.query('limit'), NOTE_PAGE.maximum, NOTE_PAGE.default)
+    const before = cursorValue(c.req.query('cursor'), (value) => UUID.test(value))
+    if (!onlyQueryKeys(c, SUMMARY_QUERY) || limit === undefined || before === undefined) {
+      return problem(c, 'invalid-request')
+    }
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const page = await intelligence().listMyNotes({ personId, before, limit })
+      return c.json({
+        data: page.data,
+        page: { next_cursor: cursorBefore(page.nextBefore), has_more: page.nextBefore !== null },
+      })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-016`.
+  routes.delete('/intelligence/notes/:noteId', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+
+    const noteId = c.req.param('noteId')
+    const command = spaceCommand(c, {})
+    if (!UUID.test(noteId) || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const deleted = await intelligence().deleteMyNote({ personId, noteId, ...command })
+      if (deleted.replayed) c.header('Idempotent-Replay', 'true')
+      return c.body(null, 204)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-017`.
+  routes.put('/intelligence/notes/:noteId/reaction', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const noteId = c.req.param('noteId')
+    const body = await readJson(c)
+    const given = exactObject(body, ['reaction'])?.reaction
+    const reaction = NOTE_REACTIONS.find((one) => one === given)
+    const command = spaceCommand(c, body)
+    if (!UUID.test(noteId) || !reaction || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const answer = await intelligence().reactToMyNote({ personId, noteId, reaction, ...command })
+      if (answer.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(answer.value)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-019`.
+  routes.get('/intelligence/memory', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json(await intelligence().readMyMemory({ personId }))
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-019`. One that still waits is a 409: she says yes or no to it first.
+  routes.delete('/intelligence/proposals/:proposalId', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+
+    const proposalId = c.req.param('proposalId')
+    const command = spaceCommand(c, {})
+    if (!UUID.test(proposalId) || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const forgotten = await intelligence().forgetMyProposal({ personId, proposalId, ...command })
+      if (forgotten.replayed) c.header('Idempotent-Replay', 'true')
+      return c.body(null, 204)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
   return routes
 }
 
@@ -381,20 +493,23 @@ function summaryRequest(
   return known ? { weekStartsOn, timezone, language: known } : undefined
 }
 
-/** The cursor is opaque to the device: the week the next page starts before. */
-function cursorBefore(week: string | null): string | null {
-  return week === null
+/** The cursor is opaque to the device: the week, or the note, the next page starts before. */
+function cursorBefore(last: string | null): string | null {
+  return last === null
     ? null
-    : Buffer.from(JSON.stringify({ before: week }), 'utf8').toString('base64url')
+    : Buffer.from(JSON.stringify({ before: last }), 'utf8').toString('base64url')
 }
 
-/** Null without a cursor; undefined when the cursor is not one of ours. */
-function weekBefore(cursor: string | undefined): string | null | undefined {
+/** Null without a cursor; undefined when the cursor is not one of ours for this list. */
+function cursorValue(
+  cursor: string | undefined,
+  ours: (value: string) => boolean,
+): string | null | undefined {
   if (cursor === undefined) return null
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
     const before = exactObject(parsed, ['before'])?.before
-    return typeof before === 'string' && isCalendarDate(before) ? before : undefined
+    return typeof before === 'string' && ours(before) ? before : undefined
   } catch {
     return undefined
   }

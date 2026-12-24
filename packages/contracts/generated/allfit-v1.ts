@@ -5223,6 +5223,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/proposals/{proposalId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Forget a proposal over the person's own routine that was already decided
+     * @description HU-SP-133. «Olvidar esto»: what a decided proposal said is deleted and the assistant is no longer shown it when it writes the next one. One she applied keeps how it ended, because her routine points to it, and none of its words or values; the change it made to her routine stays. One that ended any other way is deleted whole. It has no body.
+     *
+     *     One that still waits is 409: she says yes or no to it first. One written for a professional, or of somebody else, is 404.
+     */
+    delete: operations['forgetIntelligenceProposal']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/intelligence/proposals/{proposalId}/dismissal': {
     parameters: {
       query?: never
@@ -5328,6 +5350,94 @@ export interface paths {
      * @description HU-SP-132. Lifts a mute of hers. Lifting what is not muted changes nothing. The answer is what she still mutes.
      */
     delete: operations['unmuteIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the notes the assistant wrote to the person
+     * @description HU-SP-129. What the assistant told her about what she logged, the newest first: its kind, the movement it is about, its words with the figures they cite, and whether she said it served her. Only what was written to her: what whoever attends her was told is never here.
+     *
+     *     A note she deleted is gone, and so are all of them when she withdraws the consent. They are kept twelve months.
+     */
+    get: operations['listIntelligenceNotes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes/{noteId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete a note the assistant wrote to the person
+     * @description HU-SP-129, HU-SP-133. The note is deleted now, with what was read to write it, and the assistant is no longer shown that it told her. It has no body. A note of somebody else, one written to whoever attends her and one that does not exist all answer 404.
+     */
+    delete: operations['deleteIntelligenceNote']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes/{noteId}/reaction': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Say whether a note served the person
+     * @description HU-SP-129. «Me sirve» is `useful` and «no me sirve» `not_useful`. She may change her mind; saying the same again changes nothing. Nobody who attends her learns what she answered.
+     *
+     *     Three `not_useful` in a row to notes of one kind mute that kind for her, and the answer says so in `muted`. The mute is hers like any other: she lifts it where she mutes, and it then takes three new ones. Saying afterwards that a note served her does not lift it.
+     */
+    put: operations['reactToIntelligenceNote']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/memory': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant knows about the person
+     * @description HU-SP-133. Everything the assistant keeps or reads about her, in one place: what she declared about her training, the discomforts she holds today, the kinds of signal she muted, her latest notes and the proposals over her own routine. There is nothing else: the assistant keeps no profile of her beyond this.
+     *
+     *     What she declared and her discomforts are read exactly as the assistant reads them, so a discomfort shows its kind and area and never her words. She corrects each where she declared it, and the next note already counts the correction. Nothing that belongs to whoever attends her is here.
+     *
+     *     It asks for neither the consent nor a plan: what she declared and what she muted stay hers after she withdraws.
+     */
+    get: operations['readIntelligenceMemory']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -5486,6 +5596,50 @@ export interface paths {
      * @description HU-STUDIO-091. Lifts a mute of this coach about her. Lifting what is not muted changes nothing. The answer is what they still mute about her.
      */
     delete: operations['unmuteClientIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant told this coach about a client
+     * @description HU-STUDIO-089. What the assistant told this coach about one client, the newest first and twenty at most: its kind, the movement it is about, its words with the figures they cite, and when he marked it seen. Only what was written to him: another coach of the same gym reads none of it, and neither the notes written to the client nor what she answered to them are here.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['listClientIntelligenceNotices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices/{noticeId}/acknowledgement': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark as seen what the assistant told this coach about a client
+     * @description HU-STUDIO-089. «Visto»: the notice stops asking for his attention and nothing of hers changes. It has no body. Seen stays as it was first seen: marking it again changes nothing. The client is never told.
+     *
+     *     A notice written to another coach, a note written to her and one that does not exist all answer 404, as does anyone who does not attend her. 403 `scope-required` when she does not share her training.
+     */
+    post: operations['acknowledgeClientIntelligenceNotice']
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -12795,6 +12949,107 @@ export interface components {
     IntelligenceMuteList: {
       data: components['schemas']['IntelligenceMute'][]
     }
+    /**
+     * @description Whether a note served her. «Me sirve» is `useful`, «no me sirve» `not_useful`.
+     * @enum {string}
+     */
+    IntelligenceNoteReactionName: 'useful' | 'not_useful'
+    /** @description What the assistant wrote to the person about what she logged. */
+    IntelligenceNote: {
+      id: components['schemas']['Uuid']
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** @description The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. */
+      message: string
+      /** @description Each figure the words cite, by its reference. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      }
+      /** Format: date-time */
+      created_at: string
+      /** @description What she answered to it; null until she does. */
+      reaction: components['schemas']['IntelligenceNoteReactionName'] | null
+    }
+    IntelligenceNotePage: {
+      data: components['schemas']['IntelligenceNote'][]
+      page: components['schemas']['Page']
+    }
+    IntelligenceNoteReaction: {
+      reaction: components['schemas']['IntelligenceNoteReactionName']
+    }
+    /** @description What she answered to a note, and whether its kind is muted for her now. */
+    IntelligenceNoteAnswer: {
+      id: components['schemas']['Uuid']
+      reaction: components['schemas']['IntelligenceNoteReactionName']
+      /** Format: date-time */
+      reacted_at: string
+      /** @description Whether she mutes the kind of this note now: true from the third `not_useful` in a row to notes of that kind, and for as long as she keeps it muted. */
+      muted: boolean
+    }
+    /** @description Everything the assistant keeps or reads about a person. `declared` and `limitations` are read as the assistant reads them. */
+    IntelligenceMemory: {
+      /** @description What she declared about her training and still holds. */
+      declared: {
+        /** @description What it is about, such as `primary_training_goal`. */
+        attribute_code: string
+        value: string
+        /** Format: date-time */
+        declared_at: string
+      }[]
+      /** @description The discomforts she holds today, the latest first: their kind and area, never her words. */
+      limitations: {
+        id: components['schemas']['UuidV7']
+        type: components['schemas']['HealthContextType']
+        area: components['schemas']['HealthContextBodyArea'] | null
+        /** Format: date-time */
+        since: string
+      }[]
+      /** @description The kinds of signal she muted. Never what a professional muted about her. */
+      mutes: components['schemas']['IntelligenceMute'][]
+      /** @description Her latest notes, the newest first. */
+      notes: components['schemas']['IntelligenceNote'][]
+      /** @description The latest proposals over her own routine, the newest first. Never one written for a professional. */
+      proposals: components['schemas']['IntelligenceProposal'][]
+    }
+    /** @description What the assistant told a professional about one client. */
+    IntelligenceNotice: {
+      id: components['schemas']['Uuid']
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** @description The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. */
+      message: string
+      /** @description Each figure the words cite, by its reference. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      }
+      /** Format: date-time */
+      created_at: string
+      /**
+       * Format: date-time
+       * @description When he marked it seen; null until he does.
+       */
+      seen_at: string | null
+    }
+    IntelligenceNoticeList: {
+      data: components['schemas']['IntelligenceNotice'][]
+    }
+    IntelligenceNoticeAcknowledgement: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      seen_at: string
+    }
     IntelligenceProposalDismissal: {
       /** @enum {string} */
       reason: 'not_now' | 'disagree' | 'already_handled' | 'wrong_data' | 'other'
@@ -15447,6 +15702,8 @@ export interface components {
     ObservationId: components['schemas']['Uuid']
     ProposalId: components['schemas']['Uuid']
     SignalKind: components['schemas']['IntelligenceSignalKind']
+    NoteId: components['schemas']['Uuid']
+    NoticeId: components['schemas']['Uuid']
     /** @description Only proposals in this state; without it, all of them. */
     CorrectionProposalStatusFilter: components['schemas']['CorrectionProposalStatus']
     PersonId: components['schemas']['Uuid']
@@ -25047,6 +25304,39 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  forgetIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Forgotten */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   dismissIntelligenceProposal: {
     parameters: {
       query?: never
@@ -25280,6 +25570,133 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceNotes: {
+    parameters: {
+      query?: {
+        limit?: number
+        /** @description The `next_cursor` from a previous page. Opaque. */
+        cursor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of her notes, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNotePage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  deleteIntelligenceNote: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        noteId: components['parameters']['NoteId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  reactToIntelligenceNote: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        noteId: components['parameters']['NoteId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceNoteReaction']
+      }
+    }
+    responses: {
+      /** @description Her answer as it now stands, and whether its kind is muted */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoteAnswer']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readIntelligenceMemory: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What the assistant knows about her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMemory']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -25630,6 +26047,72 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceNotices: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What this coach was told about her, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoticeList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  acknowledgeClientIntelligenceNotice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        noticeId: components['parameters']['NoticeId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The notice, seen */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoticeAcknowledgement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
       503: components['responses']['UpstreamUnavailable']

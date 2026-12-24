@@ -1,8 +1,9 @@
 /**
  * `T-ITL-API` over HTTP — what the assistant left for a coach about a client, read,
  * dismissed and confirmed by the coach it was written for (`OP-ITL-007`, `OP-ITL-008`,
- * `OP-ITL-009`; HU-STUDIO-093, HU-STUDIO-094), and how much each professional and each gym
- * asked of it (`OP-ITL-013`, `OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
+ * `OP-ITL-009`; HU-STUDIO-093, HU-STUDIO-094), how much each professional and each gym
+ * asked of it (`OP-ITL-013`, `OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091), and what a coach
+ * was told about a client and marked seen (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089).
  *
  * Whom the coach attends, whether she shares her training, which proposals are his and
  * the access record are PostgreSQL's answers (`T-ITL-PROPOSAL-01`, `T-ITL-CONFIRM-01`). What these hold is
@@ -22,6 +23,7 @@ import type { StudioSessionService } from '../../identity/index.js'
 import type { StudioIntelligenceService } from '../application/index.js'
 import type {
   IntelligenceMute,
+  IntelligenceNotice,
   IntelligenceProposal,
   IntelligenceProposalState,
   ProfessionalLevel,
@@ -50,6 +52,7 @@ const OPERATIONS = [
   'OP-ITL-013',
   'OP-ITL-014',
   'OP-ITL-015',
+  'OP-ITL-023',
 ]
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const ORGANIZATION = '019f1400-0000-7000-8000-000000000101'
@@ -132,6 +135,19 @@ const QUIET: IntelligenceMute = {
   signal_kind: 'missed-sessions',
   muted_at: '2026-12-24T15:00:00.654321+00:00',
 }
+const NOTICE = '019f1400-0000-7000-8000-000000000a11'
+const TOLD: IntelligenceNotice = {
+  id: NOTICE,
+  signal_kind: 'missed-sessions',
+  movement: null,
+  language: 'es',
+  message: '{person} faltó a {q1} de sus sesiones esta semana.',
+  figures: { q1: { kind: 'count', value: 2, of: 'sessions' } },
+  created_at: '2026-12-23T18:00:00.123456+00:00',
+  seen_at: null,
+}
+const SEEN_AT = '2026-12-24T15:00:00.654321+00:00'
+const NOTICES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/notices`
 const GYM = `/studio/v1/organizations/${ORGANIZATION}/intelligence`
 const MUTES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/mutes`
 
@@ -174,6 +190,14 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
     setClientMute: async (input) => {
       calls.push({ operation: 'setClientMute', input: { ...input } })
       return { value: input.muted ? [QUIET] : [], replayed: false }
+    },
+    clientNotices: async (input) => {
+      calls.push({ operation: 'clientNotices', input: { ...input } })
+      return { outcome: 'found', notices: [TOLD, { ...TOLD, seen_at: SEEN_AT }] }
+    },
+    acknowledgeClientNotice: async (input) => {
+      calls.push({ operation: 'acknowledgeClientNotice', input: { ...input } })
+      return { value: { id: input.noticeId, seen_at: SEEN_AT }, replayed: false }
     },
     ...overrides,
   }
@@ -257,7 +281,7 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(10)
+    expect(declared).toHaveLength(12)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
     expect(operations.filter((operation) => operation.security.join() !== 'cookieAuth')).toEqual([])
     // And the application serves them, not only the router.
@@ -858,5 +882,124 @@ describe('a coach mutes a kind of signal about one client (OP-ITL-013)', () => {
       'idempotency-in-progress',
       '1',
     ])
+  })
+})
+
+describe('a coach reads what he was told about one client, and marks it seen (OP-ITL-023, OP-ITL-013)', () => {
+  test('T-ITL-API-66 the list carries the coach and a fresh request id, in the contract’s shape', async () => {
+    const calls: Call[] = []
+    const response = await ask(intelligence(calls), 'GET', NOTICES)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceNoticeList', body)
+    expect(body).toEqual({ data: [TOLD, { ...TOLD, seen_at: SEEN_AT }] })
+    // What she answered to her own notes has no place in what he reads.
+    expect(() =>
+      assertMatchesContract('IntelligenceNoticeList', { data: [{ ...TOLD, reaction: 'useful' }] }),
+    ).toThrow('violates the contract')
+    expect(calls).toHaveLength(1)
+    const { requestId, ...input } = calls[0]?.input ?? {}
+    expect(input).toEqual({
+      personId: COACH,
+      organizationId: ORGANIZATION,
+      subjectPersonId: CLIENT,
+    })
+    expect(requestId).toMatch(UUID_V4)
+  })
+
+  test('T-ITL-API-67 nothing shared names the category it would take, to read and to mark', async () => {
+    const closed = intelligence([], {
+      clientNotices: async () => ({
+        outcome: 'scope_required',
+        requiredScope: { code: 'relationship_training', level: 'read' },
+      }),
+      acknowledgeClientNotice: failing(databaseError('AF430', 'relationship_training:read')),
+    })
+    const answers = [
+      await ask(closed, 'GET', NOTICES),
+      await ask(closed, 'POST', `${NOTICES}/${NOTICE}/acknowledgement`, undefined, BODILESS),
+    ]
+    for (const answer of answers) {
+      expect(answer.status).toBe(403)
+      expect(answer.headers.get('cache-control')).toBe('no-store')
+      const body = (await answer.json()) as Record<string, unknown>
+      expect(String(body.type).split('/').at(-1)).toBe('scope-required')
+      expect(body.required_scope).toEqual({ code: 'relationship_training', level: 'read' })
+      expect(JSON.stringify(body)).not.toContain('faltó')
+    }
+  })
+
+  test('T-ITL-API-68 seen is a command with no body that names the notice in the path', async () => {
+    const calls: Call[] = []
+    const hashes: string[] = []
+    const OTHER = '019f1400-0000-7000-8000-000000000a12'
+    const service = intelligence(calls, {
+      acknowledgeClientNotice: async (input) => {
+        calls.push({ operation: 'acknowledgeClientNotice', input: { ...input } })
+        hashes.push(Buffer.from(input.requestHash).toString('hex'))
+        return { value: { id: input.noticeId, seen_at: SEEN_AT }, replayed: hashes.length === 2 }
+      },
+    })
+    const mark = (notice: string, headers: Record<string, string> = BODILESS) =>
+      ask(service, 'POST', `${NOTICES}/${notice}/acknowledgement`, undefined, headers)
+    const seen = await mark(NOTICE)
+    expect(seen.status).toBe(200)
+    expect(seen.headers.get('cache-control')).toBe('no-store')
+    expect(seen.headers.get('idempotent-replay')).toBeNull()
+    const body = await seen.json()
+    assertMatchesContract('IntelligenceNoticeAcknowledgement', body)
+    expect(body).toEqual({ id: NOTICE, seen_at: SEEN_AT })
+    expect((await mark(NOTICE)).headers.get('idempotent-replay')).toBe('true')
+    await mark(OTHER)
+    const about = { personId: COACH, organizationId: ORGANIZATION, subjectPersonId: CLIENT }
+    expect(said(calls)).toEqual([
+      { operation: 'acknowledgeClientNotice', input: { ...about, noticeId: NOTICE, ...RECEIPT } },
+      { operation: 'acknowledgeClientNotice', input: { ...about, noticeId: NOTICE, ...RECEIPT } },
+      { operation: 'acknowledgeClientNotice', input: { ...about, noticeId: OTHER, ...RECEIPT } },
+    ])
+    // Another notice is another request: one key never marks two.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(hashes[2]).not.toBe(hashes[0])
+
+    // What is not an id, a client the path does not name whole, or no command: nobody is asked.
+    expect((await mark('the-last-one')).status).toBe(400)
+    expect((await mark(NOTICE, {})).status).toBe(400)
+    const elsewhere = `/studio/v1/organizations/${ORGANIZATION}/clients/nope/intelligence/notices`
+    expect((await ask(service, 'GET', elsewhere)).status).toBe(400)
+    expect(
+      (await ask(service, 'POST', `${elsewhere}/${NOTICE}/acknowledgement`, undefined, BODILESS))
+        .status,
+    ).toBe(400)
+    expect(calls).toHaveLength(3)
+  })
+
+  test('T-ITL-API-69 a client he does not attend, or a notice written to somebody else, is simply not there', async () => {
+    const absent = intelligence([], {
+      clientNotices: failing(databaseError('P0002')),
+      acknowledgeClientNotice: failing(databaseError('P0002')),
+    })
+    const answers = [
+      await ask(absent, 'GET', NOTICES),
+      await ask(absent, 'POST', `${NOTICES}/${NOTICE}/acknowledgement`, undefined, BODILESS),
+    ]
+    for (const answer of answers) {
+      expect([answer.status, await code(answer)]).toEqual([404, 'not-found'])
+      expect(answer.headers.get('cache-control')).toBe('no-store')
+    }
+    const refusal = async (sqlState: string) => {
+      const answer = await ask(
+        intelligence([], { acknowledgeClientNotice: failing(databaseError(sqlState)) }),
+        'POST',
+        `${NOTICES}/${NOTICE}/acknowledgement`,
+        undefined,
+        BODILESS,
+      )
+      return [answer.status, await code(answer), answer.headers.get('retry-after')].join(' ')
+    }
+    expect(await refusal('23505')).toBe('409 conflict ')
+    expect(await refusal('40001')).toBe('409 idempotency-in-progress 1')
+    expect(await refusal('42501')).toBe('403 forbidden ')
+    expect(await refusal('XX000')).toBe('503 upstream-unavailable ')
   })
 })

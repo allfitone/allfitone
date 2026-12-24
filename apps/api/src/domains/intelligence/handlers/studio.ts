@@ -2,7 +2,8 @@
  * `/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/…`: what the
  * assistant left ready for a coach about a client, read, dismissed and confirmed by the
  * coach it was written for (`OP-ITL-007`, `OP-ITL-008`, `OP-ITL-009`; HU-STUDIO-093,
- * HU-STUDIO-094; ADR-057), and what that coach asked not to be told about her
+ * HU-STUDIO-094; ADR-057), what that coach was told about her and marked seen
+ * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089) and what he asked not to be told about her
  * (`OP-ITL-013`). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
  * much the assistant does for a professional in a gym and the most its owner allows
  * (`OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
@@ -23,6 +24,10 @@
  * whether a level goes above the maximum and whom the coach attends are answered by
  * PostgreSQL. A mute names its kind in the path and has no body; muting is a PUT and
  * lifting a DELETE, so the same key never serves both.
+ *
+ * What he was told is read like her proposals: while she shares her training, recorded
+ * before it answers, and only what was written to him. Marking one seen has no body and
+ * asks for the same; her own notes and what she answered to them have no route here.
  *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
@@ -67,6 +72,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
 const MUTES = '/organizations/:organizationId/clients/:personId/intelligence/mutes'
+const NOTICES = '/organizations/:organizationId/clients/:personId/intelligence/notices'
 const GYM = '/organizations/:organizationId/intelligence'
 // What PostgreSQL may refuse of what he sent in a command, and where it is in the body.
 const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>> = {
@@ -235,6 +241,50 @@ export function studioIntelligenceRoutes(
   }
   routes.put(`${MUTES}/:signalKind`, mute(true))
   routes.delete(`${MUTES}/:signalKind`, mute(false))
+
+  // `OP-ITL-023`.
+  routes.get(NOTICES, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const read = await intelligence().clientNotices({
+        personId: actor.personId,
+        ...ids,
+        requestId: randomUUID(),
+      })
+      if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ data: read.notices })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-013`. It has no body: the path names the notice.
+  routes.post(`${NOTICES}/:noticeId/acknowledgement`, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    const noticeId = c.req.param('noticeId')
+    const command = commandContext(c, {})
+    if (!UUID.test(noticeId) || !command) return problem(c, 'invalid-request')
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const seen = await intelligence().acknowledgeClientNotice({
+        personId: actor.personId,
+        ...ids,
+        noticeId,
+        ...command,
+      })
+      c.header('Cache-Control', 'no-store')
+      if (seen.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(seen.value)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
 
   // `OP-ITL-014`.
   routes.get(`${GYM}/level`, async (c) => {

@@ -8,6 +8,7 @@ import {
   confirmedChanges,
   CURRENT_CONSENT_VERSION,
   LEVELS,
+  NOTE_REACTIONS,
   SIGNAL_KINDS,
   type ConfirmedChange,
 } from './index.js'
@@ -93,5 +94,21 @@ describe('what there is to choose and to mute (ADR-057, decision 4)', () => {
     )?.[1]
     expect([...(kinds?.match(/[a-z-]+/g) ?? [])].sort()).toEqual([...SIGNAL_KINDS].sort())
     expect(gate).toContain("check (level in ('off', 'flags', 'proposes'))")
+  })
+
+  // The route refuses what is not in this list, so an answer missing here could never be given.
+  test('T-ITL-API-UNIT-27 what a note is answered with is the contract’s, and the table’s', () => {
+    expect(allfitV1ContractSchemas.IntelligenceNoteReactionName).toMatchObject({
+      enum: [...NOTE_REACTIONS],
+    })
+    const notes = readFileSync(
+      join(MIGRATIONS, '20270106090000_what_the_assistant_said_is_read_and_answered.sql'),
+      'utf8',
+    )
+    const answers =
+      /constraint ck_notices_reaction check \(reaction is null or reaction in \(([^)]+)\)/.exec(
+        notes,
+      )?.[1]
+    expect([...(answers?.match(/[a-z_]+/g) ?? [])].sort()).toEqual([...NOTE_REACTIONS].sort())
   })
 })
