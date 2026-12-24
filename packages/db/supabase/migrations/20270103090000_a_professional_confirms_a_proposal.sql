@@ -568,43 +568,22 @@ $function$;
 -- OP-ITL-009: saying yes
 -- ---------------------------------------------------------------------------
 
--- A proposed adjustment enters her plan, on a proposal the caller holds: every change or
--- none. Answers it as it ended: `confirmed`, or `superseded` when the plan asks something else.
-create function intelligence.confirm_prescription(
-  p_waiting intelligence.proposals,
-  p_person_id uuid,
-  p_organization_id uuid,
-  p_changes jsonb
-)
-returns intelligence.proposals
+-- What a confirmation may bring: other values for the changes of the proposal, never another
+-- change. A kind once, a positive number, whole unless it is a load.
+create function intelligence.check_confirmed_values(p_proposal_id uuid, p_changes jsonb)
+returns void
 language plpgsql
-volatile
+stable
 set search_path = pg_catalog
 as $function$
 declare
-  actor record;
-  change record;
-  asked record;
   kinds text[];
-  moved boolean := false;
-  settled intelligence.proposals;
 begin
-  select * into actor from planning.authorize_managed_assignment(
-    p_person_id, p_organization_id, p_waiting.assignment_id, null, false
-  );
-  if actor.relationship_id is distinct from p_waiting.relationship_id then
-    raise exception 'proposal not found' using errcode = 'P0002';
-  end if;
-  if not planning.is_managed(p_waiting.assignment_id) then
-    raise exception 'the organization no longer manages this program' using errcode = '55000';
-  end if;
-
   select array_agg(proposed.kind order by proposed.kind) into kinds
-  from intelligence.proposal_changes as proposed where proposed.proposal_id = p_waiting.id;
+  from intelligence.proposal_changes as proposed where proposed.proposal_id = p_proposal_id;
   if kinds is null then
     raise exception 'the proposal has nothing left to confirm' using errcode = '55000';
   end if;
-  -- He may adjust the value of a change it brings, never add one: a kind once, a positive number.
   if p_changes is not null and (
        (select count(*) <> count(distinct given ->> 'kind') from jsonb_array_elements(p_changes) as given)
        or exists (
@@ -622,39 +601,108 @@ begin
     raise exception 'a confirmation adjusts the values the proposal brings' using errcode = '22023',
       detail = '["changes"]';
   end if;
+end
+$function$;
 
+-- Whether her plan asks at a step something else than the proposal was written over (`from`)
+-- or than was confirmed. With no step given, the one each change names.
+create function intelligence.asks_otherwise(p_waiting intelligence.proposals, p_step_id uuid, p_than text)
+returns boolean
+language plpgsql
+stable
+set search_path = pg_catalog
+as $function$
+declare
+  change record;
+  asked record;
+  expected numeric;
+begin
   for change in
     select proposed.* from intelligence.proposal_changes as proposed where proposed.proposal_id = p_waiting.id
   loop
-    select * into asked from intelligence.step_prescription(p_waiting.assignment_id, change.planned_step_id);
-    moved := moved or not found
-      or planning.assigned_step_family(p_waiting.assignment_id, change.planned_step_id) is null
-      or case change.kind
-           when 'target_load' then asked.load_value is distinct from change.from_value
-                                   or asked.load_unit is distinct from change.unit
-           when 'target_reps' then asked.reps is distinct from change.from_value
-           else asked.sets is distinct from change.from_value
-         end;
+    select * into asked
+    from intelligence.step_prescription(p_waiting.assignment_id, coalesce(p_step_id, change.planned_step_id));
+    expected := case p_than when 'from' then change.from_value else change.confirmed_value end;
+    if not found or (case change.kind
+         when 'target_load' then asked.load_value is distinct from expected
+                                 or asked.load_unit is distinct from change.unit
+         when 'target_reps' then asked.reps is distinct from expected
+         else asked.sets is distinct from expected
+       end) then
+      return true;
+    end if;
   end loop;
-  if moved then
-    update intelligence.proposals as proposal
-    set status = 'superseded', reason = 'plan_changed', settled_at = clock_timestamp()
-    where proposal.id = p_waiting.id
-    returning proposal.* into settled;
-    return settled;
+  return false;
+end
+$function$;
+
+-- How a confirmation ends a proposal: superseded when the plan moved, or confirmed, with what
+-- was confirmed kept next to what was proposed.
+create function intelligence.settle_confirmation(p_proposal_id uuid, p_changes jsonb, p_moved boolean)
+returns intelligence.proposals
+language plpgsql
+volatile
+set search_path = pg_catalog
+as $function$
+declare
+  settled intelligence.proposals;
+begin
+  update intelligence.proposals as proposal
+  set status = case when p_moved then 'superseded' else 'confirmed' end,
+      reason = case when p_moved then 'plan_changed' end,
+      settled_at = clock_timestamp()
+  where proposal.id = p_proposal_id
+  returning proposal.* into settled;
+  if not p_moved then
+    update intelligence.proposal_changes as proposed
+    set confirmed_value = coalesce((
+          select (given ->> 'value')::numeric from jsonb_array_elements(coalesce(p_changes, '[]'::jsonb)) as given
+          where given ->> 'kind' = proposed.kind), proposed.to_value)
+    where proposed.proposal_id = p_proposal_id;
+  end if;
+  return settled;
+end
+$function$;
+
+-- A proposed adjustment enters her plan, on a proposal the caller holds: every change or
+-- none. Answers it as it ended: `confirmed`, or `superseded` when the plan asks something else.
+create function intelligence.confirm_prescription(
+  p_waiting intelligence.proposals,
+  p_person_id uuid,
+  p_organization_id uuid,
+  p_changes jsonb
+)
+returns intelligence.proposals
+language plpgsql
+volatile
+set search_path = pg_catalog
+as $function$
+declare
+  actor record;
+  change record;
+  asked record;
+  settled intelligence.proposals;
+begin
+  select * into actor from planning.authorize_managed_assignment(
+    p_person_id, p_organization_id, p_waiting.assignment_id, null, false
+  );
+  if actor.relationship_id is distinct from p_waiting.relationship_id then
+    raise exception 'proposal not found' using errcode = 'P0002';
+  end if;
+  if not planning.is_managed(p_waiting.assignment_id) then
+    raise exception 'the organization no longer manages this program' using errcode = '55000';
+  end if;
+  perform intelligence.check_confirmed_values(p_waiting.id, p_changes);
+
+  if intelligence.asks_otherwise(p_waiting, null, 'from') or exists (
+       select 1 from intelligence.proposal_changes as proposed
+       where proposed.proposal_id = p_waiting.id
+         and planning.assigned_step_family(p_waiting.assignment_id, proposed.planned_step_id) is null) then
+    return intelligence.settle_confirmation(p_waiting.id, null, true);
   end if;
 
   -- Confirmed before its changes are written, so the adjustment does not supersede its own proposal.
-  update intelligence.proposals as proposal
-  set status = 'confirmed', settled_at = clock_timestamp()
-  where proposal.id = p_waiting.id
-  returning proposal.* into settled;
-  update intelligence.proposal_changes as proposed
-  set confirmed_value = coalesce((
-        select (given ->> 'value')::numeric from jsonb_array_elements(coalesce(p_changes, '[]'::jsonb)) as given
-        where given ->> 'kind' = proposed.kind), proposed.to_value)
-  where proposed.proposal_id = p_waiting.id;
-
+  settled := intelligence.settle_confirmation(p_waiting.id, p_changes, false);
   for change in
     select proposed.* from intelligence.proposal_changes as proposed
     where proposed.proposal_id = p_waiting.id order by proposed.kind
@@ -673,20 +721,10 @@ begin
   end loop;
 
   -- Read back: the plan asks what he confirmed, or nothing was written.
-  for change in
-    select proposed.* from intelligence.proposal_changes as proposed where proposed.proposal_id = p_waiting.id
-  loop
-    select * into asked from intelligence.step_prescription(p_waiting.assignment_id, change.planned_step_id);
-    if not found or (case change.kind
-         when 'target_load' then asked.load_value is distinct from change.confirmed_value
-                                 or asked.load_unit is distinct from change.unit
-         when 'target_reps' then asked.reps is distinct from change.confirmed_value
-         else asked.sets is distinct from change.confirmed_value
-       end) then
-      raise exception 'the plan would not ask what was confirmed' using errcode = '22023',
-        detail = '["changes"]';
-    end if;
-  end loop;
+  if intelligence.asks_otherwise(p_waiting, null, 'confirmed') then
+    raise exception 'the plan would not ask what was confirmed' using errcode = '22023',
+      detail = '["changes"]';
+  end if;
   return settled;
 end
 $function$;
@@ -860,6 +898,9 @@ alter function planning.write_prescription_revision(uuid, uuid, uuid, uuid, uuid
 alter function execution.write_observation(uuid, uuid, uuid, uuid, uuid, uuid, uuid, text, text, text, uuid) owner to allfit_owner;
 alter function intelligence.step_prescription(uuid, uuid) owner to allfit_owner;
 alter function intelligence.sets_to_keep(jsonb, integer) owner to allfit_owner;
+alter function intelligence.check_confirmed_values(uuid, jsonb) owner to allfit_owner;
+alter function intelligence.asks_otherwise(intelligence.proposals, uuid, text) owner to allfit_owner;
+alter function intelligence.settle_confirmation(uuid, jsonb, boolean) owner to allfit_owner;
 alter function intelligence.confirm_prescription(intelligence.proposals, uuid, uuid, jsonb) owner to allfit_owner;
 alter function intelligence.confirm_observation(intelligence.proposals, uuid, text) owner to allfit_owner;
 alter function intelligence.confirm_client_proposal(uuid, uuid, uuid, uuid, jsonb, text, uuid, uuid, bytea) owner to allfit_owner;
@@ -868,6 +909,9 @@ revoke all on function planning.write_prescription_revision(uuid, uuid, uuid, uu
 revoke all on function execution.write_observation(uuid, uuid, uuid, uuid, uuid, uuid, uuid, text, text, text, uuid) from public, allfit_api;
 revoke all on function intelligence.step_prescription(uuid, uuid) from public, allfit_api;
 revoke all on function intelligence.sets_to_keep(jsonb, integer) from public, allfit_api;
+revoke all on function intelligence.check_confirmed_values(uuid, jsonb) from public, allfit_api;
+revoke all on function intelligence.asks_otherwise(intelligence.proposals, uuid, text) from public, allfit_api;
+revoke all on function intelligence.settle_confirmation(uuid, jsonb, boolean) from public, allfit_api;
 revoke all on function intelligence.confirm_prescription(intelligence.proposals, uuid, uuid, jsonb) from public, allfit_api;
 revoke all on function intelligence.confirm_observation(intelligence.proposals, uuid, text) from public, allfit_api;
 revoke all on function intelligence.confirm_client_proposal(uuid, uuid, uuid, uuid, jsonb, text, uuid, uuid, bytea) from public;
