@@ -36,7 +36,11 @@ insert into answers values
   ('signal_rules', 'impersonal'),
   ('signal_census', 'impersonal'),
   ('gate_outcomes', 'impersonal'),
-  ('exposure', 'impersonal');
+  ('exposure', 'impersonal'),
+  ('model_catalog', 'impersonal'),
+  ('model_roles', 'impersonal'),
+  ('model_evaluations', 'impersonal'),
+  ('model_routes', 'impersonal');
 
 create function pg_temp.unanswered() returns text[] language sql as $$
   select coalesce(array_agg(relation.relname::text order by relation.relname), '{}')
