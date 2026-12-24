@@ -8,6 +8,22 @@
 # a change to the environment secret or to a task definition, which Terraform
 # registers but leaves for the next deploy to put in service.
 #
+# The services roll in two waves: the worker and the API, then the three webs
+# and the assistant. One at a time took about 2.4 minutes a service, 14.5 in all
+# (measured 2026-12-24), nearly all of it waiting for health checks, and that
+# wait is the same for four services as for one.
+#
+# What the order protected still holds. A web never runs against an older API,
+# because the first wave has settled before the second starts. The worker and
+# the API may roll together because every worker job claims its topics by name:
+# an older worker leaves a newer API's events waiting, it does not misread them.
+#
+# A wave needs room. The API and each web start their new copy before the old
+# one stops, so the second wave reserves 1 152 MB more for a moment. The machine
+# is one of three types, and the smallest has about 1 600 MB free once the six
+# services are running: each wave fits, and the six at once (1 664 MB) would
+# not. Redo this sum before adding a service to a wave or raising a reservation.
+#
 # Migrations never run from here. `Deploy database (AWS)` is dispatched by hand,
 # after someone has read its dry-run.
 
@@ -153,32 +169,46 @@ jobs:
             echo "$app -> $arn"
           done
 
-      # One service at a time, backend first: a web never runs against an older API.
-      # The circuit breaker rolls a failing service back; the loop stops there. The assistant
-      # goes last, so that nothing people use waits for it.
+      # Two waves, backend first; the header says why. The circuit breaker rolls a failing
+      # service back, and the release stops when that service's wave ends.
       - name: Roll the services
         run: |
-          for app in worker api studio-web backoffice-web space-web assistant; do
-            arn=$(grep "^${app}=" revisions.env | cut -d= -f2-)
-            aws ecs update-service --cluster "$CLUSTER" --service "$app" \
-              --task-definition "$arn" --query service.serviceName --output text
-            stable=false
+          roll() {
+            for app in "$@"; do
+              arn=$(grep "^${app}=" revisions.env | cut -d= -f2-)
+              aws ecs update-service --cluster "$CLUSTER" --service "$app" \
+                --task-definition "$arn" --query service.serviceName --output text
+            done
+
+            # Waiting out is not the verdict: each service is read below.
             for attempt in 1 2 3; do
-              if aws ecs wait services-stable --cluster "$CLUSTER" --services "$app"; then
-                stable=true
+              if aws ecs wait services-stable --cluster "$CLUSTER" --services "$@"; then
                 break
               fi
             done
-            running=$(aws ecs describe-services --cluster "$CLUSTER" --services "$app" \
-              --query 'services[0].deployments[?status==`PRIMARY`].taskDefinition | [0]' --output text)
-            if [ "$stable" != true ] || [ "$running" != "$arn" ]; then
-              echo "::error::$app did not settle on $arn (now on $running); stopping the release"
-              aws ecs describe-services --cluster "$CLUSTER" --services "$app" \
-                --query 'services[0].events[0:5].message' --output text
+
+            settled=true
+            for app in "$@"; do
+              arn=$(grep "^${app}=" revisions.env | cut -d= -f2-)
+              state=$(aws ecs describe-services --cluster "$CLUSTER" --services "$app" --output text \
+                --query 'services[0].[length(deployments), runningCount, desiredCount, deployments[?status==`PRIMARY`].taskDefinition | [0]]')
+              read -r deployments running desired current <<< "$state"
+              if [ "$deployments" = 1 ] && [ "$running" = "$desired" ] && [ "$current" = "$arn" ]; then
+                echo "$app is on $arn"
+              else
+                echo "::error::$app did not settle on $arn (now on $current); stopping the release"
+                aws ecs describe-services --cluster "$CLUSTER" --services "$app" \
+                  --query 'services[0].events[0:5].message' --output text
+                settled=false
+              fi
+            done
+            if [ "$settled" != true ]; then
               exit 1
             fi
-            echo "$app is on $arn"
-          done
+          }
+
+          roll worker api
+          roll studio-web backoffice-web space-web assistant
 
       - name: Record the release
         if: github.event_name == 'push'
