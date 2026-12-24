@@ -100,6 +100,10 @@ export function shownRows(rows: readonly Row[], ledger: Ledger): unknown[] {
   })
 }
 
+/** What the model would be shown first: what a run keeps of its context. */
+export const documentOf = (material: Material): Readonly<Record<string, unknown>> =>
+  JSON.parse(prepare(material).document) as Record<string, unknown>
+
 export function prepare(material: Material): Prepared {
   const ledger = new Ledger()
   const { situation } = material

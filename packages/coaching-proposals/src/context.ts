@@ -215,7 +215,8 @@ function recentOf(weeks: Context['weeks']): Row[] {
 const asCount = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 
-function evidenceOf(context: Context): Row[] {
+/** What backs the signal, as rows of figures; empty when nothing measured was read. */
+export function evidenceOf(context: Context): Row[] {
   const { signal, weekly_top_sets: tops, weeks, program } = context
   const unit = unitOf(context)
   const said = (name: string) => asCount(signal.evidence[name])

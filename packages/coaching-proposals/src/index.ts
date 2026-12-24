@@ -20,7 +20,15 @@ export {
   type Muscle,
 } from './guide.js'
 export { PROBLEMS, type Draft, type Problem } from './check.js'
-export { SIGNALS, type Discomfort, type Material, type Row, type Signal } from './document.js'
+export {
+  documentOf,
+  SIGNALS,
+  type Discomfort,
+  type Material,
+  type Row,
+  type Signal,
+} from './document.js'
+export { noticeByRule, type Notice } from './rule.js'
 export {
   BUDGET,
   draftFor,
