@@ -8,8 +8,12 @@
  * that matters is the database's.
  */
 
+import { figuresFrom, render } from '@allfitone/coaching-proposals'
+
 import type { BackofficeActor } from '../../identity/index.js'
 import type {
+  AssistantRuns,
+  AssistantShadowText,
   BreakGlassCategory,
   BreakGlassCommandResult,
   BreakGlassReview,
@@ -22,6 +26,7 @@ import type {
   BreakGlassStatus,
   SupportAttentionDatabase,
   SupportAttentionPanel,
+  KeptShadowText,
   SupportBusinessDatabase,
   SignalCensus,
   SupportBusinessPanel,
@@ -239,6 +244,43 @@ export function createSupportAttentionService(
 export interface SupportBusinessService {
   read(reader: SupportReader, input: { requestId: string }): Promise<SupportBusinessPanel>
   readSignalCensus(reader: SupportReader, input: { requestId: string }): Promise<SignalCensus>
+  readAssistantRuns(reader: SupportReader, input: { requestId: string }): Promise<AssistantRuns>
+}
+
+/** Who a text names, for a reader who must not learn who she is. */
+const PERSON = { es: 'tu cliente', en: 'your client' } as const
+const OWN_MOVEMENT = { es: 'un ejercicio propio', en: 'an exercise of their own' } as const
+
+/** `{person}` as a common noun: it takes a capital only where a sentence starts. */
+function named(text: string, language: 'es' | 'en'): string {
+  const person = PERSON[language]
+  const opening = `${person.charAt(0).toUpperCase()}${person.slice(1)}`
+  return text.replace(/([.!?]\s+|[¿¡])?\{person\}/g, (_, before: string | undefined, at: number) =>
+    before === undefined && at > 0 ? person : `${before ?? ''}${opening}`,
+  )
+}
+
+/** A text of the assistant as its recipient would read it, with nobody named. */
+export function shadowTextAsRead(kept: KeptShadowText): AssistantShadowText {
+  const shown = {
+    figures: figuresFrom(kept.figures),
+    language: kept.language,
+    movement: kept.movement && (kept.movement.name ?? OWN_MOVEMENT[kept.language]),
+    person: PERSON[kept.language],
+  }
+  const read = (text: string): string => render(named(text, kept.language), shown)
+  return {
+    id: kept.id,
+    kind: kept.kind,
+    written_by: kept.written_by,
+    written_on: kept.written_on,
+    signal_kind: kept.signal_kind,
+    recipient: kept.recipient,
+    language: kept.language,
+    message: read(kept.message),
+    for_person: kept.for_person === null ? null : read(kept.for_person),
+    changes: kept.changes,
+  }
 }
 
 export function createSupportBusinessService(
@@ -247,6 +289,10 @@ export function createSupportBusinessService(
   return {
     read: (reader, input) => database.read({ ...reader, ...input }),
     readSignalCensus: (reader, input) => database.readSignalCensus({ ...reader, ...input }),
+    async readAssistantRuns(reader, input) {
+      const kept = await database.readAssistantRuns({ ...reader, ...input })
+      return { ...kept, texts: kept.texts.map(shadowTextAsRead) }
+    },
   }
 }
 

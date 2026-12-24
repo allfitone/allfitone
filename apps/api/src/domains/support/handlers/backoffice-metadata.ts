@@ -288,6 +288,22 @@ export function backofficeSupportMetadataRoutes(
     }
   })
 
+  // Each text is about somebody, without saying who: the database logs it before it answers.
+  routes.get('/support/assistant-runs', async (c) => {
+    try {
+      const actor = await backofficeActor(c, sessions())
+      if (actor instanceof Response) return actor
+      return c.json(
+        await business().readAssistantRuns(
+          { actorPersonId: actor.personId, actorSessionId: actor.sessionId },
+          { requestId: randomUUID() },
+        ),
+      )
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 

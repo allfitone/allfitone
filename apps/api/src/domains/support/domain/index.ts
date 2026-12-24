@@ -271,9 +271,24 @@ export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
 /** What the assistant's rules would open: `HU-BO-038`. The same duty, and sums only too. */
 export type SignalCensus = AllfitV1Schemas['SignalCensus']
 
+/** What the assistant did and wrote in shadow: `HU-BO-039`. Each text logs who it is about. */
+export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+export type AssistantShadowText = AllfitV1Schemas['AssistantShadowText']
+
+/** A text as the database keeps it: with references, before its figures are painted. */
+export interface KeptShadowText extends Omit<AssistantShadowText, 'message' | 'for_person'> {
+  message: string
+  for_person: string | null
+  figures: unknown
+  /** Null when the text is about no movement; a null name is one that somebody named. */
+  movement: { name: string | null } | null
+}
+export type KeptAssistantRuns = Omit<AssistantRuns, 'texts'> & { texts: KeptShadowText[] }
+
 export interface SupportBusinessDatabase {
   read(input: SupportReader & { requestId: string }): Promise<SupportBusinessPanel>
   readSignalCensus(input: SupportReader & { requestId: string }): Promise<SignalCensus>
+  readAssistantRuns(input: SupportReader & { requestId: string }): Promise<KeptAssistantRuns>
 }
 
 /**

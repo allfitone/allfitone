@@ -30,6 +30,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@allfitone/auth-provider": "workspace:*",
+        "@allfitone/coaching-proposals": "workspace:*",
         "@allfitone/contracts": "workspace:*",
         "@allfitone/db": "workspace:*",
         "@allfitone/food-recognition": "workspace:*",
