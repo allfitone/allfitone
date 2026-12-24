@@ -5,7 +5,7 @@
 -- already closed, so the day the suite runs does not matter.
 begin;
 
-select plan(38);
+select plan(41);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -276,6 +276,12 @@ select is(jsonb_build_array(:'alone'::jsonb -> 'accompanied', :'alone'::jsonb #>
   '[false, 80, []]', 'T-ITL-CONTEXT-29 who trains alone changes her own');
 select is(pg_temp.reads(6) -> 'movement', 'null', 'T-ITL-CONTEXT-30 a movement somebody wrote has no name to travel');
 select is(pg_temp.reads(7) #> '{program,sessions_left}', '3', 'T-ITL-CONTEXT-31 a plan that ends says what is left of it');
+
+select is((select jsonb_agg(jsonb_build_array(seen -> 'best_load_kg', seen -> 'best_reps')) from jsonb_array_elements(pg_temp.asks(1, 'read_movement_history($, 12)') -> 'sessions') as seen),
+  '[[80, 7], [80, 8], [80, 8]]', 'T-ITL-CONTEXT-39 the history is of the movement of its signal, newest first');
+select is(pg_temp.asks(5, 'read_movement_history($, 12)'), '{"outcome": "not_available"}', 'T-ITL-CONTEXT-40 a signal about no movement has none');
+select ok(not has_function_privilege('allfit_assistant', 'intelligence.read_exercise_history(uuid, uuid, integer)', 'execute'),
+  'T-ITL-CONTEXT-41 and no run asks for another movement');
 
 -- ---------------------------------------------------------------------------
 -- Its limits, and the run
