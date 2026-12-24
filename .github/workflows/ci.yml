@@ -180,9 +180,6 @@ jobs:
       - name: Lint database
         run: bun run db:lint
 
-      - name: Test database
-        run: bun run db:test
-
       - name: Test database concurrency
         run: bun run db:test:concurrency
 
@@ -213,6 +210,59 @@ jobs:
         if: always()
         run: bun run db:stop
 
+  database-tests:
+    name: Database tests (${{ matrix.shard }}/3)
+    needs: scope
+    if: needs.scope.outputs.database == 'true'
+    runs-on: ubuntu-latest
+    # pgTAP runs one file after another, and 271 of them took 3 min 39 s
+    # (2026-12-24), most of the Database job. Each runner starts a database of its
+    # own, about a minute, and takes every third file. A new file needs no entry
+    # anywhere: the list is read from the folder. When a shard grows past a couple
+    # of minutes, add one here and in SHARDS.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Start Supabase
+        run: bun run db:start
+
+      # Sorted the same way on every runner, so the shards never overlap or leave a file out.
+      - name: Test database
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 3
+        run: |
+          mapfile -t all < <(find "$PWD/packages/db/supabase/tests" -type f \( -name '*.sql' -o -name '*.pg' \) | LC_ALL=C sort)
+          files=()
+          for i in "${!all[@]}"; do
+            if [ $((i % SHARDS)) -eq $((SHARD - 1)) ]; then
+              files+=("${all[$i]}")
+            fi
+          done
+          echo "Shard $SHARD of $SHARDS: ${#files[@]} of ${#all[@]} files"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no test files for this shard"
+            exit 1
+          fi
+          bun run db:test -- "${files[@]}"
+
+      - name: Stop Supabase
+        if: always()
+        run: bun run db:stop
+
   studio-e2e:
     name: Studio E2E (${{ matrix.shard }}/8)
     needs: scope
@@ -226,7 +276,8 @@ jobs:
     # Public repositories pay nothing for these minutes; every runner repeats
     # the setup, about a minute and a half. When a shard nears the ceiling
     # again, add shards rather than raising it — up to a point: the free plan
-    # runs 20 jobs at a time across the whole account, and the rest queue.
+    # runs 20 jobs at a time across the whole account, and the rest queue. A pull
+    # request that touches Studio and the database already takes 14.
     strategy:
       # A failure in one shard says nothing about the others: let all report.
       fail-fast: false
