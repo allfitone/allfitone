@@ -214,22 +214,24 @@ jobs:
         run: bun run db:stop
 
   studio-e2e:
-    name: Studio E2E (${{ matrix.shard }}/4)
+    name: Studio E2E (${{ matrix.shard }}/8)
     needs: scope
     if: needs.scope.outputs.studio == 'true'
     runs-on: ubuntu-latest
     # A runner has four cores, so Playwright runs two workers, and running in
     # parallel inside one runner was not enough: at 1 714 cases the sweep took
     # 20 minutes against this 25-minute ceiling, and grew by about 300 cases a
-    # day. Four runners split it by case count, so each one carries a quarter.
+    # day. Runners split it by case count: four at first, and eight since the
+    # suite passed 3 000 cases and a quarter of it took 11 minutes (2026-12-24).
     # Public repositories pay nothing for these minutes; every runner repeats
     # the setup, about a minute and a half. When a shard nears the ceiling
-    # again, add shards rather than raising it.
+    # again, add shards rather than raising it — up to a point: the free plan
+    # runs 20 jobs at a time across the whole account, and the rest queue.
     strategy:
-      # A failure in one quarter says nothing about the others: let all report.
+      # A failure in one shard says nothing about the others: let all report.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 25
 
     steps:
@@ -277,4 +279,4 @@ jobs:
             studio-next-${{ runner.os }}-
 
       - name: Test Studio interactions
-        run: bun run --cwd apps/studio-web test:e2e --shard=${{ matrix.shard }}/4
+        run: bun run --cwd apps/studio-web test:e2e --shard=${{ matrix.shard }}/8
