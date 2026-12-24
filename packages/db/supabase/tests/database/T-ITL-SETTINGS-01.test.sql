@@ -198,7 +198,10 @@ select is(
    from pg_proc as routine
    where routine.pronamespace = 'intelligence'::regnamespace
      and routine.prosrc ~ 'intelligence\.(settings|mutes)'
-     and routine.oid not in (select door::oid from pg_temp.doors() as door)),
+     and routine.oid not in (select door::oid from pg_temp.doors() as door)
+     -- Her notes tell her of her own mutes through two doors more; T-ITL-NOTE-RLS-06, -13 and -15 prove whose.
+     and routine.oid not in ('intelligence.react_to_my_note(uuid, uuid, text, uuid, uuid, bytea)'::regprocedure,
+                             'intelligence.read_my_memory(uuid)'::regprocedure)),
   false, 'T-ITL-SETTINGS-RLS-02 no other door of the API reads a level or a mute, so her professional learns none of hers');
 
 -- ---------------------------------------------------------------------------
