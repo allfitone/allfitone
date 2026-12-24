@@ -1,0 +1,85 @@
+import { describe, expect, test } from 'bun:test'
+
+import type { ProposalDatabase, ProposalDismissal } from '../domain/index.js'
+import { createMyProposalsService, createStudioIntelligenceService } from './proposals.js'
+
+const COACH = '019f1400-0000-7000-8000-000000000012'
+const CLIENT = '019f1400-0000-7000-8000-000000000001'
+const PROPOSAL = '019f1400-0000-7000-8000-000000000901'
+const command = {
+  idempotencyKey: 'f7111111-1111-4111-8111-111111111401',
+  commandId: '019f1400-0000-7000-8000-000000000401',
+  requestHash: new Uint8Array(32),
+}
+const dismissed: ProposalDismissal = {
+  state: {
+    id: PROPOSAL,
+    status: 'dismissed',
+    created_at: '2026-12-20T10:00:00+00:00',
+    expires_at: '2027-01-03T10:00:00+00:00',
+    settled_at: '2026-12-24T15:00:00+00:00',
+    reason: 'not_now',
+  },
+  replayed: false,
+}
+
+function harness() {
+  const asked: [string, unknown][] = []
+  const database: ProposalDatabase = {
+    listMyProposals: async (input) => {
+      asked.push(['listMyProposals', input])
+      return []
+    },
+    dismissMyProposal: async (input) => {
+      asked.push(['dismissMyProposal', input])
+      return dismissed
+    },
+    listClientProposals: async (input) => {
+      asked.push(['listClientProposals', input])
+      return { outcome: 'found', proposals: [] }
+    },
+    dismissClientProposal: async (input) => {
+      asked.push(['dismissClientProposal', input])
+      return dismissed
+    },
+  }
+  return { database, asked }
+}
+
+describe('the proposals, for whoever decides them (ADR-057, decision 10)', () => {
+  test('T-ITL-API-UNIT-19 whoever trains alone reaches only her own side', async () => {
+    const { database, asked } = harness()
+    // No consent text and no model stand between her and what was already written.
+    const service = createMyProposalsService(database)
+    expect(await service.listMyProposals({ personId: CLIENT })).toEqual([])
+    const saying = {
+      personId: CLIENT,
+      proposalId: PROPOSAL,
+      reason: 'not_now',
+      ...command,
+    } as const
+    expect(await service.dismissMyProposal(saying)).toEqual(dismissed)
+    expect(asked).toEqual([
+      ['listMyProposals', { personId: CLIENT }],
+      ['dismissMyProposal', saying],
+    ])
+    expect(Object.keys(service).sort()).toEqual(['dismissMyProposal', 'listMyProposals'])
+  })
+
+  test('T-ITL-API-UNIT-20 the coach reaches only what is asked about one client', async () => {
+    const { database, asked } = harness()
+    const service = createStudioIntelligenceService(database)
+    const about = { personId: COACH, organizationId: PROPOSAL, subjectPersonId: CLIENT }
+    expect(await service.clientProposals({ ...about, requestId: 'r-1' })).toEqual({
+      outcome: 'found',
+      proposals: [],
+    })
+    const saying = { ...about, proposalId: PROPOSAL, reason: 'disagree', ...command } as const
+    expect(await service.dismissClientProposal(saying)).toEqual(dismissed)
+    expect(asked).toEqual([
+      ['listClientProposals', { ...about, requestId: 'r-1' }],
+      ['dismissClientProposal', saying],
+    ])
+    expect(Object.keys(service).sort()).toEqual(['clientProposals', 'dismissClientProposal'])
+  })
+})

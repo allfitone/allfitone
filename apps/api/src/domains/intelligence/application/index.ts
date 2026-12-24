@@ -1,6 +1,7 @@
 /**
  * The assistant's use cases for the person herself: her AI consent (HU-SP-124,
- * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`).
+ * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`) and the proposals
+ * over her own routine (`proposals.ts`, which also holds the coach's side).
  *
  * The rules live in PostgreSQL: one consent in force, history kept, only the person
  * decides. This layer adds the one thing the database cannot know, which text is in
@@ -22,7 +23,10 @@ import {
   type IntelligenceConsent,
   type IntelligenceDatabase,
 } from '../domain/index.js'
+import { createMyProposalsService, type MyProposalsService } from './proposals.js'
 import { createWeeklySummaryService, type WeeklySummaryService } from './weekly-summary.js'
+
+export { createStudioIntelligenceService, type StudioIntelligenceService } from './proposals.js'
 
 export interface ConsentService {
   readConsent(input: { personId: string; requestId: string }): Promise<IntelligenceConsent>
@@ -32,7 +36,7 @@ export interface ConsentService {
   withdrawConsent(input: IntelligenceCommand & { personId: string }): Promise<IntelligenceConsent>
 }
 
-export type SpaceIntelligenceService = ConsentService & WeeklySummaryService
+export type SpaceIntelligenceService = ConsentService & WeeklySummaryService & MyProposalsService
 
 export function createConsentService(
   database: ConsentDatabase,
@@ -58,7 +62,7 @@ export function createConsentService(
   }
 }
 
-/** One consent, and every capability under it: the same text decides both. */
+/** One consent, and every capability under it: the same text decides them all. */
 export function createSpaceIntelligenceService(
   database: IntelligenceDatabase,
   currentConsent: string | null,
@@ -67,5 +71,6 @@ export function createSpaceIntelligenceService(
   return {
     ...createConsentService(database, currentConsent),
     ...createWeeklySummaryService(database, currentConsent, summarizer),
+    ...createMyProposalsService(database),
   }
 }

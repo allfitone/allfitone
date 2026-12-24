@@ -91,6 +91,10 @@ tags:
     description: >-
       The assistant's consent, given and withdrawn by the person (ADR-053). No
       capability of the assistant runs for a person without it.
+  - name: Studio Intelligence
+    description: >-
+      What the assistant left ready for a professional to decide about a client
+      (ADR-057). Nothing changes in a plan until a person confirms it.
   - name: Studio Nutrition
     description: Authorized professional nutrition operations.
   - name: Space Waitlist
@@ -13301,6 +13305,207 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/proposals:
+    get:
+      tags: [Space Intelligence]
+      operationId: listIntelligenceProposals
+      x-allfit-operation: OP-ITL-011
+      x-allfit-cache: private, no-store
+      summary: List what the assistant proposed for the person's own routine
+      description: >-
+        HU-SP-130. For whoever trains without a professional: the changes the
+        assistant left ready over her own routine, the newest first and twenty at
+        most, each with what would change, why, the sessions it rests on and how it
+        stands. One that waits changes nothing by itself and expires fourteen days
+        after it was written; past that it reads `expired` at once.
+
+
+        What was written for a professional to decide is never here: she learns of
+        it when he confirms it. One whose words were emptied, because she withdrew
+        the consent, keeps how it ended and nothing it said.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Her proposals, the newest first
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProposalList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/proposals/{proposalId}/dismissal:
+    post:
+      tags: [Space Intelligence]
+      operationId: dismissIntelligenceProposal
+      x-allfit-operation: OP-ITL-012
+      x-allfit-cache: no-store
+      summary: Say no to a proposal over the person's own routine
+      description: >-
+        HU-SP-130. Ends a proposal that waits for her, with one reason of the list;
+        «ahora no» is `not_now`. Her routine does not change and nobody is told. One
+        that already ended, or that waited more than fourteen days, is 409; one
+        written for a professional, or of somebody else, is 404. The answer says how
+        it ended and none of its words.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProposalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceProposalDismissal'
+      responses:
+        '200':
+          description: The proposal, dismissed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProposalState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals:
+    get:
+      tags: [Studio Intelligence]
+      operationId: listClientIntelligenceProposals
+      x-allfit-operation: OP-ITL-007
+      x-allfit-cache: private-no-store
+      summary: List what the assistant proposed to this coach about a client
+      description: >-
+        HU-STUDIO-093, HU-STUDIO-094. The changes and observations the assistant left
+        ready for this coach about one client, the newest first and twenty at most:
+        what would change, from which value to which, why, what he would send her and
+        the sessions it rests on. Only what was written for him: another coach of the
+        same gym reads none of it, and neither does the client. One that waits changes
+        nothing by itself and expires fourteen days after it was written; past that it
+        reads `expired` at once. One that ended says how, and why.
+
+
+        The sessions are read when the list is, from what this coach may see today:
+        one she hid since is not shown. Loads are in kilograms; `changes` carry the
+        unit of the plan.
+
+
+        Being administrator or owner is not attending her: anyone who does not attend
+        her gets 404. 403 `scope-required` when she does not share her training,
+        recorded as refused; a read is recorded under `relationship_training` before
+        it answers.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+      responses:
+        '200':
+          description: The proposals written for this coach about her, the newest first
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProposalList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ScopeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/dismissal:
+    post:
+      tags: [Studio Intelligence]
+      operationId: dismissClientIntelligenceProposal
+      x-allfit-operation: OP-ITL-008
+      x-allfit-cache: no-store
+      summary: Dismiss a proposal the assistant left for this coach
+      description: >-
+        HU-STUDIO-093, HU-STUDIO-094. The coach it was written for ends a proposal
+        that waits, with one reason of the list. The plan does not change, and
+        neither his client nor anybody else of the team is told. One that already
+        ended, or that waited more than fourteen days, is 409; one written for another
+        coach, of another client, or in shadow, is 404. 403 `scope-required` when she
+        no longer shares her training. The answer says how it ended and none of its
+        words.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/ProposalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceProposalDismissal'
+      responses:
+        '200':
+          description: The proposal, dismissed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProposalState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ScopeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
@@ -30338,6 +30543,256 @@ components:
             $ref: '#/components/schemas/WeeklySummary'
         page:
           $ref: '#/components/schemas/Page'
+
+    IntelligenceProposalStatus:
+      type: string
+      enum: [pending, confirmed, dismissed, expired, superseded, cancelled]
+      description: >-
+        `pending` waits for whoever it was written for. Only that person makes it
+        `confirmed` or `dismissed`; the rest are the platform's.
+
+    IntelligenceProposalReason:
+      description: >-
+        Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`,
+        `other`), cancelled (`consent_withdrawn`, `relationship_ended`,
+        `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`,
+        `professional_assigned`) or superseded (`plan_changed`, `signal_closed`).
+        Null otherwise.
+      oneOf:
+        - type: string
+          enum:
+            - not_now
+            - disagree
+            - already_handled
+            - wrong_data
+            - other
+            - consent_withdrawn
+            - relationship_ended
+            - sharing_revoked
+            - assignment_ended
+            - session_annulled
+            - session_hidden
+            - professional_assigned
+            - plan_changed
+            - signal_closed
+        - type: 'null'
+
+    IntelligenceProposalState:
+      type: object
+      additionalProperties: false
+      required: [id, status, created_at, expires_at, settled_at, reason]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          $ref: '#/components/schemas/IntelligenceProposalStatus'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: Fourteen days after it was written.
+        settled_at:
+          type: [string, 'null']
+          format: date-time
+          description: When it stopped waiting.
+        reason:
+          $ref: '#/components/schemas/IntelligenceProposalReason'
+
+    IntelligenceProposal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - created_at
+        - expires_at
+        - settled_at
+        - reason
+        - signal_kind
+        - change
+        - movement
+        - language
+        - message
+        - for_person
+        - figures
+        - changes
+        - sessions
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          $ref: '#/components/schemas/IntelligenceProposalStatus'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        settled_at:
+          type: [string, 'null']
+          format: date-time
+        reason:
+          $ref: '#/components/schemas/IntelligenceProposalReason'
+        signal_kind:
+          type: string
+          enum: [missed-sessions, stalled-progress, performance-drop]
+          description: What the rules saw in what she logged.
+        change:
+          type: string
+          enum: [prescription, observation, routine]
+          description: >-
+            `prescription` adjusts the plan a gym assigned, `observation` is a text for
+            the coach to send her, and `routine` adjusts the routine of whoever trains
+            alone.
+        movement:
+          description: >-
+            The movement it is about. Null when it is about her training as a whole,
+            or once its words were emptied. `name` is null for one only she can name.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name]
+              properties:
+                id:
+                  $ref: '#/components/schemas/Uuid'
+                name:
+                  type: [string, 'null']
+            - type: 'null'
+        language:
+          type: string
+          enum: [es, en]
+        message:
+          type: [string, 'null']
+          maxLength: 400
+          description: >-
+            Why, for whoever decides. It cites figures by reference, such as `{q1}`,
+            painted from `figures`; `{person}` and `{m1}` stand for her name and the
+            movement's. Null once emptied.
+        for_person:
+          type: [string, 'null']
+          maxLength: 300
+          description: >-
+            What the coach would send her: the reason of the change, or the
+            observation. Null for whoever trains alone, and once emptied.
+        figures:
+          description: Each figure the texts cite, by its reference. Null once emptied.
+          oneOf:
+            - type: object
+              additionalProperties:
+                $ref: '#/components/schemas/IntelligenceFigure'
+            - type: 'null'
+        changes:
+          type: array
+          maxItems: 3
+          description: What the plan asks today and what it would ask. Empty for an observation.
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, from, to, unit]
+            properties:
+              kind:
+                type: string
+                enum: [target_load, target_sets, target_reps]
+              from:
+                type: number
+              to:
+                type: number
+              unit:
+                type: [string, 'null']
+                enum: [kg, lb, null]
+                description: The unit of the plan, for a load.
+        sessions:
+          type: array
+          maxItems: 12
+          description: >-
+            Her finished sessions with that movement in the six weeks before it was
+            written, the newest first, as the reader may see them today.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, trained_on, sets, best_load_kg, best_reps]
+            properties:
+              id:
+                $ref: '#/components/schemas/Uuid'
+              trained_on:
+                type: string
+                format: date
+              sets:
+                type: integer
+                minimum: 1
+                description: Working sets of that movement.
+              best_load_kg:
+                type: [number, 'null']
+              best_reps:
+                type: [integer, 'null']
+
+    IntelligenceFigure:
+      description: A figure a text cites, painted in the language and unit of its reader.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, value, of]
+          properties:
+            kind:
+              const: count
+            value:
+              type: number
+            of:
+              type: string
+              enum: [sessions, weeks, days, reps, sets, effort]
+        - type: object
+          additionalProperties: false
+          required: [kind, value, unit]
+          properties:
+            kind:
+              const: load
+            value:
+              type: number
+            unit:
+              type: string
+              enum: [kg, lb]
+        - type: object
+          additionalProperties: false
+          required: [kind, value, unit]
+          properties:
+            kind:
+              const: nutrient
+            value:
+              type: number
+            unit:
+              type: string
+              enum: [g, kcal]
+        - type: object
+          additionalProperties: false
+          required: [kind, value]
+          properties:
+            kind:
+              const: date
+            value:
+              type: string
+              format: date
+
+    IntelligenceProposalList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/IntelligenceProposal'
+
+    IntelligenceProposalDismissal:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [not_now, disagree, already_handled, wrong_data, other]
 
     NutritionMealPage:
       type: object

@@ -1,5 +1,6 @@
 /**
- * PostgreSQL access for the assistant: the AI consent and the weekly summary.
+ * PostgreSQL access for the assistant: the AI consent and the weekly summary here, and
+ * the proposals in `proposals.ts`.
  *
  * Every call is a closed function: the runtime role has no privilege on the tables of
  * `intelligence`. Each runs in a transaction that names the person as the actor, and the
@@ -11,10 +12,8 @@
  */
 
 import type { GoalNutrient, WeeksLogged } from '@allfitone/weekly-summary'
-import type postgres from 'postgres'
 
 import { database } from '../../../platform/db/index.js'
-import { measureStudioRequestPhase } from '../../../platform/observability/index.js'
 import {
   ConsentRequired,
   type ConsentRow,
@@ -23,6 +22,8 @@ import {
   type SummaryOpening,
   type WeeklySummary,
 } from '../domain/index.js'
+import { createProposalDatabase } from './proposals.js'
+import { transact } from './transaction.js'
 
 interface LoggedRow {
   week_starts_on: string
@@ -156,6 +157,8 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
           )
         `
       }),
+
+    ...createProposalDatabase(sql),
   }
 }
 
@@ -209,24 +212,4 @@ function loggedOf(row: LoggedRow): WeeksLogged {
     })),
     goal: row.goal,
   }
-}
-
-function transact<T>(
-  sql: ReturnType<typeof database>,
-  personId: string,
-  requestId: string,
-  operation: (transaction: postgres.TransactionSql) => Promise<T>,
-): Promise<T> {
-  return measureStudioRequestPhase('business-db', async () => {
-    const result = await sql.begin(async (transaction) => {
-      // Transaction-local: session-scoped config does not survive the pooler.
-      await transaction`
-        select set_config('app.actor_kind', 'person', true),
-               set_config('app.actor_person_id', ${personId}, true),
-               set_config('app.request_id', ${requestId}, true)
-      `
-      return { value: await operation(transaction) }
-    })
-    return result.value
-  })
 }

@@ -5201,6 +5201,92 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant proposed for the person's own routine
+     * @description HU-SP-130. For whoever trains without a professional: the changes the assistant left ready over her own routine, the newest first and twenty at most, each with what would change, why, the sessions it rests on and how it stands. One that waits changes nothing by itself and expires fourteen days after it was written; past that it reads `expired` at once.
+     *
+     *     What was written for a professional to decide is never here: she learns of it when he confirms it. One whose words were emptied, because she withdrew the consent, keeps how it ended and nothing it said.
+     */
+    get: operations['listIntelligenceProposals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/proposals/{proposalId}/dismissal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Say no to a proposal over the person's own routine
+     * @description HU-SP-130. Ends a proposal that waits for her, with one reason of the list; «ahora no» is `not_now`. Her routine does not change and nobody is told. One that already ended, or that waited more than fourteen days, is 409; one written for a professional, or of somebody else, is 404. The answer says how it ended and none of its words.
+     */
+    post: operations['dismissIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant proposed to this coach about a client
+     * @description HU-STUDIO-093, HU-STUDIO-094. The changes and observations the assistant left ready for this coach about one client, the newest first and twenty at most: what would change, from which value to which, why, what he would send her and the sessions it rests on. Only what was written for him: another coach of the same gym reads none of it, and neither does the client. One that waits changes nothing by itself and expires fourteen days after it was written; past that it reads `expired` at once. One that ended says how, and why.
+     *
+     *     The sessions are read when the list is, from what this coach may see today: one she hid since is not shown. Loads are in kilograms; `changes` carry the unit of the plan.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['listClientIntelligenceProposals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/dismissal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Dismiss a proposal the assistant left for this coach
+     * @description HU-STUDIO-093, HU-STUDIO-094. The coach it was written for ends a proposal that waits, with one reason of the list. The plan does not change, and neither his client nor anybody else of the team is told. One that already ended, or that waited more than fourteen days, is 409; one written for another coach, of another client, or in shadow, is 404. 403 `scope-required` when she no longer shares her training. The answer says how it ended and none of its words.
+     */
+    post: operations['dismissClientIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/nutrition/daily-summaries': {
     parameters: {
       query?: never
@@ -12337,6 +12423,142 @@ export interface components {
     WeeklySummaryPage: {
       data: components['schemas']['WeeklySummary'][]
       page: components['schemas']['Page']
+    }
+    /**
+     * @description `pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.
+     * @enum {string}
+     */
+    IntelligenceProposalStatus:
+      'pending' | 'confirmed' | 'dismissed' | 'expired' | 'superseded' | 'cancelled'
+    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. */
+    IntelligenceProposalReason:
+      | (
+          | 'not_now'
+          | 'disagree'
+          | 'already_handled'
+          | 'wrong_data'
+          | 'other'
+          | 'consent_withdrawn'
+          | 'relationship_ended'
+          | 'sharing_revoked'
+          | 'assignment_ended'
+          | 'session_annulled'
+          | 'session_hidden'
+          | 'professional_assigned'
+          | 'plan_changed'
+          | 'signal_closed'
+        )
+      | null
+    IntelligenceProposalState: {
+      id: components['schemas']['Uuid']
+      status: components['schemas']['IntelligenceProposalStatus']
+      /** Format: date-time */
+      created_at: string
+      /**
+       * Format: date-time
+       * @description Fourteen days after it was written.
+       */
+      expires_at: string
+      /**
+       * Format: date-time
+       * @description When it stopped waiting.
+       */
+      settled_at: string | null
+      reason: components['schemas']['IntelligenceProposalReason']
+    }
+    IntelligenceProposal: {
+      id: components['schemas']['Uuid']
+      status: components['schemas']['IntelligenceProposalStatus']
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      settled_at: string | null
+      reason: components['schemas']['IntelligenceProposalReason']
+      /**
+       * @description What the rules saw in what she logged.
+       * @enum {string}
+       */
+      signal_kind: 'missed-sessions' | 'stalled-progress' | 'performance-drop'
+      /**
+       * @description `prescription` adjusts the plan a gym assigned, `observation` is a text for the coach to send her, and `routine` adjusts the routine of whoever trains alone.
+       * @enum {string}
+       */
+      change: 'prescription' | 'observation' | 'routine'
+      /** @description The movement it is about. Null when it is about her training as a whole, or once its words were emptied. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description Why, for whoever decides. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. Null once emptied. */
+      message: string | null
+      /** @description What the coach would send her: the reason of the change, or the observation. Null for whoever trains alone, and once emptied. */
+      for_person: string | null
+      /** @description Each figure the texts cite, by its reference. Null once emptied. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      } | null
+      /** @description What the plan asks today and what it would ask. Empty for an observation. */
+      changes: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        from: number
+        to: number
+        /**
+         * @description The unit of the plan, for a load.
+         * @enum {string|null}
+         */
+        unit: 'kg' | 'lb' | null
+      }[]
+      /** @description Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today. */
+      sessions: {
+        id: components['schemas']['Uuid']
+        /** Format: date */
+        trained_on: string
+        /** @description Working sets of that movement. */
+        sets: number
+        best_load_kg: number | null
+        best_reps: number | null
+      }[]
+    }
+    /** @description A figure a text cites, painted in the language and unit of its reader. */
+    IntelligenceFigure:
+      | {
+          /** @constant */
+          kind: 'count'
+          value: number
+          /** @enum {string} */
+          of: 'sessions' | 'weeks' | 'days' | 'reps' | 'sets' | 'effort'
+        }
+      | {
+          /** @constant */
+          kind: 'load'
+          value: number
+          /** @enum {string} */
+          unit: 'kg' | 'lb'
+        }
+      | {
+          /** @constant */
+          kind: 'nutrient'
+          value: number
+          /** @enum {string} */
+          unit: 'g' | 'kcal'
+        }
+      | {
+          /** @constant */
+          kind: 'date'
+          /** Format: date */
+          value: string
+        }
+    IntelligenceProposalList: {
+      data: components['schemas']['IntelligenceProposal'][]
+    }
+    IntelligenceProposalDismissal: {
+      /** @enum {string} */
+      reason: 'not_now' | 'disagree' | 'already_handled' | 'wrong_data' | 'other'
     }
     NutritionMealPage: {
       data: components['schemas']['NutritionMeal'][]
@@ -24519,6 +24741,143 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceProposals: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her proposals, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  dismissIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalDismissal']
+      }
+    }
+    responses: {
+      /** @description The proposal, dismissed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceProposals: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The proposals written for this coach about her, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  dismissClientIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalDismissal']
+      }
+    }
+    responses: {
+      /** @description The proposal, dismissed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }

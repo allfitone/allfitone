@@ -1,6 +1,7 @@
 /**
  * The assistant's domain, as far as it exists: the AI consent and the weekly summary of
- * Space (ADR-053, decisions 4, 6 to 8, 10 and 13).
+ * Space (ADR-053, decisions 4, 6 to 8, 10 and 13), and the proposals it leaves ready for a
+ * person to decide, in Space and in Studio (ADR-057, decision 10).
  *
  * The assistant is one domain for Space and Studio. Its commercial name is copy, never
  * code; here it is `intelligence`. Every capability needs the person's consent before it
@@ -103,7 +104,58 @@ export interface WeeklySummaryDatabase {
   ): Promise<void>
 }
 
-export type IntelligenceDatabase = ConsentDatabase & WeeklySummaryDatabase
+export type IntelligenceProposal = AllfitV1Schemas['IntelligenceProposal']
+export type IntelligenceProposalState = AllfitV1Schemas['IntelligenceProposalState']
+export type DismissalReason = AllfitV1Schemas['IntelligenceProposalDismissal']['reason']
+
+/** Why a person says no to a proposal. PostgreSQL holds the same list. */
+export const DISMISSAL_REASONS: readonly DismissalReason[] = [
+  'not_now',
+  'disagree',
+  'already_handled',
+  'wrong_data',
+  'other',
+]
+
+/** The coach, resolved from the session, and the client the path names. */
+export interface ClientProposalQuery {
+  personId: string
+  organizationId: string
+  subjectPersonId: string
+}
+
+/** Nothing shared names the category it would take; everything else is the answer. */
+export type ClientProposals =
+  | { outcome: 'found'; proposals: IntelligenceProposal[] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
+/** How a proposal ended, none of its words, and whether the command had been answered. */
+export interface ProposalDismissal {
+  state: IntelligenceProposalState
+  replayed: boolean
+}
+
+/**
+ * What the assistant left ready for a person to decide (ADR-057, decision 10). Who may
+ * read a proposal, whether it still waits and how it ends are PostgreSQL's answers.
+ */
+export interface ProposalDatabase {
+  /** `OP-ITL-011`. Only what was written for whoever trains alone: never a coach's. */
+  listMyProposals(input: { personId: string }): Promise<IntelligenceProposal[]>
+  /** `OP-ITL-012`. */
+  dismissMyProposal(
+    input: IntelligenceCommand & { personId: string; proposalId: string; reason: DismissalReason },
+  ): Promise<ProposalDismissal>
+  /** `OP-ITL-007`. The read is recorded, allowed or refused, before it answers. */
+  listClientProposals(input: ClientProposalQuery & { requestId: string }): Promise<ClientProposals>
+  /** `OP-ITL-008`. */
+  dismissClientProposal(
+    input: IntelligenceCommand &
+      ClientProposalQuery & { proposalId: string; reason: DismissalReason },
+  ): Promise<ProposalDismissal>
+}
+
+export type IntelligenceDatabase = ConsentDatabase & WeeklySummaryDatabase & ProposalDatabase
 
 export interface WeeklySummaryList {
   data: WeeklySummary[]

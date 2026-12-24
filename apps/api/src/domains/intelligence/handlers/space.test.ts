@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { allfitV1ContractManifest } from '@allfitone/contracts'
+import { allfitV1ContractManifest, allfitV1ContractSchemas } from '@allfitone/contracts'
+import Ajv2020 from 'ajv/dist/2020'
+import addFormats from 'ajv-formats'
 import { Hono } from 'hono'
 
 import { SpaceActorError, type SpaceActorResolver } from '../../identity/index.js'
@@ -11,9 +13,26 @@ import {
   SummaryDisposed,
   SummaryUnavailable,
   type IntelligenceConsent,
+  type IntelligenceProposal,
+  type IntelligenceProposalState,
   type WeeklySummary,
 } from '../domain/index.js'
 import { spaceIntelligenceRoutes } from './space.js'
+
+// The DTOs only prove the handler compiles; the published schema proves what the wire carries.
+const validator = new Ajv2020({ strict: false, allErrors: true })
+addFormats(validator)
+validator.addSchema({ $id: 'allfit-v1', components: { schemas: allfitV1ContractSchemas } })
+
+function assertMatchesContract(schemaName: string, projection: unknown): void {
+  const validate = validator.getSchema(`allfit-v1#/components/schemas/${schemaName}`)
+  if (!validate) throw new Error(`The contract declares no schema named ${schemaName}`)
+  if (validate(projection)) return
+  const failures = (validate.errors ?? [])
+    .map((error) => `${error.instancePath || '/'} ${error.message ?? 'is invalid'}`)
+    .join('; ')
+  throw new Error(`${schemaName} violates the contract: ${failures}`)
+}
 
 const PERSON = '019f1400-0000-7000-8000-000000000001'
 const KEY = 'f7111111-1111-4111-8111-111111111401'
@@ -44,6 +63,41 @@ const summary: WeeklySummary = {
 }
 const asking = { week_starts_on: WEEK, timezone: 'America/Bogota', language: 'es' }
 
+const PROPOSAL = '019f1400-0000-7000-8000-000000000901'
+const waiting: IntelligenceProposal = {
+  id: PROPOSAL,
+  status: 'pending',
+  created_at: '2026-12-20T10:00:00.123456+00:00',
+  expires_at: '2027-01-03T10:00:00.123456+00:00',
+  settled_at: null,
+  reason: null,
+  signal_kind: 'stalled-progress',
+  change: 'routine',
+  movement: { id: '019f1400-0000-7000-8000-000000000301', name: null },
+  language: 'es',
+  message: 'Llevas {q1} sin subir la carga en {m1}.',
+  for_person: null,
+  figures: { q1: { kind: 'count', value: 3, of: 'weeks' } },
+  changes: [{ kind: 'target_reps', from: 8, to: 10, unit: null }],
+  sessions: [
+    {
+      id: '019f1400-0000-7000-8000-000000000701',
+      trained_on: '2026-12-18',
+      sets: 3,
+      best_load_kg: null,
+      best_reps: 8,
+    },
+  ],
+}
+const declined: IntelligenceProposalState = {
+  id: PROPOSAL,
+  status: 'dismissed',
+  created_at: waiting.created_at,
+  expires_at: waiting.expires_at,
+  settled_at: '2026-12-24T15:00:00.654321+00:00',
+  reason: 'not_now',
+}
+
 function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails = false): Hono {
   const service: SpaceIntelligenceService = {
     readConsent: async () => nothing,
@@ -52,6 +106,8 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     requestWeeklySummary: async () => ({ outcome: 'summarized', summary }),
     listWeeklySummaries: async () => ({ data: [summary], nextBefore: null }),
     deleteWeeklySummary: async () => undefined,
+    listMyProposals: async () => [waiting],
+    dismissMyProposal: async () => ({ state: declined, replayed: false }),
     ...overrides,
   }
   const actors: SpaceActorResolver = {
@@ -99,7 +155,7 @@ const code = async (response: Response) =>
   ((await response.json()) as { type: string }).type.split('/').at(-1)
 
 describe('the Space intelligence surface honours the contract', () => {
-  test('T-ITL-API-01 declares the consent and the summary operations, each once', () => {
+  test('T-ITL-API-01 declares the consent, the summary and the proposal operations, each once', () => {
     const declared = allfitV1ContractManifest.operations
       .filter((operation) => operation.path.startsWith('/space/v1/intelligence'))
       .map((operation) => `${operation.allfitOperation} ${operation.method} ${operation.path}`)
@@ -110,6 +166,8 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-004 POST /space/v1/intelligence/weekly-summaries',
       'OP-ITL-005 GET /space/v1/intelligence/weekly-summaries',
       'OP-ITL-006 DELETE /space/v1/intelligence/weekly-summaries/{weekStartsOn}',
+      'OP-ITL-011 GET /space/v1/intelligence/proposals',
+      'OP-ITL-012 POST /space/v1/intelligence/proposals/{proposalId}/dismissal',
     ])
   })
 
@@ -121,6 +179,8 @@ describe('the Space intelligence surface honours the contract', () => {
       ['GET', '/weekly-summaries'],
       ['POST', '/weekly-summaries'],
       ['DELETE', `/weekly-summaries/${WEEK}`],
+      ['GET', '/proposals'],
+      ['POST', `/proposals/${PROPOSAL}/dismissal`],
     ] as const) {
       const response = await send(harness(), method, path, {})
       expect(response.status).toBe(401)
@@ -438,5 +498,119 @@ describe('the weekly summary on the Space surface (HU-SP-126, HU-SP-127)', () =>
       WEEK,
     )
     expect(missing.status).toBe(404)
+  })
+})
+
+describe('the proposals over her own routine on the Space surface (HU-SP-130)', () => {
+  test('T-ITL-API-17 her proposals are read as the person the token resolves to, in the contract’s shape', async () => {
+    const asked: unknown[] = []
+    const app = harness({
+      listMyProposals: async (input) => {
+        asked.push(input)
+        return [waiting]
+      },
+    })
+    const response = await send(app, 'GET', '/proposals', authorized)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceProposalList', body)
+    expect(body).toEqual({ data: [waiting] })
+    expect(asked).toEqual([{ personId: PERSON }])
+
+    // Nothing in the request can name whose proposals these are.
+    expect((await send(app, 'GET', `/proposals?person_id=${PERSON}`, authorized)).status).toBe(400)
+    expect(asked).toHaveLength(1)
+    const empty = await send(
+      harness({ listMyProposals: async () => [] }),
+      'GET',
+      '/proposals',
+      authorized,
+    )
+    expect(await empty.json()).toEqual({ data: [] })
+  })
+
+  test('T-ITL-API-18 saying no is a JSON command that names one reason of the list', async () => {
+    const decline = (
+      app: Hono,
+      body: unknown,
+      headers: Record<string, string> = json,
+      proposal = PROPOSAL,
+    ) => send(app, 'POST', `/proposals/${proposal}/dismissal`, headers, body)
+
+    expect((await decline(harness(), { reason: 'not_now' }, commanded)).status).toBe(415)
+    expect(
+      (
+        await decline(
+          harness(),
+          { reason: 'not_now' },
+          { ...authorized, 'content-type': 'application/json' },
+        )
+      ).status,
+    ).toBe(400)
+    for (const body of [
+      {},
+      { reason: 'expired' },
+      { reason: 'not_now', note: 'x' },
+      { reason: 7 },
+    ]) {
+      expect((await decline(harness(), body)).status).toBe(400)
+    }
+    expect((await decline(harness(), { reason: 'not_now' }, json, 'that-one')).status).toBe(400)
+
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const app = harness({
+      dismissMyProposal: async ({ requestHash, ...input }) => {
+        said.push(input)
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return { state: declined, replayed: hashes.length > 1 }
+      },
+    })
+    const response = await decline(app, { reason: 'not_now' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('IntelligenceProposalState', body)
+    expect(body).toEqual(declined)
+    expect(said).toEqual([
+      {
+        personId: PERSON,
+        proposalId: PROPOSAL,
+        reason: 'not_now',
+        idempotencyKey: KEY,
+        commandId: COMMAND,
+      },
+    ])
+
+    // A repeated command says so; another proposal or reason is another command.
+    const again = await decline(app, { reason: 'not_now' })
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    await decline(app, { reason: 'not_now' }, json, '019f1400-0000-7000-8000-000000000902')
+    await decline(app, { reason: 'disagree' })
+    expect(new Set(hashes).size).toBe(3)
+  })
+
+  test('T-ITL-API-19 a proposal that is not hers is not there, and one that ended is a conflict', async () => {
+    const refusal = async (sqlState: string) => {
+      const response = await send(
+        harness({
+          dismissMyProposal: async () =>
+            Promise.reject(Object.assign(new Error('x'), { code: sqlState })),
+        }),
+        'POST',
+        `/proposals/${PROPOSAL}/dismissal`,
+        json,
+        { reason: 'not_now' },
+      )
+      return [response.status, await code(response)]
+    }
+    // Written for a professional, or somebody else's.
+    expect(await refusal('P0002')).toEqual([404, 'not-found'])
+    // It already ended, or waited more than its fourteen days.
+    expect(await refusal('55000')).toEqual([409, 'conflict'])
+    expect(await refusal('23505')).toEqual([409, 'conflict'])
+    expect(await refusal('42501')).toEqual([403, 'forbidden'])
   })
 })

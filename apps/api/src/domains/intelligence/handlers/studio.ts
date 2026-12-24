@@ -1,0 +1,201 @@
+/**
+ * `/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/…`: what the
+ * assistant left ready for a coach about a client, read and dismissed by the coach it was
+ * written for (`OP-ITL-007`, `OP-ITL-008`; HU-STUDIO-093, HU-STUDIO-094; ADR-057).
+ *
+ * Whom the caller attends, whether she shares her training, which proposals are his,
+ * whether one still waits and the access record are PostgreSQL's answers. This route
+ * checks the shape of the request, carries the coach through and translates the answer:
+ * nothing shared names the category it would take, and a client he does not attend, or a
+ * proposal written for somebody else, is simply not there.
+ *
+ * The client is in the path on purpose. A proposal is never looked up across people: the
+ * function is asked about one client, and answers only inside her.
+ *
+ * The session, origin, command and failure helpers repeat execution's and nutrition's on
+ * purpose: one domain does not reach into another's handlers, and the request hash must
+ * be computed the same way. CORS is the surface's, declared once in `surfaces.ts`.
+ */
+
+import { createHash, randomUUID } from 'node:crypto'
+
+import { Hono, type Context } from 'hono'
+import { getCookie } from 'hono/cookie'
+
+import {
+  STUDIO_SESSION_COOKIE,
+  StudioSessionError,
+  studioSessionService,
+  trustedStudioWebUrl,
+  type StudioSessionService,
+} from '../../identity/index.js'
+import {
+  failScopeRequired,
+  problem,
+  requiredScope,
+  type ApiErrorCode,
+} from '../../../platform/http/index.js'
+import type { StudioIntelligenceService } from '../application/index.js'
+import { studioIntelligenceService } from '../dependencies.js'
+import { DISMISSAL_REASONS, type DismissalReason } from '../domain/index.js'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
+
+export function studioIntelligenceRoutes(
+  injectedIntelligence?: StudioIntelligenceService,
+  injectedSessions?: StudioSessionService,
+): Hono {
+  const studioOrigin = new URL(trustedStudioWebUrl()).origin
+  const intelligence = () => injectedIntelligence ?? studioIntelligenceService()
+  const sessions = () => injectedSessions ?? studioSessionService()
+  const routes = new Hono()
+
+  routes.use('/organizations/:organizationId/clients/:personId/intelligence/*', async (c, next) => {
+    await next()
+    c.header('Vary', 'Origin')
+    if (c.res.status >= 400) c.header('Cache-Control', 'no-store')
+  })
+
+  // `OP-ITL-007`.
+  routes.get(PROPOSALS, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const read = await intelligence().clientProposals({
+        personId: actor.personId,
+        ...ids,
+        requestId: randomUUID(),
+      })
+      if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ data: read.proposals })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-008`.
+  routes.post(`${PROPOSALS}/:proposalId/dismissal`, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    const proposalId = c.req.param('proposalId')
+    if (!UUID.test(proposalId)) return problem(c, 'invalid-request')
+    const payload = await jsonPayload(c)
+    if (payload instanceof Response) return payload
+    const reason = dismissalReason(payload.value)
+    if (!reason) return problem(c, 'validation-failed')
+    const command = commandContext(c, { reason })
+    if (!command) return problem(c, 'invalid-request')
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const dismissed = await intelligence().dismissClientProposal({
+        personId: actor.personId,
+        ...ids,
+        proposalId,
+        reason,
+        ...command,
+      })
+      c.header('Cache-Control', 'no-store')
+      if (dismissed.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(dismissed.state)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  return routes
+}
+
+function clientPath(c: Context, origin: string) {
+  if (c.req.header('origin') !== origin) return problem(c, 'forbidden')
+  const organizationId = c.req.param('organizationId')
+  const subjectPersonId = c.req.param('personId')
+  return organizationId &&
+    UUID.test(organizationId) &&
+    subjectPersonId &&
+    UUID.test(subjectPersonId)
+    ? { organizationId, subjectPersonId }
+    : problem(c, 'invalid-request')
+}
+
+async function studioActor(c: Context, sessions: () => StudioSessionService) {
+  const token = getCookie(c, STUDIO_SESSION_COOKIE)
+  if (!token) return problem(c, 'unauthenticated', 'missing session cookie')
+  try {
+    const actor = await sessions().resolveActor(token)
+    return actor.personId ? { personId: actor.personId } : problem(c, 'registration-incomplete')
+  } catch (error) {
+    if (error instanceof StudioSessionError) return problem(c, error.code)
+    throw error
+  }
+}
+
+/** The one reason a dismissal names, or undefined when the body is anything else. */
+function dismissalReason(body: unknown): DismissalReason | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (Object.keys(body).some((key) => key !== 'reason') || !('reason' in body)) return undefined
+  return DISMISSAL_REASONS.find((reason) => reason === body.reason)
+}
+
+/** Commands that declare a request body: the canonical media type is mandatory. */
+async function jsonPayload(c: Context): Promise<{ value: unknown } | Response> {
+  if (c.req.header('content-type')?.trim().toLowerCase() !== 'application/json') {
+    return problem(c, 'unsupported-media-type')
+  }
+  try {
+    return { value: await c.req.json<unknown>() }
+  } catch {
+    return { value: undefined }
+  }
+}
+
+function commandContext(c: Context, request: { reason: DismissalReason }) {
+  const idempotencyKey = c.req.header('idempotency-key')
+  const commandId = c.req.header('command-id')
+  if (!idempotencyKey || !UUID_V4.test(idempotencyKey) || !commandId || !UUID_V7.test(commandId)) {
+    return undefined
+  }
+  return {
+    idempotencyKey,
+    commandId,
+    // Method, path and reason feed the hash: the same key for another proposal is refused.
+    requestHash: createHash('sha256')
+      .update(
+        JSON.stringify({ method: c.req.method.toUpperCase(), path: c.req.path, resource: request }),
+      )
+      .digest(),
+  }
+}
+
+function operationFailure(c: Context, error: unknown) {
+  if (error instanceof StudioSessionError) return problem(c, error.code)
+  const scope = requiredScope(error)
+  if (scope) return failScopeRequired(c, scope)
+  const code = databaseErrorCode(error)
+  if (code === 'idempotency-in-progress') c.header('Retry-After', '1')
+  if (code) return problem(c, code)
+  console.error('[studio-intelligence] operation failed')
+  return problem(c, 'upstream-unavailable')
+}
+
+function databaseErrorCode(error: unknown): ApiErrorCode | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
+  const sqlState = typeof error.code === 'string' ? error.code : undefined
+  // Not attending her, and a proposal written for somebody else, read the same.
+  if (sqlState === 'P0002') return 'not-found'
+  if (sqlState === '42501') return 'forbidden'
+  if (sqlState === '22023' || sqlState === '22P02' || sqlState === '23514') {
+    return 'validation-failed'
+  }
+  // It already ended or outlived its term, or the key was used for another request.
+  if (sqlState === '55000' || sqlState === '23505') return 'conflict'
+  if (sqlState === '40001') return 'idempotency-in-progress'
+  if (sqlState === 'AF424') return 'service-paused'
+  return undefined
+}
