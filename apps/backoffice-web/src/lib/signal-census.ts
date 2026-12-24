@@ -70,11 +70,11 @@ export function figure(value: number | null): string {
   return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value)
 }
 
+/** The `percent` style puts a space before the sign or not depending on the ICU at hand. */
 export function share(value: number | null): string {
   if (value === null) return '—'
-  return new Intl.NumberFormat('es-CO', { style: 'percent', maximumFractionDigits: 1 }).format(
-    value,
-  )
+  const percent = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(value * 100)
+  return `${percent}\u00a0%`
 }
 
 /** A day of the census is a date and not an instant: no time zone may move it. */
