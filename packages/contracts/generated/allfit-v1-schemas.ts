@@ -7677,6 +7677,330 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  IntelligenceFigure: {
+    description: 'A figure a text cites, painted in the language and unit of its reader.',
+    oneOf: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'of'],
+        properties: {
+          kind: {
+            const: 'count',
+          },
+          value: {
+            type: 'number',
+          },
+          of: {
+            type: 'string',
+            enum: ['sessions', 'weeks', 'days', 'reps', 'sets', 'effort'],
+          },
+        },
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'unit'],
+        properties: {
+          kind: {
+            const: 'load',
+          },
+          value: {
+            type: 'number',
+          },
+          unit: {
+            type: 'string',
+            enum: ['kg', 'lb'],
+          },
+        },
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'unit'],
+        properties: {
+          kind: {
+            const: 'nutrient',
+          },
+          value: {
+            type: 'number',
+          },
+          unit: {
+            type: 'string',
+            enum: ['g', 'kcal'],
+          },
+        },
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value'],
+        properties: {
+          kind: {
+            const: 'date',
+          },
+          value: {
+            type: 'string',
+            format: 'date',
+          },
+        },
+      },
+    ],
+  },
+  IntelligenceProposal: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'status',
+      'created_at',
+      'expires_at',
+      'settled_at',
+      'reason',
+      'signal_kind',
+      'change',
+      'movement',
+      'language',
+      'message',
+      'for_person',
+      'figures',
+      'changes',
+      'sessions',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        $ref: '#/components/schemas/IntelligenceProposalStatus',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      reason: {
+        $ref: '#/components/schemas/IntelligenceProposalReason',
+      },
+      signal_kind: {
+        type: 'string',
+        enum: ['missed-sessions', 'stalled-progress', 'performance-drop'],
+        description: 'What the rules saw in what she logged.',
+      },
+      change: {
+        type: 'string',
+        enum: ['prescription', 'observation', 'routine'],
+        description:
+          '`prescription` adjusts the plan a gym assigned, `observation` is a text for the coach to send her, and `routine` adjusts the routine of whoever trains alone.',
+      },
+      movement: {
+        description:
+          'The movement it is about. Null when it is about her training as a whole, or once its words were emptied. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: ['string', 'null'],
+        maxLength: 400,
+        description:
+          "Why, for whoever decides. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. Null once emptied.",
+      },
+      for_person: {
+        type: ['string', 'null'],
+        maxLength: 300,
+        description:
+          'What the coach would send her: the reason of the change, or the observation. Null for whoever trains alone, and once emptied.',
+      },
+      figures: {
+        description: 'Each figure the texts cite, by its reference. Null once emptied.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: {
+              $ref: '#/components/schemas/IntelligenceFigure',
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      changes: {
+        type: 'array',
+        maxItems: 3,
+        description: 'What the plan asks today and what it would ask. Empty for an observation.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'from', 'to', 'unit'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['target_load', 'target_sets', 'target_reps'],
+            },
+            from: {
+              type: 'number',
+            },
+            to: {
+              type: 'number',
+            },
+            unit: {
+              type: ['string', 'null'],
+              enum: ['kg', 'lb', null],
+              description: 'The unit of the plan, for a load.',
+            },
+          },
+        },
+      },
+      sessions: {
+        type: 'array',
+        maxItems: 12,
+        description:
+          'Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'trained_on', 'sets', 'best_load_kg', 'best_reps'],
+          properties: {
+            id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            trained_on: {
+              type: 'string',
+              format: 'date',
+            },
+            sets: {
+              type: 'integer',
+              minimum: 1,
+              description: 'Working sets of that movement.',
+            },
+            best_load_kg: {
+              type: ['number', 'null'],
+            },
+            best_reps: {
+              type: ['integer', 'null'],
+            },
+          },
+        },
+      },
+    },
+  },
+  IntelligenceProposalDismissal: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reason'],
+    properties: {
+      reason: {
+        type: 'string',
+        enum: ['not_now', 'disagree', 'already_handled', 'wrong_data', 'other'],
+      },
+    },
+  },
+  IntelligenceProposalList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceProposal',
+        },
+      },
+    },
+  },
+  IntelligenceProposalReason: {
+    description:
+      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise.',
+    oneOf: [
+      {
+        type: 'string',
+        enum: [
+          'not_now',
+          'disagree',
+          'already_handled',
+          'wrong_data',
+          'other',
+          'consent_withdrawn',
+          'relationship_ended',
+          'sharing_revoked',
+          'assignment_ended',
+          'session_annulled',
+          'session_hidden',
+          'professional_assigned',
+          'plan_changed',
+          'signal_closed',
+        ],
+      },
+      {
+        type: 'null',
+      },
+    ],
+  },
+  IntelligenceProposalState: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'status', 'created_at', 'expires_at', 'settled_at', 'reason'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        $ref: '#/components/schemas/IntelligenceProposalStatus',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Fourteen days after it was written.',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When it stopped waiting.',
+      },
+      reason: {
+        $ref: '#/components/schemas/IntelligenceProposalReason',
+      },
+    },
+  },
+  IntelligenceProposalStatus: {
+    type: 'string',
+    enum: ['pending', 'confirmed', 'dismissed', 'expired', 'superseded', 'cancelled'],
+    description:
+      "`pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.",
+  },
   InterfaceTheme: {
     type: 'string',
     enum: ['dark', 'light'],
