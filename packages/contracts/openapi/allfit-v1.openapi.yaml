@@ -13473,6 +13473,193 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/intelligence/level:
+    get:
+      tags: [Space Intelligence]
+      operationId: getIntelligenceLevel
+      x-allfit-operation: OP-ITL-020
+      x-allfit-cache: private, no-store
+      summary: Read how much the assistant tells the person
+      description: >-
+        HU-SP-132. One of three: `off`, `flags` (it tells her) and `proposes` (it tells
+        her and leaves changes ready to apply). Whoever never chose has `proposes`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Her level
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Space Intelligence]
+      operationId: putIntelligenceLevel
+      x-allfit-operation: OP-ITL-020
+      x-allfit-cache: no-store
+      summary: Choose how much the assistant tells the person
+      description: >-
+        HU-SP-132. Sets her level. With `flags`, what would have been a proposal reaches
+        her as a notice; with `off` she is told nothing. Turning it off does not take
+        her consent back and deletes nothing: what waited for her still waits, and she
+        can turn it on again. Her professional never learns her level. The same level
+        again changes nothing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceLevel'
+      responses:
+        '200':
+          description: Her level as it now stands, kept, unchanged or replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/mutes:
+    get:
+      tags: [Space Intelligence]
+      operationId: listIntelligenceMutes
+      x-allfit-operation: OP-ITL-018
+      x-allfit-cache: private, no-store
+      summary: List the kinds of signal the person asked not to be told about
+      description: >-
+        HU-SP-132. What she muted, the oldest first, each with since when. Only what
+        she muted herself: what a professional muted about her is not hers to read.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The kinds she muted
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/mutes/{signalKind}:
+    put:
+      tags: [Space Intelligence]
+      operationId: muteIntelligenceSignalKind
+      x-allfit-operation: OP-ITL-018
+      x-allfit-cache: no-store
+      summary: Ask not to be told about one kind of signal
+      description: >-
+        HU-SP-132. «No me avises de esto»: the assistant stops telling her about that
+        kind, and about no other. It has no body. Muting what is muted changes
+        nothing. Her professional never learns what she muted, and what they are told
+        about her does not change.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SignalKind'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: The kinds she muted as they now stand
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    delete:
+      tags: [Space Intelligence]
+      operationId: unmuteIntelligenceSignalKind
+      x-allfit-operation: OP-ITL-018
+      x-allfit-cache: no-store
+      summary: Be told about one kind of signal again
+      description: >-
+        HU-SP-132. Lifts a mute of hers. Lifting what is not muted changes nothing.
+        The answer is what she still mutes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SignalKind'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: The kinds she muted as they now stand
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals:
     get:
       tags: [Studio Intelligence]
@@ -13651,6 +13838,298 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/intelligence/level:
+    get:
+      tags: [Studio Intelligence]
+      operationId: getProfessionalIntelligenceLevel
+      x-allfit-operation: OP-ITL-014
+      x-allfit-cache: private-no-store
+      summary: Read how much the assistant does for this professional in a gym
+      description: >-
+        HU-STUDIO-091. What they chose in this gym, the most the gym allows, and the
+        lower of the two, which is what counts. Whoever never chose has `proposes`,
+        and so has a gym that set no maximum. Anyone with a live membership in an open
+        gym has a level in it; anybody else is 403.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: Their level in this gym
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Studio Intelligence]
+      operationId: putProfessionalIntelligenceLevel
+      x-allfit-operation: OP-ITL-014
+      x-allfit-cache: no-store
+      summary: Choose how much the assistant does for this professional in a gym
+      description: >-
+        HU-STUDIO-091. Sets their level in this gym, and in no other. With `flags`,
+        what would have been a proposal reaches them as a notice; with `off` they are
+        told nothing, and their clients are told as before. A level above the maximum
+        of the gym is 409 and changes nothing. Nobody else of the team learns what
+        they chose. The same level again changes nothing.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceLevel'
+      responses:
+        '200':
+          description: Their level as it now stands, kept, unchanged or replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/intelligence/maximum-level:
+    get:
+      tags: [Studio Intelligence]
+      operationId: getOrganizationIntelligenceLevel
+      x-allfit-operation: OP-ITL-015
+      x-allfit-cache: private-no-store
+      summary: Read the most the assistant may do for the team of a gym
+      description: >-
+        HU-STUDIO-091. The maximum its owner set, `proposes` when none was. Only the
+        owner reads it here (`set_assistant_maximum`); each professional reads it
+        beside their own level.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: The maximum of the gym
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Studio Intelligence]
+      operationId: putOrganizationIntelligenceLevel
+      x-allfit-operation: OP-ITL-015
+      x-allfit-cache: no-store
+      summary: Set the most the assistant may do for the team of a gym
+      description: >-
+        HU-STUDIO-091. Only the owner (`set_assistant_maximum`). Each professional
+        keeps the level they chose and gets the lower of it and this maximum, so
+        raising it again gives each one back what they had. `off` silences the
+        assistant for the whole team, and never for the people who train there. The
+        same level again changes nothing.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceLevel'
+      responses:
+        '200':
+          description: The maximum as it now stands, kept, unchanged or replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceLevel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes:
+    get:
+      tags: [Studio Intelligence]
+      operationId: listClientIntelligenceMutes
+      x-allfit-operation: OP-ITL-013
+      x-allfit-cache: private-no-store
+      summary: List the kinds of signal this coach muted about a client
+      description: >-
+        HU-STUDIO-091. What this coach asked not to be told about one client, the
+        oldest first. Only their own: a colleague covering for them, the owner and the
+        client read none of it. Anyone who does not attend her gets 404.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+      responses:
+        '200':
+          description: The kinds this coach muted about her
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes/{signalKind}:
+    put:
+      tags: [Studio Intelligence]
+      operationId: muteClientIntelligenceSignalKind
+      x-allfit-operation: OP-ITL-013
+      x-allfit-cache: no-store
+      summary: Ask not to be told about one kind of signal of a client
+      description: >-
+        HU-STUDIO-091. «No me avises de esto», for this client and this kind: the
+        assistant stops telling this coach, and nobody else. She is told as before. It
+        has no body. Muting what is muted changes nothing. Anyone who does not attend
+        her gets 404.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/SignalKind'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: The kinds this coach muted about her as they now stand
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    delete:
+      tags: [Studio Intelligence]
+      operationId: unmuteClientIntelligenceSignalKind
+      x-allfit-operation: OP-ITL-013
+      x-allfit-cache: no-store
+      summary: Be told about one kind of signal of a client again
+      description: >-
+        HU-STUDIO-091. Lifts a mute of this coach about her. Lifting what is not muted
+        changes nothing. The answer is what they still mute about her.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/SignalKind'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: The kinds this coach muted about her as they now stand
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceMuteList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
@@ -17650,6 +18129,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Uuid'
+    SignalKind:
+      name: signalKind
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/IntelligenceSignalKind'
     CorrectionProposalStatusFilter:
       name: status
       in: query
@@ -30956,6 +31441,69 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/IntelligenceProposal'
+
+    IntelligenceLevelName:
+      description: >-
+        How far the assistant goes for somebody: `off` tells them nothing, `flags`
+        tells them, and `proposes` tells them and leaves changes ready to confirm.
+      type: string
+      enum: ['off', flags, proposes]
+
+    IntelligenceLevel:
+      type: object
+      additionalProperties: false
+      required: [level]
+      properties:
+        level:
+          $ref: '#/components/schemas/IntelligenceLevelName'
+
+    ProfessionalIntelligenceLevel:
+      description: >-
+        What a professional chose in one gym, the most that gym allows, and the lower
+        of the two, which is the one that counts.
+      type: object
+      additionalProperties: false
+      required: [level, maximum_level, effective_level]
+      properties:
+        level:
+          $ref: '#/components/schemas/IntelligenceLevelName'
+        maximum_level:
+          $ref: '#/components/schemas/IntelligenceLevelName'
+        effective_level:
+          $ref: '#/components/schemas/IntelligenceLevelName'
+
+    IntelligenceSignalKind:
+      description: The kinds of signal the assistant tells about.
+      type: string
+      enum:
+        - missed-sessions
+        - stalled-progress
+        - performance-drop
+        - progress
+        - nutrition-gap
+        - plan-ending
+
+    IntelligenceMute:
+      type: object
+      additionalProperties: false
+      required: [signal_kind, muted_at]
+      properties:
+        signal_kind:
+          $ref: '#/components/schemas/IntelligenceSignalKind'
+        muted_at:
+          type: string
+          format: date-time
+
+    IntelligenceMuteList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/IntelligenceMute'
 
     IntelligenceProposalDismissal:
       type: object

@@ -2,7 +2,15 @@ import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { confirmedChanges, CURRENT_CONSENT_VERSION, type ConfirmedChange } from './index.js'
+import { allfitV1ContractSchemas } from '@allfitone/contracts'
+
+import {
+  confirmedChanges,
+  CURRENT_CONSENT_VERSION,
+  LEVELS,
+  SIGNAL_KINDS,
+  type ConfirmedChange,
+} from './index.js'
 
 const MIGRATIONS = join(
   import.meta.dir,
@@ -66,5 +74,24 @@ describe('the values whoever confirms may give (ADR-057, decision 10)', () => {
     ]) {
       expect(confirmedChanges(sent)).toBeUndefined()
     }
+  })
+})
+
+describe('what there is to choose and to mute (ADR-057, decision 4)', () => {
+  // The route refuses what is not in these lists, so a kind missing here could never be muted.
+  test('T-ITL-API-UNIT-22 the levels and the kinds of signal are the contract’s, and the gate’s', () => {
+    expect(allfitV1ContractSchemas.IntelligenceLevelName).toMatchObject({ enum: [...LEVELS] })
+    expect(allfitV1ContractSchemas.IntelligenceSignalKind).toMatchObject({
+      enum: [...SIGNAL_KINDS],
+    })
+    const gate = readFileSync(
+      join(MIGRATIONS, '20261224100000_a_gate_says_what_is_told_and_to_whom.sql'),
+      'utf8',
+    )
+    const kinds = /constraint ck_mutes_signal_kind check \(signal_kind in \(([^)]+)\)/.exec(
+      gate,
+    )?.[1]
+    expect([...(kinds?.match(/[a-z-]+/g) ?? [])].sort()).toEqual([...SIGNAL_KINDS].sort())
+    expect(gate).toContain("check (level in ('off', 'flags', 'proposes'))")
   })
 })

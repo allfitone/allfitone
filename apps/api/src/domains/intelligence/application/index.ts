@@ -1,7 +1,8 @@
 /**
  * The assistant's use cases for the person herself: her AI consent (HU-SP-124,
- * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`) and the proposals
- * over her own routine (`proposals.ts`, which also holds the coach's side).
+ * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the proposals over
+ * her own routine (`proposals.ts`, which also holds the coach's side) and how much she
+ * asked to be told (`settings.ts`, which also holds a professional's and a gym's).
  *
  * The rules live in PostgreSQL: one consent in force, history kept, only the person
  * decides. This layer adds the one thing the database cannot know, which text is in
@@ -22,11 +23,22 @@ import {
   type IntelligenceCommand,
   type IntelligenceConsent,
   type IntelligenceDatabase,
+  type ProposalDatabase,
+  type SettingsDatabase,
 } from '../domain/index.js'
-import { createMyProposalsService, type MyProposalsService } from './proposals.js'
+import {
+  createClientProposalsService,
+  createMyProposalsService,
+  type ClientProposalsService,
+  type MyProposalsService,
+} from './proposals.js'
+import {
+  createMySettingsService,
+  createProfessionalSettingsService,
+  type MySettingsService,
+  type ProfessionalSettingsService,
+} from './settings.js'
 import { createWeeklySummaryService, type WeeklySummaryService } from './weekly-summary.js'
-
-export { createStudioIntelligenceService, type StudioIntelligenceService } from './proposals.js'
 
 export interface ConsentService {
   readConsent(input: { personId: string; requestId: string }): Promise<IntelligenceConsent>
@@ -36,7 +48,13 @@ export interface ConsentService {
   withdrawConsent(input: IntelligenceCommand & { personId: string }): Promise<IntelligenceConsent>
 }
 
-export type SpaceIntelligenceService = ConsentService & WeeklySummaryService & MyProposalsService
+export type SpaceIntelligenceService = ConsentService &
+  WeeklySummaryService &
+  MyProposalsService &
+  MySettingsService
+
+/** What Studio asks of the assistant: no consent text and no model sit behind any of it. */
+export type StudioIntelligenceService = ClientProposalsService & ProfessionalSettingsService
 
 export function createConsentService(
   database: ConsentDatabase,
@@ -72,5 +90,15 @@ export function createSpaceIntelligenceService(
     ...createConsentService(database, currentConsent),
     ...createWeeklySummaryService(database, currentConsent, summarizer),
     ...createMyProposalsService(database),
+    ...createMySettingsService(database),
+  }
+}
+
+export function createStudioIntelligenceService(
+  database: ProposalDatabase & SettingsDatabase,
+): StudioIntelligenceService {
+  return {
+    ...createClientProposalsService(database),
+    ...createProfessionalSettingsService(database),
   }
 }

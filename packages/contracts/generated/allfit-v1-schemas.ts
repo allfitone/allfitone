@@ -7765,6 +7765,50 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     ],
   },
+  IntelligenceLevel: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['level'],
+    properties: {
+      level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+    },
+  },
+  IntelligenceLevelName: {
+    description:
+      'How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.',
+    type: 'string',
+    enum: ['off', 'flags', 'proposes'],
+  },
+  IntelligenceMute: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['signal_kind', 'muted_at'],
+    properties: {
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      muted_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  IntelligenceMuteList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/IntelligenceMute',
+        },
+      },
+    },
+  },
   IntelligenceProposal: {
     type: 'object',
     additionalProperties: false,
@@ -8065,6 +8109,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         },
       },
     },
+  },
+  IntelligenceSignalKind: {
+    description: 'The kinds of signal the assistant tells about.',
+    type: 'string',
+    enum: [
+      'missed-sessions',
+      'stalled-progress',
+      'performance-drop',
+      'progress',
+      'nutrition-gap',
+      'plan-ending',
+    ],
   },
   InterfaceTheme: {
     type: 'string',
@@ -12912,6 +12968,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         format: 'uri',
         pattern: '^https://',
         maxLength: 2048,
+      },
+    },
+  },
+  ProfessionalIntelligenceLevel: {
+    description:
+      'What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['level', 'maximum_level', 'effective_level'],
+    properties: {
+      level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+      maximum_level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+      effective_level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
       },
     },
   },

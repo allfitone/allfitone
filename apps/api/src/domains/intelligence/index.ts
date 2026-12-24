@@ -1,7 +1,8 @@
 /**
  * Public interface of the intelligence domain: the assistant, for Space and Studio
- * (ADR-053, ADR-057). In Space, the AI consent, the weekly summary and the proposals over
- * a person's own routine; in Studio, the proposals left for a coach about a client.
+ * (ADR-053, ADR-057). In Space, the AI consent, the weekly summary, the proposals over a
+ * person's own routine and how much she asked to be told; in Studio, the proposals left
+ * for a coach about a client, what he muted about her, his level and his gym's maximum.
  */
 
 export { spaceIntelligenceRoutes } from './handlers/space.js'

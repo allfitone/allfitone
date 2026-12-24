@@ -86,13 +86,13 @@ reset role;
 
 select is(
   (select count(*) from organizations.organization_capabilities),
-  23::bigint,
-  'the governed V1 capability catalogue has exactly 23 entries'
+  24::bigint,
+  'the governed V1 capability catalogue has exactly 24 entries'
 );
 
 select is(
   (select count(*) from organizations.role_capabilities),
-  43::bigint,
+  44::bigint,
   'the governed V1 role mapping is fully materialized'
 );
 

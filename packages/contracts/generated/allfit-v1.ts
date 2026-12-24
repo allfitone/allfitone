@@ -5265,6 +5265,74 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how much the assistant tells the person
+     * @description HU-SP-132. One of three: `off`, `flags` (it tells her) and `proposes` (it tells her and leaves changes ready to apply). Whoever never chose has `proposes`.
+     */
+    get: operations['getIntelligenceLevel']
+    /**
+     * Choose how much the assistant tells the person
+     * @description HU-SP-132. Sets her level. With `flags`, what would have been a proposal reaches her as a notice; with `off` she is told nothing. Turning it off does not take her consent back and deletes nothing: what waited for her still waits, and she can turn it on again. Her professional never learns her level. The same level again changes nothing.
+     */
+    put: operations['putIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/mutes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the kinds of signal the person asked not to be told about
+     * @description HU-SP-132. What she muted, the oldest first, each with since when. Only what she muted herself: what a professional muted about her is not hers to read.
+     */
+    get: operations['listIntelligenceMutes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/mutes/{signalKind}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Ask not to be told about one kind of signal
+     * @description HU-SP-132. «No me avises de esto»: the assistant stops telling her about that kind, and about no other. It has no body. Muting what is muted changes nothing. Her professional never learns what she muted, and what they are told about her does not change.
+     */
+    put: operations['muteIntelligenceSignalKind']
+    post?: never
+    /**
+     * Be told about one kind of signal again
+     * @description HU-SP-132. Lifts a mute of hers. Lifting what is not muted changes nothing. The answer is what she still mutes.
+     */
+    delete: operations['unmuteIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals': {
     parameters: {
       query?: never
@@ -5326,6 +5394,98 @@ export interface paths {
      */
     post: operations['confirmClientIntelligenceProposal']
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/intelligence/level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how much the assistant does for this professional in a gym
+     * @description HU-STUDIO-091. What they chose in this gym, the most the gym allows, and the lower of the two, which is what counts. Whoever never chose has `proposes`, and so has a gym that set no maximum. Anyone with a live membership in an open gym has a level in it; anybody else is 403.
+     */
+    get: operations['getProfessionalIntelligenceLevel']
+    /**
+     * Choose how much the assistant does for this professional in a gym
+     * @description HU-STUDIO-091. Sets their level in this gym, and in no other. With `flags`, what would have been a proposal reaches them as a notice; with `off` they are told nothing, and their clients are told as before. A level above the maximum of the gym is 409 and changes nothing. Nobody else of the team learns what they chose. The same level again changes nothing.
+     */
+    put: operations['putProfessionalIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/intelligence/maximum-level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the most the assistant may do for the team of a gym
+     * @description HU-STUDIO-091. The maximum its owner set, `proposes` when none was. Only the owner reads it here (`set_assistant_maximum`); each professional reads it beside their own level.
+     */
+    get: operations['getOrganizationIntelligenceLevel']
+    /**
+     * Set the most the assistant may do for the team of a gym
+     * @description HU-STUDIO-091. Only the owner (`set_assistant_maximum`). Each professional keeps the level they chose and gets the lower of it and this maximum, so raising it again gives each one back what they had. `off` silences the assistant for the whole team, and never for the people who train there. The same level again changes nothing.
+     */
+    put: operations['putOrganizationIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the kinds of signal this coach muted about a client
+     * @description HU-STUDIO-091. What this coach asked not to be told about one client, the oldest first. Only their own: a colleague covering for them, the owner and the client read none of it. Anyone who does not attend her gets 404.
+     */
+    get: operations['listClientIntelligenceMutes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes/{signalKind}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Ask not to be told about one kind of signal of a client
+     * @description HU-STUDIO-091. «No me avises de esto», for this client and this kind: the assistant stops telling this coach, and nobody else. She is told as before. It has no body. Muting what is muted changes nothing. Anyone who does not attend her gets 404.
+     */
+    put: operations['muteClientIntelligenceSignalKind']
+    post?: never
+    /**
+     * Be told about one kind of signal of a client again
+     * @description HU-STUDIO-091. Lifts a mute of this coach about her. Lifting what is not muted changes nothing. The answer is what they still mute about her.
+     */
+    delete: operations['unmuteClientIntelligenceSignalKind']
     options?: never
     head?: never
     patch?: never
@@ -12602,6 +12762,39 @@ export interface components {
     IntelligenceProposalList: {
       data: components['schemas']['IntelligenceProposal'][]
     }
+    /**
+     * @description How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.
+     * @enum {string}
+     */
+    IntelligenceLevelName: 'off' | 'flags' | 'proposes'
+    IntelligenceLevel: {
+      level: components['schemas']['IntelligenceLevelName']
+    }
+    /** @description What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts. */
+    ProfessionalIntelligenceLevel: {
+      level: components['schemas']['IntelligenceLevelName']
+      maximum_level: components['schemas']['IntelligenceLevelName']
+      effective_level: components['schemas']['IntelligenceLevelName']
+    }
+    /**
+     * @description The kinds of signal the assistant tells about.
+     * @enum {string}
+     */
+    IntelligenceSignalKind:
+      | 'missed-sessions'
+      | 'stalled-progress'
+      | 'performance-drop'
+      | 'progress'
+      | 'nutrition-gap'
+      | 'plan-ending'
+    IntelligenceMute: {
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** Format: date-time */
+      muted_at: string
+    }
+    IntelligenceMuteList: {
+      data: components['schemas']['IntelligenceMute'][]
+    }
     IntelligenceProposalDismissal: {
       /** @enum {string} */
       reason: 'not_now' | 'disagree' | 'already_handled' | 'wrong_data' | 'other'
@@ -15253,6 +15446,7 @@ export interface components {
     ExecutionId: components['schemas']['Uuid']
     ObservationId: components['schemas']['Uuid']
     ProposalId: components['schemas']['Uuid']
+    SignalKind: components['schemas']['IntelligenceSignalKind']
     /** @description Only proposals in this state; without it, all of them. */
     CorrectionProposalStatusFilter: components['schemas']['CorrectionProposalStatus']
     PersonId: components['schemas']['Uuid']
@@ -24934,6 +25128,161 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  getIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her level */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description Her level as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceMutes: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  muteIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  unmuteIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   listClientIntelligenceProposals: {
     parameters: {
       query?: never
@@ -25046,6 +25395,243 @@ export interface operations {
       409: components['responses']['Conflict']
       415: components['responses']['UnsupportedMediaType']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getProfessionalIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Their level in this gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putProfessionalIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description Their level as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getOrganizationIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The maximum of the gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putOrganizationIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description The maximum as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceMutes: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  muteClientIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  unmuteClientIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
       503: components['responses']['UpstreamUnavailable']
     }
   }

@@ -1,7 +1,8 @@
 /**
  * `T-ITL-API` over HTTP — what the assistant left for a coach about a client, read,
  * dismissed and confirmed by the coach it was written for (`OP-ITL-007`, `OP-ITL-008`,
- * `OP-ITL-009`; HU-STUDIO-093, HU-STUDIO-094).
+ * `OP-ITL-009`; HU-STUDIO-093, HU-STUDIO-094), and how much each professional and each gym
+ * asked of it (`OP-ITL-013`, `OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
  *
  * Whom the coach attends, whether she shares her training, which proposals are his and
  * the access record are PostgreSQL's answers (`T-ITL-PROPOSAL-01`, `T-ITL-CONFIRM-01`). What these hold is
@@ -18,8 +19,13 @@ import { Hono } from 'hono'
 
 import { createApp } from '../../../application.js'
 import type { StudioSessionService } from '../../identity/index.js'
-import type { StudioIntelligenceService } from '../application/proposals.js'
-import type { IntelligenceProposal, IntelligenceProposalState } from '../domain/index.js'
+import type { StudioIntelligenceService } from '../application/index.js'
+import type {
+  IntelligenceMute,
+  IntelligenceProposal,
+  IntelligenceProposalState,
+  ProfessionalLevel,
+} from '../domain/index.js'
 import { studioIntelligenceRoutes } from './studio.js'
 
 // The DTOs only prove the handler compiles; the published schema proves what the wire carries.
@@ -37,7 +43,14 @@ function assertMatchesContract(schemaName: string, projection: unknown): void {
   throw new Error(`${schemaName} violates the contract: ${failures}`)
 }
 
-const OPERATIONS = ['OP-ITL-007', 'OP-ITL-008', 'OP-ITL-009']
+const OPERATIONS = [
+  'OP-ITL-007',
+  'OP-ITL-008',
+  'OP-ITL-009',
+  'OP-ITL-013',
+  'OP-ITL-014',
+  'OP-ITL-015',
+]
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const ORGANIZATION = '019f1400-0000-7000-8000-000000000101'
 const CLIENT = '019f1400-0000-7000-8000-000000000001'
@@ -110,6 +123,18 @@ const SUPERSEDED: IntelligenceProposalState = {
   reason: 'plan_changed',
 }
 
+const THEIRS: ProfessionalLevel = {
+  level: 'proposes',
+  maximum_level: 'flags',
+  effective_level: 'flags',
+}
+const QUIET: IntelligenceMute = {
+  signal_kind: 'missed-sessions',
+  muted_at: '2026-12-24T15:00:00.654321+00:00',
+}
+const GYM = `/studio/v1/organizations/${ORGANIZATION}/intelligence`
+const MUTES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/mutes`
+
 type Call = { operation: string; input: Record<string, unknown> }
 
 function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceService> = {}) {
@@ -125,6 +150,30 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
     confirmClientProposal: async (input) => {
       calls.push({ operation: 'confirmClientProposal', input: { ...input } })
       return { state: CONFIRMED, replayed: false }
+    },
+    professionalLevel: async (input) => {
+      calls.push({ operation: 'professionalLevel', input: { ...input } })
+      return THEIRS
+    },
+    setProfessionalLevel: async (input) => {
+      calls.push({ operation: 'setProfessionalLevel', input: { ...input } })
+      return { value: { ...THEIRS, level: input.level }, replayed: false }
+    },
+    organizationLevel: async (input) => {
+      calls.push({ operation: 'organizationLevel', input: { ...input } })
+      return 'flags'
+    },
+    setOrganizationLevel: async (input) => {
+      calls.push({ operation: 'setOrganizationLevel', input: { ...input } })
+      return { value: input.level, replayed: false }
+    },
+    clientMutes: async (input) => {
+      calls.push({ operation: 'clientMutes', input: { ...input } })
+      return [QUIET]
+    },
+    setClientMute: async (input) => {
+      calls.push({ operation: 'setClientMute', input: { ...input } })
+      return { value: input.muted ? [QUIET] : [], replayed: false }
     },
     ...overrides,
   }
@@ -198,7 +247,7 @@ beforeEach(() => {
 })
 
 describe('the client proposals surface honours the contract', () => {
-  test('T-ITL-API-20 mounts the three live operations as the contract declares them', () => {
+  test('T-ITL-API-20 mounts its live operations as the contract declares them', () => {
     const operations = allfitV1ContractManifest.operations.filter((operation) =>
       OPERATIONS.includes(operation.allfitOperation),
     )
@@ -208,13 +257,9 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(3)
+    expect(declared).toHaveLength(10)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
-    expect(operations.map((operation) => operation.security)).toEqual([
-      ['cookieAuth'],
-      ['cookieAuth'],
-      ['cookieAuth'],
-    ])
+    expect(operations.filter((operation) => operation.security.join() !== 'cookieAuth')).toEqual([])
     // And the application serves them, not only the router.
     const application = createApp().routes.map((route) => `${route.method} ${route.path}`)
     expect(declared.filter((route) => !application.includes(route))).toEqual([])
@@ -540,5 +585,278 @@ describe('a coach confirms a proposal, as written or with his own values or word
     // Anything else it says is not repeated to the client.
     expect(await refused('not a list')).toEqual([422, undefined])
     expect(await refused()).toEqual([422, undefined])
+  })
+})
+
+/** One request to the settings of a gym or the mutes about a client, as the coach. */
+function ask(
+  service: StudioIntelligenceService,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = COMMAND,
+) {
+  return app(service).request(path, {
+    method,
+    headers: { ...HEADERS, ...(method === 'GET' ? {} : headers) },
+    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+  })
+}
+const BODILESS = {
+  'idempotency-key': COMMAND['idempotency-key'],
+  'command-id': COMMAND['command-id'],
+}
+const RECEIPT = {
+  idempotencyKey: COMMAND['idempotency-key'],
+  commandId: COMMAND['command-id'],
+}
+const said = (calls: Call[]) =>
+  calls.map(({ operation, input: { requestHash: _hash, ...input } }) => ({ operation, input }))
+
+describe('a professional chooses how much the assistant does for them in a gym (OP-ITL-014)', () => {
+  test('T-ITL-API-54 their level is read as the coach of the session, in the gym the path names', async () => {
+    const calls: Call[] = []
+    const response = await ask(intelligence(calls), 'GET', `${GYM}/level`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('vary')).toContain('Origin')
+    const body = await response.json()
+    assertMatchesContract('ProfessionalIntelligenceLevel', body)
+    expect(body).toEqual(THEIRS)
+    expect(calls).toEqual([
+      { operation: 'professionalLevel', input: { personId: COACH, organizationId: ORGANIZATION } },
+    ])
+
+    // Only the Studio origin with its session cookie, and a gym the path names whole.
+    const service = intelligence(calls)
+    for (const path of [`${GYM}/level`, `${GYM}/maximum-level`, MUTES]) {
+      const elsewhere = await app(service).request(path, {
+        headers: { ...HEADERS, origin: 'https://evil.example.test' },
+      })
+      expect(elsewhere.status).toBe(403)
+      const anonymous = await app(service).request(path, { headers: { origin: HEADERS.origin } })
+      expect(anonymous.status).toBe(401)
+      expect(anonymous.headers.get('cache-control')).toBe('no-store')
+    }
+    for (const path of ['level', 'maximum-level']) {
+      const malformed = await ask(
+        service,
+        'GET',
+        `/studio/v1/organizations/nope/intelligence/${path}`,
+      )
+      expect(malformed.status).toBe(400)
+    }
+    expect(calls).toHaveLength(1)
+  })
+
+  test('T-ITL-API-55 choosing is a JSON command that names one of the three levels and nothing else', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const choose = (body: unknown, headers?: Record<string, string>) =>
+      ask(service, 'PUT', `${GYM}/level`, body, headers)
+    expect((await choose({ level: 'off' }, BODILESS)).status).toBe(415)
+    expect((await choose({ level: 'off' }, { 'content-type': 'application/json' })).status).toBe(
+      400,
+    )
+    for (const body of [
+      'off',
+      {},
+      { level: 'loud' },
+      { level: null },
+      { level: 'off', until: 'x' },
+    ]) {
+      const refused = await choose(body)
+      expect([refused.status, await code(refused)]).toEqual([422, 'validation-failed'])
+    }
+    expect(calls).toEqual([])
+
+    assertMatchesContract('IntelligenceLevel', { level: 'flags' })
+    const response = await choose({ level: 'flags' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('ProfessionalIntelligenceLevel', body)
+    expect(body).toEqual({ ...THEIRS, level: 'flags' })
+    expect(said(calls)).toEqual([
+      {
+        operation: 'setProfessionalLevel',
+        input: { personId: COACH, organizationId: ORGANIZATION, level: 'flags', ...RECEIPT },
+      },
+    ])
+  })
+
+  test('T-ITL-API-56 a level above the maximum of the gym is a conflict, and a repeated command says so', async () => {
+    const hashes: string[] = []
+    const replaying = intelligence([], {
+      setProfessionalLevel: async (input) => {
+        hashes.push(Buffer.from(input.requestHash).toString('hex'))
+        return { value: THEIRS, replayed: true }
+      },
+    })
+    const again = await ask(replaying, 'PUT', `${GYM}/level`, { level: 'flags' })
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    await ask(replaying, 'PUT', `${GYM}/level`, { level: 'off' })
+    await ask(replaying, 'PUT', `${GYM}/maximum-level`, { level: 'flags' })
+    // Another level, and the maximum instead of theirs, are other requests.
+    expect(new Set(hashes).size).toBe(2)
+
+    const refusal = async (error: unknown) => {
+      const response = await ask(
+        intelligence([], { setProfessionalLevel: failing(error) }),
+        'PUT',
+        `${GYM}/level`,
+        { level: 'proposes' },
+      )
+      return [response.status, await code(response), response.headers.get('retry-after')]
+    }
+    expect(await refusal(databaseError('55000', 'above_maximum'))).toEqual([409, 'conflict', null])
+    // Not of this gym, or of one that is not open.
+    expect(await refusal(databaseError('42501'))).toEqual([403, 'forbidden', null])
+    expect(await refusal(databaseError('23505'))).toEqual([409, 'conflict', null])
+    expect(await refusal(databaseError('40001'))).toEqual([409, 'idempotency-in-progress', '1'])
+    expect(await refusal(new Error('connection lost'))).toEqual([503, 'upstream-unavailable', null])
+    const named = await ask(
+      intelligence([], { setProfessionalLevel: failing(databaseError('22023', '["level"]')) }),
+      'PUT',
+      `${GYM}/level`,
+      { level: 'off' },
+    )
+    expect(named.status).toBe(422)
+    expect(((await named.json()) as { errors: { path: string }[] }).errors[0]?.path).toBe('/level')
+  })
+})
+
+describe('the owner sets the most the assistant may do for the team (OP-ITL-015)', () => {
+  test('T-ITL-API-57 the maximum is read and set as whoever the session names, in the contract’s shape', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const read = await ask(service, 'GET', `${GYM}/maximum-level`)
+    expect(read.status).toBe(200)
+    expect(read.headers.get('cache-control')).toBe('private, no-store')
+    const most = await read.json()
+    assertMatchesContract('IntelligenceLevel', most)
+    expect(most).toEqual({ level: 'flags' })
+
+    const set = (body: unknown, headers?: Record<string, string>) =>
+      ask(service, 'PUT', `${GYM}/maximum-level`, body, headers)
+    expect((await set({ level: 'off' }, BODILESS)).status).toBe(415)
+    expect((await set({ level: 'off' }, { 'content-type': 'application/json' })).status).toBe(400)
+    expect((await set({ level: 'everything' })).status).toBe(422)
+    const lowered = await set({ level: 'off' })
+    expect(lowered.status).toBe(200)
+    expect(lowered.headers.get('cache-control')).toBe('no-store')
+    const body = await lowered.json()
+    assertMatchesContract('IntelligenceLevel', body)
+    expect(body).toEqual({ level: 'off' })
+    const within = { personId: COACH, organizationId: ORGANIZATION }
+    expect(said(calls)).toEqual([
+      { operation: 'organizationLevel', input: within },
+      { operation: 'setOrganizationLevel', input: { ...within, level: 'off', ...RECEIPT } },
+    ])
+  })
+
+  test('T-ITL-API-58 whoever is not its owner is refused, reading it and setting it', async () => {
+    const refused = intelligence([], {
+      organizationLevel: failing(databaseError('42501')),
+      setOrganizationLevel: failing(databaseError('42501')),
+    })
+    const read = await ask(refused, 'GET', `${GYM}/maximum-level`)
+    expect([read.status, await code(read)]).toEqual([403, 'forbidden'])
+    expect(read.headers.get('cache-control')).toBe('no-store')
+    const set = await ask(refused, 'PUT', `${GYM}/maximum-level`, { level: 'off' })
+    expect([set.status, await code(set)]).toEqual([403, 'forbidden'])
+    const replayed = await ask(
+      intelligence([], { setOrganizationLevel: async () => ({ value: 'off', replayed: true }) }),
+      'PUT',
+      `${GYM}/maximum-level`,
+      { level: 'off' },
+    )
+    expect(replayed.headers.get('idempotent-replay')).toBe('true')
+  })
+})
+
+describe('a coach mutes a kind of signal about one client (OP-ITL-013)', () => {
+  test('T-ITL-API-59 what he muted about her is listed, and a kind is muted and lifted with no body', async () => {
+    const calls: Call[] = []
+    const hashes: string[] = []
+    const service = intelligence(calls, {
+      setClientMute: async (input) => {
+        calls.push({ operation: 'setClientMute', input: { ...input } })
+        hashes.push(Buffer.from(input.requestHash).toString('hex'))
+        return { value: input.muted ? [QUIET] : [], replayed: hashes.length === 2 }
+      },
+    })
+    const listed = await ask(service, 'GET', MUTES)
+    expect(listed.status).toBe(200)
+    expect(listed.headers.get('cache-control')).toBe('private, no-store')
+    const list = await listed.json()
+    assertMatchesContract('IntelligenceMuteList', list)
+    expect(list).toEqual({ data: [QUIET] })
+
+    const muted = await ask(service, 'PUT', `${MUTES}/missed-sessions`, undefined, BODILESS)
+    expect(muted.status).toBe(200)
+    expect(muted.headers.get('cache-control')).toBe('no-store')
+    expect(muted.headers.get('idempotent-replay')).toBeNull()
+    const body = await muted.json()
+    assertMatchesContract('IntelligenceMuteList', body)
+    expect(body).toEqual({ data: [QUIET] })
+    const again = await ask(service, 'PUT', `${MUTES}/missed-sessions`, undefined, BODILESS)
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    const lifted = await ask(service, 'DELETE', `${MUTES}/missed-sessions`, undefined, BODILESS)
+    expect(await lifted.json()).toEqual({ data: [] })
+    await ask(service, 'PUT', `${MUTES}/plan-ending`, undefined, BODILESS)
+    const about = { personId: COACH, organizationId: ORGANIZATION, subjectPersonId: CLIENT }
+    const mute = (signalKind: string, isMuted: boolean) => ({
+      operation: 'setClientMute',
+      input: { ...about, signalKind, muted: isMuted, ...RECEIPT },
+    })
+    expect(said(calls)).toEqual([
+      { operation: 'clientMutes', input: about },
+      mute('missed-sessions', true),
+      mute('missed-sessions', true),
+      mute('missed-sessions', false),
+      mute('plan-ending', true),
+    ])
+    // Muting, lifting and another kind are three requests: one key never serves two.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(new Set(hashes).size).toBe(3)
+
+    // A kind there is not, a client the path does not name whole, or no command: nobody is asked.
+    for (const method of ['PUT', 'DELETE']) {
+      expect((await ask(service, method, `${MUTES}/gossip`, undefined, BODILESS)).status).toBe(400)
+      expect((await ask(service, method, `${MUTES}/progress`, undefined, {})).status).toBe(400)
+      const elsewhere = `/studio/v1/organizations/${ORGANIZATION}/clients/nope/intelligence/mutes/progress`
+      expect((await ask(service, method, elsewhere, undefined, BODILESS)).status).toBe(400)
+    }
+    expect(calls).toHaveLength(5)
+  })
+
+  test('T-ITL-API-60 a client he does not attend is simply not there, to read or to mute', async () => {
+    const absent = intelligence([], {
+      clientMutes: failing(databaseError('P0002')),
+      setClientMute: failing(databaseError('P0002')),
+    })
+    const answers = [
+      await ask(absent, 'GET', MUTES),
+      await ask(absent, 'PUT', `${MUTES}/progress`, undefined, BODILESS),
+      await ask(absent, 'DELETE', `${MUTES}/progress`, undefined, BODILESS),
+    ]
+    for (const answer of answers) {
+      expect([answer.status, await code(answer)]).toEqual([404, 'not-found'])
+      expect(answer.headers.get('cache-control')).toBe('no-store')
+    }
+    const busy = await ask(
+      intelligence([], { setClientMute: failing(databaseError('40001')) }),
+      'PUT',
+      `${MUTES}/progress`,
+      undefined,
+      BODILESS,
+    )
+    expect([busy.status, await code(busy), busy.headers.get('retry-after')]).toEqual([
+      409,
+      'idempotency-in-progress',
+      '1',
+    ])
   })
 })

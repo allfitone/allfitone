@@ -2,7 +2,10 @@
  * `/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/…`: what the
  * assistant left ready for a coach about a client, read, dismissed and confirmed by the
  * coach it was written for (`OP-ITL-007`, `OP-ITL-008`, `OP-ITL-009`; HU-STUDIO-093,
- * HU-STUDIO-094; ADR-057).
+ * HU-STUDIO-094; ADR-057), and what that coach asked not to be told about her
+ * (`OP-ITL-013`). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
+ * much the assistant does for a professional in a gym and the most its owner allows
+ * (`OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
  *
  * Whom the caller attends, whether she shares her training, which proposals are his,
  * whether one still waits and the access record are PostgreSQL's answers. This route
@@ -15,6 +18,11 @@
  * whether the plan still asks what the proposal was written over, are answered where an
  * adjustment by hand is. A proposal the plan moved under comes back ended as `superseded`
  * with nothing written, and that is a 409 like any other that no longer waits.
+ *
+ * A level and a mute decide nothing here either: who is of the gym, who its owner is,
+ * whether a level goes above the maximum and whom the coach attends are answered by
+ * PostgreSQL. A mute names its kind in the path and has no body; muting is a PUT and
+ * lifting a DELETE, so the same key never serves both.
  *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
@@ -47,15 +55,20 @@ import { studioIntelligenceService } from '../dependencies.js'
 import {
   confirmedChanges,
   DISMISSAL_REASONS,
+  LEVELS,
+  SIGNAL_KINDS,
   type ConfirmedChange,
   type DismissalReason,
+  type IntelligenceLevel,
 } from '../domain/index.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
-// What PostgreSQL may refuse of what he sent in a confirmation, and where it is in the body.
+const MUTES = '/organizations/:organizationId/clients/:personId/intelligence/mutes'
+const GYM = '/organizations/:organizationId/intelligence'
+// What PostgreSQL may refuse of what he sent in a command, and where it is in the body.
 const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>> = {
   changes: {
     path: '/changes',
@@ -66,6 +79,7 @@ const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>>
     message: 'The value must have the type and range its kind requires.',
   },
   observation: { path: '/observation', message: 'Only an observation takes other words.' },
+  level: { path: '/level', message: 'A level is off, flags or proposes.' },
 }
 
 interface ConfirmationRequest {
@@ -82,11 +96,16 @@ export function studioIntelligenceRoutes(
   const sessions = () => injectedSessions ?? studioSessionService()
   const routes = new Hono()
 
-  routes.use('/organizations/:organizationId/clients/:personId/intelligence/*', async (c, next) => {
-    await next()
-    c.header('Vary', 'Origin')
-    if (c.res.status >= 400) c.header('Cache-Control', 'no-store')
-  })
+  for (const scope of [
+    `${GYM}/*`,
+    '/organizations/:organizationId/clients/:personId/intelligence/*',
+  ]) {
+    routes.use(scope, async (c, next) => {
+      await next()
+      c.header('Vary', 'Origin')
+      if (c.res.status >= 400) c.header('Cache-Control', 'no-store')
+    })
+  }
 
   // `OP-ITL-007`.
   routes.get(PROPOSALS, async (c) => {
@@ -174,7 +193,139 @@ export function studioIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-013`.
+  routes.get(MUTES, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const mutes = await intelligence().clientMutes({ personId: actor.personId, ...ids })
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ data: mutes })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-013`. Muting is the PUT and lifting the DELETE: the path names the kind.
+  const mute = (muted: boolean) => async (c: Context) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    const given = c.req.param('signalKind')
+    const signalKind = SIGNAL_KINDS.find((one) => one === given)
+    const command = commandContext(c, {})
+    if (!signalKind || !command) return problem(c, 'invalid-request')
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const kept = await intelligence().setClientMute({
+        personId: actor.personId,
+        ...ids,
+        signalKind,
+        muted,
+        ...command,
+      })
+      c.header('Cache-Control', 'no-store')
+      if (kept.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json({ data: kept.value })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  }
+  routes.put(`${MUTES}/:signalKind`, mute(true))
+  routes.delete(`${MUTES}/:signalKind`, mute(false))
+
+  // `OP-ITL-014`.
+  routes.get(`${GYM}/level`, async (c) => {
+    const ids = organizationPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const theirs = await intelligence().professionalLevel({ personId: actor.personId, ...ids })
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(theirs)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-014`.
+  routes.put(`${GYM}/level`, async (c) => {
+    const sent = await levelCommand(c, studioOrigin)
+    if (sent instanceof Response) return sent
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const set = await intelligence().setProfessionalLevel({ personId: actor.personId, ...sent })
+      c.header('Cache-Control', 'no-store')
+      if (set.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(set.value)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-015`.
+  routes.get(`${GYM}/maximum-level`, async (c) => {
+    const ids = organizationPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const level = await intelligence().organizationLevel({ personId: actor.personId, ...ids })
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ level })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-015`.
+  routes.put(`${GYM}/maximum-level`, async (c) => {
+    const sent = await levelCommand(c, studioOrigin)
+    if (sent instanceof Response) return sent
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const set = await intelligence().setOrganizationLevel({ personId: actor.personId, ...sent })
+      c.header('Cache-Control', 'no-store')
+      if (set.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json({ level: set.value })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
+}
+
+function organizationPath(c: Context, origin: string) {
+  if (c.req.header('origin') !== origin) return problem(c, 'forbidden')
+  const organizationId = c.req.param('organizationId')
+  return organizationId && UUID.test(organizationId)
+    ? { organizationId }
+    : problem(c, 'invalid-request')
+}
+
+/** A command that sets a level, theirs or the gym's: the gym, the level and its receipt. */
+async function levelCommand(c: Context, origin: string) {
+  const ids = organizationPath(c, origin)
+  if (ids instanceof Response) return ids
+  const payload = await jsonPayload(c)
+  if (payload instanceof Response) return payload
+  const level = levelOf(payload.value)
+  if (!level) return problem(c, 'validation-failed')
+  const command = commandContext(c, { level })
+  return command ? { ...ids, level, ...command } : problem(c, 'invalid-request')
+}
+
+/** The one level a body names, or undefined when the body is anything else. */
+function levelOf(body: unknown): IntelligenceLevel | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (Object.keys(body).some((key) => key !== 'level') || !('level' in body)) return undefined
+  return LEVELS.find((level) => level === body.level)
 }
 
 function clientPath(c: Context, origin: string) {
@@ -239,7 +390,7 @@ async function jsonPayload(c: Context): Promise<{ value: unknown } | Response> {
   }
 }
 
-function commandContext(c: Context, request: { reason: DismissalReason } | ConfirmationRequest) {
+function commandContext(c: Context, request: object) {
   const idempotencyKey = c.req.header('idempotency-key')
   const commandId = c.req.header('command-id')
   if (!idempotencyKey || !UUID_V4.test(idempotencyKey) || !commandId || !UUID_V7.test(commandId)) {
@@ -248,7 +399,7 @@ function commandContext(c: Context, request: { reason: DismissalReason } | Confi
   return {
     idempotencyKey,
     commandId,
-    // Method, path and body feed the hash: the same key for another proposal is refused.
+    // Method, path and body feed the hash: the same key for another request is refused.
     requestHash: createHash('sha256')
       .update(
         JSON.stringify({ method: c.req.method.toUpperCase(), path: c.req.path, resource: request }),
@@ -311,8 +462,8 @@ function databaseErrorCode(error: unknown): ApiErrorCode | undefined {
   if (sqlState === '22023' || sqlState === '22P02' || sqlState === '23514') {
     return 'validation-failed'
   }
-  // It no longer waits, or there is no session to write it on, or the key was used for
-  // another request.
+  // It no longer waits, there is no session to write it on, the level is above the
+  // maximum of the gym, or the key was used for another request.
   if (sqlState === '55000' || sqlState === '23505') return 'conflict'
   if (sqlState === '40001') return 'idempotency-in-progress'
   if (sqlState === 'AF424') return 'service-paused'

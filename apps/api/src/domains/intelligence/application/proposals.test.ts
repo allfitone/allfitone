@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { ProposalConfirmation, ProposalDatabase, ProposalDismissal } from '../domain/index.js'
-import { createMyProposalsService, createStudioIntelligenceService } from './proposals.js'
+import { createClientProposalsService, createMyProposalsService } from './proposals.js'
 
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const CLIENT = '019f1400-0000-7000-8000-000000000001'
@@ -92,7 +92,7 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
 
   test('T-ITL-API-UNIT-20 the coach reads, dismisses and confirms only what is asked about one client', async () => {
     const { database, asked } = harness()
-    const service = createStudioIntelligenceService(database)
+    const service = createClientProposalsService(database)
     const about = { personId: COACH, organizationId: PROPOSAL, subjectPersonId: CLIENT }
     expect(await service.clientProposals({ ...about, requestId: 'r-1' })).toEqual({
       outcome: 'found',
