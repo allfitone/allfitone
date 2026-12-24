@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@allfitone/ai-provider": "workspace:*",
+    "@allfitone/coaching-proposals": "workspace:*",
     "postgres": "3.4.9"
   }
 }

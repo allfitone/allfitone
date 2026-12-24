@@ -6,12 +6,15 @@ import {
   createChores,
   createLook,
   createRounds,
+  createWriting,
   healthStatus,
   HOUR_MS,
   PEOPLE_A_LOOK,
   startService,
+  WRITING_MS,
   type Entry,
 } from './service.js'
+import type { Outcome } from './writer.js'
 
 const quiet: InboxState = { level: 'off', pending: 0, lateSeconds: 0, deadLastDay: 0 }
 
@@ -348,4 +351,53 @@ test('T-ITL-SERVICE-14 off, it measures nobody', async () => {
 test('T-ITL-SERVICE-15 what could not be measured goes back with a code the inbox accepts', () => {
   expect(releaseCode(refused('22023'))).toBe('sql_22023')
   expect(releaseCode(new Error('db.internal'))).toBe('sql_unknown')
+})
+
+/** Answers with these, one a call, and then with nothing left. */
+const writes = (outcomes: (Outcome | Error)[]) => () => {
+  const next = outcomes.shift() ?? null
+  return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+}
+const byModel: Outcome = { left: 'proposal', byModel: true, reason: null }
+
+test('T-ITL-SERVICE-16 it writes until nothing is left and says how many, never about whom', async () => {
+  const entries: Entry[] = []
+  const writing = createWriting(
+    writes([
+      byModel,
+      { left: 'notice', byModel: false, reason: 'guardrail' },
+      { left: 'cancelled', byModel: false, reason: 'signal-over' },
+      { left: 'let-go' },
+    ]),
+    (entry) => entries.push(entry),
+  )
+  await writing()
+  await writing()
+  expect(entries).toEqual([
+    { event: 'written', runs: 4, proposals: 1, notices: 1, by_rule: 1, cancelled: 1, let_go: 1 },
+  ])
+})
+
+test('T-ITL-SERVICE-17 a run that breaks is said by its code, and the next look goes on', async () => {
+  const entries: Entry[] = []
+  const left = [byModel, refused('57014'), byModel]
+  const writing = createWriting(writes(left), (entry) => entries.push(entry))
+  await writing()
+  expect(entries.map((entry) => entry.event)).toEqual(['run_failed', 'written'])
+  expect(entries[0]).toEqual({ event: 'run_failed', code: '57014' })
+  expect(left).toHaveLength(1)
+})
+
+test('T-ITL-SERVICE-18 writing gives the look back when its time ends', async () => {
+  let time = 0
+  const left = [byModel, byModel, byModel]
+  await createWriting(
+    () => {
+      time += WRITING_MS / 2
+      return writes(left)()
+    },
+    () => {},
+    { now: () => time },
+  )()
+  expect(left).toHaveLength(1)
 })

@@ -50,6 +50,8 @@
       "name": "@allfitone/assistant",
       "version": "0.0.0",
       "dependencies": {
+        "@allfitone/ai-provider": "workspace:*",
+        "@allfitone/coaching-proposals": "workspace:*",
         "postgres": "3.4.9",
       },
     },
