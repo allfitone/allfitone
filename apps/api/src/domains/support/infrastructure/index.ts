@@ -24,6 +24,7 @@ import type {
   SupportAttentionDatabase,
   SupportAttentionPanel,
   SupportBusinessDatabase,
+  SignalCensus,
   SupportBusinessPanel,
   SupportDeliveryCircuit,
   SupportJobHealth,
@@ -370,6 +371,16 @@ export function createSupportBusinessDatabase(): SupportBusinessDatabase {
         `
         if (!row) throw new Error('PostgreSQL did not read the business panel')
         return row.read_business_panel
+      }),
+    readSignalCensus: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_signal_census: SignalCensus }[]>`
+          select support.read_signal_census(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the signal census')
+        return row.read_signal_census
       }),
   }
 }

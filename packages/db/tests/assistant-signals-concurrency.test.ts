@@ -31,6 +31,7 @@ async function cleanup() {
     // Consents keep their history by trigger; only this fixture is removed past it.
     await tx`set local session_replication_role = replica`
     await tx`delete from intelligence.exposure where id = ${LEVEL}::uuid`
+    await tx`delete from intelligence.gate_decisions where subject_person_id = ${ANA}::uuid`
     await tx`delete from intelligence.signals where subject_person_id = ${ANA}::uuid`
     await tx`delete from intelligence.inbox where subject_person_id = ${ANA}::uuid`
     await tx`delete from intelligence.subject_state where person_id = ${ANA}::uuid`

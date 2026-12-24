@@ -1,4 +1,7 @@
 import type { BrowserContext, Route } from '@playwright/test'
+import type { AllfitV1Schemas } from '@allfitone/contracts'
+
+type SignalCensus = AllfitV1Schemas['SignalCensus']
 
 const BACKOFFICE_ORIGIN = 'http://127.0.0.1:3102'
 
@@ -35,6 +38,7 @@ export interface BackofficeFixture {
   attention?: AttentionFixture
   billingFollowUp?: BillingFollowUpFixture
   business?: BusinessFixture
+  signalCensus?: SignalCensusFixture
   verification?: VerificationFixture
   breakGlass?: BreakGlassFixture
   requests: MockRequest[]
@@ -1143,6 +1147,51 @@ export interface BusinessFixture {
   panel?: BusinessPanelFixture
 }
 
+export interface SignalCensusFixture {
+  refusal?: { status: number; code: string }
+  census?: SignalCensus
+}
+
+/** Fourteen days measured, with one rule over its limit. */
+export function signalCensusRecord(overrides: Partial<SignalCensus> = {}): SignalCensus {
+  const rules: Array<[SignalCensus['rules'][number]['kind'], Record<string, number>, number[]]> = [
+    ['missed-sessions', { sessions_in_a_row: 2, idle_days: 7 }, [11, 0.62, 0.314]],
+    ['stalled-progress', { weeks: 3 }, [6, 0.31, 0.18]],
+    ['performance-drop', { drop: 0.1, abandoned_in_a_row: 2 }, [2, 0.09, 0.06]],
+    ['progress', { kept_weeks: 4 }, [8, 0.54, 0.22]],
+    ['nutrition-gap', { days_not_logged: 3, days_away: 4 }, [7, 0.28, 0.16]],
+    ['plan-ending', { days_left: 7 }, [3, 0.12, 0.08]],
+  ]
+  return {
+    generated_at: new Date().toISOString(),
+    minimum_aggregate: 5,
+    days_needed: 14,
+    signals_per_person_week_limit: 3,
+    people_share_limit: 0.25,
+    summary: { days_counted: 14, signals_per_person_week: 1.96, verdict: 'exceeded' },
+    rules: rules.map(([kind, thresholds, [open = 0, perPerson = 0, most = 0]]) => ({
+      kind,
+      rule_version: 1,
+      thresholds,
+      people_open: open,
+      signals_per_person_week: perPerson,
+      people_share_most: most,
+      verdict: most > 0.25 ? 'exceeded' : 'met',
+    })),
+    days: Array.from({ length: 14 }, (_, back) => ({
+      census_on: new Date(Date.UTC(2026, 11, 22 - back)).toISOString().slice(0, 10),
+      availability: 'available',
+      counts: true,
+      people_evaluated: 50 - back,
+      people_active: 41 - back,
+      people_open: 22 - (back % 4),
+      signals_opened: 12 + (back % 5),
+      people_unread: 0,
+    })),
+    ...overrides,
+  }
+}
+
 export interface BusinessMetricFixture {
   key: string
   availability: 'available' | 'below_threshold' | 'not_modelled'
@@ -2117,6 +2166,12 @@ export async function mockBackofficeApi(
     }
     if (request.path === '/backoffice/v1/support/business') {
       await routeBusiness(route, fixture)
+      return
+    }
+    if (request.path === '/backoffice/v1/support/signal-census') {
+      const { refusal, census } = fixture.signalCensus ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, census ?? signalCensusRecord())
       return
     }
     if (

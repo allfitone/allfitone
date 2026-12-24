@@ -14482,6 +14482,194 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     description:
       'What a set is: `planning.set_kind`, shared by the plan and by what was done (ADR-030, ADR-033). A warmup is recorded but never counted as work.',
   },
+  SignalCensus: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What the rules of the assistant would open, by day and by rule. Sums only. The averages and the verdicts read the days that count, and are null without one.',
+    required: [
+      'generated_at',
+      'minimum_aggregate',
+      'days_needed',
+      'signals_per_person_week_limit',
+      'people_share_limit',
+      'summary',
+      'rules',
+      'days',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      minimum_aggregate: {
+        type: 'integer',
+        minimum: 1,
+        description: 'The smallest group of people whose figures are published.',
+      },
+      days_needed: {
+        type: 'integer',
+        minimum: 1,
+      },
+      signals_per_person_week_limit: {
+        type: 'number',
+        minimum: 0,
+      },
+      people_share_limit: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of the people a rule may open for in one week.',
+      },
+      summary: {
+        $ref: '#/components/schemas/SignalCensusSummary',
+      },
+      rules: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SignalCensusRule',
+        },
+      },
+      days: {
+        type: 'array',
+        maxItems: 14,
+        items: {
+          $ref: '#/components/schemas/SignalCensusDay',
+        },
+      },
+    },
+  },
+  SignalCensusDay: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'census_on',
+      'availability',
+      'counts',
+      'people_evaluated',
+      'people_active',
+      'people_open',
+      'signals_opened',
+      'people_unread',
+    ],
+    properties: {
+      census_on: {
+        type: 'string',
+        format: 'date',
+      },
+      availability: {
+        type: 'string',
+        enum: ['available', 'below_threshold'],
+      },
+      counts: {
+        type: 'boolean',
+        description: 'Whether the day counts towards `days_needed`.',
+      },
+      people_evaluated: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'People with Allfit Pro that day.',
+      },
+      people_active: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, who trained or logged a meal in the four weeks before.',
+      },
+      people_open: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'For how many of them any rule held at the end of the day.',
+      },
+      signals_opened: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      people_unread: {
+        type: 'integer',
+        minimum: 0,
+        description: 'People whose data could not be read. They are in no other figure.',
+      },
+    },
+  },
+  SignalCensusRule: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'kind',
+      'rule_version',
+      'thresholds',
+      'people_open',
+      'signals_per_person_week',
+      'people_share_most',
+      'verdict',
+    ],
+    properties: {
+      kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      rule_version: {
+        type: 'integer',
+        minimum: 1,
+      },
+      thresholds: {
+        type: 'object',
+        description: 'The numbers of the version in force, by parameter.',
+        additionalProperties: {
+          type: 'number',
+        },
+      },
+      people_open: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'For how many people it held at the end of the newest day that counts.',
+      },
+      signals_per_person_week: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      people_share_most: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of the people it opened for in its worst week.',
+      },
+      verdict: {
+        $ref: '#/components/schemas/SignalCensusVerdict',
+      },
+    },
+  },
+  SignalCensusSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['days_counted', 'signals_per_person_week', 'verdict'],
+    properties: {
+      days_counted: {
+        type: 'integer',
+        minimum: 0,
+      },
+      signals_per_person_week: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      verdict: {
+        $ref: '#/components/schemas/SignalCensusVerdict',
+      },
+    },
+  },
+  SignalCensusVerdict: {
+    type: 'string',
+    description:
+      '`waiting` until enough days count; then `met` inside the limits and `exceeded` over one of them.',
+    enum: ['waiting', 'met', 'exceeded'],
+  },
   SignedMediaUrl: {
     type: 'object',
     additionalProperties: false,

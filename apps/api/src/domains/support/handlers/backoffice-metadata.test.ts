@@ -327,6 +327,38 @@ const business: AllfitV1Schemas['SupportBusinessPanel'] = {
   ],
 }
 
+const census: AllfitV1Schemas['SignalCensus'] = {
+  generated_at: '2026-09-17T18:00:00.000Z',
+  minimum_aggregate: 5,
+  days_needed: 14,
+  signals_per_person_week_limit: 3,
+  people_share_limit: 0.25,
+  summary: { days_counted: 0, signals_per_person_week: null, verdict: 'waiting' },
+  rules: [
+    {
+      kind: 'plan-ending',
+      rule_version: 1,
+      thresholds: { days_left: 7 },
+      people_open: null,
+      signals_per_person_week: null,
+      people_share_most: null,
+      verdict: 'waiting',
+    },
+  ],
+  days: [
+    {
+      census_on: '2026-09-16',
+      availability: 'below_threshold',
+      counts: false,
+      people_evaluated: null,
+      people_active: null,
+      people_open: null,
+      signals_opened: null,
+      people_unread: 0,
+    },
+  ],
+}
+
 let businessCalls: CapturedCall[] = []
 
 function businessService(overrides: Partial<SupportBusinessService> = {}): SupportBusinessService {
@@ -334,6 +366,10 @@ function businessService(overrides: Partial<SupportBusinessService> = {}): Suppo
     read: (reader, input) => {
       businessCalls.push({ operation: 'read', reader, input })
       return Promise.resolve(business)
+    },
+    readSignalCensus: (reader, input) => {
+      businessCalls.push({ operation: 'readSignalCensus', reader, input })
+      return Promise.resolve(census)
     },
     ...overrides,
   }
@@ -383,6 +419,7 @@ describe('Backoffice support metadata API contract', () => {
           'NEW-SUP-PERSON-PAYMENTS',
           'NEW-SUP-BILLING-FOLLOW-UP',
           'NEW-SUP-JOB-HEALTH',
+          'OP-ITL-021',
         ].includes(operation.allfitOperation),
       )
       .map((operation) => `${operation.method} ${colonPath(operation.path)}`)
@@ -392,7 +429,7 @@ describe('Backoffice support metadata API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(9)
+    expect(contract).toHaveLength(10)
     expect(mounted).toEqual(contract)
   })
 
@@ -409,6 +446,7 @@ describe('Backoffice support metadata API contract', () => {
     expect(mounted).toContain('GET /backoffice/v1/support/delivery-circuits')
     expect(mounted).toContain('GET /backoffice/v1/support/attention')
     expect(mounted).toContain('GET /backoffice/v1/support/business')
+    expect(mounted).toContain('GET /backoffice/v1/support/signal-census')
     expect(mounted).toContain('GET /backoffice/v1/support/billing-follow-up')
     expect(mounted).toContain('GET /backoffice/v1/support/job-health')
   })
@@ -861,5 +899,38 @@ describe('Backoffice support metadata API contract', () => {
 
     expect([missing.status, ended.status]).toEqual([401, 401])
     expect(businessCalls).toEqual([])
+  })
+
+  test('T-SUP-API-52 reads the signal census as it is, withheld days included', async () => {
+    const response = await routes().fetch(request('/support/signal-census'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(census)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readSignalCensus'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-53 refuses the census without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/signal-census', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readSignalCensus: () => Promise.reject(error) }),
+          ).fetch(request('/support/signal-census')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
   })
 })
