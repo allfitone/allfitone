@@ -18,11 +18,14 @@
 -- proposal ends as `superseded` and nothing is written. A draft with changes she has not
 -- published is hers too: the confirmation is refused while it stands, and the proposal goes
 -- on waiting. With nothing half-written, her draft is left saying what the new version says,
--- so the next edit by hand starts from it. A programme draft only has that version swapped.
+-- so the next edit by hand starts from it. The draft of her programme only has that version
+-- swapped.
 --
--- Which programmes. Every programme of hers whose latest version holds the version the
--- proposal was written over, as answering «use the changes» does by hand. One she kept on an
--- older version of the routine stays on it.
+-- Which programme. The one she follows, and no other. A proposal is about what she trains
+-- now, so that programme gains a version and her assignment moves onto it. Another programme
+-- of hers that holds the routine stays on the version it holds: carrying a change there is
+-- hers to say, as it is when she publishes a routine by hand. And it is hers: a programme
+-- somebody else owns is never published for them.
 --
 -- Working sets. A proposal counts working sets, and a routine draws every set. Fewer sets
 -- drop the last working ones and more repeat the last; a warm-up is never touched. The step
@@ -37,8 +40,9 @@
 -- version was confirmed from. A version is never rewritten, with one exception: when that
 -- proposal is deleted, with her account or by the purge, the pointer goes and nothing else.
 --
--- Locks, in the order publishing by hand takes them: her routine, its draft, her programme
--- drafts, her assignments, and the proposal last, as what ends a proposal by itself does.
+-- Locks, in the order publishing by hand takes them: her routine, its draft, the draft of
+-- the programme she follows, her assignment, and the proposal last, as what ends a proposal
+-- by itself does.
 
 set lock_timeout = '5s';
 set statement_timeout = '60s';
@@ -297,8 +301,8 @@ end
 $function$;
 
 -- Holds what a change to one of her routines moves, in the order publishing by hand takes
--- it: the routine, its draft, her programme drafts and her assignments.
-create function planning.hold_my_routine(p_person_id uuid, p_planned_step_id uuid)
+-- it: the routine, its draft, the draft of the programme she follows and her assignment.
+create function planning.hold_my_routine(p_person_id uuid, p_assignment_id uuid, p_planned_step_id uuid)
 returns void
 language plpgsql
 volatile
@@ -322,21 +326,28 @@ begin
   perform 1 from planning.session_template_drafts as draft
   where draft.template_id = held_template_id
   for update of draft;
+  -- An assignment moves between versions of one programme, never to another.
   perform 1 from planning.program_drafts as draft
-  join planning.programs as program on program.id = draft.program_id
-  where program.owner_person_id = p_person_id
-  order by draft.program_id
+  where draft.program_id = (
+    select followed.program_id
+    from planning.program_assignments as assignment
+    join planning.program_versions as followed on followed.id = assignment.program_version_id
+    where assignment.id = p_assignment_id and assignment.person_id = p_person_id)
   for update of draft;
   perform 1 from planning.program_assignments as assignment
-  where assignment.person_id = p_person_id
-  order by assignment.id
+  where assignment.id = p_assignment_id and assignment.person_id = p_person_id
   for update of assignment;
 end
 $function$;
 
--- Every programme of hers whose latest version holds a version of a routine gains one that
--- holds the new one, as «use the changes» does by hand, and her assignment moves onto it.
-create function planning.adopt_session_version(p_person_id uuid, p_old_version_id uuid, p_new_version_id uuid)
+-- The programme she follows gains a version that holds the new version of a routine, and her
+-- assignment moves onto it. No other programme of hers changes.
+create function planning.adopt_session_version(
+  p_person_id uuid,
+  p_program_version_id uuid,
+  p_old_version_id uuid,
+  p_new_version_id uuid
+)
 returns void
 language plpgsql
 volatile
@@ -344,53 +355,40 @@ security definer
 set search_path = pg_catalog
 as $function$
 declare
-  holder record;
+  followed planning.program_versions%rowtype;
   composed jsonb;
   new_program_version_id uuid;
 begin
-  for holder in
-    select program.id as program_id, latest.id as version_id, latest.title, latest.notes, latest.repeats_forever
-    from planning.programs as program
-    join lateral (
-      select version.* from planning.program_versions as version
-      where version.program_id = program.id
-      order by version.version_number desc
-      limit 1
-    ) as latest on true
-    where program.owner_person_id = p_person_id
-      and program.status <> 'archived'
-      and exists (
-        select 1 from planning.program_version_sessions as composition
-        where composition.program_version_id = latest.id and composition.template_version_id = p_old_version_id)
-    order by program.id
-  loop
-    select jsonb_agg(jsonb_build_object(
-             'position', composition.position, 'week', composition.week, 'day', composition.day,
-             'template_version_id', case when composition.template_version_id = p_old_version_id
-                                         then p_new_version_id else composition.template_version_id end
-           ) order by composition.position)
-      into composed
-    from planning.program_version_sessions as composition
-    where composition.program_version_id = holder.version_id;
-    new_program_version_id := planning.publish_program_content(holder.program_id, jsonb_build_object(
-      'title', holder.title, 'notes', holder.notes, 'repeats_forever', holder.repeats_forever, 'sessions', composed));
+  select version.* into followed
+  from planning.program_versions as version
+  where version.id = p_program_version_id;
+  select jsonb_agg(jsonb_build_object(
+           'position', composition.position, 'week', composition.week, 'day', composition.day,
+           'template_version_id', case when composition.template_version_id = p_old_version_id
+                                       then p_new_version_id else composition.template_version_id end
+         ) order by composition.position)
+    into composed
+  from planning.program_version_sessions as composition
+  where composition.program_version_id = followed.id;
+  new_program_version_id := planning.publish_program_content(followed.program_id, jsonb_build_object(
+    'title', followed.title, 'notes', followed.notes, 'repeats_forever', followed.repeats_forever, 'sessions', composed));
 
-    -- Her programme draft keeps whatever she had half-written: only that version is swapped.
-    update planning.program_drafts as draft
-    set content = draft.content || jsonb_build_object('sessions', (
-          select coalesce(jsonb_agg(case when session.value ->> 'template_version_id' = p_old_version_id::text
-                                         then session.value || jsonb_build_object('template_version_id', p_new_version_id)
-                                         else session.value end order by session.place), '[]'::jsonb)
-          from jsonb_array_elements(draft.content -> 'sessions') with ordinality as session(value, place))),
-        updated_at = clock_timestamp()
-    where draft.program_id = holder.program_id
-      and jsonb_typeof(draft.content -> 'sessions') = 'array';
-    perform planning.restate_assignment_onto(p_person_id, new_program_version_id);
-  end loop;
+  -- Her programme draft keeps whatever she had half-written: only that version is swapped.
+  update planning.program_drafts as draft
+  set content = draft.content || jsonb_build_object('sessions', (
+        select coalesce(jsonb_agg(case when session.value ->> 'template_version_id' = p_old_version_id::text
+                                       then session.value || jsonb_build_object('template_version_id', p_new_version_id)
+                                       else session.value end order by session.place), '[]'::jsonb)
+        from jsonb_array_elements(draft.content -> 'sessions') with ordinality as session(value, place))),
+      updated_at = clock_timestamp()
+  where draft.program_id = followed.program_id
+    and jsonb_typeof(draft.content -> 'sessions') = 'array';
+  perform planning.restate_assignment_onto(p_person_id, new_program_version_id);
 end
 $function$;
 
--- One step of a routine she owns and trains changes, is published and reaches her programmes.
+-- One step of a routine she owns and trains changes, is published and reaches the programme
+-- she follows.
 -- Answers the step of the new version, or null when what that assignment trains moved.
 create function planning.revise_my_routine(
   p_person_id uuid,
@@ -418,7 +416,7 @@ declare
   new_step_id uuid;
 begin
   perform planning.assert_own_content(p_person_id);
-  perform planning.hold_my_routine(p_person_id, p_planned_step_id);
+  perform planning.hold_my_routine(p_person_id, p_assignment_id, p_planned_step_id);
 
   select planned.position, planned.movement_id, version.id as version_id, version.template_id, version.content_hash
     into step
@@ -453,6 +451,14 @@ begin
            select latest.id from planning.program_versions as latest
            where latest.program_id = followed.program_id order by latest.version_number desc limit 1)) then
     return null;
+  end if;
+  -- Hers, as the routine is: nobody else's programme is published for them.
+  if not exists (
+    select 1
+    from planning.program_versions as followed
+    join planning.programs as program on program.id = followed.program_id
+    where followed.id = assignment.program_version_id and program.owner_person_id = p_person_id) then
+    raise exception 'only a programme of her own takes a change' using errcode = '55000', detail = 'not_own_program';
   end if;
 
   -- The question her library answers as `has_unpublished_changes`.
@@ -491,7 +497,7 @@ begin
   update planning.session_template_drafts
   set content = revised, derived_from_version_id = null, updated_at = clock_timestamp()
   where id = draft.id;
-  perform planning.adopt_session_version(p_person_id, step.version_id, new_version_id);
+  perform planning.adopt_session_version(p_person_id, assignment.program_version_id, step.version_id, new_version_id);
 
   select planned.id into new_step_id
   from planning.planned_steps as planned
@@ -604,7 +610,7 @@ begin
   if not found then
     raise exception 'proposal not found' using errcode = 'P0002';
   end if;
-  perform planning.hold_my_routine(p_person_id, proposed.planned_step_id)
+  perform planning.hold_my_routine(p_person_id, waiting.assignment_id, proposed.planned_step_id)
   from intelligence.proposal_changes as proposed
   where proposed.proposal_id = waiting.id;
   select proposal.* into waiting
@@ -636,16 +642,16 @@ $function$;
 
 alter function planning.publish_session_content(uuid, text, jsonb, uuid, uuid) owner to allfit_owner;
 alter function planning.with_working_sets(jsonb, text, numeric) owner to allfit_owner;
-alter function planning.hold_my_routine(uuid, uuid) owner to allfit_owner;
-alter function planning.adopt_session_version(uuid, uuid, uuid) owner to allfit_owner;
+alter function planning.hold_my_routine(uuid, uuid, uuid) owner to allfit_owner;
+alter function planning.adopt_session_version(uuid, uuid, uuid, uuid) owner to allfit_owner;
 alter function planning.revise_my_routine(uuid, uuid, uuid, jsonb, uuid) owner to allfit_owner;
 alter function intelligence.confirm_routine(intelligence.proposals, uuid, jsonb) owner to allfit_owner;
 alter function intelligence.confirm_my_proposal(uuid, uuid, jsonb, uuid, uuid, bytea) owner to allfit_owner;
 
 revoke all on function planning.publish_session_content(uuid, text, jsonb, uuid, uuid) from public, allfit_api;
 revoke all on function planning.with_working_sets(jsonb, text, numeric) from public, allfit_api;
-revoke all on function planning.hold_my_routine(uuid, uuid) from public, allfit_api;
-revoke all on function planning.adopt_session_version(uuid, uuid, uuid) from public, allfit_api;
+revoke all on function planning.hold_my_routine(uuid, uuid, uuid) from public, allfit_api;
+revoke all on function planning.adopt_session_version(uuid, uuid, uuid, uuid) from public, allfit_api;
 revoke all on function planning.revise_my_routine(uuid, uuid, uuid, jsonb, uuid) from public, allfit_api;
 revoke all on function intelligence.confirm_routine(intelligence.proposals, uuid, jsonb) from public, allfit_api;
 revoke all on function intelligence.confirm_my_proposal(uuid, uuid, jsonb, uuid, uuid, bytea) from public;

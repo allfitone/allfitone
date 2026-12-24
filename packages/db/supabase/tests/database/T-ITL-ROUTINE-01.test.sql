@@ -3,11 +3,12 @@
 --
 -- Bea trains alone. Her routine «Fuerza» has a press, drawn as a warm-up and four working
 -- sets, and a row; it is in the programme she follows, where Monday is already trained, and
--- in another she keeps. The service, played by hand, leaves her two proposals about her
--- press: lower the load and the sets, and more repetitions. Dora is somebody else.
+-- in another she keeps, which no proposal touches. The service, played by hand, leaves her
+-- two proposals about her press: lower the load and the sets, and more repetitions. Dora is
+-- somebody else.
 begin;
 
-select plan(54);
+select plan(55);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -273,9 +274,9 @@ select is(array[has_function_privilege('allfit_api', 'intelligence.confirm_my_pr
     has_function_privilege('allfit_assistant', 'intelligence.confirm_my_proposal(uuid, uuid, jsonb, uuid, uuid, bytea)', 'execute'),
     has_function_privilege('allfit_api', 'intelligence.confirm_routine(intelligence.proposals, uuid, jsonb)', 'execute'),
     has_function_privilege('allfit_api', 'planning.revise_my_routine(uuid, uuid, uuid, jsonb, uuid)', 'execute'),
-    has_function_privilege('allfit_api', 'planning.hold_my_routine(uuid, uuid)', 'execute'),
+    has_function_privilege('allfit_api', 'planning.hold_my_routine(uuid, uuid, uuid)', 'execute'),
     has_function_privilege('allfit_api', 'planning.publish_session_content(uuid, text, jsonb, uuid, uuid)', 'execute'),
-    has_function_privilege('allfit_api', 'planning.adopt_session_version(uuid, uuid, uuid)', 'execute')],
+    has_function_privilege('allfit_api', 'planning.adopt_session_version(uuid, uuid, uuid, uuid)', 'execute')],
   array[true, false, false, false, false, false, false],
   'T-ITL-ROUTINE-RLS-02 the API confirms through one function, and reaches none of what it is made of');
 
@@ -383,6 +384,15 @@ select is(array[pg_temp.confirms(1, 1, null, 14)::text, pg_temp.said(1)],
   'T-ITL-ROUTINE-INT-10 a routine that is not hers takes no confirmation: the proposal can only be dismissed');
 rollback to savepoint left_by_a_gym;
 
+savepoint in_a_programme_not_hers;
+set local session_replication_role = replica;
+update planning.programs set owner_person_id = pg_temp.id('001', 2) where id = pg_temp.mine('El que sigo');
+set local session_replication_role = origin;
+select is(array[pg_temp.confirms(1, 1, null, 19)::text, pg_temp.said(1), cardinality(pg_temp.versions('Fuerza'))::text],
+  array['{"error": "55000", "detail": "not_own_program"}', 'pending', '1'],
+  'T-ITL-ROUTINE-INT-11 nor does a programme that is not hers: nobody else''s programme is published for them');
+rollback to savepoint in_a_programme_not_hers;
+
 savepoint overdue;
 set local session_replication_role = replica;
 update intelligence.proposals set created_at = clock_timestamp() - interval '15 days' where id = (select id from pg_temp.proposal(1));
@@ -452,8 +462,8 @@ select is(array[pg_temp.draft_is_published('Fuerza')::text,
   array['true', 'warmup 15@40, normal 8@75, normal 8@75, normal 8@75'],
   'T-ITL-ROUTINE-22 and her draft says the same, so the next edit by hand starts from it');
 select is(array[pg_temp.holds('El que sigo'), pg_temp.holds('El que guardo')],
-  array['v2: Fuerza v2, Fuerza v2 | draft: Fuerza v2, Fuerza v2', 'v2: Fuerza v2, Tirón v1 | draft: Fuerza v2, Tirón v1'],
-  'T-ITL-ROUTINE-23 every programme of hers that held it gains a version with the new one');
+  array['v2: Fuerza v2, Fuerza v2 | draft: Fuerza v2, Fuerza v2', 'v1: Fuerza v1, Tirón v1 | draft: Fuerza v1, Tirón v1'],
+  'T-ITL-ROUTINE-23 the programme she follows gains a version with the new one, and the one she keeps is as it was');
 select is(array[(select concat('v', version.version_number) from planning.program_assignments as assignment
                  join planning.program_versions as version on version.id = assignment.program_version_id where assignment.id = :'assignment'),
     pg_temp.week()::text],
@@ -471,7 +481,7 @@ select is(pg_temp.card(1) - 'id' - 'created_at' - 'expires_at' - 'settled_at' - 
   'T-ITL-ROUTINE-26 the card says it is confirmed, and what entered next to what was proposed');
 select is(array[pg_temp.events('planning.session_template_version_published.v1') - (select routines from at_first),
                 pg_temp.events('planning.program_version_published.v1') - (select programmes from at_first)],
-  array[1::bigint, 2::bigint], 'T-ITL-ROUTINE-27 it is told as publishing by hand is: one routine version and two programme versions');
+  array[1::bigint, 1::bigint], 'T-ITL-ROUTINE-27 it is told as publishing by hand is: one routine version and one programme version');
 
 select is(pg_temp.confirms(1, 1, null, 30), '{"status": "confirmed", "reason": null, "replayed": true}'::jsonb,
   'T-ITL-ROUTINE-IDEM-02 confirming again with the same key answers the same');
@@ -483,7 +493,7 @@ select is(pg_temp.confirms(1, 1, null, 31), '{"error": "55000", "detail": "confi
   'T-ITL-ROUTINE-28 with another key it no longer waits');
 select is(array[pg_temp.said(2), pg_temp.confirms(1, 2, null, 32)::text, cardinality(pg_temp.versions('Fuerza'))::text],
   array['superseded plan_changed', '{"error": "55000", "detail": "superseded"}', '2'],
-  'T-ITL-ROUTINE-INT-11 the other one, written over her routine as it was, was superseded with it and takes no confirmation');
+  'T-ITL-ROUTINE-INT-12 the other one, written over her routine as it was, was superseded with it and takes no confirmation');
 
 -- ---------------------------------------------------------------------------
 -- A version stays as it was published
@@ -495,7 +505,7 @@ select is(array[
     pg_temp.sqlstate(format('update planning.session_template_versions set proposal_id = %L where id = %L', (select id from pg_temp.proposal(2)), :'strength')),
     pg_temp.sqlstate(format('update planning.session_template_versions set proposal_id = null, title = %L where id = %L', 'Otra', :'revised'))],
   array['55000', '55000', '55000', '55000'],
-  'T-ITL-ROUTINE-INT-12 a published version is not rewritten, nor given to another proposal');
+  'T-ITL-ROUTINE-INT-13 a published version is not rewritten, nor given to another proposal');
 
 savepoint withdrawn;
 select set_config('app.actor_kind', 'person', true), set_config('app.actor_person_id', pg_temp.id('001', 1)::text, true),
@@ -516,7 +526,7 @@ delete from intelligence.proposals where subject_person_id = pg_temp.id('001', 1
 select is(array[(select to_jsonb(version) - 'proposal_id' from planning.session_template_versions as version where version.id = :'revised')
                   = (select version from before_it),
     (select version.proposal_id is null from planning.session_template_versions as version where version.id = :'revised')],
-  array[true, true], 'T-ITL-ROUTINE-INT-13 when a proposal is deleted her routine stays as it was, and only the pointer to it goes');
+  array[true, true], 'T-ITL-ROUTINE-INT-14 when a proposal is deleted her routine stays as it was, and only the pointer to it goes');
 drop table before_it;
 rollback to savepoint gone;
 

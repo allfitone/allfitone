@@ -6623,6 +6623,7 @@ export type Database = {
           p_new_version_id: string
           p_old_version_id: string
           p_person_id: string
+          p_program_version_id: string
         }
         Returns: undefined
       }
@@ -6883,7 +6884,11 @@ export type Database = {
         Returns: string
       }
       hold_my_routine: {
-        Args: { p_person_id: string; p_planned_step_id: string }
+        Args: {
+          p_assignment_id: string
+          p_person_id: string
+          p_planned_step_id: string
+        }
         Returns: undefined
       }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
