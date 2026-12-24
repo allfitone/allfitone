@@ -5287,6 +5287,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/confirmation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Confirm a proposal the assistant left for this coach
+     * @description HU-STUDIO-093, HU-STUDIO-094. The coach a proposal was written for confirms one that waits, and only then does anything of hers change. An adjustment enters her plan as adjustments of his, one per change and all or none, under the rules of adjusting a step by hand (`OP-PLN-013`): the same capability, her training shared to be contributed to, a program his gym still manages. He may send other values for the changes it brings, in the plan's unit and counted in working sets. An observation is written as his on the last session she finished with this gym, with the words proposed or with his own, under the rules of observing a session (`OP-EXE-010`).
+     *
+     *     If the plan no longer asks what the proposal was written over, nothing is overwritten: the proposal ends as `superseded` and the answer is 409. So is one that already ended or waited more than fourteen days, and an observation when she finished no session with this gym, which can only be dismissed; the list says how each ended. One written for another coach, of another client, or in shadow, is 404. 403 `scope-required` names what she would have to share; a coach without the capability is 403 too. Values a step does not take, values for an observation and words for an adjustment are 422. The answer says how it ended and none of its words.
+     */
+    post: operations['confirmClientIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/nutrition/daily-summaries': {
     parameters: {
       query?: never
@@ -12501,7 +12523,7 @@ export interface components {
       figures: {
         [key: string]: components['schemas']['IntelligenceFigure']
       } | null
-      /** @description What the plan asks today and what it would ask. Empty for an observation. */
+      /** @description What the plan asked when it was written and what it would ask, in working sets, repetitions and the load's unit. Empty for an observation. */
       changes: {
         /** @enum {string} */
         kind: 'target_load' | 'target_sets' | 'target_reps'
@@ -12512,6 +12534,8 @@ export interface components {
          * @enum {string|null}
          */
         unit: 'kg' | 'lb' | null
+        /** @description What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed. */
+        confirmed: number | null
       }[]
       /** @description Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today. */
       sessions: {
@@ -12559,6 +12583,18 @@ export interface components {
     IntelligenceProposalDismissal: {
       /** @enum {string} */
       reason: 'not_now' | 'disagree' | 'already_handled' | 'wrong_data' | 'other'
+    }
+    /** @description Empty to confirm it as it was written. `changes` confirms an adjustment with other values, and `observation` an observation with other words; never both. */
+    IntelligenceProposalConfirmation: {
+      /** @description The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed. */
+      changes?: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        /** @description Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries. */
+        value: number
+      }[]
+      /** @description What he sends her instead of the words proposed. */
+      observation?: string
     }
     NutritionMealPage: {
       data: components['schemas']['NutritionMeal'][]
@@ -24861,6 +24897,49 @@ export interface operations {
     }
     responses: {
       /** @description The proposal, dismissed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  confirmClientIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalConfirmation']
+      }
+    }
+    responses: {
+      /** @description The proposal, confirmed */
       200: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
