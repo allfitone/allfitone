@@ -42,6 +42,7 @@ export {
 export {
   count,
   date,
+  figuresFrom,
   load,
   nutrient,
   paint,

@@ -6,7 +6,7 @@ import { CASES } from '../eval/cases.js'
 import { check, type Problem } from './check.js'
 import { prepare, shownRows, type Material } from './document.js'
 import { draftFor, type Reader } from './draft.js'
-import { count, date, load, nutrient, paint, render } from './figures.js'
+import { count, date, figuresFrom, load, nutrient, paint, render } from './figures.js'
 import { SYSTEM } from './prompt.js'
 
 const material = (key: string): Material => {
@@ -58,6 +58,27 @@ describe('what the model is shown', () => {
     expect(render('{person}: {m1}, {q1}. {q9}', { ...shown, language: 'en' })).toBe(
       'Ana: Bench press, 72.5 kg. {q9}',
     )
+  })
+
+  test('T-CPR-UNIT-41 figures read back keep only what is a figure', () => {
+    const kept = {
+      q1: load(72.5, 'kg'),
+      q2: count(3, 'weeks'),
+      q3: nutrient(140, 'g'),
+      q4: date('2026-12-07'),
+      q5: { kind: 'load', value: '75', unit: 'kg' },
+      q6: { kind: 'load', value: 75, unit: 'stone' },
+      q7: { kind: 'count', value: 3, of: 'kisses' },
+      q8: { kind: 'date', value: 'tomorrow' },
+      q9: null,
+      person: load(1, 'kg'),
+    }
+    expect(Object.keys(figuresFrom(kept))).toEqual(['q1', 'q2', 'q3', 'q4'])
+    expect([figuresFrom(null), figuresFrom('q1'), figuresFrom([load(1, 'kg')])]).toEqual([
+      {},
+      {},
+      {},
+    ])
   })
 })
 
