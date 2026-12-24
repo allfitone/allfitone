@@ -1,18 +1,23 @@
 /**
  * PostgreSQL access for the proposals the assistant leaves ready (`OP-ITL-007`, `008`,
- * `011`, `012`).
+ * `009`, `011`, `012`).
  *
  * Each call is one closed function. For a coach it checks that he attends her and that
  * she shares her training, records the read and answers only what was written for him;
- * for whoever trains alone it answers only what is over her own routine. A dismissal
- * answers how the proposal ended and whether the command had already been answered, and
- * none of its words.
+ * for whoever trains alone it answers only what is over her own routine. A dismissal and
+ * a confirmation answer how the proposal ended and whether the command had already been
+ * answered, and none of its words.
+ *
+ * A confirmation is the only call here that changes something of hers, and the function
+ * decides all of it: whether he may, whether the plan still asks what the proposal was
+ * written over, and what is written. Its answer can be `superseded`, with nothing written.
  */
 
 import { database } from '../../../platform/db/index.js'
 import type {
   IntelligenceProposal,
   IntelligenceProposalState,
+  ProposalConfirmation,
   ProposalDatabase,
   ProposalDismissal,
 } from '../domain/index.js'
@@ -21,7 +26,7 @@ import { transact } from './transaction.js'
 type ClientRow =
   | { outcome: 'found'; proposals: IntelligenceProposal[] }
   | { outcome: 'scope_required'; required_scope: { code: string; level: 'read' } }
-type DismissalRow = IntelligenceProposalState & { replayed: boolean }
+type AnswerRow = IntelligenceProposalState & { replayed: boolean }
 
 export function createProposalDatabase(
   sql: ReturnType<typeof database> = database(),
@@ -40,13 +45,13 @@ export function createProposalDatabase(
 
     dismissMyProposal: (input) =>
       transact(sql, input.personId, '', async (transaction) => {
-        const [row] = await transaction<{ document: DismissalRow | null }[]>`
+        const [row] = await transaction<{ document: AnswerRow | null }[]>`
           select intelligence.dismiss_my_proposal(
             ${input.personId}::uuid, ${input.proposalId}::uuid, ${input.reason}::text,
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
           ) as document
         `
-        return dismissalOf(row?.document)
+        return answerOf(row?.document, 'dismissal')
       }),
 
     listClientProposals: (input) =>
@@ -66,20 +71,37 @@ export function createProposalDatabase(
 
     dismissClientProposal: (input) =>
       transact(sql, input.personId, '', async (transaction) => {
-        const [row] = await transaction<{ document: DismissalRow | null }[]>`
+        const [row] = await transaction<{ document: AnswerRow | null }[]>`
           select intelligence.dismiss_client_proposal(
             ${input.personId}::uuid, ${input.organizationId}::uuid,
             ${input.subjectPersonId}::uuid, ${input.proposalId}::uuid, ${input.reason}::text,
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
           ) as document
         `
-        return dismissalOf(row?.document)
+        return answerOf(row?.document, 'dismissal')
+      }),
+
+    confirmClientProposal: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<{ document: AnswerRow | null }[]>`
+          select intelligence.confirm_client_proposal(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid, ${input.proposalId}::uuid,
+            ${input.changes ? transaction.json([...input.changes]) : null}::jsonb,
+            ${input.observation}::text,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          ) as document
+        `
+        return answerOf(row?.document, 'confirmation')
       }),
   }
 }
 
-function dismissalOf(row: DismissalRow | null | undefined): ProposalDismissal {
-  if (!row) throw new Error('PostgreSQL did not record the dismissal')
+function answerOf(
+  row: AnswerRow | null | undefined,
+  command: 'dismissal' | 'confirmation',
+): ProposalDismissal & ProposalConfirmation {
+  if (!row) throw new Error(`PostgreSQL did not record the ${command}`)
   const { replayed, ...state } = row
   return { state, replayed }
 }

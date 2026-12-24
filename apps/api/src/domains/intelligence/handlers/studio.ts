@@ -1,13 +1,20 @@
 /**
  * `/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/…`: what the
- * assistant left ready for a coach about a client, read and dismissed by the coach it was
- * written for (`OP-ITL-007`, `OP-ITL-008`; HU-STUDIO-093, HU-STUDIO-094; ADR-057).
+ * assistant left ready for a coach about a client, read, dismissed and confirmed by the
+ * coach it was written for (`OP-ITL-007`, `OP-ITL-008`, `OP-ITL-009`; HU-STUDIO-093,
+ * HU-STUDIO-094; ADR-057).
  *
  * Whom the caller attends, whether she shares her training, which proposals are his,
  * whether one still waits and the access record are PostgreSQL's answers. This route
  * checks the shape of the request, carries the coach through and translates the answer:
  * nothing shared names the category it would take, and a client he does not attend, or a
  * proposal written for somebody else, is simply not there.
+ *
+ * A confirmation is the one command here that changes something of hers, and it decides
+ * nothing of that either: whether he may adjust her plan or observe her session, and
+ * whether the plan still asks what the proposal was written over, are answered where an
+ * adjustment by hand is. A proposal the plan moved under comes back ended as `superseded`
+ * with nothing written, and that is a 409 like any other that no longer waits.
  *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
@@ -37,12 +44,34 @@ import {
 } from '../../../platform/http/index.js'
 import type { StudioIntelligenceService } from '../application/index.js'
 import { studioIntelligenceService } from '../dependencies.js'
-import { DISMISSAL_REASONS, type DismissalReason } from '../domain/index.js'
+import {
+  CHANGE_KINDS,
+  DISMISSAL_REASONS,
+  type ConfirmedChange,
+  type DismissalReason,
+} from '../domain/index.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
+// What PostgreSQL may refuse of what he sent in a confirmation, and where it is in the body.
+const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>> = {
+  changes: {
+    path: '/changes',
+    message: 'A confirmation adjusts only the values the proposal brings, once each.',
+  },
+  value: {
+    path: '/changes',
+    message: 'The value must have the type and range its kind requires.',
+  },
+  observation: { path: '/observation', message: 'Only an observation takes other words.' },
+}
+
+interface ConfirmationRequest {
+  changes: ConfirmedChange[] | null
+  observation: string | null
+}
 
 export function studioIntelligenceRoutes(
   injectedIntelligence?: StudioIntelligenceService,
@@ -109,6 +138,42 @@ export function studioIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-009`.
+  routes.post(`${PROPOSALS}/:proposalId/confirmation`, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    const proposalId = c.req.param('proposalId')
+    if (!UUID.test(proposalId)) return problem(c, 'invalid-request')
+    const payload = await jsonPayload(c)
+    if (payload instanceof Response) return payload
+    const sent = confirmationRequest(payload.value)
+    if (!sent) return problem(c, 'validation-failed')
+    // The same values in another order are the same request.
+    const command = commandContext(c, {
+      changes: sent.changes && [...sent.changes].sort((a, b) => a.kind.localeCompare(b.kind)),
+      observation: sent.observation,
+    })
+    if (!command) return problem(c, 'invalid-request')
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const confirmed = await intelligence().confirmClientProposal({
+        personId: actor.personId,
+        ...ids,
+        proposalId,
+        ...sent,
+        ...command,
+      })
+      // The plan moved since it was written: it ended as superseded and nothing entered.
+      if (confirmed.state.status !== 'confirmed') return problem(c, 'conflict')
+      c.header('Cache-Control', 'no-store')
+      if (confirmed.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(confirmed.state)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 
@@ -143,6 +208,44 @@ function dismissalReason(body: unknown): DismissalReason | undefined {
   return DISMISSAL_REASONS.find((reason) => reason === body.reason)
 }
 
+/** What a confirmation brings: nothing, his values or his words. Undefined for anything else. */
+function confirmationRequest(body: unknown): ConfirmationRequest | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (Object.keys(body).some((key) => key !== 'changes' && key !== 'observation')) return undefined
+  const changes = 'changes' in body ? confirmedChanges(body.changes) : null
+  const observation = 'observation' in body ? confirmedWords(body.observation) : null
+  if (changes === undefined || observation === undefined) return undefined
+  // An adjustment takes values and an observation takes words: no proposal takes both.
+  return changes && observation ? undefined : { changes, observation }
+}
+
+/** One positive value per kind the list knows; sets and repetitions are whole numbers. */
+function confirmedChanges(sent: unknown): ConfirmedChange[] | undefined {
+  if (!Array.isArray(sent) || sent.length < 1 || sent.length > CHANGE_KINDS.length) return undefined
+  const items: unknown[] = sent
+  const changes: ConfirmedChange[] = []
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
+    if (Object.keys(item).length !== 2 || !('kind' in item) || !('value' in item)) return undefined
+    const kind = CHANGE_KINDS.find((known) => known === item.kind)
+    const value = item.value
+    if (!kind || typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+      return undefined
+    if (kind !== 'target_load' && !Number.isInteger(value)) return undefined
+    if (changes.some((change) => change.kind === kind)) return undefined
+    changes.push({ kind, value })
+  }
+  return changes
+}
+
+/** His words for an observation, trimmed: as long as one written by hand may be. */
+function confirmedWords(sent: unknown): string | undefined {
+  if (typeof sent !== 'string') return undefined
+  const words = sent.trim()
+  const length = [...words].length
+  return length >= 1 && length <= 2000 ? words : undefined
+}
+
 /** Commands that declare a request body: the canonical media type is mandatory. */
 async function jsonPayload(c: Context): Promise<{ value: unknown } | Response> {
   if (c.req.header('content-type')?.trim().toLowerCase() !== 'application/json') {
@@ -155,7 +258,7 @@ async function jsonPayload(c: Context): Promise<{ value: unknown } | Response> {
   }
 }
 
-function commandContext(c: Context, request: { reason: DismissalReason }) {
+function commandContext(c: Context, request: { reason: DismissalReason } | ConfirmationRequest) {
   const idempotencyKey = c.req.header('idempotency-key')
   const commandId = c.req.header('command-id')
   if (!idempotencyKey || !UUID_V4.test(idempotencyKey) || !commandId || !UUID_V7.test(commandId)) {
@@ -164,7 +267,7 @@ function commandContext(c: Context, request: { reason: DismissalReason }) {
   return {
     idempotencyKey,
     commandId,
-    // Method, path and reason feed the hash: the same key for another proposal is refused.
+    // Method, path and body feed the hash: the same key for another proposal is refused.
     requestHash: createHash('sha256')
       .update(
         JSON.stringify({ method: c.req.method.toUpperCase(), path: c.req.path, resource: request }),
@@ -179,9 +282,43 @@ function operationFailure(c: Context, error: unknown) {
   if (scope) return failScopeRequired(c, scope)
   const code = databaseErrorCode(error)
   if (code === 'idempotency-in-progress') c.header('Retry-After', '1')
+  const issues = code === 'validation-failed' ? refusedParts(error) : undefined
+  if (issues) {
+    return c.json(
+      {
+        type: 'https://errors.allfit.invalid/validation-failed',
+        title: 'The request does not satisfy the contract',
+        status: 422,
+        request_id: randomUUID(),
+        errors: issues,
+      },
+      422,
+      { 'Content-Type': 'application/problem+json' },
+    )
+  }
   if (code) return problem(c, code)
   console.error('[studio-intelligence] operation failed')
   return problem(c, 'upstream-unavailable')
+}
+
+/** The parts of the request PostgreSQL named in its refusal; anything else is not repeated. */
+function refusedParts(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('detail' in error)) return undefined
+  if (typeof error.detail !== 'string') return undefined
+  let named: unknown
+  try {
+    named = JSON.parse(error.detail)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(named)) return undefined
+  const codes: unknown[] = named
+  const issues = codes.flatMap((code) => {
+    if (typeof code !== 'string' || !Object.hasOwn(REFUSED_PARTS, code)) return []
+    const part = REFUSED_PARTS[code]
+    return part ? [{ code, ...part }] : []
+  })
+  return issues.length > 0 ? issues : undefined
 }
 
 function databaseErrorCode(error: unknown): ApiErrorCode | undefined {
@@ -193,7 +330,8 @@ function databaseErrorCode(error: unknown): ApiErrorCode | undefined {
   if (sqlState === '22023' || sqlState === '22P02' || sqlState === '23514') {
     return 'validation-failed'
   }
-  // It already ended or outlived its term, or the key was used for another request.
+  // It no longer waits, or there is no session to write it on, or the key was used for
+  // another request.
   if (sqlState === '55000' || sqlState === '23505') return 'conflict'
   if (sqlState === '40001') return 'idempotency-in-progress'
   if (sqlState === 'AF424') return 'service-paused'

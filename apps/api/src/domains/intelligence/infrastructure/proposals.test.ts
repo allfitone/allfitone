@@ -1,5 +1,5 @@
 /**
- * How the proposals reach PostgreSQL (`OP-ITL-007`, `008`, `011`, `012`).
+ * How the proposals reach PostgreSQL (`OP-ITL-007`, `008`, `009`, `011`, `012`).
  *
  * The handler tests mock the service and the pgTAP tests call the functions directly, so
  * neither would notice a binding in the wrong position: the coach and the client swapped,
@@ -27,7 +27,11 @@ function recordingDatabase(
       captured.push({ text, values })
       return Promise.resolve(text.includes('set_config') ? [{}] : [{ document: answer }])
     },
-    { begin: (operation: (transaction: unknown) => Promise<unknown>) => operation(client) },
+    {
+      begin: (operation: (transaction: unknown) => Promise<unknown>) => operation(client),
+      // What the driver would send as JSON, kept visible to the assertions.
+      json: (value: unknown) => ({ json: value }),
+    },
   )
   return client as unknown as ReturnType<typeof postgres>
 }
@@ -167,6 +171,51 @@ describe('the proposals, as the database is asked for them', () => {
     ])
   })
 
+  test('T-ITL-API-41 a confirmation binds his values as JSON and his words as text, before the command', async () => {
+    const confirmed = { ...STATE, status: 'confirmed', reason: null } as const
+    const values = [{ kind: 'target_load', value: 72.5 }] as const
+    const captured: CapturedQuery[] = []
+    const database = createProposalDatabase(
+      recordingDatabase(captured, { ...confirmed, replayed: false }),
+    )
+    expect(
+      await database.confirmClientProposal({
+        ...ABOUT,
+        proposalId: PROPOSAL,
+        changes: values,
+        observation: null,
+        ...COMMAND,
+      }),
+    ).toEqual({ state: confirmed, replayed: false })
+    const { actor, requestId, call } = ran(captured)
+    expect([actor, requestId]).toEqual([COACH, ''])
+    expect(call?.text).toContain('intelligence.confirm_client_proposal(')
+    expect(call?.values).toEqual([
+      COACH,
+      ORGANIZATION,
+      CLIENT,
+      PROPOSAL,
+      { json: values },
+      null,
+      COMMAND.idempotencyKey,
+      COMMAND.commandId,
+      HASH,
+    ])
+
+    // As written: no values and no words, never an empty list.
+    const plain: CapturedQuery[] = []
+    await createProposalDatabase(
+      recordingDatabase(plain, { ...confirmed, replayed: true }),
+    ).confirmClientProposal({
+      ...ABOUT,
+      proposalId: PROPOSAL,
+      changes: null,
+      observation: 'Te espero.',
+      ...COMMAND,
+    })
+    expect(plain[1]?.values.slice(4, 6)).toEqual([null, 'Te espero.'])
+  })
+
   test('T-ITL-API-33 a database that answers nothing is a failure, never an empty list', async () => {
     const silent = createProposalDatabase(recordingDatabase([], null))
     expect(silent.listMyProposals({ personId: CLIENT })).rejects.toThrow('PostgreSQL')
@@ -178,6 +227,15 @@ describe('the proposals, as the database is asked for them', () => {
         personId: CLIENT,
         proposalId: PROPOSAL,
         reason: 'other',
+        ...COMMAND,
+      }),
+    ).rejects.toThrow('PostgreSQL')
+    expect(
+      silent.confirmClientProposal({
+        ...ABOUT,
+        proposalId: PROPOSAL,
+        changes: null,
+        observation: null,
         ...COMMAND,
       }),
     ).rejects.toThrow('PostgreSQL')

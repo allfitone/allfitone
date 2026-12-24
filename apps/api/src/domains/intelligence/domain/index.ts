@@ -117,6 +117,17 @@ export const DISMISSAL_REASONS: readonly DismissalReason[] = [
   'other',
 ]
 
+export type ConfirmedChange = NonNullable<
+  AllfitV1Schemas['IntelligenceProposalConfirmation']['changes']
+>[number]
+
+/** What a proposal may change in a plan. PostgreSQL holds the same list. */
+export const CHANGE_KINDS: readonly ConfirmedChange['kind'][] = [
+  'target_load',
+  'target_sets',
+  'target_reps',
+]
+
 /** The coach, resolved from the session, and the client the path names. */
 export interface ClientProposalQuery {
   personId: string
@@ -131,6 +142,15 @@ export type ClientProposals =
 
 /** How a proposal ended, none of its words, and whether the command had been answered. */
 export interface ProposalDismissal {
+  state: IntelligenceProposalState
+  replayed: boolean
+}
+
+/**
+ * How a confirmation ended, none of its words, and whether the command had been answered.
+ * `superseded` when the plan no longer asked what it was written over: nothing entered.
+ */
+export interface ProposalConfirmation {
   state: IntelligenceProposalState
   replayed: boolean
 }
@@ -153,6 +173,15 @@ export interface ProposalDatabase {
     input: IntelligenceCommand &
       ClientProposalQuery & { proposalId: string; reason: DismissalReason },
   ): Promise<ProposalDismissal>
+  /** `OP-ITL-009`. Null values and null words confirm it as it was written. */
+  confirmClientProposal(
+    input: IntelligenceCommand &
+      ClientProposalQuery & {
+        proposalId: string
+        changes: readonly ConfirmedChange[] | null
+        observation: string | null
+      },
+  ): Promise<ProposalConfirmation>
 }
 
 export type IntelligenceDatabase = ConsentDatabase & WeeklySummaryDatabase & ProposalDatabase
