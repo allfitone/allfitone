@@ -4,11 +4,23 @@
  * test sees exactly what a real adapter would let through.
  */
 
-import { ModelError, type LanguageModel, type ModelFailure, type ModelRequest } from '../port.js'
+import {
+  ModelError,
+  type ConversingModel,
+  type LanguageModel,
+  type ModelFailure,
+  type ModelRequest,
+  type ToolCall,
+  type TurnRequest,
+} from '../port.js'
 import { shapeReason } from '../reason.js'
+import { checkTools, readCalls } from '../turn.js'
 
-export interface MemoryModel extends LanguageModel {
+export interface MemoryModel extends LanguageModel, ConversingModel {
   readonly seen: ModelRequest<unknown>[]
+  readonly turnsSeen: TurnRequest<unknown>[]
+  /** What one more turn gets: turns are served in the order they were told. */
+  willCall(...calls: readonly Omit<ToolCall, 'id'>[]): void
   /** What the next requests get, before their schema checks it. */
   willAnswer(raw: unknown): void
   failNext(failure: ModelFailure): void
@@ -18,8 +30,15 @@ export function createMemoryModel(): MemoryModel {
   let raw: unknown = null
   let failure: ModelFailure | null = null
   const seen: ModelRequest<unknown>[] = []
+  const turnsSeen: TurnRequest<unknown>[] = []
+  const script: ToolCall[][] = []
+  let made = 0
   return {
     seen,
+    turnsSeen,
+    willCall(...calls) {
+      script.push(calls.map((call) => ({ ...call, id: `call_${String(++made)}` })))
+    },
     willAnswer(next) {
       raw = next
     },
@@ -37,6 +56,17 @@ export function createMemoryModel(): MemoryModel {
       return parsed.success
         ? Promise.resolve({ value: parsed.data, usage: null })
         : Promise.reject(new ModelError('invalid-answer', shapeReason(parsed.error)))
+    },
+    async turn(request) {
+      await Promise.resolve()
+      turnsSeen.push(request)
+      if (failure) {
+        const thrown = new ModelError(failure)
+        failure = null
+        throw thrown
+      }
+      checkTools(request)
+      return readCalls(request, script.shift() ?? [], null)
     },
   }
 }

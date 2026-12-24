@@ -20,6 +20,10 @@
  * - **A model that reasons before it answers spends the output ceiling on that.** Kimi K3
  *   reasons unless told otherwise; `modelFields` carries a model's own request fields,
  *   such as `reasoning_effort`, which Converse passes on without checking them.
+ * - **A turn offers its tools and one more, `answer`**, and the model must call one, so
+ *   the final answer arrives as a call and never as loose text. What it writes beside its
+ *   calls is dropped. Cache points go after the prompt and after the last turn; a model
+ *   whose minimum is not reached caches nothing and says so in its usage.
  * - **Errors** are sorted by what Bedrock says: no access, an invalid request or no such
  *   model is `rejected`; throttling, a busy or failing model and a deadline are
  *   `unavailable`.
@@ -45,13 +49,27 @@ import {
   ValidationException,
   type ContentBlock,
   type ConverseCommandInput,
+  type ConverseCommandOutput,
+  type Message,
+  type SystemContentBlock,
+  type Tool as BedrockTool,
   type ToolInputSchema,
 } from '@aws-sdk/client-bedrock-runtime'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { z } from 'zod'
 
-import { ModelError, type LanguageModel, type Part, type Usage } from '../port.js'
+import {
+  ModelError,
+  type ConversingModel,
+  type LanguageModel,
+  type Part,
+  type Turn,
+  type TurnRequest,
+  type TurnUsage,
+  type Usage,
+} from '../port.js'
 import { shapeReason, vendorReason } from '../reason.js'
+import { ANSWER, checkTools, readCalls } from '../turn.js'
 
 export interface BedrockSettings {
   readonly region: string
@@ -73,7 +91,7 @@ const ATTEMPTS = 2
 const MAX_OUTPUT_TOKENS = 8_192
 const MAX_OPTIONAL = 12
 
-export function createBedrockModel(settings: BedrockSettings): LanguageModel {
+export function createBedrockModel(settings: BedrockSettings): LanguageModel & ConversingModel {
   const client = new BedrockRuntimeClient({
     region: settings.region,
     ...(settings.endpoint ? { endpoint: settings.endpoint } : {}),
@@ -116,10 +134,96 @@ export function createBedrockModel(settings: BedrockSettings): LanguageModel {
       if (!checked.success) throw new ModelError('invalid-answer', shapeReason(checked.error))
       return { value: checked.data, usage }
     },
+    async turn(request) {
+      checkTools(request)
+      const input = turnInput(request, settings.modelFields)
+      const deadline = AbortSignal.timeout(request.timeoutMs)
+      let response: ConverseCommandOutput
+      try {
+        response = await client.send(new ConverseCommand(input), {
+          abortSignal: request.signal ? AbortSignal.any([request.signal, deadline]) : deadline,
+        })
+      } catch (cause) {
+        throw failed(cause)
+      }
+      const usage = turnUsage(response)
+      if (response.stopReason !== 'tool_use') {
+        throw new ModelError('invalid-answer', `stopped: ${String(response.stopReason)}`, usage)
+      }
+      const calls = (response.output?.message?.content ?? []).flatMap(({ toolUse }) =>
+        toolUse?.toolUseId && toolUse.name
+          ? [{ id: toolUse.toolUseId, name: toolUse.name, input: toolUse.input as unknown }]
+          : [],
+      )
+      return readCalls(request, calls, usage)
+    },
   }
 }
 
-const ANSWER = 'answer'
+const CACHE_POINT = { cachePoint: { type: 'default' } } as const
+
+function turnInput(
+  request: TurnRequest<unknown>,
+  modelFields: BedrockSettings['modelFields'],
+): ConverseCommandInput {
+  const system: SystemContentBlock[] = request.system.map((text) => ({ text }))
+  if (request.cache !== 'off') system.push(CACHE_POINT)
+  const messages = request.turns.map(message)
+  if (request.cache === 'prefix+turns') messages.at(-1)?.content?.push(CACHE_POINT)
+  return {
+    modelId: request.model,
+    system,
+    messages,
+    inferenceConfig: { maxTokens: request.maxOutputTokens },
+    toolConfig: {
+      tools: [
+        ...request.tools.map((one) => tool(one.name, one.description, one.input)),
+        tool(ANSWER, 'Gives the final answer and ends the conversation.', request.schema),
+      ],
+      toolChoice: request.mustAnswer ? { tool: { name: ANSWER } } : { any: {} },
+    },
+    ...(modelFields ? { additionalModelRequestFields: modelFields } : {}),
+  }
+}
+
+function tool(name: string, description: string, input: z.ZodType): BedrockTool {
+  const json = JSON.parse(jsonSchema(input, false)) as ToolInputSchema.JsonMember['json']
+  return { toolSpec: { name, description, inputSchema: { json } } }
+}
+
+type Input = ContentBlock.ToolUseMember['toolUse']['input']
+
+function message(turn: Turn): Message {
+  if (turn.role === 'user') return { role: 'user', content: turn.parts.map(content) }
+  if (turn.role === 'model') {
+    return {
+      role: 'assistant',
+      content: turn.calls.map((call) => ({
+        toolUse: { toolUseId: call.id, name: call.name, input: call.input as Input },
+      })),
+    }
+  }
+  return {
+    role: 'user',
+    content: turn.results.map((result) => ({
+      toolResult: {
+        toolUseId: result.id,
+        content: [{ text: JSON.stringify(result.value) }],
+        status: result.failed ? 'error' : 'success',
+      },
+    })),
+  }
+}
+
+function turnUsage({ usage }: ConverseCommandOutput): TurnUsage | null {
+  if (usage?.inputTokens === undefined || usage.outputTokens === undefined) return null
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadTokens: usage.cacheReadInputTokens ?? 0,
+    cacheWriteTokens: usage.cacheWriteInputTokens ?? 0,
+  }
+}
 
 function throughOutput(schema: string): Pick<ConverseCommandInput, 'outputConfig'> {
   return {

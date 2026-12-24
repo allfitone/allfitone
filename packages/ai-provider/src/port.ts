@@ -7,9 +7,14 @@
  * consumed. Any vendor that answers in a JSON schema fits behind it: Vercel AI Gateway
  * and Amazon Bedrock today, another tomorrow. That is the test AGENTS.md sets for a port.
  *
- * **What is missing is missing on purpose.** Tools, conversations of several turns and
- * streaming have no caller yet; each joins this port with the first task that needs it,
- * not before (ADR-021: no abstraction only because it might be reused).
+ * **Two operations.** `answer` is one question and one answer. `turn` is one step of a
+ * conversation with tools (ADR-057, decision 6): the model asks to read something or gives
+ * its final answer. The loop is the caller's, which runs the tools, keeps each step and
+ * stops at its budget. They are two interfaces, so an adapter nobody converses through
+ * does not pretend to.
+ *
+ * **What is missing is missing on purpose.** Streaming has no caller yet; it joins this
+ * port with the first task that needs it (ADR-021).
  *
  * **One model per request, and no fallback.** A model that has not passed the task's
  * eval never answers in its place: when the model fails, the request fails (ADR-041).
@@ -52,6 +57,76 @@ export interface LanguageModel {
   answer<T>(request: ModelRequest<T>): Promise<ModelAnswer<T>>
 }
 
+/** Something the model may ask to read; the caller runs it and sends back what it gave. */
+export interface Tool {
+  readonly name: string
+  readonly description: string
+  readonly input: ZodType
+}
+
+export interface ToolCall {
+  readonly id: string
+  readonly name: string
+  readonly input: unknown
+}
+
+export interface ToolResult {
+  /** The id of the call it answers. Every call of a turn needs its result. */
+  readonly id: string
+  /** Any JSON value. */
+  readonly value: unknown
+  /** The call could not be served, or an answer did not pass: the model may correct it. */
+  readonly failed?: boolean | undefined
+}
+
+export type Turn =
+  | { readonly role: 'user'; readonly parts: readonly Part[] }
+  | { readonly role: 'model'; readonly calls: readonly ToolCall[] }
+  | { readonly role: 'tools'; readonly results: readonly ToolResult[] }
+
+export interface TurnRequest<T> {
+  /** The exact model, as in `ModelRequest`. */
+  readonly model: string
+  /** The blocks of the prompt that are the same for everybody, in order. */
+  readonly system: readonly string[]
+  /** None may be called `answer`: that is how the model gives its final answer. */
+  readonly tools: readonly Tool[]
+  readonly turns: readonly Turn[]
+  /** The shape of the final answer. */
+  readonly schema: ZodType<T>
+  /** The last turn the budget allows: the model may only answer. */
+  readonly mustAnswer?: boolean | undefined
+  /** What is worth keeping for the next request: nothing, the prompt, or the turns too. */
+  readonly cache: 'off' | 'prefix' | 'prefix+turns'
+  readonly maxOutputTokens: number
+  readonly timeoutMs: number
+  readonly signal?: AbortSignal | undefined
+}
+
+/** `inputTokens` leaves out what was read from the cache or written to it. */
+export interface TurnUsage extends Usage {
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+}
+
+/**
+ * Each kind carries the calls as the model made them, so the caller can add them to the
+ * conversation and reply. `malformed` is a call out of shape, which one more turn may fix.
+ */
+export type TurnAnswer<T> = {
+  readonly calls: readonly ToolCall[]
+  readonly usage: TurnUsage | null
+} & (
+  | { readonly kind: 'calls' }
+  | { readonly kind: 'final'; readonly value: T }
+  | { readonly kind: 'malformed'; readonly reason: string }
+)
+
+export interface ConversingModel {
+  /** One request. Fails closed with `ModelError`, as `answer` does. */
+  turn<T>(request: TurnRequest<T>): Promise<TurnAnswer<T>>
+}
+
 /**
  * - `unavailable`: the vendor did not answer in time, or could not now; later may work.
  * - `invalid-answer`: it answered, but not in the shape asked for.
@@ -66,10 +141,13 @@ export type ModelFailure = 'unavailable' | 'invalid-answer' | 'rejected'
  */
 export class ModelError extends Error {
   readonly failure: ModelFailure
+  /** What a turn that failed had already spent, when the vendor said. */
+  readonly usage: TurnUsage | null
 
-  constructor(failure: ModelFailure, reason?: string) {
+  constructor(failure: ModelFailure, reason?: string, usage: TurnUsage | null = null) {
     super(reason ? `model failed: ${failure}: ${reason}` : `model failed: ${failure}`)
     this.name = 'ModelError'
     this.failure = failure
+    this.usage = usage
   }
 }

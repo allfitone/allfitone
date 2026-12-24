@@ -1,10 +1,18 @@
 export {
   ModelError,
+  type ConversingModel,
   type LanguageModel,
   type ModelAnswer,
   type ModelFailure,
   type ModelRequest,
   type Part,
+  type Tool,
+  type ToolCall,
+  type ToolResult,
+  type Turn,
+  type TurnAnswer,
+  type TurnRequest,
+  type TurnUsage,
   type Usage,
 } from './port.js'
 export { createGatewayModel, type GatewaySettings } from './adapters/gateway.js'
