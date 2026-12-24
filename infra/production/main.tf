@@ -233,8 +233,9 @@ module "edge" {
   apps                       = local.routes
 }
 
-# The commit SHA the services run. The pipeline writes it on every release; Terraform
-# only creates it, then reads it back so an apply never rolls a service onto an old image.
+# The commit whose images are in service. The pipeline writes it on every release, rolled
+# out or carried forward (see `Deploy AWS`); Terraform only creates it, then reads it back
+# so an apply never rolls a service onto an old image.
 resource "aws_ssm_parameter" "image_tag" {
   name = "/allfitone/production/image-tag"
   type = "String"
