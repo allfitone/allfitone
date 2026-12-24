@@ -268,8 +268,12 @@ export interface SupportAttentionDatabase {
  */
 export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
 
+/** What the assistant's rules would open: `HU-BO-038`. The same duty, and sums only too. */
+export type SignalCensus = AllfitV1Schemas['SignalCensus']
+
 export interface SupportBusinessDatabase {
   read(input: SupportReader & { requestId: string }): Promise<SupportBusinessPanel>
+  readSignalCensus(input: SupportReader & { requestId: string }): Promise<SignalCensus>
 }
 
 /**

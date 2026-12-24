@@ -5661,6 +5661,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/support/signal-census': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant's rules would open
+     * @description The last fourteen days of the daily census: how many signals each rule would open among the people with Allfit Pro, and whether that stays inside the two limits that let the assistant move on. Nobody receives anything from it.
+     *     A day with one to four people behind it is `below_threshold` with no figure; a day with nobody reads zero. Only a day with at least `minimum_aggregate` people, measured with the thresholds in force, counts towards the `days_needed`. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeSignalCensus']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/platform-plans': {
     parameters: {
       query?: never
@@ -13660,6 +13682,68 @@ export interface components {
       proposal: components['schemas']['PlatformPlanVersion'] | null
       /** @description Every version, newest first, withdrawn proposals included. */
       history: components['schemas']['PlatformPlanVersion'][]
+    }
+    /** @description What the rules of the assistant would open, by day and by rule. Sums only. The averages and the verdicts read the days that count, and are null without one. */
+    SignalCensus: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description The smallest group of people whose figures are published. */
+      minimum_aggregate: number
+      days_needed: number
+      signals_per_person_week_limit: number
+      /** @description The share of the people a rule may open for in one week. */
+      people_share_limit: number
+      summary: components['schemas']['SignalCensusSummary']
+      rules: components['schemas']['SignalCensusRule'][]
+      days: components['schemas']['SignalCensusDay'][]
+    }
+    /**
+     * @description `waiting` until enough days count; then `met` inside the limits and `exceeded` over one of them.
+     * @enum {string}
+     */
+    SignalCensusVerdict: 'waiting' | 'met' | 'exceeded'
+    SignalCensusSummary: {
+      days_counted: number
+      signals_per_person_week: number | null
+      verdict: components['schemas']['SignalCensusVerdict']
+    }
+    SignalCensusRule: {
+      /** @enum {string} */
+      kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      rule_version: number
+      /** @description The numbers of the version in force, by parameter. */
+      thresholds: {
+        [key: string]: number
+      }
+      /** @description For how many people it held at the end of the newest day that counts. */
+      people_open: number | null
+      signals_per_person_week: number | null
+      /** @description The share of the people it opened for in its worst week. */
+      people_share_most: number | null
+      verdict: components['schemas']['SignalCensusVerdict']
+    }
+    SignalCensusDay: {
+      /** Format: date */
+      census_on: string
+      /** @enum {string} */
+      availability: 'available' | 'below_threshold'
+      /** @description Whether the day counts towards `days_needed`. */
+      counts: boolean
+      /** @description People with Allfit Pro that day. */
+      people_evaluated: number | null
+      /** @description Of those, who trained or logged a meal in the four weeks before. */
+      people_active: number | null
+      /** @description For how many of them any rule held at the end of the day. */
+      people_open: number | null
+      signals_opened: number | null
+      /** @description People whose data could not be read. They are in no other figure. */
+      people_unread: number
     }
     /** @description Counts only, each carrying the period it was measured over. No identifier, name or contact travels here, so no figure can be used to reach a person. */
     SupportBusinessPanel: {
@@ -25168,6 +25252,32 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SupportBusinessPanel']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeSignalCensus: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The census, newest day first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SignalCensus']
         }
       }
       401: components['responses']['Unauthenticated']

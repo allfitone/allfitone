@@ -23,6 +23,7 @@ import type {
   SupportAttentionDatabase,
   SupportAttentionPanel,
   SupportBusinessDatabase,
+  SignalCensus,
   SupportBusinessPanel,
   SupportDeliveryCircuit,
   SupportJobHealth,
@@ -237,6 +238,7 @@ export function createSupportAttentionService(
  */
 export interface SupportBusinessService {
   read(reader: SupportReader, input: { requestId: string }): Promise<SupportBusinessPanel>
+  readSignalCensus(reader: SupportReader, input: { requestId: string }): Promise<SignalCensus>
 }
 
 export function createSupportBusinessService(
@@ -244,6 +246,7 @@ export function createSupportBusinessService(
 ): SupportBusinessService {
   return {
     read: (reader, input) => database.read({ ...reader, ...input }),
+    readSignalCensus: (reader, input) => database.readSignalCensus({ ...reader, ...input }),
   }
 }
 

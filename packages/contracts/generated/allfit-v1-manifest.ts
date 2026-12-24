@@ -607,6 +607,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/backoffice/v1/support/signal-census',
+      operationId: 'readBackofficeSignalCensus',
+      allfitOperation: 'OP-ITL-021',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
       path: '/backoffice/v1/verification-renewals',
       operationId: 'listBackofficeVerificationRenewals',
       allfitOperation: 'OP-IDN-011',

@@ -272,6 +272,22 @@ export function backofficeSupportMetadataRoutes(
     }
   })
 
+  // Sums over the people with Allfit Pro: nobody in particular either.
+  routes.get('/support/signal-census', async (c) => {
+    try {
+      const actor = await backofficeActor(c, sessions())
+      if (actor instanceof Response) return actor
+      return c.json(
+        await business().readSignalCensus(
+          { actorPersonId: actor.personId, actorSessionId: actor.sessionId },
+          { requestId: randomUUID() },
+        ),
+      )
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 
