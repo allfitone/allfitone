@@ -24,6 +24,7 @@ import type {
   SupportAttentionDatabase,
   SupportAttentionPanel,
   SupportBusinessDatabase,
+  KeptAssistantRuns,
   SignalCensus,
   SupportBusinessPanel,
   SupportDeliveryCircuit,
@@ -381,6 +382,16 @@ export function createSupportBusinessDatabase(): SupportBusinessDatabase {
         `
         if (!row) throw new Error('PostgreSQL did not read the signal census')
         return row.read_signal_census
+      }),
+    readAssistantRuns: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_assistant_runs: KeptAssistantRuns }[]>`
+          select support.read_assistant_runs(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the runs of the assistant')
+        return row.read_assistant_runs
       }),
   }
 }

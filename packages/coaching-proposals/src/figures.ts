@@ -83,6 +83,26 @@ export function paint(figure: Figure, language: Language): string {
   return 'unit' in figure ? `${written} ${figure.unit}` : written
 }
 
+const COUNTED: readonly string[] = ['sessions', 'weeks', 'days', 'reps', 'sets', 'effort']
+
+function isFigure(kept: unknown): kept is Figure {
+  if (typeof kept !== 'object' || kept === null) return false
+  const { kind, value, unit, of } = kept as Record<string, unknown>
+  if (kind === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false
+  if (kind === 'count') return typeof of === 'string' && COUNTED.includes(of)
+  if (kind === 'load') return unit === 'kg' || unit === 'lb'
+  return kind === 'nutrient' && (unit === 'g' || unit === 'kcal')
+}
+
+/** Figures read back from where they were kept. What is not a figure is left out. */
+export function figuresFrom(kept: unknown): Figures {
+  if (typeof kept !== 'object' || kept === null) return {}
+  return Object.fromEntries(
+    Object.entries(kept).filter(([id, figure]) => /^q[0-9]+$/.test(id) && isFigure(figure)),
+  ) as Figures
+}
+
 export const REFERENCE = /\{([a-z0-9]+)\}/g
 
 /** The text as a person reads it. A reference nobody knows is left as it is. */

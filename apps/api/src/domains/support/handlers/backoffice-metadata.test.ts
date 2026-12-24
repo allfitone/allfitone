@@ -359,6 +359,54 @@ const census: AllfitV1Schemas['SignalCensus'] = {
   ],
 }
 
+const assistantRuns: AllfitV1Schemas['AssistantRuns'] = {
+  generated_at: '2026-12-24T18:00:00.000Z',
+  days_needed: 14,
+  without_model_limit: 0.2,
+  refused_limit: 0.15,
+  proposals_needed: 30,
+  summary: {
+    days_counted: 1,
+    runs: 1,
+    by_model: 1,
+    by_rule: 0,
+    cancelled: 0,
+    broken: 0,
+    without_model_share: 0,
+    drafts: 1,
+    refused_share: 0,
+    proposals_in_shadow: 1,
+    cost_usd: 0.012,
+    verdict: 'waiting',
+  },
+  days: [
+    {
+      day: '2026-12-24',
+      runs: 1,
+      by_model: 1,
+      by_rule: 0,
+      cancelled: 0,
+      broken: 0,
+      cost_usd: 0.012,
+    },
+  ],
+  reasons: [],
+  texts: [
+    {
+      id: '019a5000-0000-7000-8000-000000000201',
+      kind: 'proposal',
+      written_by: 'model',
+      written_on: '2026-12-24',
+      signal_kind: 'stalled-progress',
+      recipient: 'professional',
+      language: 'es',
+      message: 'Tu cliente no mejora en Press de banca. Propongo 75 kg esta semana.',
+      for_person: 'Esta semana bajamos la carga en Press de banca.',
+      changes: [{ kind: 'target_load', from: 80, to: 75, unit: 'kg' }],
+    },
+  ],
+}
+
 let businessCalls: CapturedCall[] = []
 
 function businessService(overrides: Partial<SupportBusinessService> = {}): SupportBusinessService {
@@ -370,6 +418,10 @@ function businessService(overrides: Partial<SupportBusinessService> = {}): Suppo
     readSignalCensus: (reader, input) => {
       businessCalls.push({ operation: 'readSignalCensus', reader, input })
       return Promise.resolve(census)
+    },
+    readAssistantRuns: (reader, input) => {
+      businessCalls.push({ operation: 'readAssistantRuns', reader, input })
+      return Promise.resolve(assistantRuns)
     },
     ...overrides,
   }
@@ -420,6 +472,7 @@ describe('Backoffice support metadata API contract', () => {
           'NEW-SUP-BILLING-FOLLOW-UP',
           'NEW-SUP-JOB-HEALTH',
           'OP-ITL-021',
+          'OP-ITL-022',
         ].includes(operation.allfitOperation),
       )
       .map((operation) => `${operation.method} ${colonPath(operation.path)}`)
@@ -429,7 +482,7 @@ describe('Backoffice support metadata API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(10)
+    expect(contract).toHaveLength(11)
     expect(mounted).toEqual(contract)
   })
 
@@ -447,6 +500,7 @@ describe('Backoffice support metadata API contract', () => {
     expect(mounted).toContain('GET /backoffice/v1/support/attention')
     expect(mounted).toContain('GET /backoffice/v1/support/business')
     expect(mounted).toContain('GET /backoffice/v1/support/signal-census')
+    expect(mounted).toContain('GET /backoffice/v1/support/assistant-runs')
     expect(mounted).toContain('GET /backoffice/v1/support/billing-follow-up')
     expect(mounted).toContain('GET /backoffice/v1/support/job-health')
   })
@@ -929,6 +983,39 @@ describe('Backoffice support metadata API contract', () => {
             attentionService(),
             businessService({ readSignalCensus: () => Promise.reject(error) }),
           ).fetch(request('/support/signal-census')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
+  })
+
+  test('T-SUP-API-54 reads the runs of the assistant and its texts in shadow, never cached', async () => {
+    const response = await routes().fetch(request('/support/assistant-runs'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(assistantRuns)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readAssistantRuns'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-55 refuses the runs without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/assistant-runs', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readAssistantRuns: () => Promise.reject(error) }),
+          ).fetch(request('/support/assistant-runs')),
       ),
     )
     expect(answers.map((answer) => answer.status)).toEqual([403, 503])

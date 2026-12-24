@@ -5683,6 +5683,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/support/assistant-runs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant did and wrote in shadow
+     * @description The last fourteen days of the runs of the assistant: how each ended, what its requests to a model cost, and whether that stays inside the limits that let the assistant move on. With them, the last texts kept in shadow, as their recipient would read them.
+     *     A text travels without its person: neither who it is about nor who would receive it is here, and a movement somebody named is not named. Reading them is still reading about somebody, so each person behind the page gets a line in the access log.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantRuns']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/platform-plans': {
     parameters: {
       query?: never
@@ -13744,6 +13766,120 @@ export interface components {
       signals_opened: number | null
       /** @description People whose data could not be read. They are in no other figure. */
       people_unread: number
+    }
+    /** @description What the assistant did in its last fourteen days and the last texts it kept in shadow. A share is null while there is nothing to divide by. */
+    AssistantRuns: {
+      /** Format: date-time */
+      generated_at: string
+      days_needed: number
+      /** @description The share of what is written that a rule has to stay under. */
+      without_model_limit: number
+      /** @description The share of the drafts of a model that the refused ones have to stay under. */
+      refused_limit: number
+      /** @description How many proposals in shadow somebody has to read. */
+      proposals_needed: number
+      summary: components['schemas']['AssistantRunsSummary']
+      days: components['schemas']['AssistantRunsDay'][]
+      reasons: components['schemas']['AssistantRunsReason'][]
+      texts: components['schemas']['AssistantShadowText'][]
+    }
+    AssistantRunsSummary: {
+      /** @description Days since the first run, up to `days_needed`. */
+      days_counted: number
+      /** @description Runs that ended in the fourteen days. */
+      runs: number
+      /** @description Of those, how many left a text a model wrote. */
+      by_model: number
+      /** @description How many left the notice of a rule instead. */
+      by_rule: number
+      /** @description How many ended with nothing to tell, such as a signal that was over. */
+      cancelled: number
+      /** @description How many were given up after every try. */
+      broken: number
+      /** @description `by_rule` over what was written. */
+      without_model_share: number | null
+      /** @description Drafts a model handed in, accepted or not. */
+      drafts: number
+      /** @description The share of those drafts the check refused. */
+      refused_share: number | null
+      proposals_in_shadow: number
+      /** @description What the requests of the fourteen days cost. */
+      cost_usd: number
+      verdict: components['schemas']['AssistantRunsVerdict']
+    }
+    /**
+     * @description `exceeded` with a broken run or over a limit; otherwise `waiting` until there are enough days and proposals, and then `met`. Whether a proposal would do harm is for whoever reads them to say.
+     * @enum {string}
+     */
+    AssistantRunsVerdict: 'waiting' | 'met' | 'exceeded'
+    AssistantRunsDay: {
+      /** Format: date */
+      day: string
+      runs: number
+      by_model: number
+      by_rule: number
+      cancelled: number
+      broken: number
+      cost_usd: number
+    }
+    /** @description Why runs did not end in a text of a model, the commonest first. */
+    AssistantRunsReason: {
+      /** @enum {string} */
+      reason:
+        | 'model-unavailable'
+        | 'model-rejected'
+        | 'answer-refused'
+        | 'out-of-turns'
+        | 'out-of-time'
+        | 'out-of-tokens'
+        | 'guardrail'
+        | 'no-model'
+        | 'day-ceiling'
+        | 'attempts'
+        | 'not-for-a-model'
+        | 'signal-over'
+        | 'no-longer-allowed'
+        | 'consent-withdrawn'
+      runs: number
+    }
+    /** @description One text kept in shadow, with its figures painted in its language. The person is «tu cliente» or «your client» where the text names her. */
+    AssistantShadowText: {
+      /** Format: uuid */
+      id: string
+      /** @enum {string} */
+      kind: 'proposal' | 'notice'
+      /** @enum {string} */
+      written_by: 'model' | 'rule'
+      /** Format: date */
+      written_on: string
+      /** @enum {string} */
+      signal_kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      /**
+       * @description Who would read it, her professional or she herself.
+       * @enum {string}
+       */
+      recipient: 'professional' | 'self'
+      /** @enum {string} */
+      language: 'es' | 'en'
+      message: string
+      /** @description What her professional could send her, when the text is for one. */
+      for_person: string | null
+      changes: components['schemas']['AssistantShadowChange'][]
+    }
+    /** @description One value of a plan the proposal would change. */
+    AssistantShadowChange: {
+      /** @enum {string} */
+      kind: 'target_load' | 'target_reps' | 'target_sets'
+      from: number
+      to: number
+      /** @enum {string|null} */
+      unit: 'kg' | 'lb' | null
     }
     /** @description Counts only, each carrying the period it was measured over. No identifier, name or contact travels here, so no figure can be used to reach a person. */
     SupportBusinessPanel: {
@@ -25278,6 +25414,32 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SignalCensus']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantRuns: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The runs by day, newest first, and the texts in shadow */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantRuns']
         }
       }
       401: components['responses']['Unauthenticated']
