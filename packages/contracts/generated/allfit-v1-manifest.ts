@@ -1111,6 +1111,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'POST',
+      path: '/space/v1/intelligence/proposals/{proposalId}/confirmation',
+      operationId: 'confirmIntelligenceProposal',
+      allfitOperation: 'OP-ITL-010',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
       path: '/space/v1/intelligence/proposals/{proposalId}/dismissal',
       operationId: 'dismissIntelligenceProposal',
       allfitOperation: 'OP-ITL-012',
