@@ -492,8 +492,9 @@ begin
   perform access_control.open_contract_scope('assistant_inbox', p_person_id);
   delete from intelligence.subject_state where person_id = p_person_id;
   delete from intelligence.inbox where subject_person_id = p_person_id;
-  -- What nobody saw goes with the rest.
-  delete from intelligence.proposals where subject_person_id = p_person_id and status = 'shadow';
+  -- What nobody saw goes with the rest, and an erased account takes them all, decided or not.
+  delete from intelligence.proposals
+  where subject_person_id = p_person_id and (status = 'shadow' or privacy.erasing_in_this_transaction());
   delete from intelligence.notices where subject_person_id = p_person_id;
   -- What was being written for her stops, and what was read to write it goes.
   perform intelligence.close_run(run.id, 'cancelled', 'consent-withdrawn')

@@ -166,6 +166,15 @@ insert into intelligence.proposals (run_id, subject_person_id, signal_kind, chan
 select id, subject_person_id, 'stalled-progress', 'routine', id, 'shadow', 'es', 'Baja un poco.', '{}' from intelligence.runs where capability = 'signal-response';
 insert into intelligence.proposal_changes (proposal_id, subject_person_id, kind, planned_step_id, from_value, to_value)
 select id, subject_person_id, 'target_sets', run_id, 4, 3 from intelligence.proposals;
+-- And one her coach answered: an observation he dismissed, which points to no plan.
+insert into intelligence.runs (id, capability, subject_person_id, contract, relationship_id, recipient_membership_id)
+values ('019f5b00-0000-7000-8000-000000000081', 'signal-response', '019f5b00-0000-7000-8000-000000000001',
+  'signal-response/1', '019f5b00-0000-7000-8000-000000000701', '019f5b00-0000-7000-8000-000000000212');
+insert into intelligence.proposals (run_id, subject_person_id, relationship_id, recipient_membership_id, signal_kind, change,
+  status, reason, settled_at, language, message, for_person, figures)
+values ('019f5b00-0000-7000-8000-000000000081', '019f5b00-0000-7000-8000-000000000001',
+  '019f5b00-0000-7000-8000-000000000701', '019f5b00-0000-7000-8000-000000000212', 'missed-sessions', 'observation',
+  'dismissed', 'not_now', clock_timestamp() + interval '1 second', 'es', 'Lleva días sin venir.', 'Te esperamos.', '{}');
 set local session_replication_role = origin;
 
 -- How many rows each table holds about a person, whatever the table calls her.
@@ -211,7 +220,7 @@ select is(
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'kept'),
-  '{"consents": 1, "runs": 2, "run_steps": 1}'::jsonb,
+  '{"consents": 1, "runs": 3, "run_steps": 1}'::jsonb,
   'T-ITL-ERASE-10 and what is said to be kept stays');
 select is(
   (select array_agg(field.attname::text order by field.attname) from pg_attribute as field
