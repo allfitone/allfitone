@@ -7855,11 +7855,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       changes: {
         type: 'array',
         maxItems: 3,
-        description: 'What the plan asks today and what it would ask. Empty for an observation.',
+        description:
+          "What the plan asked when it was written and what it would ask, in working sets, repetitions and the load's unit. Empty for an observation.",
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['kind', 'from', 'to', 'unit'],
+          required: ['kind', 'from', 'to', 'unit', 'confirmed'],
           properties: {
             kind: {
               type: 'string',
@@ -7875,6 +7876,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
               type: ['string', 'null'],
               enum: ['kg', 'lb', null],
               description: 'The unit of the plan, for a load.',
+            },
+            confirmed: {
+              type: ['number', 'null'],
+              description:
+                'What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed.',
             },
           },
         },
@@ -7909,6 +7915,44 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             },
           },
         },
+      },
+    },
+  },
+  IntelligenceProposalConfirmation: {
+    description:
+      'Empty to confirm it as it was written. `changes` confirms an adjustment with other values, and `observation` an observation with other words; never both.',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      changes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 3,
+        description:
+          'The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'value'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['target_load', 'target_sets', 'target_reps'],
+            },
+            value: {
+              type: 'number',
+              exclusiveMinimum: 0,
+              description:
+                'Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries.',
+            },
+          },
+        },
+      },
+      observation: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+        description: 'What he sends her instead of the words proposed.',
       },
     },
   },

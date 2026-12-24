@@ -2183,6 +2183,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/confirmation',
+      operationId: 'confirmClientIntelligenceProposal',
+      allfitOperation: 'OP-ITL-009',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/dismissal',
       operationId: 'dismissClientIntelligenceProposal',
       allfitOperation: 'OP-ITL-008',

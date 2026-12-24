@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { ProposalDatabase, ProposalDismissal } from '../domain/index.js'
+import type { ProposalConfirmation, ProposalDatabase, ProposalDismissal } from '../domain/index.js'
 import { createMyProposalsService, createStudioIntelligenceService } from './proposals.js'
 
 const COACH = '019f1400-0000-7000-8000-000000000012'
@@ -22,6 +22,10 @@ const dismissed: ProposalDismissal = {
   },
   replayed: false,
 }
+const confirmed: ProposalConfirmation = {
+  state: { ...dismissed.state, status: 'confirmed', reason: null },
+  replayed: false,
+}
 
 function harness() {
   const asked: [string, unknown][] = []
@@ -41,6 +45,10 @@ function harness() {
     dismissClientProposal: async (input) => {
       asked.push(['dismissClientProposal', input])
       return dismissed
+    },
+    confirmClientProposal: async (input) => {
+      asked.push(['confirmClientProposal', input])
+      return confirmed
     },
   }
   return { database, asked }
@@ -66,7 +74,7 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
     expect(Object.keys(service).sort()).toEqual(['dismissMyProposal', 'listMyProposals'])
   })
 
-  test('T-ITL-API-UNIT-20 the coach reaches only what is asked about one client', async () => {
+  test('T-ITL-API-UNIT-20 the coach reads, dismisses and confirms only what is asked about one client', async () => {
     const { database, asked } = harness()
     const service = createStudioIntelligenceService(database)
     const about = { personId: COACH, organizationId: PROPOSAL, subjectPersonId: CLIENT }
@@ -76,10 +84,25 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
     })
     const saying = { ...about, proposalId: PROPOSAL, reason: 'disagree', ...command } as const
     expect(await service.dismissClientProposal(saying)).toEqual(dismissed)
+    const agreeing = {
+      ...about,
+      proposalId: PROPOSAL,
+      changes: [{ kind: 'target_load', value: 70 }],
+      observation: null,
+      ...command,
+    } as const
+    expect(await service.confirmClientProposal(agreeing)).toEqual(confirmed)
     expect(asked).toEqual([
       ['listClientProposals', { ...about, requestId: 'r-1' }],
       ['dismissClientProposal', saying],
+      ['confirmClientProposal', agreeing],
     ])
-    expect(Object.keys(service).sort()).toEqual(['clientProposals', 'dismissClientProposal'])
+    expect(Object.keys(service).sort()).toEqual([
+      'clientProposals',
+      'confirmClientProposal',
+      'dismissClientProposal',
+    ])
+    // Confirming over her own routine is another operation, and not the coach's.
+    expect(Object.keys(createMyProposalsService(database))).not.toContain('confirmClientProposal')
   })
 })

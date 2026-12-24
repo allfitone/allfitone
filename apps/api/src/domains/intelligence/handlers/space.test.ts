@@ -78,7 +78,7 @@ const waiting: IntelligenceProposal = {
   message: 'Llevas {q1} sin subir la carga en {m1}.',
   for_person: null,
   figures: { q1: { kind: 'count', value: 3, of: 'weeks' } },
-  changes: [{ kind: 'target_reps', from: 8, to: 10, unit: null }],
+  changes: [{ kind: 'target_reps', from: 8, to: 10, unit: null, confirmed: null }],
   sessions: [
     {
       id: '019f1400-0000-7000-8000-000000000701',

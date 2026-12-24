@@ -13509,6 +13509,77 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/confirmation:
+    post:
+      tags: [Studio Intelligence]
+      operationId: confirmClientIntelligenceProposal
+      x-allfit-operation: OP-ITL-009
+      x-allfit-cache: no-store
+      summary: Confirm a proposal the assistant left for this coach
+      description: >-
+        HU-STUDIO-093, HU-STUDIO-094. The coach a proposal was written for confirms
+        one that waits, and only then does anything of hers change. An adjustment
+        enters her plan as adjustments of his, one per change and all or none, under
+        the rules of adjusting a step by hand (`OP-PLN-013`): the same capability, her
+        training shared to be contributed to, a program his gym still manages. He may
+        send other values for the changes it brings, in the plan's unit and counted in
+        working sets. An observation is written as his on the last session she
+        finished with this gym, with the words proposed or with his own, under the
+        rules of observing a session (`OP-EXE-010`).
+
+
+        If the plan no longer asks what the proposal was written over, nothing is
+        overwritten: the proposal ends as `superseded` and the answer is 409. So is
+        one that already ended or waited more than fourteen days, and an observation
+        when she finished no session with this gym, which can only be dismissed; the
+        list says how each ended. One written for another coach, of another client, or
+        in shadow, is 404. 403 `scope-required` names what she would have to share; a
+        coach without the capability is 403 too. Values a step does not take, values
+        for an observation and words for an adjustment are 422. The answer says how it
+        ended and none of its words.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/ProposalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntelligenceProposalConfirmation'
+      responses:
+        '200':
+          description: The proposal, confirmed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProposalState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ScopeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/nutrition/daily-summaries:
     get:
       tags: [Space Nutrition]
@@ -30686,11 +30757,13 @@ components:
         changes:
           type: array
           maxItems: 3
-          description: What the plan asks today and what it would ask. Empty for an observation.
+          description: >-
+            What the plan asked when it was written and what it would ask, in working
+            sets, repetitions and the load's unit. Empty for an observation.
           items:
             type: object
             additionalProperties: false
-            required: [kind, from, to, unit]
+            required: [kind, from, to, unit, confirmed]
             properties:
               kind:
                 type: string
@@ -30703,6 +30776,11 @@ components:
                 type: [string, 'null']
                 enum: [kg, lb, null]
                 description: The unit of the plan, for a load.
+              confirmed:
+                type: [number, 'null']
+                description: >-
+                  What entered the plan, which whoever confirmed may have adjusted.
+                  Null until it is confirmed.
         sessions:
           type: array
           maxItems: 12
@@ -30793,6 +30871,40 @@ components:
         reason:
           type: string
           enum: [not_now, disagree, already_handled, wrong_data, other]
+
+    IntelligenceProposalConfirmation:
+      description: >-
+        Empty to confirm it as it was written. `changes` confirms an adjustment with
+        other values, and `observation` an observation with other words; never both.
+      type: object
+      additionalProperties: false
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: >-
+            The value he confirms for a change the proposal brings, at most one per
+            kind. A change he does not name enters as proposed.
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, value]
+            properties:
+              kind:
+                type: string
+                enum: [target_load, target_sets, target_reps]
+              value:
+                type: number
+                exclusiveMinimum: 0
+                description: >-
+                  Working sets or repetitions, as a whole number; or the load, in the
+                  unit the proposal carries.
+        observation:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: What he sends her instead of the words proposed.
 
     NutritionMealPage:
       type: object

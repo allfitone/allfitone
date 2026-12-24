@@ -1,10 +1,10 @@
 /**
- * `T-ITL-API` over HTTP — what the assistant left for a coach about a client, read and
- * dismissed by the coach it was written for (`OP-ITL-007`, `OP-ITL-008`; HU-STUDIO-093,
- * HU-STUDIO-094).
+ * `T-ITL-API` over HTTP — what the assistant left for a coach about a client, read,
+ * dismissed and confirmed by the coach it was written for (`OP-ITL-007`, `OP-ITL-008`,
+ * `OP-ITL-009`; HU-STUDIO-093, HU-STUDIO-094).
  *
  * Whom the coach attends, whether she shares her training, which proposals are his and
- * the access record are PostgreSQL's answers (`T-ITL-PROPOSAL-01`). What these hold is
+ * the access record are PostgreSQL's answers (`T-ITL-PROPOSAL-01`, `T-ITL-CONFIRM-01`). What these hold is
  * the route's own part: it serves the Studio web origin with its session cookie, carries
  * the coach and a fresh request id through, checks the shape of what it is sent and
  * answers in the contract's shape.
@@ -37,7 +37,7 @@ function assertMatchesContract(schemaName: string, projection: unknown): void {
   throw new Error(`${schemaName} violates the contract: ${failures}`)
 }
 
-const OPERATIONS = ['OP-ITL-007', 'OP-ITL-008']
+const OPERATIONS = ['OP-ITL-007', 'OP-ITL-008', 'OP-ITL-009']
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const ORGANIZATION = '019f1400-0000-7000-8000-000000000101'
 const CLIENT = '019f1400-0000-7000-8000-000000000001'
@@ -68,7 +68,7 @@ const WAITING: IntelligenceProposal = {
     q1: { kind: 'count', value: 3, of: 'weeks' },
     q2: { kind: 'load', value: 60, unit: 'kg' },
   },
-  changes: [{ kind: 'target_load', from: 60, to: 55, unit: 'kg' }],
+  changes: [{ kind: 'target_load', from: 60, to: 55, unit: 'kg', confirmed: null }],
   sessions: [
     {
       id: '019f1400-0000-7000-8000-000000000701',
@@ -103,6 +103,12 @@ const DISMISSED: IntelligenceProposalState = {
   settled_at: '2026-12-24T15:00:00.654321+00:00',
   reason: 'already_handled',
 }
+const CONFIRMED: IntelligenceProposalState = { ...DISMISSED, status: 'confirmed', reason: null }
+const SUPERSEDED: IntelligenceProposalState = {
+  ...DISMISSED,
+  status: 'superseded',
+  reason: 'plan_changed',
+}
 
 type Call = { operation: string; input: Record<string, unknown> }
 
@@ -115,6 +121,10 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
     dismissClientProposal: async (input) => {
       calls.push({ operation: 'dismissClientProposal', input: { ...input } })
       return { state: DISMISSED, replayed: false }
+    },
+    confirmClientProposal: async (input) => {
+      calls.push({ operation: 'confirmClientProposal', input: { ...input } })
+      return { state: CONFIRMED, replayed: false }
     },
     ...overrides,
   }
@@ -168,6 +178,19 @@ function dismiss(
   })
 }
 
+function confirm(
+  service: StudioIntelligenceService,
+  body: unknown,
+  headers: Record<string, string> = COMMAND,
+  proposal = PROPOSAL,
+) {
+  return app(service).request(`${BASE}/${proposal}/confirmation`, {
+    method: 'POST',
+    headers: { ...HEADERS, ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  })
+}
+
 beforeEach(() => {
   process.env.STUDIO_WEB_URL = 'https://studio.example.test'
   process.env.BACKOFFICE_WEB_URL = 'https://backoffice.example.test'
@@ -175,7 +198,7 @@ beforeEach(() => {
 })
 
 describe('the client proposals surface honours the contract', () => {
-  test('T-ITL-API-20 mounts the two live operations as the contract declares them', () => {
+  test('T-ITL-API-20 mounts the three live operations as the contract declares them', () => {
     const operations = allfitV1ContractManifest.operations.filter((operation) =>
       OPERATIONS.includes(operation.allfitOperation),
     )
@@ -185,9 +208,10 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(2)
+    expect(declared).toHaveLength(3)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
     expect(operations.map((operation) => operation.security)).toEqual([
+      ['cookieAuth'],
       ['cookieAuth'],
       ['cookieAuth'],
     ])
@@ -215,6 +239,7 @@ describe('the client proposals surface honours the contract', () => {
     expect((await dismiss(intelligence(calls), { reason: 'other' }, COMMAND, 'nope')).status).toBe(
       400,
     )
+    expect((await confirm(intelligence(calls), {}, COMMAND, 'nope')).status).toBe(400)
     expect(calls).toEqual([])
   })
 })
@@ -355,5 +380,165 @@ describe('a coach dismisses a proposal with a reason (OP-ITL-008)', () => {
       code: 'relationship_training',
       level: 'read',
     })
+  })
+})
+
+describe('a coach confirms a proposal, as written or with his own values or words (OP-ITL-009)', () => {
+  test('T-ITL-API-34 the confirmation is a JSON command that brings nothing, his values or his words', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const { 'content-type': _type, ...untyped } = COMMAND
+    expect((await confirm(service, {}, untyped)).status).toBe(415)
+    expect((await confirm(service, {}, { 'content-type': 'application/json' })).status).toBe(400)
+    for (const body of [
+      [],
+      'not json',
+      { note: 'x' },
+      { changes: [] },
+      { changes: [{ kind: 'target_load' }] },
+      { changes: [{ kind: 'rest', value: 3 }] },
+      { changes: [{ kind: 'target_load', value: 0 }] },
+      { changes: [{ kind: 'target_load', value: '70' }] },
+      { changes: [{ kind: 'target_load', value: 70, unit: 'lb' }] },
+      { changes: [{ kind: 'target_sets', value: 2.5 }] },
+      {
+        changes: [
+          { kind: 'target_load', value: 70 },
+          { kind: 'target_load', value: 72 },
+        ],
+      },
+      { observation: '   ' },
+      { observation: 7 },
+      { observation: 'a'.repeat(2001) },
+      { changes: [{ kind: 'target_reps', value: 10 }], observation: 'Sube las repeticiones.' },
+    ]) {
+      expect((await confirm(service, body)).status).toBe(422)
+    }
+    expect(calls).toEqual([])
+  })
+
+  test('T-ITL-API-35 confirmed as written it sends nothing of his, and answers how it ended and none of its words', async () => {
+    const calls: Call[] = []
+    const response = await confirm(intelligence(calls), {})
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('IntelligenceProposalState', body)
+    expect(body).toEqual(CONFIRMED)
+
+    const { requestHash, ...input } = calls[0]?.input ?? {}
+    expect(input).toEqual({
+      personId: COACH,
+      organizationId: ORGANIZATION,
+      subjectPersonId: CLIENT,
+      proposalId: PROPOSAL,
+      changes: null,
+      observation: null,
+      idempotencyKey: COMMAND['idempotency-key'],
+      commandId: COMMAND['command-id'],
+    })
+    expect(requestHash).toBeInstanceOf(Uint8Array)
+  })
+
+  test('T-ITL-API-36 his values and his words travel as he sent them', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const values = [
+      { kind: 'target_sets', value: 3 },
+      { kind: 'target_load', value: 72.5 },
+    ]
+    for (const body of [{ changes: values }, { observation: '  Ana, te guardo el lunes.  ' }]) {
+      assertMatchesContract('IntelligenceProposalConfirmation', body)
+      expect((await confirm(service, body)).status).toBe(200)
+    }
+    expect(calls.map(({ input }) => [input.changes, input.observation])).toEqual([
+      [values, null],
+      [null, 'Ana, te guardo el lunes.'],
+    ])
+  })
+
+  test('T-ITL-API-37 a plan that moved since is a conflict, the first time and every time after', async () => {
+    for (const replayed of [false, true]) {
+      const response = await confirm(
+        intelligence([], {
+          confirmClientProposal: async () => ({ state: SUPERSEDED, replayed }),
+        }),
+        {},
+      )
+      expect([response.status, await code(response)]).toEqual([409, 'conflict'])
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
+  })
+
+  test('T-ITL-API-38 a repeated command says it had been answered, and other values are another command', async () => {
+    const hashes: string[] = []
+    const service = intelligence([], {
+      confirmClientProposal: async (input) => {
+        hashes.push(Buffer.from(input.requestHash).toString('hex'))
+        return { state: CONFIRMED, replayed: true }
+      },
+    })
+    const again = await confirm(service, {})
+    expect(again.status).toBe(200)
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    await confirm(service, {}, COMMAND, EMPTIED.id)
+    await confirm(service, { observation: 'Te espero.' })
+    const load = { kind: 'target_load', value: 70 }
+    const sets = { kind: 'target_sets', value: 3 }
+    await confirm(service, { changes: [load, sets] })
+    expect(new Set(hashes).size).toBe(4)
+    // The same values in another order are the same request.
+    await confirm(service, { changes: [sets, load] })
+    expect(new Set(hashes).size).toBe(4)
+  })
+
+  test('T-ITL-API-39 what PostgreSQL refuses keeps its meaning on the wire', async () => {
+    const refusal = async (error: unknown) => {
+      const response = await confirm(
+        intelligence([], { confirmClientProposal: failing(error) }),
+        {},
+      )
+      return [response.status, await code(response), response.headers.get('retry-after')]
+    }
+    expect(await refusal(databaseError('P0002'))).toEqual([404, 'not-found', null])
+    // Without the capability the change takes by hand.
+    expect(await refusal(databaseError('42501'))).toEqual([403, 'forbidden', null])
+    // It already ended, or she finished no session to write the observation on.
+    expect(await refusal(databaseError('55000', 'dismissed'))).toEqual([409, 'conflict', null])
+    expect(await refusal(databaseError('55000', 'no_session'))).toEqual([409, 'conflict', null])
+    expect(await refusal(databaseError('23505'))).toEqual([409, 'conflict', null])
+    expect(await refusal(databaseError('40001'))).toEqual([409, 'idempotency-in-progress', '1'])
+    expect(await refusal(databaseError('AF424'))).toEqual([409, 'service-paused', null])
+    expect(await refusal(new Error('connection lost'))).toEqual([503, 'upstream-unavailable', null])
+
+    const unshared = await confirm(
+      intelligence([], {
+        confirmClientProposal: failing(databaseError('AF430', 'relationship_training:contribute')),
+      }),
+      {},
+    )
+    expect(unshared.status).toBe(403)
+    expect(((await unshared.json()) as Record<string, unknown>).required_scope).toEqual({
+      code: 'relationship_training',
+      level: 'contribute',
+    })
+  })
+
+  test('T-ITL-API-40 a value the step does not take says which part of the request to correct', async () => {
+    const refused = async (detail?: string) => {
+      const response = await confirm(
+        intelligence([], { confirmClientProposal: failing(databaseError('22023', detail)) }),
+        { changes: [{ kind: 'target_load', value: 9000 }] },
+      )
+      const body = (await response.json()) as { errors?: { code: string; path: string }[] }
+      return [response.status, body.errors?.map((issue) => `${issue.code} ${issue.path}`)]
+    }
+    expect(await refused('["value"]')).toEqual([422, ['value /changes']])
+    expect(await refused('["changes"]')).toEqual([422, ['changes /changes']])
+    expect(await refused('["observation"]')).toEqual([422, ['observation /observation']])
+    // Anything else it says is not repeated to the client.
+    expect(await refused('not a list')).toEqual([422, undefined])
+    expect(await refused()).toEqual([422, undefined])
   })
 })
