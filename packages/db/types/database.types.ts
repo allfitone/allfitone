@@ -6010,6 +6010,7 @@ export type Database = {
           override_kind: string
           person_id: string
           planned_step_id: string
+          proposal_id: string | null
           unit_code: string | null
           value_integer: number | null
           value_numeric: number | null
@@ -6023,6 +6024,7 @@ export type Database = {
           override_kind: string
           person_id: string
           planned_step_id: string
+          proposal_id?: string | null
           unit_code?: string | null
           value_integer?: number | null
           value_numeric?: number | null
@@ -6036,6 +6038,7 @@ export type Database = {
           override_kind?: string
           person_id?: string
           planned_step_id?: string
+          proposal_id?: string | null
           unit_code?: string | null
           value_integer?: number | null
           value_numeric?: number | null
@@ -7450,6 +7453,20 @@ export type Database = {
       step_adjustments: {
         Args: { p_assignment_id: string; p_step_id: string }
         Returns: Json
+      }
+      write_prescription_revision: {
+        Args: {
+          p_assignment_id: string
+          p_author_assignment_id: string
+          p_kind: string
+          p_planned_step_id: string
+          p_proposal_id: string
+          p_relationship_id: string
+          p_subject_person_id: string
+          p_unit_code: string
+          p_value: Json
+        }
+        Returns: string
       }
     }
     Enums: {

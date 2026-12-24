@@ -250,7 +250,7 @@ select is((select pg_temp.card(listed, 1) - 'id' - 'created_at' - 'expires_at' -
     'movement', jsonb_build_object('id', pg_temp.id('006', 1), 'name', 'Press de la propuesta'), 'language', 'es',
     'message', '{person} lleva {q1} semanas igual. Propongo {q2}.', 'for_person', 'Bajamos un poco esta semana.',
     'figures', '{"q1": {"kind": "count", "value": 3, "of": "weeks"}, "q2": {"kind": "load", "value": 75, "unit": "kg"}}'::jsonb,
-    'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg"}]'::jsonb),
+    'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": null}]'::jsonb),
   'T-ITL-PROPOSAL-04 with what changes, from which value to which, and why');
 select is((select (pg_temp.card(listed, 1) ->> 'expires_at')::timestamptz - (pg_temp.card(listed, 1) ->> 'created_at')::timestamptz from seen),
   interval '14 days', 'T-ITL-PROPOSAL-05 and until when it waits');
@@ -310,7 +310,7 @@ select is((select count(*)::integer from unnest(array['dismiss_proposal(uuid,uui
 
 select is((select pg_temp.card(pg_temp.mine(2), 2) - 'id' - 'created_at' - 'expires_at' - 'message' - 'figures' - 'language' - 'movement'),
   jsonb_build_object('status', 'pending', 'settled_at', null, 'reason', null, 'signal_kind', 'stalled-progress', 'change', 'routine',
-    'for_person', null, 'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg"}]'::jsonb,
+    'for_person', null, 'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": null}]'::jsonb,
     'sessions', (select jsonb_agg(jsonb_build_object('id', pg_temp.id('032', back), 'trained_on', pg_temp.monday(back), 'sets', 2,
       'best_load_kg', 80.00, 'best_reps', 8 - (back = 1)::integer) order by back) from (values (1), (2), (4)) as weeks(back))),
   'T-ITL-PROPOSAL-RLS-11 Bea reads hers, over her own routine and her own sessions');
