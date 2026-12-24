@@ -6486,6 +6486,7 @@ export type Database = {
           derived_from_version_id: string | null
           discipline_code: string
           id: string
+          proposal_id: string | null
           published_at: string
           status: Database['catalog']['Enums']['publication_status']
           template_id: string
@@ -6498,6 +6499,7 @@ export type Database = {
           derived_from_version_id?: string | null
           discipline_code: string
           id?: string
+          proposal_id?: string | null
           published_at?: string
           status?: Database['catalog']['Enums']['publication_status']
           template_id: string
@@ -6510,6 +6512,7 @@ export type Database = {
           derived_from_version_id?: string | null
           discipline_code?: string
           id?: string
+          proposal_id?: string | null
           published_at?: string
           status?: Database['catalog']['Enums']['publication_status']
           template_id?: string
@@ -6615,6 +6618,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adopt_session_version: {
+        Args: {
+          p_new_version_id: string
+          p_old_version_id: string
+          p_person_id: string
+        }
+        Returns: undefined
+      }
       assert_deprecate_content: {
         Args: { p_organization_id: string; p_person_id: string }
         Returns: string
@@ -6871,6 +6882,10 @@ export type Database = {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: string
       }
+      hold_my_routine: {
+        Args: { p_person_id: string; p_planned_step_id: string }
+        Returns: undefined
+      }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
       is_program_in_force: {
         Args: { p_person_id: string; p_program_version_id: string }
@@ -7076,6 +7091,16 @@ export type Database = {
           replayed: boolean
           result: Json
         }[]
+      }
+      publish_session_content: {
+        Args: {
+          p_content: Json
+          p_derived_from_version_id: string
+          p_discipline_code: string
+          p_proposal_id: string
+          p_template_id: string
+        }
+        Returns: string
       }
       publish_session_template_version: {
         Args: {
@@ -7378,6 +7403,16 @@ export type Database = {
         Args: { p_id: string; p_purpose: string; p_token: string }
         Returns: undefined
       }
+      revise_my_routine: {
+        Args: {
+          p_assignment_id: string
+          p_changes: Json
+          p_person_id: string
+          p_planned_step_id: string
+          p_proposal_id: string
+        }
+        Returns: string
+      }
       revise_prescription: {
         Args: {
           p_assignment_id: string
@@ -7452,6 +7487,10 @@ export type Database = {
       }
       step_adjustments: {
         Args: { p_assignment_id: string; p_step_id: string }
+        Returns: Json
+      }
+      with_working_sets: {
+        Args: { p_kind: string; p_target: Json; p_value: number }
         Returns: Json
       }
       write_prescription_revision: {
