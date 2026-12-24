@@ -99,6 +99,8 @@ jobs:
         with:
           bun-version: 1.2.16
 
+      # A first run starts from what `Warm caches` saved on main; a later one,
+      # from this pull request's own previous run.
       - name: Cache turbo
         uses: actions/cache@v4
         with:

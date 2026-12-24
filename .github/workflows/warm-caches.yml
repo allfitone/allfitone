@@ -1,0 +1,75 @@
+# Saves on main the Turbo cache every pull request starts from.
+#
+# GitHub lets a run read a cache saved by its own branch or by main, never one
+# saved by another pull request. CI runs on pull requests alone, so main saved
+# nothing, and the first run of every pull request redid the whole repository:
+# lint, typecheck, test and build took 3 min 38 s, against 31 s on a second push
+# to the same pull request (measured 2026-12-24).
+#
+# After each merge this runs the same four tasks as Verify and saves what Turbo
+# kept. Verify's `restore-keys` then finds the newest one, and Turbo reuses each
+# task whose inputs the pull request did not touch.
+#
+# It runs everything, and from nothing, on purpose. AGENTS.md section 14 asks
+# that no step always run everything; that is about what a pull request waits
+# for, and nothing waits for this. Restoring the previous cache first would be
+# quicker, but every artifact ever built would ride along and the cache would
+# only grow.
+#
+# It is not a gate: a release does not depend on it. It is, though, the one
+# place that goes red when two pull requests that passed alone break together.
+
+name: Warm caches
+
+on:
+  push:
+    branches: [main]
+  # A change to this file runs once on its pull request, saving nothing, to prove it.
+  pull_request:
+    paths: ['.github/workflows/warm-caches.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest main matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  turbo:
+    name: Turbo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # The same commands as Verify, so that Turbo computes the same task hashes.
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+      # The key and the path are the ones Verify restores from.
+      - name: Save
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
