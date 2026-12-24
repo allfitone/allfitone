@@ -31,25 +31,27 @@ export const BODY_AREAS = [
 export type BodyArea = (typeof BODY_AREAS)[number]
 
 /** The codes of `catalog.muscles`. */
-export type Muscle =
-  | 'chest'
-  | 'upper_back'
-  | 'lats'
-  | 'lower_back'
-  | 'trapezius'
-  | 'shoulders'
-  | 'biceps'
-  | 'triceps'
-  | 'forearm'
-  | 'neck'
-  | 'abs'
-  | 'glutes'
-  | 'quadriceps'
-  | 'hamstrings'
-  | 'adductors'
-  | 'calves'
-  | 'cardio'
-  | 'whole_body'
+export const MUSCLES = [
+  'chest',
+  'upper_back',
+  'lats',
+  'lower_back',
+  'trapezius',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'forearm',
+  'neck',
+  'abs',
+  'glutes',
+  'quadriceps',
+  'hamstrings',
+  'adductors',
+  'calves',
+  'cardio',
+  'whole_body',
+] as const
+export type Muscle = (typeof MUSCLES)[number]
 
 /** Who decides: the professional, or the person when she trains alone. */
 export type Decider = 'professional' | 'self'
