@@ -395,6 +395,18 @@ resource "aws_bedrock_guardrail" "assistant" {
   }
 }
 
+# What the service applies: the draft above changes under whoever uses it, a version does
+# not. A change to the guardrail publishes another and keeps the ones before it.
+resource "aws_bedrock_guardrail_version" "assistant" {
+  guardrail_arn = aws_bedrock_guardrail.assistant.guardrail_arn
+  description   = "Applied by the assistant."
+  skip_destroy  = true
+
+  lifecycle {
+    replace_triggered_by = [aws_bedrock_guardrail.assistant]
+  }
+}
+
 module "services" {
   source = "../modules/services"
 
@@ -460,9 +472,13 @@ module "services" {
       desired_count      = 1
       single_instance    = true
       secret_keys        = local.assistant_secret_keys
-      environment        = { ASSISTANT_PORT = "8091" }
-      health_command     = "node -e \"fetch('http://127.0.0.1:8091/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
-      task_role_policy   = local.assistant_task_policy
+      environment = {
+        ASSISTANT_PORT              = "8091"
+        ASSISTANT_GUARDRAIL_ID      = aws_bedrock_guardrail.assistant.guardrail_id
+        ASSISTANT_GUARDRAIL_VERSION = aws_bedrock_guardrail_version.assistant.version
+      }
+      health_command   = "node -e \"fetch('http://127.0.0.1:8091/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""
+      task_role_policy = local.assistant_task_policy
     }
     studio-web     = local.web_service
     backoffice-web = local.web_service
@@ -541,7 +557,7 @@ resource "aws_cloudwatch_metric_alarm" "worker_jobs_unconfigured" {
 }
 
 # The assistant writes one line of JSON at each look, every 30 seconds. While it is `off` it
-# reports no figures, so only the last three of these can ring.
+# reports no figures and writes nothing, so only `waiting`, `census` and `purge` can ring.
 locals {
   assistant_alarms = {
     dead = {
@@ -580,6 +596,15 @@ locals {
       threshold   = 1
       evaluations = 1
       description = "The assistant could not count what its rules would open. It tries again every hour and counts up to fourteen days late; the log says the code, and 57014 is that it took more than ten minutes."
+    }
+    runs = {
+      field       = null
+      event       = "run_failed"
+      metric      = "RunFailures"
+      statistic   = "Sum"
+      threshold   = 3
+      evaluations = 1
+      description = "Three runs of the assistant broke in five minutes. Each is tried again with a model up to three times and a fourth by rule; the log says the code."
     }
     purge = {
       field       = null
