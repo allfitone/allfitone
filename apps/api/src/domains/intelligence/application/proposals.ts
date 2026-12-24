@@ -18,7 +18,7 @@ export interface MyProposalsService {
   confirmMyProposal: ProposalDatabase['confirmMyProposal']
 }
 
-export interface StudioIntelligenceService {
+export interface ClientProposalsService {
   clientProposals: ProposalDatabase['listClientProposals']
   dismissClientProposal: ProposalDatabase['dismissClientProposal']
   confirmClientProposal: ProposalDatabase['confirmClientProposal']
@@ -32,9 +32,7 @@ export function createMyProposalsService(database: ProposalDatabase): MyProposal
   }
 }
 
-export function createStudioIntelligenceService(
-  database: ProposalDatabase,
-): StudioIntelligenceService {
+export function createClientProposalsService(database: ProposalDatabase): ClientProposalsService {
   return {
     clientProposals: (input) => database.listClientProposals(input),
     dismissClientProposal: (input) => database.dismissClientProposal(input),

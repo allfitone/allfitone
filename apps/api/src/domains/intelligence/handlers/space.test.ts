@@ -14,6 +14,7 @@ import {
   SummaryDisposed,
   SummaryUnavailable,
   type IntelligenceConsent,
+  type IntelligenceMute,
   type IntelligenceProposal,
   type IntelligenceProposalState,
   type WeeklySummary,
@@ -105,6 +106,11 @@ const applied: IntelligenceProposalState = {
   reason: null,
 }
 
+const quiet: IntelligenceMute = {
+  signal_kind: 'missed-sessions',
+  muted_at: '2026-12-24T15:00:00.654321+00:00',
+}
+
 function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails = false): Hono {
   const service: SpaceIntelligenceService = {
     readConsent: async () => nothing,
@@ -116,6 +122,10 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     listMyProposals: async () => [waiting],
     dismissMyProposal: async () => ({ state: declined, replayed: false }),
     confirmMyProposal: async () => ({ state: applied, replayed: false }),
+    readMyLevel: async () => 'proposes',
+    setMyLevel: async ({ level }) => ({ value: level, replayed: false }),
+    listMyMutes: async () => [quiet],
+    setMyMute: async () => ({ value: [quiet], replayed: false }),
     ...overrides,
   }
   const actors: SpaceActorResolver = {
@@ -163,7 +173,7 @@ const code = async (response: Response) =>
   ((await response.json()) as { type: string }).type.split('/').at(-1)
 
 describe('the Space intelligence surface honours the contract', () => {
-  test('T-ITL-API-01 declares the consent, the summary and the proposal operations, each once', () => {
+  test('T-ITL-API-01 declares the consent, the summary, the proposal and the setting operations, each once', () => {
     const declared = allfitV1ContractManifest.operations
       .filter((operation) => operation.path.startsWith('/space/v1/intelligence'))
       .map((operation) => `${operation.allfitOperation} ${operation.method} ${operation.path}`)
@@ -177,6 +187,11 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-010 POST /space/v1/intelligence/proposals/{proposalId}/confirmation',
       'OP-ITL-011 GET /space/v1/intelligence/proposals',
       'OP-ITL-012 POST /space/v1/intelligence/proposals/{proposalId}/dismissal',
+      'OP-ITL-018 DELETE /space/v1/intelligence/mutes/{signalKind}',
+      'OP-ITL-018 GET /space/v1/intelligence/mutes',
+      'OP-ITL-018 PUT /space/v1/intelligence/mutes/{signalKind}',
+      'OP-ITL-020 GET /space/v1/intelligence/level',
+      'OP-ITL-020 PUT /space/v1/intelligence/level',
     ])
   })
 
@@ -190,6 +205,12 @@ describe('the Space intelligence surface honours the contract', () => {
       ['DELETE', `/weekly-summaries/${WEEK}`],
       ['GET', '/proposals'],
       ['POST', `/proposals/${PROPOSAL}/dismissal`],
+      ['POST', `/proposals/${PROPOSAL}/confirmation`],
+      ['GET', '/level'],
+      ['PUT', '/level'],
+      ['GET', '/mutes'],
+      ['PUT', '/mutes/progress'],
+      ['DELETE', '/mutes/progress'],
     ] as const) {
       const response = await send(harness(), method, path, {})
       expect(response.status).toBe(401)
@@ -755,5 +776,156 @@ describe('the proposals over her own routine on the Space surface (HU-SP-130)', 
     expect(await refusal('42501')).toEqual([403, 'forbidden', null])
     expect(await refusal('40001')).toEqual([409, 'idempotency-in-progress', '1'])
     expect(await refusal('XX000')).toEqual([503, 'upstream-unavailable', null])
+  })
+})
+
+describe('she chooses how much the assistant tells her (OP-ITL-020, OP-ITL-018; HU-SP-132)', () => {
+  test('T-ITL-API-50 her level is read as the person the token resolves to, in the contract’s shape', async () => {
+    const asked: unknown[] = []
+    const app = harness({
+      readMyLevel: async (input) => {
+        asked.push(input)
+        return 'flags'
+      },
+    })
+    const response = await send(app, 'GET', '/level', authorized)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceLevel', body)
+    expect(body).toEqual({ level: 'flags' })
+    expect(asked).toEqual([{ personId: PERSON }])
+    // Nothing in the request can name whose level this is.
+    expect((await send(app, 'GET', `/level?person_id=${PERSON}`, authorized)).status).toBe(400)
+    expect((await send(harness({}, true), 'GET', '/level', authorized)).status).toBe(403)
+    expect(asked).toHaveLength(1)
+  })
+
+  test('T-ITL-API-51 choosing is a JSON command that names one of the three levels and nothing else', async () => {
+    const choose = (app: Hono, body: unknown, headers: Record<string, string> = json) =>
+      send(app, 'PUT', '/level', headers, body)
+    expect((await choose(harness(), { level: 'off' }, commanded)).status).toBe(415)
+    expect(
+      (
+        await choose(
+          harness(),
+          { level: 'off' },
+          { ...authorized, 'content-type': 'application/json' },
+        )
+      ).status,
+    ).toBe(400)
+    for (const body of [
+      'off',
+      {},
+      { level: 'loud' },
+      { level: null },
+      { level: 'off', until: 'x' },
+    ]) {
+      expect((await choose(harness(), body)).status).toBe(400)
+    }
+
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const app = harness({
+      setMyLevel: async ({ requestHash, ...input }) => {
+        said.push(input)
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return { value: input.level, replayed: hashes.length === 2 }
+      },
+    })
+    assertMatchesContract('IntelligenceLevel', { level: 'flags' })
+    const response = await choose(app, { level: 'flags' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('IntelligenceLevel', body)
+    expect(body).toEqual({ level: 'flags' })
+    expect((await choose(app, { level: 'flags' })).headers.get('idempotent-replay')).toBe('true')
+    expect(await (await choose(app, { level: 'off' })).json()).toEqual({ level: 'off' })
+    const command = { personId: PERSON, idempotencyKey: KEY, commandId: COMMAND }
+    expect(said).toEqual([
+      { ...command, level: 'flags' },
+      { ...command, level: 'flags' },
+      { ...command, level: 'off' },
+    ])
+    // The same key for another level is another request, and PostgreSQL refuses it.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(hashes[2]).not.toBe(hashes[0])
+  })
+
+  test('T-ITL-API-52 what she muted is listed, and a kind is muted and lifted by a command with no body', async () => {
+    const listed = await send(harness(), 'GET', '/mutes', authorized)
+    expect(listed.status).toBe(200)
+    expect(listed.headers.get('cache-control')).toBe('private, no-store')
+    const list = await listed.json()
+    assertMatchesContract('IntelligenceMuteList', list)
+    expect(list).toEqual({ data: [quiet] })
+    expect((await send(harness(), 'GET', '/mutes?kind=progress', authorized)).status).toBe(400)
+
+    const said: unknown[] = []
+    const hashes: string[] = []
+    const app = harness({
+      setMyMute: async ({ requestHash, ...input }) => {
+        said.push(input)
+        hashes.push(Buffer.from(requestHash).toString('hex'))
+        return { value: input.muted ? [quiet] : [], replayed: hashes.length === 2 }
+      },
+    })
+    const muted = await send(app, 'PUT', '/mutes/missed-sessions', commanded)
+    expect(muted.status).toBe(200)
+    expect(muted.headers.get('cache-control')).toBe('no-store')
+    expect(muted.headers.get('idempotent-replay')).toBeNull()
+    const body = await muted.json()
+    assertMatchesContract('IntelligenceMuteList', body)
+    expect(body).toEqual({ data: [quiet] })
+    const again = await send(app, 'PUT', '/mutes/missed-sessions', commanded)
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    const lifted = await send(app, 'DELETE', '/mutes/missed-sessions', commanded)
+    expect(lifted.status).toBe(200)
+    expect(await lifted.json()).toEqual({ data: [] })
+    await send(app, 'PUT', '/mutes/plan-ending', commanded)
+    const command = { personId: PERSON, idempotencyKey: KEY, commandId: COMMAND }
+    expect(said).toEqual([
+      { ...command, signalKind: 'missed-sessions', muted: true },
+      { ...command, signalKind: 'missed-sessions', muted: true },
+      { ...command, signalKind: 'missed-sessions', muted: false },
+      { ...command, signalKind: 'plan-ending', muted: true },
+    ])
+    // Muting, lifting and another kind are three requests: one key never serves two.
+    expect(hashes[0]).toBe(hashes[1])
+    expect(new Set(hashes).size).toBe(3)
+
+    // A kind there is not, or a command without its headers, reaches nobody.
+    for (const method of ['PUT', 'DELETE']) {
+      expect((await send(app, method, '/mutes/gossip', commanded)).status).toBe(400)
+      expect((await send(app, method, '/mutes/progress', authorized)).status).toBe(400)
+    }
+    expect(said).toHaveLength(4)
+  })
+
+  test('T-ITL-API-53 what PostgreSQL refuses of a level or a mute keeps its meaning on the wire', async () => {
+    const refusing = (sqlState: string) => async (): Promise<never> =>
+      Promise.reject(Object.assign(new Error('x'), { code: sqlState }))
+    const refusal = async (sqlState: string) => {
+      const app = harness({ setMyLevel: refusing(sqlState), setMyMute: refusing(sqlState) })
+      const answers = [
+        await send(app, 'PUT', '/level', json, { level: 'off' }),
+        await send(app, 'PUT', '/mutes/progress', commanded),
+        await send(app, 'DELETE', '/mutes/progress', commanded),
+      ]
+      const said = await Promise.all(
+        answers.map(async (answer) =>
+          [answer.status, await code(answer), answer.headers.get('retry-after')].join(' '),
+        ),
+      )
+      expect(new Set(said).size).toBe(1)
+      return said[0]
+    }
+    expect(await refusal('23505')).toBe('409 conflict ')
+    expect(await refusal('40001')).toBe('409 idempotency-in-progress 1')
+    expect(await refusal('42501')).toBe('403 forbidden ')
+    expect(await refusal('22023')).toBe('422 validation-failed ')
+    expect(await refusal('XX000')).toBe('503 upstream-unavailable ')
   })
 })

@@ -1,7 +1,8 @@
 /**
  * The assistant's domain, as far as it exists: the AI consent and the weekly summary of
  * Space (ADR-053, decisions 4, 6 to 8, 10 and 13), and the proposals it leaves ready for a
- * person to decide, in Space and in Studio (ADR-057, decision 10).
+ * person to decide, in Space and in Studio (ADR-057, decision 10), and how much each one
+ * asked to be told (decision 4).
  *
  * The assistant is one domain for Space and Studio. Its commercial name is copy, never
  * code; here it is `intelligence`. Every capability needs the person's consent before it
@@ -212,7 +213,78 @@ export interface ProposalDatabase {
   ): Promise<ProposalConfirmation>
 }
 
-export type IntelligenceDatabase = ConsentDatabase & WeeklySummaryDatabase & ProposalDatabase
+export type IntelligenceLevel = AllfitV1Schemas['IntelligenceLevelName']
+export type ProfessionalLevel = AllfitV1Schemas['ProfessionalIntelligenceLevel']
+export type SignalKind = AllfitV1Schemas['IntelligenceSignalKind']
+export type IntelligenceMute = AllfitV1Schemas['IntelligenceMute']
+
+/** The three levels, the lowest first. PostgreSQL holds the same list and has the last word. */
+export const LEVELS: readonly IntelligenceLevel[] = ['off', 'flags', 'proposes']
+
+/** The kinds of signal there are to mute: the ones the gate has an answer for. */
+export const SIGNAL_KINDS: readonly SignalKind[] = [
+  'missed-sessions',
+  'stalled-progress',
+  'performance-drop',
+  'progress',
+  'nutrition-gap',
+  'plan-ending',
+]
+
+/** How a setting stands after a command, and whether the command had been answered. */
+export interface Settled<T> {
+  value: T
+  replayed: boolean
+}
+
+/** The professional, resolved from the session, and the gym the path names. */
+export interface MembershipQuery {
+  personId: string
+  organizationId: string
+}
+
+/**
+ * How much the assistant tells each one, and what it keeps quiet about (ADR-057, decision
+ * 4). Whose a level or a mute is, who may set the maximum of a gym and whether a level
+ * goes above it are PostgreSQL's answers. Each call reads only what the caller set.
+ */
+export interface SettingsDatabase {
+  /** `OP-ITL-020`. */
+  readMyLevel(input: { personId: string }): Promise<IntelligenceLevel>
+  /** `OP-ITL-020`. */
+  setMyLevel(
+    input: IntelligenceCommand & { personId: string; level: IntelligenceLevel },
+  ): Promise<Settled<IntelligenceLevel>>
+  /** `OP-ITL-018`. Never what a professional muted about her. */
+  listMyMutes(input: { personId: string }): Promise<IntelligenceMute[]>
+  /** `OP-ITL-018`. `muted` false lifts it. */
+  setMyMute(
+    input: IntelligenceCommand & { personId: string; signalKind: SignalKind; muted: boolean },
+  ): Promise<Settled<IntelligenceMute[]>>
+  /** `OP-ITL-014`. What they chose, what the gym allows and the lower of the two. */
+  readProfessionalLevel(input: MembershipQuery): Promise<ProfessionalLevel>
+  /** `OP-ITL-014`. A level above the maximum of the gym is refused. */
+  setProfessionalLevel(
+    input: IntelligenceCommand & MembershipQuery & { level: IntelligenceLevel },
+  ): Promise<Settled<ProfessionalLevel>>
+  /** `OP-ITL-015`. Only who may set it reads it here. */
+  readOrganizationLevel(input: MembershipQuery): Promise<IntelligenceLevel>
+  /** `OP-ITL-015`. */
+  setOrganizationLevel(
+    input: IntelligenceCommand & MembershipQuery & { level: IntelligenceLevel },
+  ): Promise<Settled<IntelligenceLevel>>
+  /** `OP-ITL-013`. Only what this coach muted about her. */
+  listClientMutes(input: ClientProposalQuery): Promise<IntelligenceMute[]>
+  /** `OP-ITL-013`. `muted` false lifts it. */
+  setClientMute(
+    input: IntelligenceCommand & ClientProposalQuery & { signalKind: SignalKind; muted: boolean },
+  ): Promise<Settled<IntelligenceMute[]>>
+}
+
+export type IntelligenceDatabase = ConsentDatabase &
+  WeeklySummaryDatabase &
+  ProposalDatabase &
+  SettingsDatabase
 
 export interface WeeklySummaryList {
   data: WeeklySummary[]

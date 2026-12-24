@@ -1,7 +1,8 @@
 /**
  * `/space/v1/intelligence`: the person's AI consent and her weekly summaries
  * (`OP-ITL-001..006`; HU-SP-124 to HU-SP-127; ADR-053), and the proposals over her own
- * routine, read, dismissed and applied (`OP-ITL-010` to `OP-ITL-012`; HU-SP-130; ADR-057).
+ * routine, read, dismissed and applied (`OP-ITL-010` to `OP-ITL-012`; HU-SP-130; ADR-057),
+ * and how much she asked to be told (`OP-ITL-018`, `OP-ITL-020`; HU-SP-132).
  *
  * The token is verified and resolved to a person; nothing in a request can name whose
  * consent or whose week this is. Structure is checked here and answers 400; a version
@@ -16,6 +17,11 @@
  * the plan moved under comes back ended as `superseded` with nothing written, and that is
  * a 409 like any other that no longer waits. A routine with changes she has not published
  * is a 409 of its own, because she can publish or discard them and apply it again.
+ *
+ * **Her level and her mutes are hers alone.** A level is one of three and a mute names one
+ * kind of signal, in the path, with no body: muting is a PUT and lifting a DELETE, so the
+ * same key never serves both. Neither takes her consent back, and no route of a
+ * professional reads either.
  *
  * **A summary that cannot be given is 503 and says nothing else.** Which rule a refused
  * answer broke is logged as a closed value for whoever operates this; what the model
@@ -51,7 +57,9 @@ import {
   ConsentRequired,
   ConsentTextNotInForce,
   DISMISSAL_REASONS,
+  LEVELS,
   RoutineHasUnpublishedChanges,
+  SIGNAL_KINDS,
   SummaryCeilingReached,
   SummaryDisposed,
   SummaryUnavailable,
@@ -279,6 +287,82 @@ export function spaceIntelligenceRoutes(
       return failure(c, error)
     }
   })
+
+  // `OP-ITL-020`.
+  routes.get('/intelligence/level', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json({ level: await intelligence().readMyLevel({ personId }) })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-020`.
+  routes.put('/intelligence/level', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const body = await readJson(c)
+    const given = exactObject(body, ['level'])?.level
+    const level = LEVELS.find((one) => one === given)
+    const command = spaceCommand(c, body)
+    if (!level || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const set = await intelligence().setMyLevel({ personId, level, ...command })
+      if (set.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json({ level: set.value })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-018`.
+  routes.get('/intelligence/mutes', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json({ data: await intelligence().listMyMutes({ personId }) })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-018`. Muting is the PUT and lifting the DELETE: the path names the kind.
+  const mute = (muted: boolean) => async (c: Context) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+
+    const given = c.req.param('signalKind')
+    const signalKind = SIGNAL_KINDS.find((one) => one === given)
+    const command = spaceCommand(c, {})
+    if (!signalKind || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const kept = await intelligence().setMyMute({ personId, signalKind, muted, ...command })
+      if (kept.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json({ data: kept.value })
+    } catch (error) {
+      return failure(c, error)
+    }
+  }
+  routes.put('/intelligence/mutes/:signalKind', mute(true))
+  routes.delete('/intelligence/mutes/:signalKind', mute(false))
 
   return routes
 }

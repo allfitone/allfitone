@@ -23,6 +23,7 @@ import {
   type WeeklySummary,
 } from '../domain/index.js'
 import { createProposalDatabase } from './proposals.js'
+import { createSettingsDatabase } from './settings.js'
 import { transact } from './transaction.js'
 
 interface LoggedRow {
@@ -159,6 +160,7 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
       }),
 
     ...createProposalDatabase(sql),
+    ...createSettingsDatabase(sql),
   }
 }
 

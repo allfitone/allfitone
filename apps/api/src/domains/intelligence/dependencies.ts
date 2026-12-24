@@ -15,6 +15,7 @@ import {
 import { CURRENT_CONSENT_VERSION } from './domain/index.js'
 import { createIntelligenceDatabase } from './infrastructure/index.js'
 import { createProposalDatabase } from './infrastructure/proposals.js'
+import { createSettingsDatabase } from './infrastructure/settings.js'
 
 let cached: SpaceIntelligenceService | undefined
 
@@ -29,8 +30,11 @@ export function spaceIntelligenceService(): SpaceIntelligenceService {
 
 let cachedStudio: StudioIntelligenceService | undefined
 
-/** Studio decides proposals and nothing else: no consent text and no model sit behind it. */
+/** Studio decides proposals and settings: no consent text and no model sit behind it. */
 export function studioIntelligenceService(): StudioIntelligenceService {
-  cachedStudio ??= createStudioIntelligenceService(createProposalDatabase())
+  cachedStudio ??= createStudioIntelligenceService({
+    ...createProposalDatabase(),
+    ...createSettingsDatabase(),
+  })
   return cachedStudio
 }
