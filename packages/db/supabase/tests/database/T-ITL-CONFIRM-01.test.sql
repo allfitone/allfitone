@@ -8,7 +8,7 @@
 -- drawn as a warm-up and four working sets, so «three sets» has to leave four in the plan.
 begin;
 
-select plan(65);
+select plan(67);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -466,6 +466,20 @@ select is(pg_temp.events('execution.observation_created.v1'), 1::bigint, 'T-ITL-
 select is(pg_temp.confirms(11, 2, null, null, 82) ->> 'replayed', 'true', 'T-ITL-CONFIRM-IDEM-05 confirming it again with the same key answers the same');
 select is((select count(*) from execution.professional_observations where person_id = pg_temp.id('001', 1)), 1::bigint,
   'T-ITL-CONFIRM-IDEM-06 and she got it once');
+
+-- HU-STUDIO-058: it is an observation like any other of his.
+savepoint corrected;
+select id as confirmed_observation from execution.professional_observations
+where proposal_id = (select id from pg_temp.proposal(2)) \gset
+select pg_temp.act(pg_temp.id('001', 11));
+select lives_ok(format($$ select * from execution.revise_observation(%L, %L, %L, 1, 'Te espero el lunes.', 'Más claro.',
+  'f7a00000-0000-4000-8000-000000000005', 'f7a00000-0000-7000-8000-000000000005', decode(repeat('d5', 32), 'hex')) $$,
+  pg_temp.id('001', 11), pg_temp.id('002', 1), :'confirmed_observation'), 'T-ITL-CONFIRM-41 Camilo corrects it later, as any observation of his');
+set local role postgres;
+select is((select array[observation.content, observation.revision_number::text, (observation.proposal_id is not null)::text]
+           from execution.professional_observations as observation where observation.id = :'confirmed_observation'),
+  array['Te espero el lunes.', '2', 'true'], 'T-ITL-CONFIRM-42 and it still says which proposal it came from');
+rollback to savepoint corrected;
 
 -- ---------------------------------------------------------------------------
 -- What points to a proposal stays what it was
