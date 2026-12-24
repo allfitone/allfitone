@@ -4,6 +4,15 @@
 # the six services onto them. CI already ran on the pull request: a commit only
 # reaches main green, which is why this does not wait for another run.
 #
+# A merge that changes nothing a container runs is not rolled out: the mobile app
+# ships through EAS, and a workflow ships nowhere. `Plan` compares this commit
+# with the release in service; `infra/scripts/src/release-plan.ts` holds the rule
+# and its reasons. The release still moves forward. The images in service take
+# this commit's tag, the migrator is registered with it and the tag is recorded,
+# so `Deploy database (AWS)`, a later Terraform apply and a run by hand all find
+# this commit's images, as they do after a rollout. Only the services are left
+# alone, on the same images under their older tag.
+#
 # Run it by hand to redeploy what is already released, without building — after
 # a change to the environment secret or to a task definition, which Terraform
 # registers but leaves for the next deploy to put in service.
@@ -50,9 +59,54 @@ env:
   TAG_PARAMETER: /allfitone/production/image-tag
 
 jobs:
+  # Decides whether this merge reaches a container; the header says what follows.
+  plan:
+    name: Plan
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    outputs:
+      ships: ${{ steps.plan.outputs.ships }}
+      released: ${{ steps.plan.outputs.released }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the release in service may be several merges back.
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Whatever cannot be read or compared rolls out: skipping needs proof, rolling does not.
+      - name: Plan
+        id: plan
+        run: |
+          ships=true
+          released=$(aws ssm get-parameter --name "$TAG_PARAMETER" --query Parameter.Value --output text) || released=
+          echo "In service: ${released:-unknown}"
+          if [ -n "$released" ] && git cat-file -e "${released}^{commit}" 2>/dev/null \
+              && git diff --name-only "$released" "$GITHUB_SHA" > changed.txt; then
+            answer=$(bun infra/scripts/src/plan.ts < changed.txt) || answer=
+            if [ "$answer" = false ]; then
+              ships=false
+            fi
+          fi
+          echo "Ships: $ships"
+          echo "ships=$ships" >> "$GITHUB_OUTPUT"
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.image }}
-    if: github.event_name == 'push'
+    needs: plan
+    if: needs.plan.outputs.ships == 'true'
     # Graviton instances run arm64 images; building natively avoids emulation.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -84,7 +138,8 @@ jobs:
           aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
           echo "registry=$registry" >> "$GITHUB_OUTPUT"
 
-      # Tags are immutable, so an image that exists is the one this commit built.
+      # Tags are immutable, so an image that exists is this commit's: built for it, or
+      # carried forward to it by an earlier run.
       - name: Skip if already pushed
         id: existing
         run: |
@@ -120,6 +175,62 @@ jobs:
           fi
           docker buildx build --platform linux/arm64 --provenance=false \
             -f "$DOCKERFILE" "${args[@]}" -t "$IMAGE" --push .
+
+  # Nothing to roll: the images in service take this commit's tag, and nothing restarts.
+  forward:
+    name: Carry the release forward
+    needs: plan
+    if: needs.plan.outputs.ships == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: Production
+    env:
+      RELEASED: ${{ needs.plan.outputs.released }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # A tag cannot move, but an image may carry several. No layer is pushed again.
+      - name: Tag the images in service
+        run: |
+          for image in api worker assistant studio-web backoffice-web space-web migrator; do
+            repository="allfitone/$image"
+            if aws ecr describe-images --repository-name "$repository" \
+                --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "$image already carries $GITHUB_SHA"
+              continue
+            fi
+            manifest=$(aws ecr batch-get-image --repository-name "$repository" \
+              --image-ids imageTag="$RELEASED" --query 'images[0].imageManifest' --output text)
+            if [ -z "$manifest" ] || [ "$manifest" = None ]; then
+              echo "::error::$repository has no image tagged $RELEASED to carry forward"
+              exit 1
+            fi
+            digest=$(aws ecr put-image --repository-name "$repository" --image-tag "$GITHUB_SHA" \
+              --image-manifest "$manifest" --query image.imageId.imageDigest --output text)
+            echo "$image $digest now also carries $GITHUB_SHA"
+          done
+
+      # `Deploy database (AWS)` asks for the migrator of the commit it runs on.
+      - name: Register the migrator
+        run: |
+          family="${FAMILY_PREFIX}migrator"
+          aws ecs describe-task-definition --task-definition "$family" --output json \
+            | bun infra/scripts/src/render.ts "$GITHUB_SHA" > next-migrator.json
+          aws ecs register-task-definition --cli-input-json file://next-migrator.json \
+            --query taskDefinition.taskDefinitionArn --output text
+
+      - name: Record the release
+        run: aws ssm put-parameter --name "$TAG_PARAMETER" --value "$GITHUB_SHA" --overwrite
 
   deploy:
     name: Roll out
