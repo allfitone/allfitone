@@ -17,6 +17,11 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src",
+    "eval": "bun --env-file=../../.env.local eval/run.ts"
+  },
+  "dependencies": {
+    "@allfitone/ai-provider": "workspace:*",
+    "zod": "4.6.7"
   }
 }
