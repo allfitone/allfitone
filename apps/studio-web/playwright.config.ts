@@ -20,7 +20,7 @@ export default defineConfig({
    *
    * `50%` rather than a number because the figure that matters differs by
    * machine — twelve cores here, four on a GitHub runner. CI also splits the
-   * suite across four runners with `--shard`; see the Studio E2E job.
+   * suite across eight runners with `--shard`; see the Studio E2E job.
    */
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
