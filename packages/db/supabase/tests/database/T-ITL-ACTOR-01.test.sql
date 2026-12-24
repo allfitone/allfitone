@@ -237,7 +237,8 @@ select is(
      and has_schema_privilege('allfit_assistant', space.oid, 'usage')
      and has_function_privilege('allfit_assistant', routine.oid, 'execute')),
   array['intelligence.claim_subject', 'intelligence.evaluate_claim', 'intelligence.exposure_level', 'intelligence.inbox_health', 'intelligence.model_for',
-        'intelligence.purge', 'intelligence.read_exercise_history', 'intelligence.release_claim', 'intelligence.settle_claim',
+        'intelligence.purge', 'intelligence.read_adherence', 'intelligence.read_exercise_history',
+        'intelligence.read_nutrition_days', 'intelligence.read_signal', 'intelligence.release_claim', 'intelligence.settle_claim',
         'intelligence.sweep_next', 'intelligence.take_census'],
   'T-ITL-ACTOR-04 and of every function of the platform it can execute only its reads, its inbox and its clock');
 

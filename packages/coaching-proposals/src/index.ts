@@ -1,3 +1,4 @@
+export { ContextSchema, materialFrom, rowsOf, type Context } from './context.js'
 export {
   allowedChanges,
   problemWith,
