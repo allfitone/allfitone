@@ -19,7 +19,15 @@ const IDEMPOTENCY_KEY = 'a0000000-0000-4000-8000-000000000701'
 const COMMAND_ID = '019b7000-0000-7000-8000-000000000701'
 const DEVICE_ID = 'a4000000-0000-4000-8000-000000000001'
 
-const CATEGORIES = ['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'security']
+const CATEGORIES = [
+  'relationship',
+  'assignment',
+  'consent',
+  'correction',
+  'nutrition',
+  'assistant',
+  'security',
+]
 const CHANNELS = ['email', 'push']
 
 const units: AllfitV1Schemas['SpacePreferences'] = {
@@ -245,11 +253,21 @@ describe('Space units, language, channels and phones API contract', () => {
     expect(captured[0]?.input).toMatchObject({ preferences: set, idempotencyKey: IDEMPOTENCY_KEY })
   })
 
-  test('T-IDN-PREFS-API-08 refuses a set that is not every category and channel once, with 422', async () => {
+  test('T-IDN-PREFS-API-16 a set from a database that has not learned a category is passed on as it was read', async () => {
+    const twelve = channelSet().filter((choice) => choice.category !== 'assistant')
+    const response = await routes().fetch(
+      command('/me/notification-preferences', 'PUT', { preferences: twelve }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(captured[0]?.input).toMatchObject({ preferences: twelve })
+  })
+
+  test('T-IDN-PREFS-API-08 refuses a pair named twice, an unknown name or anything else in the set, with 422', async () => {
     const full = channelSet()
     const bodies: unknown[] = [
-      { preferences: full.slice(1) },
       { preferences: [...full.slice(1), full[2]] },
+      { preferences: [...full, full[0]] },
       { preferences: [{ ...full[0], channel: 'sms' }, ...full.slice(1)] },
       { preferences: [{ ...full[0], category: 'billing' }, ...full.slice(1)] },
       { preferences: [{ ...full[0], enabled: 'yes' }, ...full.slice(1)] },
@@ -265,7 +283,7 @@ describe('Space units, language, channels and phones API contract', () => {
     expect(captured).toEqual([])
   })
 
-  test('T-IDN-PREFS-API-09 security off or an unavailable channel turned on is the database refusing: 422', async () => {
+  test('T-IDN-PREFS-API-09 security off, an unavailable channel turned on or a set that is not whole is the database refusing: 422', async () => {
     const response = await routes(
       service({ putNotificationPreferences: rejecting('22023') }),
     ).fetch(command('/me/notification-preferences', 'PUT', { preferences: channelSet() }))

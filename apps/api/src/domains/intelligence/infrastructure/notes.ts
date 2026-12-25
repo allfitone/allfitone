@@ -1,10 +1,10 @@
 /**
  * PostgreSQL access for what the assistant said and what it knows (`OP-ITL-013`,
- * `OP-ITL-016`, `OP-ITL-017`, `OP-ITL-019` and `OP-ITL-023`).
+ * `OP-ITL-016`, `OP-ITL-017`, `OP-ITL-019`, `OP-ITL-023` and `OP-ITL-025`).
  *
  * Each call is one closed function that answers only inside whoever asks: a person's own
- * notes, her answer to one, what the assistant keeps about her, and what a coach was told
- * about one client he attends. Whose a note is, what three answers in a row mute, whether
+ * notes, her answer to one, what the assistant keeps about her, what a coach was told
+ * about one client he attends, and whether it watches her for him. Whose a note is, what three answers in a row mute, whether
  * a proposal may be forgotten and the access record are decided there.
  *
  * A read by a coach carries the request id, because it is recorded before it answers. A
@@ -14,6 +14,7 @@
 
 import { database } from '../../../platform/db/index.js'
 import type {
+  ClientState,
   IntelligenceMemory,
   IntelligenceNote,
   IntelligenceNotice,
@@ -29,9 +30,9 @@ interface NotesRow {
   notes: IntelligenceNote[]
   next_before: string | null
 }
-type NoticesRow =
-  | { outcome: 'found'; notices: IntelligenceNotice[] }
-  | { outcome: 'scope_required'; required_scope: { code: string; level: 'read' } }
+type Closed = { outcome: 'scope_required'; required_scope: { code: string; level: 'read' } }
+type NoticesRow = { outcome: 'found'; notices: IntelligenceNotice[] } | Closed
+type StateRow = Extract<ClientState, { outcome: 'found' }> | Closed
 
 export function createNotesDatabase(sql: ReturnType<typeof database> = database()): NotesDatabase {
   return {
@@ -113,6 +114,20 @@ export function createNotesDatabase(sql: ReturnType<typeof database> = database(
         `
         const { replayed, ...value } = answered(row?.document)
         return { value, replayed }
+      }),
+
+    readClientState: (input) =>
+      transact(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<Document<StateRow>>`
+          select intelligence.read_client_state(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid
+          ) as document
+        `
+        const document = answered(row?.document)
+        return document.outcome === 'found'
+          ? document
+          : { outcome: 'scope_required', requiredScope: document.required_scope }
       }),
   }
 }

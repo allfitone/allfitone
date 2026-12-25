@@ -4,6 +4,9 @@
  * Both calls are closed functions: the runtime role reads no notice directly. Each
  * resolves the token's subject to the person and names her as the actor itself, so a
  * request cannot list or mark anybody else's.
+ *
+ * The listing names the assistant only when the request asked for it. Unasked, it is the
+ * call the database has always taken, so the API can ship before the migration does.
  */
 
 import type postgres from 'postgres'
@@ -24,12 +27,21 @@ export function createSpaceNoticesDatabase(
   return {
     list: (input) =>
       withinRequest(sql, input.requestId, async (transaction) => {
-        const [row] = await transaction<{ page: SpaceNoticeDatabasePage | null }[]>`
-          select identity.list_my_notices(
-            ${PROVIDER}, ${input.issuer}, ${input.subject}, ${input.filter}, ${input.limit}::integer,
-            ${input.after?.occurredAt ?? null}::timestamptz, ${input.after?.noticeId ?? null}::uuid
-          ) as page
-        `
+        const occurredAt = input.after?.occurredAt ?? null
+        const noticeId = input.after?.noticeId ?? null
+        const [row] = input.withAssistant
+          ? await transaction<{ page: SpaceNoticeDatabasePage | null }[]>`
+              select identity.list_my_notices(
+                ${PROVIDER}, ${input.issuer}, ${input.subject}, ${input.filter}, ${input.limit}::integer,
+                ${occurredAt}::timestamptz, ${noticeId}::uuid, ${true}::boolean
+              ) as page
+            `
+          : await transaction<{ page: SpaceNoticeDatabasePage | null }[]>`
+              select identity.list_my_notices(
+                ${PROVIDER}, ${input.issuer}, ${input.subject}, ${input.filter}, ${input.limit}::integer,
+                ${occurredAt}::timestamptz, ${noticeId}::uuid
+              ) as page
+            `
         if (!row?.page) throw new Error('PostgreSQL did not list the notices')
         return row.page
       }),

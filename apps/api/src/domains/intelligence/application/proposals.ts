@@ -8,12 +8,16 @@
  * layer names the use cases for each surface and adds nothing to them. A proposal changes
  * no plan by being read or dismissed. Only a confirmation does: the coach's over the plan
  * he manages for her, and her own over a routine that is hers. Neither reaches the other's.
+ *
+ * A person with a professional reads here what he confirmed for her, with its explanation
+ * and how it went (HU-SP-131): the one place where a proposal of his reaches her.
  */
 
 import type { ProposalDatabase } from '../domain/index.js'
 
 export interface MyProposalsService {
   listMyProposals: ProposalDatabase['listMyProposals']
+  listMyConfirmedChanges: ProposalDatabase['listMyConfirmedChanges']
   dismissMyProposal: ProposalDatabase['dismissMyProposal']
   confirmMyProposal: ProposalDatabase['confirmMyProposal']
 }
@@ -27,6 +31,7 @@ export interface ClientProposalsService {
 export function createMyProposalsService(database: ProposalDatabase): MyProposalsService {
   return {
     listMyProposals: (input) => database.listMyProposals(input),
+    listMyConfirmedChanges: (input) => database.listMyConfirmedChanges(input),
     dismissMyProposal: (input) => database.dismissMyProposal(input),
     confirmMyProposal: (input) => database.confirmMyProposal(input),
   }

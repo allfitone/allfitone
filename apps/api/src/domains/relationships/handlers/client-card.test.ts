@@ -10,7 +10,7 @@
  */
 
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { allfitV1ContractSchemas } from '@allfitone/contracts'
+import { allfitV1ContractSchemas, type AllfitV1Schemas } from '@allfitone/contracts'
 import Ajv2020 from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 import { Hono } from 'hono'
@@ -284,6 +284,7 @@ describe('OP-REL-020: what needs attention today', () => {
         team: { count: 1, by_role: [{ role_code: 'owner', count: 1 }] },
         new_relationships: { count: 0, items: [] },
         training: { count: 0, items: [] },
+        assistant: { count: 0, items: [] },
       },
     }
     const response = await todayApp({ read: async () => every }).request(TODAY_PATH, {
@@ -307,7 +308,41 @@ describe('OP-REL-020: what needs attention today', () => {
         query: { status: 'active' },
       },
       training: { operation_id: 'getStudioClientCard', query: {} },
+      assistant: { operation_id: 'getStudioClientCard', query: {} },
     })
+  })
+
+  test('T-REL-TODAY-API-07 what the assistant left for him travels as PostgreSQL counted it', async () => {
+    const waiting = {
+      person_id: CLIENT,
+      display_name: 'Ana Cliente',
+      relationship_id: RELATIONSHIP,
+      proposals: 1,
+      notices: 2,
+      latest_at: '2026-11-09T11:00:00+00:00',
+    }
+    const training = TODAY.notices.training
+    if (!training?.items[0]) throw new Error('the fixture lists one client')
+    const listed = { ...training.items[0], assistant: { proposals: 0, notices: 1 } }
+    const response = await todayApp({
+      read: async () => ({
+        ...TODAY,
+        notices: {
+          training: { count: 1, items: [listed] },
+          assistant: { count: 1, items: [waiting] },
+        },
+      }),
+    }).request(TODAY_PATH, { headers: HEADERS })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as AllfitV1Schemas['StudioToday']
+    assertMatchesContract('StudioToday', body)
+    expect(body.notices.assistant).toEqual({
+      count: 1,
+      items: [waiting],
+      link: { operation_id: 'getStudioClientCard', query: {} },
+    })
+    expect(body.notices.training?.items).toEqual([listed])
   })
 
   test('T-REL-TODAY-API-03 the refusals say no more than the database does', async () => {

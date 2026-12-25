@@ -106,6 +106,7 @@ export interface WeeklySummaryDatabase {
 }
 
 export type IntelligenceProposal = AllfitV1Schemas['IntelligenceProposal']
+export type IntelligenceProfessionalChange = AllfitV1Schemas['IntelligenceProfessionalChange']
 export type IntelligenceProposalState = AllfitV1Schemas['IntelligenceProposalState']
 export type DismissalReason = AllfitV1Schemas['IntelligenceProposalDismissal']['reason']
 
@@ -183,6 +184,8 @@ export interface ProposalConfirmation {
 export interface ProposalDatabase {
   /** `OP-ITL-011`. Only what was written for whoever trains alone: never a coach's. */
   listMyProposals(input: { personId: string }): Promise<IntelligenceProposal[]>
+  /** `OP-ITL-024`. Only what her professional confirmed: never one that waits or he dismissed. */
+  listMyConfirmedChanges(input: { personId: string }): Promise<IntelligenceProfessionalChange[]>
   /** `OP-ITL-012`. */
   dismissMyProposal(
     input: IntelligenceCommand & { personId: string; proposalId: string; reason: DismissalReason },
@@ -215,6 +218,7 @@ export interface ProposalDatabase {
 
 export type IntelligenceLevel = AllfitV1Schemas['IntelligenceLevelName']
 export type ProfessionalLevel = AllfitV1Schemas['ProfessionalIntelligenceLevel']
+export type ProfessionalDailyEmail = AllfitV1Schemas['ProfessionalIntelligenceDailyEmail']
 export type SignalKind = AllfitV1Schemas['IntelligenceSignalKind']
 export type IntelligenceMute = AllfitV1Schemas['IntelligenceMute']
 
@@ -267,6 +271,12 @@ export interface SettingsDatabase {
   setProfessionalLevel(
     input: IntelligenceCommand & MembershipQuery & { level: IntelligenceLevel },
   ): Promise<Settled<ProfessionalLevel>>
+  /** `OP-ITL-026`. On for whoever never chose. */
+  readProfessionalDailyEmail(input: MembershipQuery): Promise<ProfessionalDailyEmail>
+  /** `OP-ITL-026`. In this gym and no other; their level is not touched. */
+  setProfessionalDailyEmail(
+    input: IntelligenceCommand & MembershipQuery & { enabled: boolean },
+  ): Promise<Settled<ProfessionalDailyEmail>>
   /** `OP-ITL-015`. Only who may set it reads it here. */
   readOrganizationLevel(input: MembershipQuery): Promise<IntelligenceLevel>
   /** `OP-ITL-015`. */
@@ -302,6 +312,14 @@ export type ClientNotices =
   | { outcome: 'found'; notices: IntelligenceNotice[] }
   | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
 
+/**
+ * Whether the assistant watches a client for the coach who asks, or the first reason it
+ * does not. Nothing shared answers the category, and nothing of her choice or her plan.
+ */
+export type ClientState =
+  | { outcome: 'found'; state: AllfitV1Schemas['IntelligenceClientState']['state'] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
 /** A command that leaves nothing to read back: only whether it had been answered. */
 export interface Forgotten {
   replayed: boolean
@@ -334,6 +352,8 @@ export interface NotesDatabase {
   acknowledgeClientNotice(
     input: IntelligenceCommand & ClientProposalQuery & { noticeId: string },
   ): Promise<Settled<NoticeAcknowledgement>>
+  /** `OP-ITL-025`. The read is recorded, allowed or refused, before it answers. */
+  readClientState(input: ClientProposalQuery & { requestId: string }): Promise<ClientState>
 }
 
 export type IntelligenceDatabase = ConsentDatabase &

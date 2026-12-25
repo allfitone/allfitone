@@ -6,6 +6,9 @@
  * client writes one. It holds no words: the app writes the sentence in her language from
  * the kind and the names. Whether it awaits her decision is read from its subject at list
  * time, never stored.
+ *
+ * What the assistant left for her is listed only for a build that asks for it (ADR-057):
+ * one installed before those kinds has no words for them.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -27,6 +30,8 @@ export interface SpaceNoticeCursor {
 export interface SpaceNoticeListInput {
   filter: SpaceNoticeFilter
   after?: SpaceNoticeCursor
+  /** Present only when the request asked for the assistant's notices. */
+  withAssistant?: true
 }
 
 export interface SpaceNoticeDatabasePage {

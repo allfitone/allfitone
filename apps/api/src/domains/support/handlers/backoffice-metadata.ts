@@ -304,6 +304,22 @@ export function backofficeSupportMetadataRoutes(
     }
   })
 
+  // Sums again, and a small group is withheld by the database: nobody in particular.
+  routes.get('/support/assistant-figures', async (c) => {
+    try {
+      const actor = await backofficeActor(c, sessions())
+      if (actor instanceof Response) return actor
+      return c.json(
+        await business().readAssistantFigures(
+          { actorPersonId: actor.personId, actorSessionId: actor.sessionId },
+          { requestId: randomUUID() },
+        ),
+      )
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 

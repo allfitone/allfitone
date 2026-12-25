@@ -27,7 +27,14 @@ import type {
   TodayTrainingAdherence,
 } from './studio-api'
 
-export type TodayNoticeKind = keyof StudioToday['notices']
+type ContractNoticeKind = keyof StudioToday['notices']
+
+/**
+ * The notices this panel lists. What the assistant left for the caller arrives
+ * under `assistant` and has no screen yet, so it is named here and left out:
+ * listed by accident it would have no words and no row.
+ */
+export type TodayNoticeKind = Exclude<ContractNoticeKind, 'assistant'>
 
 type TodayOperation = TodayLink['operation_id']
 
@@ -59,9 +66,9 @@ const READING_ORDER: Readonly<Record<TodayNoticeKind, number>> = {
  * missing from the object, never sitting in it empty.
  */
 export function noticesInReadingOrder(notices: StudioToday['notices']): readonly TodayNoticeKind[] {
-  return (Object.keys(notices) as TodayNoticeKind[]).sort(
-    (left, right) => READING_ORDER[left] - READING_ORDER[right],
-  )
+  return (Object.keys(notices) as ContractNoticeKind[])
+    .filter((kind): kind is TodayNoticeKind => kind !== 'assistant')
+    .sort((left, right) => READING_ORDER[left] - READING_ORDER[right])
 }
 
 /*

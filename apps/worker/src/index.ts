@@ -61,6 +61,11 @@ import {
   type GatewayTokenRefreshResult,
 } from './gateway-token-refresh.js'
 import { createSubstitutionBatchProcessor } from './substitution-proposals.js'
+import {
+  createAssistantDailyEmailBatchProcessor,
+  createDailyEmailDay,
+} from './assistant-daily-email.js'
+import { createAssistantNoticeBatchProcessor } from './assistant-notices.js'
 import { createCorrectionProposalBatchProcessor } from './correction-proposals.js'
 import {
   createCorrectionProposalExpiryProcessor,
@@ -119,6 +124,7 @@ import {
   createPasswordChangeDatabase,
 } from './password-change.js'
 import { createJobRunRecorder, type JobRun } from './job-runs.js'
+import { createEmailContact } from './email-contact.js'
 import { createEmailGate } from './email-gate.js'
 import { createEmailLocale } from './email-locale.js'
 import {
@@ -494,6 +500,24 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     emailAllowed,
     emailLocale,
   })
+  const assistantNotices = createAssistantNoticeBatchProcessor({
+    queue,
+    email,
+    brandAssetUrl,
+    deliveryEnabled,
+    emailAllowed,
+    emailContact: createEmailContact(sql),
+    emailLocale,
+  })
+  // To a professional, in Studio: the same base the team's invitations link to.
+  const assistantDailyEmails = createAssistantDailyEmailBatchProcessor({
+    queue,
+    email,
+    day: createDailyEmailDay(sql),
+    publicBaseUrl,
+    brandAssetUrl,
+    deliveryEnabled,
+  })
   const backofficeAuthentication = createBackofficeAuthBatchProcessor({
     queue,
     database: createBackofficeAuthCleanupDatabase(sql),
@@ -690,7 +714,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
       const client = await clientInvitations()
       /*
        * Reassignment and resignation notices, substitution questions, correction proposals,
-       * subscription notices, email and password changes and the team's waitlist notices
+       * what the assistant left, subscription notices, email and password changes and the team's waitlist notices
        * ride the same job rather than a cron each: the same claim against the same outbox,
        * and a separate schedule would be another thing to notice when it stops running.
        *
@@ -706,6 +730,8 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await resignations(),
         await substitutions(),
         await correctionProposals(),
+        await assistantNotices(),
+        await assistantDailyEmails(),
         await subscriptionNotices(),
         await checkoutPreparations(),
         await gatewayNotifications(),

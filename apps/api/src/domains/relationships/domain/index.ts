@@ -571,6 +571,7 @@ export interface StudioTodayNotices {
   readonly team?: Unlinked<Schemas['StudioTodayTeam']>
   readonly new_relationships?: Unlinked<Schemas['StudioTodayRelationships']>
   readonly training?: Unlinked<Schemas['StudioTodayTraining']>
+  readonly assistant?: Unlinked<Schemas['StudioTodayAssistant']>
 }
 
 export type StudioToday = Omit<Schemas['StudioToday'], 'notices'> & {

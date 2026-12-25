@@ -556,6 +556,401 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['proposed', 'active', 'ended'],
   },
+  AssistantFigures: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`.',
+    required: [
+      'generated_at',
+      'window_days',
+      'minimum_aggregate',
+      'confirmed_share_goal',
+      'total',
+      'recipients',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      window_days: {
+        type: 'integer',
+        minimum: 1,
+        description: 'How many days back a proposal or a note may have been written.',
+      },
+      minimum_aggregate: {
+        type: 'integer',
+        minimum: 1,
+        description: 'The fewest people a line has to have behind it to be told.',
+      },
+      confirmed_share_goal: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description:
+          'The share of confirmed over decided that lets the assistant open. The only goal.',
+      },
+      total: {
+        $ref: '#/components/schemas/AssistantFiguresLine',
+      },
+      recipients: {
+        type: 'array',
+        minItems: 2,
+        maxItems: 2,
+        description: 'Whoever trains alone first, then the professionals.',
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresRecipient',
+        },
+      },
+    },
+  },
+  AssistantFiguresAvailability: {
+    type: 'string',
+    description:
+      '`below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.',
+    enum: ['available', 'below_threshold'],
+  },
+  AssistantFiguresLine: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one group of people.',
+    required: [
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresRecipient: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one side, and of each kind of signal with something counted.',
+    required: [
+      'recipient',
+      'signals',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      recipient: {
+        type: 'string',
+        enum: ['self', 'professional'],
+      },
+      signals: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresSignal',
+        },
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresSignal: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one kind of signal of one side.',
+    required: [
+      'signal_kind',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      signal_kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
   AssistantRuns: {
     type: 'object',
     additionalProperties: false,
@@ -7641,6 +8036,71 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     maxLength: 100,
     pattern: '^(?:UTC|[A-Za-z_]+(?:/[A-Za-z0-9_+\\-]+)+)$',
   },
+  IntelligenceChangeOutcome: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['result', 'measured_at', 'before', 'after'],
+    description:
+      "How a confirmed change went. Her best working set of that movement in the three weeks after the confirmation, against the best of the last week she trained it before. It is measured once and a set logged later changes nothing. For a professional's change, a session she hid from that relationship is not counted.",
+    properties: {
+      result: {
+        type: 'string',
+        enum: ['improved', 'flat', 'declined', 'unknown'],
+        description:
+          '`improved` and `declined` are past two in a hundred of the estimate; `flat` is within it. `unknown` when she did not train the movement since, or nothing of before is left to compare.',
+      },
+      measured_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      before: {
+        description:
+          'Null for `unknown`, once what the proposal said was emptied, and when one of the two sessions no longer counts for the reader: annulled since, or, for a professional, hidden from his relationship since.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceOutcomeSet',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      after: {
+        description: 'Null whenever `before` is.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceOutcomeSet',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceClientState: {
+    description: 'Whether the assistant watches a client for the professional who asks.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['state'],
+    properties: {
+      state: {
+        description:
+          "`active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).",
+        type: 'string',
+        enum: [
+          'active',
+          'not_available',
+          'off_for_organization',
+          'off_for_you',
+          'told_to_substitute',
+          'no_consent',
+          'not_in_plan',
+          'used_up',
+        ],
+      },
+    },
+  },
   IntelligenceConfirmedChange: {
     description: 'The value whoever confirms gives one change a proposal brings.',
     type: 'object',
@@ -8132,6 +8592,223 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  IntelligenceOutcomeSet: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['e1rm_kg', 'load_kg', 'reps', 'trained_on'],
+    description: 'Her best working set of the movement on one side of the change.',
+    properties: {
+      e1rm_kg: {
+        type: 'number',
+        description: 'The estimate the rules compare, `load × (1 + reps / 30)`, in kg.',
+      },
+      load_kg: {
+        type: 'number',
+      },
+      reps: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 12,
+      },
+      trained_on: {
+        type: 'string',
+        format: 'date',
+      },
+    },
+  },
+  IntelligenceProfessionalChange: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'confirmed_at',
+      'relationship_id',
+      'signal_kind',
+      'change',
+      'movement',
+      'assignment_id',
+      'changes',
+      'explanation',
+      'observation',
+      'outcome',
+    ],
+    description:
+      'A change of her plan, or an observation, that the assistant proposed to her professional and he confirmed.',
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      confirmed_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        type: 'string',
+        enum: ['missed-sessions', 'stalled-progress', 'performance-drop'],
+        description: 'What the rules saw in what she logged.',
+      },
+      change: {
+        type: 'string',
+        enum: ['prescription', 'observation'],
+        description:
+          '`prescription` adjusted the plan the gym assigned her, and `observation` is a text her professional sent her.',
+      },
+      movement: {
+        description:
+          'The movement it is about. Null for an observation. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      assignment_id: {
+        description: 'The assignment of hers that changed. Null for an observation.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      changes: {
+        type: 'array',
+        maxItems: 3,
+        description:
+          "What her plan asked and what it asks since, in working sets, repetitions and the load's unit. Empty for an observation.",
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'planned_step_id', 'from', 'to', 'unit'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['target_load', 'target_sets', 'target_reps'],
+            },
+            planned_step_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            from: {
+              type: 'number',
+            },
+            to: {
+              type: 'number',
+              description: 'What entered her plan, which her professional may have adjusted.',
+            },
+            unit: {
+              type: ['string', 'null'],
+              enum: ['kg', 'lb', null],
+              description: 'The unit of the plan, for a load.',
+            },
+          },
+        },
+      },
+      explanation: {
+        description:
+          "Why, written for her. It cites figures by reference, such as `{q1}`, painted from `figures`; `{m1}` stands for the movement's name. Null for an observation, and when her professional adjusted the values.",
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['language', 'message', 'figures'],
+            properties: {
+              language: {
+                type: 'string',
+                enum: ['es', 'en'],
+              },
+              message: {
+                type: 'string',
+                maxLength: 300,
+              },
+              figures: {
+                type: 'object',
+                description: 'Each figure the text cites, by its reference.',
+                additionalProperties: {
+                  $ref: '#/components/schemas/IntelligenceFigure',
+                },
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      observation: {
+        description:
+          'What her professional wrote to her, on the session it is about. Null for a change of her plan.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'execution_id', 'content', 'written_at'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              execution_id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              content: {
+                type: 'string',
+              },
+              written_at: {
+                type: 'string',
+                format: 'date-time',
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      outcome: {
+        description:
+          'How the change went, three weeks after it was confirmed. Null until then and for an observation.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceChangeOutcome',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceProfessionalChangeList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceProfessionalChange',
+        },
+      },
+    },
+  },
   IntelligenceProposal: {
     type: 'object',
     additionalProperties: false,
@@ -8150,6 +8827,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'for_person',
       'figures',
       'changes',
+      'outcome',
       'sessions',
     ],
     properties: {
@@ -8270,6 +8948,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
         },
       },
+      outcome: {
+        description:
+          'How the change went, three weeks after it was confirmed. Null until then, for an observation, and for one that was never confirmed.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceChangeOutcome',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
       sessions: {
         type: 'array',
         maxItems: 12,
@@ -8354,7 +9044,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   },
   IntelligenceProposalReason: {
     description:
-      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise.',
+      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change.',
     oneOf: [
       {
         type: 'string',
@@ -8371,6 +9061,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           'session_annulled',
           'session_hidden',
           'professional_assigned',
+          'plan_not_own',
           'plan_changed',
           'signal_closed',
         ],
@@ -13294,6 +13985,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ProfessionalIntelligenceDailyEmail: {
+    description:
+      'Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled'],
+    properties: {
+      enabled: {
+        type: 'boolean',
+      },
+    },
+  },
   ProfessionalIntelligenceLevel: {
     description:
       'What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts.',
@@ -17548,6 +18251,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'goal_proposed',
       'password_changed',
       'email_changed',
+      'assistant_proposal',
+      'assistant_alert',
+      'assistant_note',
     ],
   },
   SpaceNoticePage: {
@@ -17595,11 +18301,21 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'nutrition_goal_version',
       'password_change',
       'identity_action_request',
+      'assistant_proposal',
+      'assistant_notice',
     ],
   },
   SpaceNotificationCategory: {
     type: 'string',
-    enum: ['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'security'],
+    enum: [
+      'relationship',
+      'assignment',
+      'consent',
+      'correction',
+      'nutrition',
+      'assistant',
+      'security',
+    ],
   },
   SpaceNotificationChannel: {
     type: 'string',
@@ -17657,7 +18373,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'array',
         description: 'Every category by every channel, in the order the screen draws them.',
         minItems: 12,
-        maxItems: 12,
+        maxItems: 14,
         items: {
           $ref: '#/components/schemas/SpaceNotificationPreference',
         },
@@ -17671,9 +18387,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     properties: {
       preferences: {
         type: 'array',
-        description: 'Every category and channel exactly once.',
+        description:
+          'Every category and channel she was given, exactly once: the set is sent back whole, as it was read.',
         minItems: 12,
-        maxItems: 12,
+        maxItems: 14,
         items: {
           $ref: '#/components/schemas/SpaceNotificationPreferenceChoice',
         },
@@ -21271,6 +21988,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           training: {
             $ref: '#/components/schemas/StudioTodayTraining',
           },
+          assistant: {
+            $ref: '#/components/schemas/StudioTodayAssistant',
+          },
         },
       },
       indicators: {
@@ -21289,6 +22009,65 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             $ref: '#/components/schemas/StudioTodayProfessionalLoad',
           },
         },
+      },
+    },
+  },
+  StudioTodayAssistant: {
+    description:
+      'HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        description: 'Whoever has something to decide first, then the newest.',
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'person_id',
+            'display_name',
+            'relationship_id',
+            'proposals',
+            'notices',
+            'latest_at',
+          ],
+          properties: {
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            proposals: {
+              description: "Proposals that wait for the caller's decision.",
+              type: 'integer',
+              minimum: 0,
+            },
+            notices: {
+              description: 'Notices the caller has not marked seen.',
+              type: 'integer',
+              minimum: 0,
+            },
+            latest_at: {
+              description: 'When the newest of them was written.',
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
       },
     },
   },
@@ -21625,6 +22404,23 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
                 last_ended_at: {
                   type: ['string', 'null'],
                   format: 'date-time',
+                },
+              },
+            },
+            assistant: {
+              description:
+                'What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice.',
+              type: 'object',
+              additionalProperties: false,
+              required: ['proposals', 'notices'],
+              properties: {
+                proposals: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+                notices: {
+                  type: 'integer',
+                  minimum: 0,
                 },
               },
             },

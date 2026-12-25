@@ -17,6 +17,10 @@
  *
  * Times are calendar days in her zone: «Ayer» is the day before today where she is,
  * not twenty-four hours ago.
+ *
+ * **The kinds of the assistant are named here and left out.** The API lists them only
+ * for a build that asks, and this one has no words for them yet, so it does not ask. A
+ * page is still read through `knownNotices`, so a kind with no words is never drawn.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -24,9 +28,16 @@ import type { IconName } from '@allfitone/icons'
 
 import type { Dictionary } from '../i18n'
 
-export type Notice = AllfitV1Schemas['SpaceNotice']
-export type NoticePage = AllfitV1Schemas['SpaceNoticePage']
-export type NoticeKind = AllfitV1Schemas['SpaceNoticeKind']
+type AnsweredNotice = AllfitV1Schemas['SpaceNotice']
+/** A page as the API answers it, before the kinds this build cannot draw are left out. */
+export type AnsweredNoticePage = AllfitV1Schemas['SpaceNoticePage']
+
+export type NoticeKind = Exclude<
+  AnsweredNotice['kind'],
+  'assistant_proposal' | 'assistant_alert' | 'assistant_note'
+>
+export type Notice = Omit<AnsweredNotice, 'kind'> & { kind: NoticeKind }
+export type NoticePage = Omit<AnsweredNoticePage, 'items'> & { items: Notice[] }
 export type NoticeFilter = 'all' | 'awaiting'
 
 type NoticesText = Dictionary['notices']
@@ -47,6 +58,12 @@ const LOOK: Readonly<Record<NoticeKind, { icon: IconName; tone: NoticeTone }>> =
   program_assigned: { icon: 'weight', tone: 'quiet' },
   password_changed: { icon: 'permissions', tone: 'quiet' },
   email_changed: { icon: 'permissions', tone: 'quiet' },
+}
+
+/** A page as this build can draw it: a kind it has no words for is left out, never guessed. */
+export function knownNotices(page: AnsweredNoticePage): NoticePage {
+  const known = (notice: AnsweredNotice): notice is Notice => Object.hasOwn(LOOK, notice.kind)
+  return { ...page, items: page.items.filter(known) }
 }
 
 /** The glyph and the tint of its tile: the kinds that ask for a decision are coloured. */
@@ -305,6 +322,10 @@ export function noticeDestination(notice: Notice): NoticeDestination | null {
     case 'password_change':
     case 'identity_action_request':
       return { pathname: '/me/identity' }
+    // What the assistant left has no screen in this build.
+    case 'assistant_proposal':
+    case 'assistant_notice':
+      return null
   }
 }
 

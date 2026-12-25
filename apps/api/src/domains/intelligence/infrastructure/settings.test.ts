@@ -1,5 +1,6 @@
 /**
- * How the levels and the mutes reach PostgreSQL (`OP-ITL-013`, `014`, `015`, `018`, `020`).
+ * How the levels, the mutes and a professional's daily email reach PostgreSQL (`OP-ITL-013`,
+ * `014`, `015`, `018`, `020`, `026`).
  *
  * The handler tests mock the service and the pgTAP tests call the functions directly, so
  * neither would notice a binding in the wrong position: the professional and the client
@@ -134,6 +135,23 @@ describe('the levels and the mutes, as the database is asked for them', () => {
     expect(lowered.result).toEqual({ value: 'off', replayed: true })
   })
 
+  test('T-ITL-API-80 a professional’s daily email names them and the gym, then whether it is on', async () => {
+    const read = await asked({ enabled: true }, COACH, (database) =>
+      database.readProfessionalDailyEmail(IN),
+    )
+    expect(read.text).toContain('intelligence.read_professional_daily_email(')
+    expect(read.values).toEqual([COACH, ORGANIZATION])
+    expect(read.result).toEqual({ enabled: true })
+
+    const off = await asked({ enabled: false, replayed: true }, COACH, (database) =>
+      database.setProfessionalDailyEmail({ ...IN, enabled: false, ...COMMAND }),
+    )
+    expect(off.text).toContain('intelligence.set_professional_daily_email(')
+    expect(off.values).toEqual([COACH, ORGANIZATION, false, ...RECEIPT])
+    // What it says about the command is not part of how the email stands.
+    expect(off.result).toEqual({ value: { enabled: false }, replayed: true })
+  })
+
   test('T-ITL-API-48 a mute about a client names the coach, the gym and her, then the kind and whether it is set', async () => {
     const mutes = await asked({ mutes: [MUTE] }, COACH, (database) =>
       database.listClientMutes(ABOUT),
@@ -159,6 +177,8 @@ describe('the levels and the mutes, as the database is asked for them', () => {
       () => silent.setMyMute({ personId: CLIENT, signalKind: 'progress', muted: true, ...COMMAND }),
       () => silent.readProfessionalLevel(IN),
       () => silent.setProfessionalLevel({ ...IN, level: 'off', ...COMMAND }),
+      () => silent.readProfessionalDailyEmail(IN),
+      () => silent.setProfessionalDailyEmail({ ...IN, enabled: false, ...COMMAND }),
       () => silent.readOrganizationLevel(IN),
       () => silent.setOrganizationLevel({ ...IN, level: 'off', ...COMMAND }),
       () => silent.listClientMutes(ABOUT),
