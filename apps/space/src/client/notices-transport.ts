@@ -7,12 +7,21 @@
  */
 
 import { authorizedGet, authorizedPost } from './index'
-import { noticesPath, type Notice, type NoticeFilter, type NoticePage } from './notices'
+import {
+  knownNotices,
+  noticesPath,
+  type AnsweredNoticePage,
+  type Notice,
+  type NoticeFilter,
+  type NoticePage,
+} from './notices'
 import { authenticated } from './session'
 
 export const noticesApi = {
   list: (filter: NoticeFilter, cursor?: string): Promise<NoticePage> =>
-    authenticated((token) => authorizedGet<NoticePage>(noticesPath(filter, cursor), token)),
+    authenticated((token) =>
+      authorizedGet<AnsweredNoticePage>(noticesPath(filter, cursor), token),
+    ).then(knownNotices),
 
   markRead: (noticeId: string): Promise<Notice> =>
     authenticated((token) =>

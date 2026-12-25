@@ -2,18 +2,21 @@
  * «Avisos» in the profile (`PF-13`): which channel carries each kind of notice.
  * HU-SP-078, ADR-054, `OP-IDN-023`/`OP-IDN-024`.
  *
- * **The server's answer is the table.** Twelve pairs — six categories by email and push —
- * each with what she chose, whether it is `locked` (security) and whether the channel is
- * `available` (a verified email; a registered phone). This module only lays them out for
- * the design system's `SwitchTable` and writes the body of a change; it decides nothing
- * the database would decide again.
+ * **The server's answer is the table.** Twelve pairs are drawn — six categories by email
+ * and push — each with what she chose, whether it is `locked` (security) and whether the
+ * channel is `available` (a verified email; a registered phone). This module only lays
+ * them out for the design system's `SwitchTable` and writes the body of a change; it
+ * decides nothing the database would decide again.
  *
- * **A change sends the whole set.** `PUT` replaces all twelve, so one switch moved is
+ * **A change sends the whole set.** `PUT` replaces every pair, so one switch moved is
  * the set read back with that one pair flipped. Keeping a value she already has is never
  * turning it on, which is why an unavailable channel left on does not refuse the save.
  *
  * Push is drawn first and email second, as `PF-13` draws them. A column with no channel
  * available at all is disabled whole: push before any phone of hers is registered.
+ *
+ * **The assistant's category has no row yet.** Its two pairs arrive in the set and go
+ * back in it as they were read, because a change sends every pair the server gave.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -22,7 +25,8 @@ import type { Dictionary } from '../i18n'
 
 export type ChannelPreference = AllfitV1Schemas['SpaceNotificationPreference']
 export type ChannelChoice = AllfitV1Schemas['SpaceNotificationPreferenceChoice']
-export type ChannelCategory = AllfitV1Schemas['SpaceNotificationCategory']
+/** The categories this screen draws. */
+export type ChannelCategory = Exclude<AllfitV1Schemas['SpaceNotificationCategory'], 'assistant'>
 export type Channel = AllfitV1Schemas['SpaceNotificationChannel']
 
 type ChannelsText = Dictionary['preferences']['channels']
