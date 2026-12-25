@@ -85,6 +85,7 @@ const WAITING: IntelligenceProposal = {
     q2: { kind: 'load', value: 60, unit: 'kg' },
   },
   changes: [{ kind: 'target_load', from: 60, to: 55, unit: 'kg', confirmed: null }],
+  outcome: null,
   sessions: [
     {
       id: '019f1400-0000-7000-8000-000000000701',
