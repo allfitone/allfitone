@@ -6892,6 +6892,14 @@ export type Database = {
         Returns: undefined
       }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
+      is_own_plan: {
+        Args: {
+          p_person_id: string
+          p_program_version_id: string
+          p_template_version_id: string
+        }
+        Returns: boolean
+      }
       is_program_in_force: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: boolean
