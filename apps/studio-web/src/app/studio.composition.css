@@ -383,7 +383,8 @@
 [data-client-health-screen],
 [data-client-body-screen],
 [data-client-nutrition-screen],
-[data-client-nutrition-goals-screen] {
+[data-client-nutrition-goals-screen],
+[data-client-assistant-screen] {
   display: grid;
   min-width: 0;
   gap: var(--afo-space-5);
@@ -1200,6 +1201,11 @@
 [data-today-notice-icon] {
   background: var(--afo-color-accent-tonal);
   color: var(--afo-color-icon-accent);
+}
+
+/* The assistant is known by its own mark, which brings its own ground. */
+[data-today-notice-slot='assistant'] [data-today-notice-icon] {
+  background: none;
 }
 
 /* The one urgent tone, and only on what somebody already waits on. */
@@ -3631,6 +3637,7 @@
 [data-client-profile-header-placeholder],
 [data-client-executions-header-placeholder],
 [data-client-progress-header-placeholder],
+[data-client-assistant-header-placeholder],
 [data-client-programs-header-placeholder],
 [data-client-execution-detail-header-placeholder],
 [data-client-health-header-placeholder],
@@ -3645,6 +3652,7 @@
 [data-client-profile-panel-placeholder],
 [data-client-executions-panel-placeholder],
 [data-client-progress-panel-placeholder],
+[data-client-assistant-card-placeholder],
 [data-client-programs-panel-placeholder],
 [data-client-execution-detail-panel-placeholder],
 [data-client-health-panel-placeholder],
@@ -5870,6 +5878,88 @@
   margin-block-start: var(--afo-space-3);
 }
 
+/* Her preferences, one card under the other. */
+[data-account-preferences] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
+/* The assistant in her account: a gym per row, its three answers on the right,
+   and under them what the answer in force means and the email of that gym. */
+[data-account-assistant-heading],
+[data-organization-assistant-title] {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--afo-space-2);
+}
+
+[data-account-assistant-note] {
+  max-inline-size: 70ch;
+  margin-block-start: var(--afo-space-1);
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-account-assistant-gyms] {
+  display: grid;
+  min-width: 0;
+  margin-block-start: var(--afo-space-2);
+}
+
+[data-account-assistant-gym] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-2);
+  padding-block: var(--afo-space-4);
+}
+
+[data-account-assistant-gym] + [data-account-assistant-gym] {
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-account-assistant-gym]:last-child {
+  padding-block-end: 0;
+}
+
+[data-account-assistant-row] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-3);
+}
+
+[data-account-assistant-name] {
+  min-width: 0;
+  font-weight: var(--afo-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+[data-account-assistant-sentence],
+[data-organization-assistant-sentence] {
+  max-inline-size: 70ch;
+  color: var(--afo-color-text-secondary);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-account-assistant-placeholder],
+[data-organization-assistant-placeholder] {
+  block-size: 2.25rem;
+  inline-size: min(100%, 18rem);
+}
+
+/* The team's ceiling in the organization: the three answers, then what the
+   one in force means for everybody. */
+[data-organization-assistant-body] {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--afo-space-3);
+}
+
 /* ---------------------------------------------------------------- sign-in */
 
 /* The way in for a browser without a session: an ink panel that shows the
@@ -6804,5 +6894,220 @@
 @media (min-width: 64rem) {
   :root:has([data-analytics-controls][data-expanded='true']) [data-studio-canvas] {
     padding-block-end: 8rem;
+  }
+}
+
+/* ------------------------------------------------- the assistant, per client
+
+   What waits is drawn as the assistant's own card, and what already happened as
+   plain rows in the product's cards: the mark and the glow say «decide this»,
+   so they are spent only on what still asks for a decision. */
+[data-client-assistant-section] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-3);
+}
+
+[data-client-assistant-heading] {
+  margin: 0;
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-extrabold);
+}
+
+/* Two to a row where there is room: a proposal is read whole, and a card wider
+   than its sentence only spreads its actions apart. */
+[data-client-assistant-cards] {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--afo-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+[data-client-assistant-said]:empty {
+  display: none;
+}
+
+[data-client-assistant-said] {
+  margin: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-client-assistant-changes] {
+  display: grid;
+  gap: var(--afo-space-2);
+  margin: 0 0 var(--afo-space-3);
+  padding: var(--afo-space-3);
+  border-radius: var(--afo-radius-card);
+  background: var(--afo-color-background-surface-subtle);
+}
+
+[data-client-assistant-change] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--afo-space-1) var(--afo-space-4);
+}
+
+[data-client-assistant-change] > dt {
+  color: var(--afo-color-text-secondary);
+}
+
+[data-client-assistant-change] > dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-client-assistant-pair] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--afo-space-2);
+}
+
+[data-client-assistant-change] s {
+  color: var(--afo-color-text-muted);
+}
+
+[data-client-assistant-change] strong {
+  color: var(--afo-color-text-primary);
+  font-size: var(--afo-font-size-md);
+}
+
+[data-client-assistant-for-person] {
+  display: grid;
+  gap: var(--afo-space-1);
+  margin: 0 0 var(--afo-space-3);
+}
+
+[data-client-assistant-for-person] > figcaption,
+[data-client-assistant-evidence-title] {
+  margin: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-bold);
+}
+
+[data-client-assistant-for-person] > blockquote {
+  margin: 0;
+  padding-inline-start: var(--afo-space-3);
+  border-inline-start: 2px solid var(--afo-color-border-default);
+  color: var(--afo-color-text-primary);
+}
+
+[data-client-assistant-evidence] {
+  display: grid;
+  gap: var(--afo-space-1);
+  margin-block-end: var(--afo-space-3);
+}
+
+[data-client-assistant-evidence] > ul {
+  display: grid;
+  gap: var(--afo-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-client-assistant-evidence] li {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--afo-space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-client-assistant-evidence] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--afo-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-client-assistant-meta] {
+  margin: 0;
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-xs);
+}
+
+[data-client-assistant-list] {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-client-assistant-row] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-1);
+  padding-block: var(--afo-space-4);
+  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-client-assistant-row]:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+[data-client-assistant-row]:last-child {
+  padding-block-end: 0;
+}
+
+[data-client-assistant-row-head] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-2) var(--afo-space-4);
+}
+
+[data-client-assistant-row-changes],
+[data-client-assistant-row-text],
+[data-client-assistant-outcome] {
+  margin: 0;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+[data-client-assistant-row-changes] {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-client-assistant-row-text] {
+  color: var(--afo-color-text-secondary);
+}
+
+[data-client-assistant-outcome] {
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-client-assistant-outcome][data-result='waiting'],
+[data-client-assistant-outcome][data-result='unknown'] {
+  color: var(--afo-color-text-muted);
+}
+
+[data-client-assistant-mute-row] {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--afo-space-4);
+}
+
+[data-client-assistant-form] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
+@media (max-width: 640px) {
+  [data-client-assistant-mute-row] {
+    grid-template-columns: 1fr;
   }
 }
