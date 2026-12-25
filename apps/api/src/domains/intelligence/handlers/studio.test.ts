@@ -53,6 +53,7 @@ const OPERATIONS = [
   'OP-ITL-014',
   'OP-ITL-015',
   'OP-ITL-023',
+  'OP-ITL-025',
 ]
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const ORGANIZATION = '019f1400-0000-7000-8000-000000000101'
@@ -149,6 +150,7 @@ const TOLD: IntelligenceNotice = {
 }
 const SEEN_AT = '2026-12-24T15:00:00.654321+00:00'
 const NOTICES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/notices`
+const STATE = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/state`
 const GYM = `/studio/v1/organizations/${ORGANIZATION}/intelligence`
 const MUTES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/mutes`
 
@@ -199,6 +201,10 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
     acknowledgeClientNotice: async (input) => {
       calls.push({ operation: 'acknowledgeClientNotice', input: { ...input } })
       return { value: { id: input.noticeId, seen_at: SEEN_AT }, replayed: false }
+    },
+    clientState: async (input) => {
+      calls.push({ operation: 'clientState', input: { ...input } })
+      return { outcome: 'found', state: 'no_consent' }
     },
     ...overrides,
   }
@@ -282,7 +288,7 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(12)
+    expect(declared).toHaveLength(13)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
     expect(operations.filter((operation) => operation.security.join() !== 'cookieAuth')).toEqual([])
     // And the application serves them, not only the router.
@@ -1002,5 +1008,64 @@ describe('a coach reads what he was told about one client, and marks it seen (OP
     expect(await refusal('40001')).toBe('409 idempotency-in-progress 1')
     expect(await refusal('42501')).toBe('403 forbidden ')
     expect(await refusal('XX000')).toBe('503 upstream-unavailable ')
+  })
+})
+
+describe('a coach reads whether the assistant watches one client (OP-ITL-025)', () => {
+  test('T-ITL-API-78 the answer is one word, asked as the coach with a fresh request id', async () => {
+    const calls: Call[] = []
+    const response = await ask(intelligence(calls), 'GET', STATE)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceClientState', body)
+    expect(body).toEqual({ state: 'no_consent' })
+    // Neither when she decided nor whether she ever agreed has a place in what he reads.
+    for (const more of [{ withdrawn_at: SEEN_AT }, { accepted_version: '2026-12-23' }]) {
+      expect(() =>
+        assertMatchesContract('IntelligenceClientState', { state: 'no_consent', ...more }),
+      ).toThrow('violates the contract')
+    }
+    expect(calls).toHaveLength(1)
+    const { requestId, ...input } = calls[0]?.input ?? {}
+    expect(input).toEqual({
+      personId: COACH,
+      organizationId: ORGANIZATION,
+      subjectPersonId: CLIENT,
+    })
+    expect(requestId).toMatch(UUID_V4)
+  })
+
+  test('T-ITL-API-79 nothing shared names the category, a client he does not attend is not there, and neither says why', async () => {
+    const closed = await ask(
+      intelligence([], {
+        clientState: async () => ({
+          outcome: 'scope_required',
+          requiredScope: { code: 'relationship_training', level: 'read' },
+        }),
+      }),
+      'GET',
+      STATE,
+    )
+    expect(closed.status).toBe(403)
+    expect(closed.headers.get('cache-control')).toBe('no-store')
+    const refused = (await closed.json()) as Record<string, unknown>
+    expect(String(refused.type).split('/').at(-1)).toBe('scope-required')
+    expect(refused.required_scope).toEqual({ code: 'relationship_training', level: 'read' })
+    expect(refused).not.toHaveProperty('state')
+
+    const absent = await ask(
+      intelligence([], { clientState: failing(databaseError('P0002')) }),
+      'GET',
+      STATE,
+    )
+    expect([absent.status, await code(absent)]).toEqual([404, 'not-found'])
+    expect(absent.headers.get('cache-control')).toBe('no-store')
+
+    // A client the path does not name whole: nobody is asked.
+    const calls: Call[] = []
+    const elsewhere = `/studio/v1/organizations/${ORGANIZATION}/clients/nope/intelligence/state`
+    expect((await ask(intelligence(calls), 'GET', elsewhere)).status).toBe(400)
+    expect(calls).toHaveLength(0)
   })
 })

@@ -305,6 +305,14 @@ export type ClientNotices =
   | { outcome: 'found'; notices: IntelligenceNotice[] }
   | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
 
+/**
+ * Whether the assistant watches a client for the coach who asks, or the first reason it
+ * does not. Nothing shared answers the category, and nothing of her choice or her plan.
+ */
+export type ClientState =
+  | { outcome: 'found'; state: AllfitV1Schemas['IntelligenceClientState']['state'] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
 /** A command that leaves nothing to read back: only whether it had been answered. */
 export interface Forgotten {
   replayed: boolean
@@ -337,6 +345,8 @@ export interface NotesDatabase {
   acknowledgeClientNotice(
     input: IntelligenceCommand & ClientProposalQuery & { noticeId: string },
   ): Promise<Settled<NoticeAcknowledgement>>
+  /** `OP-ITL-025`. The read is recorded, allowed or refused, before it answers. */
+  readClientState(input: ClientProposalQuery & { requestId: string }): Promise<ClientState>
 }
 
 export type IntelligenceDatabase = ConsentDatabase &
