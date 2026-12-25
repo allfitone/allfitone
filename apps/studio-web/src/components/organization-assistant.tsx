@@ -87,9 +87,9 @@ export function OrganizationAssistant({
               Spot en el equipo
             </span>
           </WorkspaceTitle>
+          {/* One string: a name set apart would be a second match for the gym's own name. */}
           <p data-workspace-section-lead>
-            Lo máximo que Spot hace por cualquier profesional de {organizationName}. Cada quien
-            elige su nivel en «Mi cuenta», sin pasar de este.
+            {`Lo máximo que Spot hace por cualquier profesional de ${organizationName}. Cada quien elige su nivel en «Mi cuenta», sin pasar de este.`}
           </p>
         </div>
       </header>
