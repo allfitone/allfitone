@@ -15,7 +15,6 @@
 import { AssistantCard } from '@allfitone/react-native/assistant-card'
 import { Button } from '@allfitone/react-native/button'
 import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
-import { Text } from '@allfitone/react-native/text'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState, type ReactNode } from 'react'
 
@@ -34,6 +33,7 @@ import {
 import { assistant } from '../client/assistant-transport'
 import { useText } from '../i18n/use-text'
 import { ChangeRows, NoteCard, useReader } from './assistant-ui'
+import { SectionLabel } from './pro-ui'
 import { RetryAlert } from './retry-alert'
 import { useRetry } from './use-retry'
 
@@ -79,9 +79,7 @@ export function AssistantForYou() {
 
   return (
     <>
-      <Text role="label" size="sm" color="muted">
-        {words.forYou.label}
-      </Text>
+      <SectionLabel>{words.forYou.label}</SectionLabel>
       {proposals.map((proposal) => {
         const shown = proposalView(proposal, reader)
         return (
@@ -158,9 +156,7 @@ export function AssistantControls({
 
   return (
     <>
-      <Text role="label" size="sm" color="muted">
-        {words.forYou.controls}
-      </Text>
+      <SectionLabel>{words.forYou.controls}</SectionLabel>
       <ContentGroup>
         {changed ? (
           <ContentRow

@@ -27,6 +27,7 @@ import {
 } from '../../src/client/assistant'
 import { assistant } from '../../src/client/assistant-transport'
 import { ConsentText } from '../../src/components/assistant-ui'
+import { SectionLabel } from '../../src/components/pro-ui'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
 import { useText } from '../../src/i18n/use-text'
@@ -128,9 +129,7 @@ export default function AssistantAuthorization() {
               </Text>
             </View>
 
-            <Text role="label" size="sm" color="muted">
-              {held.words}
-            </Text>
+            <SectionLabel>{held.words}</SectionLabel>
             <ConsentText text={granted.text} />
 
             {failed ? <InlineAlert message={held.failed} /> : null}

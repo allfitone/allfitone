@@ -124,7 +124,7 @@ export default function AssistantSummary() {
             </Text>
             {summarySections(summary, text).map((section) => (
               <View key={section.key} style={styles.section}>
-                <Text role="label" size="sm" color="accent">
+                <Text role="label" size="sm" color="accent" uppercase>
                   {section.title}
                 </Text>
                 <Text role="body" size="sm" color="secondary">

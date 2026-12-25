@@ -285,7 +285,7 @@ function Section({
 }) {
   return (
     <>
-      <Text role="label" size="sm" color="muted" accessibilityRole="header">
+      <Text role="control" size="sm" color="muted" accessibilityRole="header">
         {label}
       </Text>
       {children.length === 0 ? (
