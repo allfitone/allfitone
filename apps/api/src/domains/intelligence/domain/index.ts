@@ -36,7 +36,7 @@ export type ConsentRow = Omit<IntelligenceConsent, 'current_version'>
  * it. Its words are in `allfitone-docs`, with the stories of Space. Another text is another
  * version here and the migration that publishes it; null closes the consent for everyone.
  */
-export const CURRENT_CONSENT_VERSION: string | null = '2026-12-23'
+export const CURRENT_CONSENT_VERSION: string | null = '2026-12-25'
 
 export interface IntelligenceCommand {
   idempotencyKey: string
