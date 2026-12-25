@@ -6217,6 +6217,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/support/assistant-figures': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how the assistant is doing
+     * @description The five figures the assistant is measured with, over the last `window_days`: confirmed over decided, confirmed without adjusting, the median time to a decision, confirmed that improved and notes that were useful. For everybody, for each side and for each kind of signal.
+     *     Only the first has a goal, `confirmed_share_goal`. What expired is counted apart and is no decision; what waits, is in shadow, was overtaken by the plan or was cancelled is not counted at all.
+     *     A line with one to four people behind it is `below_threshold` with no figure, and so is a line that would give a small one away by subtraction: both sides are told or neither, and the kinds of a side only when the small ones are `minimum_aggregate` people together. With nobody a count reads zero. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantFigures']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/platform-plans': {
     parameters: {
       query?: never
@@ -14827,6 +14850,126 @@ export interface components {
       to: number
       /** @enum {string|null} */
       unit: 'kg' | 'lb' | null
+    }
+    /** @description The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`. */
+    AssistantFigures: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description How many days back a proposal or a note may have been written. */
+      window_days: number
+      /** @description The fewest people a line has to have behind it to be told. */
+      minimum_aggregate: number
+      /** @description The share of confirmed over decided that lets the assistant open. The only goal. */
+      confirmed_share_goal: number
+      total: components['schemas']['AssistantFiguresLine']
+      /** @description Whoever trains alone first, then the professionals. */
+      recipients: components['schemas']['AssistantFiguresRecipient'][]
+    }
+    /** @description The figures of one group of people. */
+    AssistantFiguresLine: {
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /**
+     * @description `below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.
+     * @enum {string}
+     */
+    AssistantFiguresAvailability: 'available' | 'below_threshold'
+    /** @description The figures of one side, and of each kind of signal with something counted. */
+    AssistantFiguresRecipient: {
+      /** @enum {string} */
+      recipient: 'self' | 'professional'
+      signals: components['schemas']['AssistantFiguresSignal'][]
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /** @description The figures of one kind of signal of one side. */
+    AssistantFiguresSignal: {
+      /** @enum {string} */
+      signal_kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
     }
     /** @description Counts only, each carrying the period it was measured over. No identifier, name or contact travels here, so no figure can be used to reach a person. */
     SupportBusinessPanel: {
@@ -27371,6 +27514,32 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AssistantRuns']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantFigures: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The figures of everybody, of each side and of each kind of signal */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantFigures']
         }
       }
       401: components['responses']['Unauthenticated']

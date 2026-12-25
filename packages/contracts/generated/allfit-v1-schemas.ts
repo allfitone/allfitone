@@ -556,6 +556,401 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['proposed', 'active', 'ended'],
   },
+  AssistantFigures: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`.',
+    required: [
+      'generated_at',
+      'window_days',
+      'minimum_aggregate',
+      'confirmed_share_goal',
+      'total',
+      'recipients',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      window_days: {
+        type: 'integer',
+        minimum: 1,
+        description: 'How many days back a proposal or a note may have been written.',
+      },
+      minimum_aggregate: {
+        type: 'integer',
+        minimum: 1,
+        description: 'The fewest people a line has to have behind it to be told.',
+      },
+      confirmed_share_goal: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description:
+          'The share of confirmed over decided that lets the assistant open. The only goal.',
+      },
+      total: {
+        $ref: '#/components/schemas/AssistantFiguresLine',
+      },
+      recipients: {
+        type: 'array',
+        minItems: 2,
+        maxItems: 2,
+        description: 'Whoever trains alone first, then the professionals.',
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresRecipient',
+        },
+      },
+    },
+  },
+  AssistantFiguresAvailability: {
+    type: 'string',
+    description:
+      '`below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.',
+    enum: ['available', 'below_threshold'],
+  },
+  AssistantFiguresLine: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one group of people.',
+    required: [
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresRecipient: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one side, and of each kind of signal with something counted.',
+    required: [
+      'recipient',
+      'signals',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      recipient: {
+        type: 'string',
+        enum: ['self', 'professional'],
+      },
+      signals: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresSignal',
+        },
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresSignal: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one kind of signal of one side.',
+    required: [
+      'signal_kind',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      signal_kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
   AssistantRuns: {
     type: 'object',
     additionalProperties: false,
