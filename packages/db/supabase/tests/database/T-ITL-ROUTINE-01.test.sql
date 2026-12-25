@@ -8,7 +8,7 @@
 -- somebody else.
 begin;
 
-select plan(55);
+select plan(62);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -392,6 +392,83 @@ select is(array[pg_temp.confirms(1, 1, null, 19)::text, pg_temp.said(1), cardina
   array['{"error": "55000", "detail": "not_own_program"}', 'pending', '1'],
   'T-ITL-ROUTINE-INT-11 nor does a programme that is not hers: nobody else''s programme is published for them');
 rollback to savepoint in_a_programme_not_hers;
+
+-- ---------------------------------------------------------------------------
+-- Only what she may change is proposed to her (TECH-451)
+-- ---------------------------------------------------------------------------
+
+savepoint about_her_row;
+set local session_replication_role = replica;
+insert into intelligence.signals (id, subject_person_id, kind, subject_kind, subject_id, rule_version, evidence) values
+  (pg_temp.id('011', 3), pg_temp.id('001', 1), 'performance-drop', 'movement', pg_temp.id('006', 2), 1, '{}');
+insert into intelligence.gate_decisions (signal_id, subject_person_id, relationship_id, recipient_membership_id, answer, reason, is_shadow, allowed_at)
+values (pg_temp.id('011', 3), pg_temp.id('001', 1), null, null, 'proposal', 'allowed', false, clock_timestamp());
+set local session_replication_role = origin;
+-- The service drafts about her row: whether its context names a step, and what the run leaves.
+create function pg_temp.drafts(changes jsonb) returns text language plpgsql as $$
+declare begun record; context jsonb; answer text;
+begin
+  perform pg_temp.assistant(null);
+  select * into begun from intelligence.begin_run('signal-response/1');
+  perform pg_temp.assistant(begun.run_id);
+  context := intelligence.read_signal(begun.run_id);
+  perform intelligence.record_step(begun.run_id, begun.lease_id, 'request', 'final', 900, begun.model, '{"input": 100, "output": 10}', null);
+  answer := intelligence.finish_run(begun.run_id, begun.lease_id, 'answered', null, jsonb_build_object(
+    'language', 'es', 'message', 'Tu remo bajó en {q1} semanas.', 'for_person', null,
+    'figures', '{"q1": {"kind": "count", "value": 2, "of": "weeks"}}'::jsonb, 'changes', changes));
+  perform set_config('role', 'postgres', true);
+  return concat(case when jsonb_typeof(context -> 'step') = 'object' then 'a step' else 'no step' end, ', ', answer);
+end $$;
+create function pg_temp.waiting() returns bigint language sql as $$
+  select count(*) from intelligence.proposals as proposal
+  where proposal.subject_person_id = pg_temp.id('001', 1) and proposal.status = 'pending' $$;
+\set lighter '[{"kind": "target_load", "to": 45}]'
+
+savepoint her_own;
+select is(array[pg_temp.drafts(:'lighter'), pg_temp.waiting()::text], array['a step, proposal', '3'],
+  'T-ITL-ROUTINE-35 over a routine and a programme of her own a change is proposed, as before');
+rollback to savepoint her_own;
+
+savepoint a_routine_a_gym_left;
+set local session_replication_role = replica;
+update planning.session_templates set owner_person_id = pg_temp.id('001', 2) where id = pg_temp.mine('Fuerza');
+set local session_replication_role = origin;
+savepoint told;
+select is(array[pg_temp.drafts('[]'), pg_temp.waiting()::text], array['no step, notice', '2'],
+  'T-ITL-ROUTINE-36 over a routine that is not hers the draft sees no step: she is told, and nothing is proposed');
+rollback to savepoint told;
+select is(array[pg_temp.drafts(:'lighter'), pg_temp.waiting()::text], array['no step, cancelled', '2'],
+  'T-ITL-ROUTINE-37 and a change chosen over it leaves nothing');
+rollback to savepoint a_routine_a_gym_left;
+
+savepoint a_programme_a_gym_left;
+set local session_replication_role = replica;
+update planning.programs set owner_person_id = pg_temp.id('001', 2) where id = pg_temp.mine('El que sigo');
+set local session_replication_role = origin;
+select is(array[pg_temp.drafts('[]'), pg_temp.waiting()::text], array['no step, notice', '2'],
+  'T-ITL-ROUTINE-38 nor is one proposed over a programme that is not hers');
+rollback to savepoint a_programme_a_gym_left;
+rollback to savepoint about_her_row;
+
+-- What already waited over a plan like that ends, and no longer shows as waiting.
+select is(array[intelligence.end_waiting_proposals(pg_temp.id('001', 1), 'plan_not_own', null)::text, pg_temp.said(1), pg_temp.said(2)],
+  array['0', 'pending', 'pending'], 'T-ITL-ROUTINE-39 nothing that waits over her own routine is ended for whose it is');
+savepoint waited_over_a_gym_s;
+set local session_replication_role = replica;
+update planning.session_templates set owner_person_id = pg_temp.id('001', 2) where id = pg_temp.mine('Fuerza');
+set local session_replication_role = origin;
+select is(array[intelligence.end_waiting_proposals(pg_temp.id('001', 1), 'plan_not_own', null)::text, pg_temp.said(1), pg_temp.said(2),
+                pg_temp.card(1) ->> 'status'],
+  array['2', 'cancelled plan_not_own', 'cancelled plan_not_own', 'cancelled'],
+  'T-ITL-ROUTINE-40 what waited over a routine that is not hers is cancelled, with its reason');
+rollback to savepoint waited_over_a_gym_s;
+savepoint waited_in_a_gym_s;
+set local session_replication_role = replica;
+update planning.programs set owner_person_id = pg_temp.id('001', 2) where id = pg_temp.mine('El que sigo');
+set local session_replication_role = origin;
+select is(array[intelligence.end_waiting_proposals(pg_temp.id('001', 1), 'plan_not_own', null)::text, pg_temp.said(1)],
+  array['2', 'cancelled plan_not_own'], 'T-ITL-ROUTINE-41 and so is what waited over a programme that is not hers');
+rollback to savepoint waited_in_a_gym_s;
 
 savepoint overdue;
 set local session_replication_role = replica;
