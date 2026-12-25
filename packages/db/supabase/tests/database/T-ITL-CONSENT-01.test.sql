@@ -3,8 +3,8 @@
 --
 -- One person gives it, gives it again, accepts a later text, withdraws it and gives it
 -- back; her neighbour can neither read it nor decide it for her, and nothing is ever
--- deleted. One text is published, `2026-12-23`; the two used here are earlier ones that
--- exist only in this transaction.
+-- deleted. Two texts are published, `2026-12-23` and `2026-12-25`; the two used here are
+-- earlier ones that exist only in this transaction.
 --
 -- Written before the schema existed, and seen to fail.
 begin;
@@ -13,8 +13,8 @@ select plan(26);
 
 select results_eq(
   $$ select version from intelligence.consent_versions order by version $$,
-  $$ values ('2026-12-23'::text) $$,
-  'T-ITL-CONSENT-01 one text is published, and it is the one a migration published');
+  $$ values ('2026-12-23'::text), ('2026-12-25'::text) $$,
+  'T-ITL-CONSENT-01 two texts are published, and they are the ones migrations published');
 
 insert into identity.people (id, given_name, family_name, status)
 values ('019f1400-0000-7000-8000-000000000001', 'Quien', 'Decide', 'active'),
