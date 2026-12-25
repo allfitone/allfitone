@@ -2,7 +2,7 @@
   "name": "@allfitone/history-import",
   "version": "0.0.0",
   "private": true,
-  "description": "Lectores de historiales exportados por otras apps hacia el modelo propio de importación",
+  "description": "Readers of the histories other apps export, into the canonical import model",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./src/index.ts",
