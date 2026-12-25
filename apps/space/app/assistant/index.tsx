@@ -47,6 +47,7 @@ import { localDate } from '../../src/client/gym-affiliation'
 import { opens } from '../../src/client/plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { AssistantControls, AssistantForYou } from '../../src/components/assistant-sections'
+import { SectionLabel } from '../../src/components/pro-ui'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { usePlan } from '../../src/components/upgrade-sheet'
 import { useRetry } from '../../src/components/use-retry'
@@ -220,9 +221,7 @@ export default function AssistantHome() {
         {standing?.kind === 'granted' ? (
           <>
             <AssistantForYou />
-            <Text role="label" size="sm" color="muted">
-              {words.week.label}
-            </Text>
+            <SectionLabel>{words.week.label}</SectionLabel>
             <AssistantCard
               label={words.week.card(weekRange(thisWeek, text))}
               state={current.mark}
@@ -277,9 +276,7 @@ export default function AssistantHome() {
 
         {standing && standing.kind !== 'hidden' && earlier.length > 0 ? (
           <>
-            <Text role="label" size="sm" color="muted">
-              {words.earlier.label}
-            </Text>
+            <SectionLabel>{words.earlier.label}</SectionLabel>
             <ContentGroup>
               {earlier.map((one) => (
                 <ContentRow

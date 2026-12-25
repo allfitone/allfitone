@@ -104,7 +104,7 @@ export default function AssistantChanges() {
                 ]}
                 testID={`assistant-observation-${shown.id}`}
               >
-                <Text role="label" size="sm" color="secondary">
+                <Text role="label" size="sm" color="secondary" uppercase>
                   {shown.label}
                 </Text>
                 <Text role="body" size="md">
