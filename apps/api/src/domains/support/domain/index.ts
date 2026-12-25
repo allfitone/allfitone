@@ -285,10 +285,14 @@ export interface KeptShadowText extends Omit<AssistantShadowText, 'message' | 'f
 }
 export type KeptAssistantRuns = Omit<AssistantRuns, 'texts'> & { texts: KeptShadowText[] }
 
+/** How the assistant is doing, in five figures: `HU-BO-040`. The same duty, and sums only. */
+export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
+
 export interface SupportBusinessDatabase {
   read(input: SupportReader & { requestId: string }): Promise<SupportBusinessPanel>
   readSignalCensus(input: SupportReader & { requestId: string }): Promise<SignalCensus>
   readAssistantRuns(input: SupportReader & { requestId: string }): Promise<KeptAssistantRuns>
+  readAssistantFigures(input: SupportReader & { requestId: string }): Promise<AssistantFigures>
 }
 
 /**
