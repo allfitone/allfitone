@@ -40,6 +40,7 @@ insert into answers values
   ('consent_versions', 'impersonal'),
   ('signal_rules', 'impersonal'),
   ('signal_census', 'impersonal'),
+  ('outcome_rules', 'impersonal'),
   ('gate_outcomes', 'impersonal'),
   ('exposure', 'impersonal'),
   ('model_catalog', 'impersonal'),
