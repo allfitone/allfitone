@@ -14,6 +14,7 @@
  */
 
 import { access } from './es/access'
+import { assistant } from './es/assistant'
 import { common } from './es/common'
 import { corrections } from './es/corrections'
 import { erasure } from './es/erasure'
@@ -38,6 +39,7 @@ import { training } from './es/training'
 
 export const es = {
   access,
+  assistant,
   common,
   corrections,
   erasure,

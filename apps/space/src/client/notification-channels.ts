@@ -2,8 +2,8 @@
  * «Avisos» in the profile (`PF-13`): which channel carries each kind of notice.
  * HU-SP-078, ADR-054, `OP-IDN-023`/`OP-IDN-024`.
  *
- * **The server's answer is the table.** Twelve pairs are drawn — six categories by email
- * and push — each with what she chose, whether it is `locked` (security) and whether the
+ * **The server's answer is the table.** Fourteen pairs are drawn — seven categories by
+ * email and push — each with what she chose, whether it is `locked` (security) and whether the
  * channel is `available` (a verified email; a registered phone). This module only lays
  * them out for the design system's `SwitchTable` and writes the body of a change; it
  * decides nothing the database would decide again.
@@ -15,8 +15,9 @@
  * Push is drawn first and email second, as `PF-13` draws them. A column with no channel
  * available at all is disabled whole: push before any phone of hers is registered.
  *
- * **The assistant's category has no row yet.** Its two pairs arrive in the set and go
- * back in it as they were read, because a change sends every pair the server gave.
+ * **The assistant has its own row** (HU-SP-132), so its phone or its email goes off
+ * without touching the rest. A channel off does not turn the assistant off: how much it
+ * says is her level, chosen elsewhere. A category the API did not answer has no row.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -26,7 +27,7 @@ import type { Dictionary } from '../i18n'
 export type ChannelPreference = AllfitV1Schemas['SpaceNotificationPreference']
 export type ChannelChoice = AllfitV1Schemas['SpaceNotificationPreferenceChoice']
 /** The categories this screen draws. */
-export type ChannelCategory = Exclude<AllfitV1Schemas['SpaceNotificationCategory'], 'assistant'>
+export type ChannelCategory = AllfitV1Schemas['SpaceNotificationCategory']
 export type Channel = AllfitV1Schemas['SpaceNotificationChannel']
 
 type ChannelsText = Dictionary['preferences']['channels']
@@ -39,6 +40,7 @@ export const CHANNEL_CATEGORIES: readonly ChannelCategory[] = [
   'consent',
   'correction',
   'nutrition',
+  'assistant',
   'security',
 ]
 
@@ -79,7 +81,10 @@ export function channelTable(
       ...(usable ? {} : { disabled: true }),
     }
   })
-  const rows = CHANNEL_CATEGORIES.map((category) => {
+  const answered = CHANNEL_CATEGORIES.filter((category) =>
+    preferences.some((one) => one.category === category),
+  )
+  const rows = answered.map((category) => {
     const cells: Partial<Record<Channel, ChannelCell>> = {}
     let locked = false
     for (const channel of CHANNEL_COLUMNS) {

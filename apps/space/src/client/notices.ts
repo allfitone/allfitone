@@ -18,9 +18,11 @@
  * Times are calendar days in her zone: «Ayer» is the day before today where she is,
  * not twenty-four hours ago.
  *
- * **The kinds of the assistant are named here and left out.** The API lists them only
- * for a build that asks, and this one has no words for them yet, so it does not ask. A
- * page is still read through `knownNotices`, so a kind with no words is never drawn.
+ * **The assistant's kinds are asked for.** The API lists them only for a build that
+ * asks, and this one has their words, so its path says `include=assistant`. They follow
+ * the rule every notice follows: they say that something waits and never what, and the
+ * figure or the exercise is read where the notice opens. A page is still read through
+ * `knownNotices`, so a kind a later API adds is never drawn without words.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
@@ -32,12 +34,9 @@ type AnsweredNotice = AllfitV1Schemas['SpaceNotice']
 /** A page as the API answers it, before the kinds this build cannot draw are left out. */
 export type AnsweredNoticePage = AllfitV1Schemas['SpaceNoticePage']
 
-export type NoticeKind = Exclude<
-  AnsweredNotice['kind'],
-  'assistant_proposal' | 'assistant_alert' | 'assistant_note'
->
-export type Notice = Omit<AnsweredNotice, 'kind'> & { kind: NoticeKind }
-export type NoticePage = Omit<AnsweredNoticePage, 'items'> & { items: Notice[] }
+export type NoticeKind = AnsweredNotice['kind']
+export type Notice = AnsweredNotice
+export type NoticePage = AnsweredNoticePage
 export type NoticeFilter = 'all' | 'awaiting'
 
 type NoticesText = Dictionary['notices']
@@ -45,7 +44,12 @@ type NoticesText = Dictionary['notices']
 /** The tile's tone, from the design system's badge tones; `quiet` is the plain tile. */
 export type NoticeTone = 'accent' | 'warning' | 'sport' | 'success' | 'quiet'
 
-const LOOK: Readonly<Record<NoticeKind, { icon: IconName; tone: NoticeTone }>> = {
+/** A glyph of the icon set on its tinted tile, or the assistant's own mark in a state. */
+export type NoticeLook =
+  | { readonly icon: IconName; readonly tone: NoticeTone }
+  | { readonly assistant: 'rest' | 'proposing' | 'alert' }
+
+const LOOK: Readonly<Record<NoticeKind, NoticeLook>> = {
   client_invitation: { icon: 'organization', tone: 'accent' },
   cover_proposed: { icon: 'people', tone: 'warning' },
   correction_proposed: { icon: 'edit', tone: 'sport' },
@@ -58,6 +62,9 @@ const LOOK: Readonly<Record<NoticeKind, { icon: IconName; tone: NoticeTone }>> =
   program_assigned: { icon: 'weight', tone: 'quiet' },
   password_changed: { icon: 'permissions', tone: 'quiet' },
   email_changed: { icon: 'permissions', tone: 'quiet' },
+  assistant_proposal: { assistant: 'proposing' },
+  assistant_alert: { assistant: 'alert' },
+  assistant_note: { assistant: 'rest' },
 }
 
 /** A page as this build can draw it: a kind it has no words for is left out, never guessed. */
@@ -67,10 +74,7 @@ export function knownNotices(page: AnsweredNoticePage): NoticePage {
 }
 
 /** The glyph and the tint of its tile: the kinds that ask for a decision are coloured. */
-export function noticeLook(kind: NoticeKind): {
-  readonly icon: IconName
-  readonly tone: NoticeTone
-} {
+export function noticeLook(kind: NoticeKind): NoticeLook {
   return LOOK[kind]
 }
 
@@ -136,6 +140,22 @@ export function noticeWords(notice: Notice, text: NoticesText): NoticeWords {
       return { title: kinds.password_changed.title, line: kinds.password_changed.line }
     case 'email_changed':
       return { title: kinds.email_changed.title, line: kinds.email_changed.line }
+    case 'assistant_proposal':
+      return waiting(
+        kinds.assistant_proposal.title,
+        kinds.assistant_proposal.line,
+        text.actions.decide,
+      )
+    case 'assistant_alert':
+      return { title: kinds.assistant_alert.title, line: kinds.assistant_alert.line }
+    case 'assistant_note':
+      // About a proposal, it is a change her professional confirmed, or how it went.
+      return notice.subject.type === 'assistant_proposal'
+        ? {
+            title: kinds.assistant_note.change.title,
+            line: kinds.assistant_note.change.line(professional),
+          }
+        : { title: kinds.assistant_note.title, line: kinds.assistant_note.line }
   }
 }
 
@@ -250,7 +270,7 @@ export function groupNotices(items: readonly Notice[]): NoticeGroups {
 /** The listing's path; the cursor is opaque and travels as the API gave it, encoded. */
 export function noticesPath(filter: NoticeFilter, cursor?: string | null): string {
   const after = cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
-  return `/space/v1/notices?filter=${filter}${after}`
+  return `/space/v1/notices?filter=${filter}&include=assistant${after}`
 }
 
 /** A further page appended to what is held, never listing a notice twice. */
@@ -291,6 +311,12 @@ export type NoticeDestination =
   | { readonly pathname: '/nutrition/proposal/[id]'; readonly params: { readonly id: string } }
   | { readonly pathname: '/nutrition/goal' }
   | { readonly pathname: '/me/identity' }
+  | { readonly pathname: '/assistant' }
+  | { readonly pathname: '/assistant/changes' }
+  | {
+      readonly pathname: '/assistant/proposals/[proposalId]'
+      readonly params: { readonly proposalId: string }
+    }
 
 export function noticeDestination(notice: Notice): NoticeDestination | null {
   const { type, id } = notice.subject
@@ -322,10 +348,14 @@ export function noticeDestination(notice: Notice): NoticeDestination | null {
     case 'password_change':
     case 'identity_action_request':
       return { pathname: '/me/identity' }
-    // What the assistant left has no screen in this build.
+    // Her own proposal opens where she decides it; a note about one is a change of her plan.
     case 'assistant_proposal':
+      if (notice.kind !== 'assistant_proposal') return { pathname: '/assistant/changes' }
+      return notice.awaiting
+        ? { pathname: '/assistant/proposals/[proposalId]', params: { proposalId: id } }
+        : { pathname: '/assistant' }
     case 'assistant_notice':
-      return null
+      return { pathname: '/assistant' }
   }
 }
 

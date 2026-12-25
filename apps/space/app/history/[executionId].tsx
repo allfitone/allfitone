@@ -61,6 +61,7 @@ import { ApiError } from '../../src/client/index'
 import { durationLabel, groupsTitle } from '../../src/client/share-cards'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { SessionNote } from '../../src/components/assistant-in-place'
 import { SessionVisibilityStep } from '../../src/components/session-visibility-step'
 import { BodyFigure } from '../../src/components/body-figure'
 import { INERT_SLUGS } from '../../src/client/focus-form'
@@ -211,6 +212,8 @@ export default function FinishedSessionScreen() {
           <Hero detail={detail} catalogue={catalogue} timeZone={timeZone} />
           {/* Corrections a coach proposed for this session and still waiting on her. */}
           <PendingCorrections executionId={executionId} />
+          {/* What the assistant noted after this session, when it noted anything. */}
+          <SessionNote endedAt={detail.ended_at} />
           {failure ? <InlineAlert message={failure} /> : null}
           {failure && openSession ? (
             <Button

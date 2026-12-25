@@ -75,6 +75,22 @@ export const notices: Dictionary['notices'] = {
       title: 'Your email was changed',
       line: "If it wasn't you, secure your account.",
     },
+    assistant_proposal: {
+      title: 'Spot proposes a change',
+      line: 'See what would change in your routine and decide.',
+    },
+    assistant_alert: {
+      title: 'Spot has a heads-up about your training',
+      line: 'It saw something in what you logged.',
+    },
+    assistant_note: {
+      title: 'Spot left you a note',
+      line: 'It saw something in what you logged.',
+      change: {
+        title: 'Your plan changed',
+        line: (professional: string) => `${professional} confirmed a change Spot proposed.`,
+      },
+    },
   },
   time: {
     now: 'Now',

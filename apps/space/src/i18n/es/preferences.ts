@@ -17,9 +17,14 @@ export const preferences = {
       consent: 'Permisos',
       correction: 'Correcciones',
       nutrition: 'Nutrición',
+      assistant: 'Spot',
       security: 'Seguridad',
     },
     alwaysOn: 'Siempre activo',
+    assistant: {
+      note: 'Apagar un canal no apaga a Spot: cuánto te dice se elige en «Cuánto hace Spot».',
+      action: 'Cuánto hace Spot',
+    },
     note: 'El correo se activa cuando lo verifiques y el push cuando le des permiso al teléfono. Ningún gimnasio ve ni cambia estas preferencias.',
     enablePush: {
       title: 'Activar push en este teléfono',

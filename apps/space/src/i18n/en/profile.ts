@@ -13,7 +13,7 @@ export const profile: Dictionary['profile'] = {
     you: 'You',
     account: 'Account',
     gyms: 'Your gyms',
-    privacy: 'Privacy',
+    privacy: 'My data',
     plan: 'Plan and payments',
   },
   rows: {

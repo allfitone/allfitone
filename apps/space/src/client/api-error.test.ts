@@ -30,6 +30,54 @@ describe('apiErrorFrom', () => {
     expect(error.feature).toBe('own_routines')
   })
 
+  test('T-SPC-UNIT-870 a missing consent of the assistant is told apart from a plain refusal', async () => {
+    const error = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/consent-required', status: 403 }),
+    )
+    expect(error.failure).toBe('consent-required')
+  })
+
+  test('T-SPC-UNIT-871 a ceiling says when it lifts, and one without a date still reads as a ceiling', async () => {
+    const dated = await apiErrorFrom(
+      problem(
+        {
+          type: 'https://errors.allfit.invalid/rate-limited',
+          status: 429,
+          renews_at: '2026-12-28T05:00:00.000Z',
+        },
+        429,
+      ),
+    )
+    const bare = await apiErrorFrom(new Response('', { status: 429 }))
+    const odd = await apiErrorFrom(problem({ renews_at: 7 }, 429))
+
+    expect(dated.failure).toBe('rate-limited')
+    expect(dated.renewsAt).toBe('2026-12-28T05:00:00.000Z')
+    expect(bare.failure).toBe('rate-limited')
+    expect(bare.renewsAt).toBeUndefined()
+    expect(odd.renewsAt).toBeUndefined()
+  })
+
+  test('T-SPC-UNIT-872 a command still being worked on is not a conflict to give up on', async () => {
+    const working = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/idempotency-in-progress', status: 409 }, 409),
+    )
+    const other = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/conflict', status: 409 }, 409),
+    )
+
+    expect(working.failure).toBe('in-progress')
+    expect(other.failure).toBe('conflict')
+  })
+
+  test('T-SPC-UNIT-921 a routine with changes she has not published is told apart from a proposal that ended', async () => {
+    const unpublished = await apiErrorFrom(
+      problem({ type: 'https://errors.allfit.invalid/unpublished-changes', status: 409 }, 409),
+    )
+
+    expect(unpublished.failure).toBe('unpublished-changes')
+  })
+
   test('T-SPC-UNIT-PLAN-02 any other refusal stays what its status says', async () => {
     const forbidden = await apiErrorFrom(
       problem({ type: 'https://errors.allfit.invalid/forbidden', status: 403 }),
