@@ -10,7 +10,7 @@
 -- Written before the migration, and seen to fail.
 begin;
 
-select plan(12);
+select plan(13);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('019f5c00-0000-7000-8000-000000000001', 'Ana', 'Resumida', 'active'),
@@ -182,6 +182,13 @@ select is(pg_temp.asked(:'ana'), 'closed: weekly_summary',
 
 select pg_temp.publish(:'pro_plan', 19900, '{"enabled": true, "limit_value": 0}');
 select is(pg_temp.asked(:'ana'), 'closed: weekly_summary', 'T-ITL-PLAN-09 and so does a limit of none');
+
+-- While only the team is told her plan is not asked, and the number is the platform's own.
+savepoint unasked;
+insert into intelligence.exposure (level) values ('internal');
+select is(jsonb_build_array(pg_temp.asked(:'ana'), pg_temp.asked(:'carla')), '["4 over-ceiling", "4 over-ceiling"]'::jsonb,
+  'T-ITL-PLAN-13 while only the team is told, neither a plan that closes it nor having none is asked');
+rollback to savepoint unasked;
 
 select pg_temp.publish(:'free_plan', 0, '{"enabled": true, "limit_value": 1}');
 select is(pg_temp.asked(:'carla'), '4 over-ceiling',
