@@ -43,9 +43,11 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 
 import { organizationTypeLabel } from './membership-selector'
+import { OrganizationAssistant } from './organization-assistant'
 import { OrganizationClosure } from './organization-closure'
 import { useOrganizationContext } from './organization-context'
 import { WorkspacePageHeader } from './workspace-page-header'
+import { canSetAssistantMaximum } from '@/lib/assistant-settings'
 import { canCloseOrganization, closureBlockedReason } from '@/lib/organization-closure'
 import { partitionSites, siteStatusLabel } from '@/lib/organization-details'
 import { canManageOrganization } from '@/lib/organization-profile'
@@ -165,6 +167,13 @@ export function OrganizationDetails() {
             : null
         }
       />
+
+      {organizationIsActive && canSetAssistantMaximum(current.roles, rolesQuery.data?.items) ? (
+        <OrganizationAssistant
+          organizationId={current.organization_id}
+          organizationName={organization.display_name}
+        />
+      ) : null}
 
       {/* Last, and only for the owner: a destructive action belongs at the end
           of what it destroys, never beside the link that edits it. An already

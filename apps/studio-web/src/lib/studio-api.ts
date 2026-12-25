@@ -113,6 +113,7 @@ export type TodayRelationships = AllfitV1Schemas['StudioTodayRelationships']
 export type TodayTerminationRequests = AllfitV1Schemas['StudioTodayTerminationRequests']
 export type TodayTeam = AllfitV1Schemas['StudioTodayTeam']
 export type TodayTraining = AllfitV1Schemas['StudioTodayTraining']
+export type TodayAssistant = AllfitV1Schemas['StudioTodayAssistant']
 export type TodayTrainingAdherence = AllfitV1Schemas['StudioTodayTrainingAdherence']
 export type TodayRelationshipChanges = AllfitV1Schemas['StudioTodayRelationshipChanges']
 export type TodayProfessionalLoad = AllfitV1Schemas['StudioTodayProfessionalLoad']
@@ -149,6 +150,21 @@ export type ObservationProvenance = AllfitV1Schemas['ProfessionalObservationProv
 export type ProfessionalObservationCreate = AllfitV1Schemas['ProfessionalObservationCreate']
 export type ProfessionalObservationRevisionCreate =
   AllfitV1Schemas['ProfessionalObservationRevisionCreate']
+export type AssistantProposal = AllfitV1Schemas['IntelligenceProposal']
+export type AssistantProposalList = AllfitV1Schemas['IntelligenceProposalList']
+export type AssistantProposalState = AllfitV1Schemas['IntelligenceProposalState']
+export type AssistantProposalConfirmation = AllfitV1Schemas['IntelligenceProposalConfirmation']
+export type AssistantDismissalReason = AllfitV1Schemas['IntelligenceProposalDismissal']['reason']
+export type AssistantFigure = AllfitV1Schemas['IntelligenceFigure']
+export type AssistantChangeOutcome = AllfitV1Schemas['IntelligenceChangeOutcome']
+export type AssistantNotice = AllfitV1Schemas['IntelligenceNotice']
+export type AssistantNoticeList = AllfitV1Schemas['IntelligenceNoticeList']
+export type AssistantNoticeSeen = AllfitV1Schemas['IntelligenceNoticeAcknowledgement']
+export type AssistantSignalKind = AllfitV1Schemas['IntelligenceSignalKind']
+export type AssistantMuteList = AllfitV1Schemas['IntelligenceMuteList']
+export type AssistantClientState = AllfitV1Schemas['IntelligenceClientState']['state']
+export type AssistantLevel = AllfitV1Schemas['IntelligenceLevelName']
+export type ProfessionalAssistantLevel = AllfitV1Schemas['ProfessionalIntelligenceLevel']
 export type CorrectionField = AllfitV1Schemas['CorrectionField']
 export type CorrectionProposalStatus = AllfitV1Schemas['CorrectionProposalStatus']
 export type CorrectionProposalCreate = AllfitV1Schemas['CorrectionProposalCreate']
@@ -2067,6 +2083,202 @@ export const studioApi = {
         ...(signal ? { signal } : {}),
       },
     ),
+
+  /**
+   * `OP-ITL-025`. One word about a client this caller attends: the assistant
+   * watches her for him, or the first reason nothing of it reaches him.
+   *
+   * It reads only, and **a read is recorded under her training before it
+   * answers**, so it is asked once per visit. That she has not agreed to the use
+   * of AI is the same answer whether she never did or took it back.
+   */
+  clientAssistantState: (organizationId: string, personId: string, signal?: AbortSignal) =>
+    request<AllfitV1Schemas['IntelligenceClientState']>(
+      `${assistantBase(organizationId, personId)}/state`,
+      signal ? { signal } : {},
+    ),
+
+  /**
+   * `OP-ITL-007`. What the assistant left ready for this caller about one
+   * client, newest first and twenty at most. Only what was written for him.
+   *
+   * `changes` carry the plan's unit; `sessions` are in kilograms and are read
+   * from what he may see today, so one she hid since is simply not there.
+   */
+  clientAssistantProposals: (organizationId: string, personId: string, signal?: AbortSignal) =>
+    request<AssistantProposalList>(
+      `${assistantBase(organizationId, personId)}/proposals`,
+      signal ? { signal } : {},
+    ),
+
+  /**
+   * `OP-ITL-009`. Confirms a proposal: `{}` as it was written, `changes` with
+   * other values, or `observation` with other words. All its changes enter or
+   * none does, with this caller as the author.
+   *
+   * **The 409 stands for several facts**: the plan moved since, it was already
+   * decided, it expired or was cancelled. The list read again says which.
+   */
+  confirmClientAssistantProposal: (
+    organizationId: string,
+    personId: string,
+    proposalId: string,
+    body: AssistantProposalConfirmation,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AssistantProposalState>(
+      `${assistantBase(organizationId, personId)}/proposals/${proposalId}/confirmation`,
+      {
+        method: 'POST',
+        headers: commandHeaders(command),
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+
+  /** `OP-ITL-008`. Dismisses a proposal with its reason. Her plan does not move. */
+  dismissClientAssistantProposal: (
+    organizationId: string,
+    personId: string,
+    proposalId: string,
+    reason: AssistantDismissalReason,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AssistantProposalState>(
+      `${assistantBase(organizationId, personId)}/proposals/${proposalId}/dismissal`,
+      {
+        method: 'POST',
+        headers: commandHeaders(command),
+        body: JSON.stringify({ reason }),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+
+  /** `OP-ITL-023`. What the assistant told this caller about one client, newest first. */
+  clientAssistantNotices: (organizationId: string, personId: string, signal?: AbortSignal) =>
+    request<AssistantNoticeList>(
+      `${assistantBase(organizationId, personId)}/notices`,
+      signal ? { signal } : {},
+    ),
+
+  /** `OP-ITL-013`. «Visto». It has no body, and seen stays as it was first seen. */
+  acknowledgeClientAssistantNotice: (
+    organizationId: string,
+    personId: string,
+    noticeId: string,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AssistantNoticeSeen>(
+      `${assistantBase(organizationId, personId)}/notices/${noticeId}/acknowledgement`,
+      { method: 'POST', headers: commandHeaders(command), ...(signal ? { signal } : {}) },
+    ),
+
+  /** `OP-ITL-013`. The kinds of signal this caller muted about her, oldest first. */
+  clientAssistantMutes: (organizationId: string, personId: string, signal?: AbortSignal) =>
+    request<AssistantMuteList>(
+      `${assistantBase(organizationId, personId)}/mutes`,
+      signal ? { signal } : {},
+    ),
+
+  /**
+   * `OP-ITL-013`. «No me avises de esto», for this client and this kind, and
+   * its undo. Only this caller stops being told; both answer the list as it is.
+   */
+  setClientAssistantMute: (
+    organizationId: string,
+    personId: string,
+    signalKind: AssistantSignalKind,
+    muted: boolean,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AssistantMuteList>(`${assistantBase(organizationId, personId)}/mutes/${signalKind}`, {
+      method: muted ? 'PUT' : 'DELETE',
+      headers: commandHeaders(command),
+      ...(signal ? { signal } : {}),
+    }),
+
+  /**
+   * `OP-ITL-014`. How far the assistant goes for this caller in this gym: what
+   * he chose, the gym's maximum and the lower of the two, which is what counts.
+   */
+  assistantLevel: (organizationId: string, signal?: AbortSignal) =>
+    request<ProfessionalAssistantLevel>(
+      `/studio/v1/organizations/${organizationId}/intelligence/level`,
+      signal ? { signal } : {},
+    ),
+
+  putAssistantLevel: (
+    organizationId: string,
+    level: AssistantLevel,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<ProfessionalAssistantLevel>(
+      `/studio/v1/organizations/${organizationId}/intelligence/level`,
+      {
+        method: 'PUT',
+        headers: commandHeaders(command),
+        body: JSON.stringify({ level }),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+
+  /** `OP-ITL-026`. Whether this caller gets the daily email of what waits in this gym. */
+  assistantDailyEmail: (organizationId: string, signal?: AbortSignal) =>
+    request<AllfitV1Schemas['ProfessionalIntelligenceDailyEmail']>(
+      `/studio/v1/organizations/${organizationId}/intelligence/daily-email`,
+      signal ? { signal } : {},
+    ),
+
+  putAssistantDailyEmail: (
+    organizationId: string,
+    enabled: boolean,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AllfitV1Schemas['ProfessionalIntelligenceDailyEmail']>(
+      `/studio/v1/organizations/${organizationId}/intelligence/daily-email`,
+      {
+        method: 'PUT',
+        headers: commandHeaders(command),
+        body: JSON.stringify({ enabled }),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+
+  /**
+   * `OP-ITL-015`. The most the assistant may do for anybody in this gym. Read
+   * and set only with the `set_assistant_maximum` capability, else 403.
+   */
+  assistantMaximumLevel: (organizationId: string, signal?: AbortSignal) =>
+    request<AllfitV1Schemas['IntelligenceLevel']>(
+      `/studio/v1/organizations/${organizationId}/intelligence/maximum-level`,
+      signal ? { signal } : {},
+    ),
+
+  putAssistantMaximumLevel: (
+    organizationId: string,
+    level: AssistantLevel,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<AllfitV1Schemas['IntelligenceLevel']>(
+      `/studio/v1/organizations/${organizationId}/intelligence/maximum-level`,
+      {
+        method: 'PUT',
+        headers: commandHeaders(command),
+        body: JSON.stringify({ level }),
+        ...(signal ? { signal } : {}),
+      },
+    ),
+}
+
+function assistantBase(organizationId: string, personId: string): string {
+  return `/studio/v1/organizations/${organizationId}/clients/${personId}/intelligence`
 }
 
 export type { CommandHeaders }

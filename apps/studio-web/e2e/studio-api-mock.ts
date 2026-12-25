@@ -395,6 +395,42 @@ export interface StudioApiFixture {
     | 'service-paused'
     | 'gone'
     | 'failure'
+  /**
+   * What the assistant holds for this caller about a client: the one word
+   * `OP-ITL-025` answers, what it left ready (`OP-ITL-007`), what it told him
+   * (`OP-ITL-023`) and the kinds he muted about her (`OP-ITL-013`).
+   *
+   * The default is an assistant with nothing to say, which is what every
+   * screen written before it expects. The simulator keeps what a test does:
+   * a decided proposal stops waiting, a notice is seen once, a mute stays.
+   */
+  clientAssistant: {
+    state: string
+    proposals: unknown[]
+    notices: unknown[]
+    mutes: unknown[]
+  }
+  /**
+   * Which answer a decision over a proposal gets (`OP-ITL-008`, `OP-ITL-009`).
+   * `conflict` is the one 409 that stands for a plan that moved, a decision
+   * already taken and one that expired; `scope-required` is her sharing
+   * withdrawn since the list was read; `gone` is a proposal out of his reach.
+   */
+  assistantDecisionOutcome:
+    | 'ok'
+    | 'conflict'
+    | 'service-paused'
+    | 'scope-required'
+    | 'gone'
+    | 'validation-failed'
+    | 'failure'
+  /**
+   * By organization: the level this caller chose there and the most the gym
+   * allows (`OP-ITL-014`, `OP-ITL-015`). One not named answers `proposes` twice.
+   */
+  assistantLevels: Record<string, { level: string; maximum_level: string }>
+  /** By organization: whether he gets the daily email (`OP-ITL-026`). One not named gets it. */
+  assistantDailyEmail: Record<string, boolean>
   intercept?: (
     request: MockRequest,
     fixture: StudioApiFixture,
@@ -2621,6 +2657,7 @@ const capabilityNames = {
   observe_training: 'Observar ejecuciones autorizadas',
   propose_corrections: 'Proponer correcciones de entrenamiento',
   guide_nutrition: 'Orientar nutrición únicamente con credencial verificada',
+  set_assistant_maximum: 'Fijar hasta dónde llega el asistente',
 } as const
 
 const adminCapabilities = [
@@ -2673,6 +2710,8 @@ export const organizationRoleCatalog = [
       ...adminCapabilities,
       'connect_billing_account',
       'close_organization',
+      // `20270105090000` gives it to the owner and to nobody else.
+      'set_assistant_maximum',
     ]),
     fitness_data_access_policy: 'not_granted_by_role',
   },
@@ -3583,6 +3622,222 @@ export const studioTodayCoach = {
   indicators: { training_adherence: studioToday.indicators.training_adherence },
 }
 
+/*
+ * What the assistant left one professional about one client. Every state a
+ * screen tells apart is here once: a prescription and an observation that
+ * wait, a change confirmed last week, one whose three weeks have passed, one
+ * dismissed with its reason; a notice not yet seen and one seen; one mute.
+ *
+ * `{person}` and `{m1}` are painted by the client: what she is called is on
+ * her card, never in the stored words. `sessions` are in kilograms; `changes`
+ * carry the plan's own unit.
+ */
+function assistantMovement(tail: string, name: string) {
+  return { id: `01991600-c000-7000-8000-0000000000${tail}`, name }
+}
+
+function assistantSession(tail: string, day: string, load: number, reps: number) {
+  return {
+    id: `01991600-9000-7000-8000-0000000000${tail}`,
+    trained_on: day,
+    sets: 4,
+    best_load_kg: load,
+    best_reps: reps,
+  }
+}
+
+export const ASSISTANT_PRESCRIPTION_ID = '01991600-f000-7000-8000-000000000001'
+export const ASSISTANT_OBSERVATION_ID = '01991600-f000-7000-8000-000000000002'
+export const ASSISTANT_UNSEEN_NOTICE_ID = '01991600-f100-7000-8000-000000000001'
+
+export const assistantProposals = [
+  {
+    id: ASSISTANT_PRESCRIPTION_ID,
+    status: 'pending',
+    created_at: '2026-12-23T13:05:00.000Z',
+    expires_at: '2027-01-06T13:05:00.000Z',
+    settled_at: null,
+    reason: null,
+    signal_kind: 'stalled-progress',
+    change: 'prescription',
+    movement: assistantMovement('11', 'Press banca'),
+    language: 'es',
+    message:
+      '{person} lleva {q1} semanas en {q2} de {m1} y cada vez le salen menos repeticiones. Baja la carga esta semana y vuelve a subir.',
+    for_person:
+      'Esta semana bajamos {m1} a {q3} para que salgan las repeticiones completas. La otra volvemos a subir.',
+    figures: {
+      q1: { kind: 'count', value: 3, of: 'weeks' },
+      q2: { kind: 'load', value: 80, unit: 'kg' },
+      q3: { kind: 'load', value: 75, unit: 'kg' },
+    },
+    changes: [
+      { kind: 'target_load', from: 80, to: 75, unit: 'kg', confirmed: null },
+      { kind: 'target_reps', from: 8, to: 10, unit: null, confirmed: null },
+    ],
+    outcome: null,
+    sessions: [
+      assistantSession('21', '2026-12-16', 80, 6),
+      assistantSession('22', '2026-12-09', 80, 7),
+      assistantSession('23', '2026-12-02', 80, 8),
+    ],
+  },
+  {
+    id: ASSISTANT_OBSERVATION_ID,
+    status: 'pending',
+    created_at: '2026-12-24T12:30:00.000Z',
+    expires_at: '2027-01-07T12:30:00.000Z',
+    settled_at: null,
+    reason: null,
+    signal_kind: 'missed-sessions',
+    change: 'observation',
+    movement: null,
+    language: 'es',
+    message: '{person} lleva {q1} sesiones planeadas sin entrenar. La última que hizo fue el {q2}.',
+    for_person:
+      'Ana, las dos últimas sesiones quedaron sin hacer. Si el horario no te está sirviendo, dime y las movemos.',
+    figures: {
+      q1: { kind: 'count', value: 2, of: 'sessions' },
+      q2: { kind: 'date', value: '2026-12-16' },
+    },
+    changes: [],
+    outcome: null,
+    sessions: [],
+  },
+  {
+    id: '01991600-f000-7000-8000-000000000003',
+    status: 'confirmed',
+    created_at: '2026-12-18T14:00:00.000Z',
+    expires_at: '2027-01-01T14:00:00.000Z',
+    settled_at: '2026-12-19T15:20:00.000Z',
+    reason: null,
+    signal_kind: 'performance-drop',
+    change: 'prescription',
+    movement: assistantMovement('12', 'Remo con barra'),
+    language: 'es',
+    message:
+      'En {m1} bajó de {q1} a {q2} repeticiones con la misma carga en dos sesiones seguidas.',
+    for_person: null,
+    figures: {
+      q1: { kind: 'count', value: 10, of: 'reps' },
+      q2: { kind: 'count', value: 7, of: 'reps' },
+    },
+    changes: [{ kind: 'target_sets', from: 4, to: 3, unit: null, confirmed: 3 }],
+    outcome: null,
+    sessions: [],
+  },
+  {
+    id: '01991600-f000-7000-8000-000000000004',
+    status: 'confirmed',
+    created_at: '2026-11-26T14:00:00.000Z',
+    expires_at: '2026-12-10T14:00:00.000Z',
+    settled_at: '2026-11-27T16:45:00.000Z',
+    reason: null,
+    signal_kind: 'stalled-progress',
+    change: 'prescription',
+    movement: assistantMovement('13', 'Peso muerto'),
+    language: 'es',
+    message: 'Llevaba {q1} semanas sin completar las repeticiones con {q2} en {m1}.',
+    for_person: null,
+    figures: {
+      q1: { kind: 'count', value: 3, of: 'weeks' },
+      q2: { kind: 'load', value: 110, unit: 'kg' },
+    },
+    changes: [{ kind: 'target_load', from: 110, to: 105, unit: 'kg', confirmed: 105 }],
+    outcome: {
+      result: 'improved',
+      measured_at: '2026-12-18T05:00:00.000Z',
+      before: { e1rm_kg: 124.7, load_kg: 110, reps: 4, trained_on: '2026-11-24' },
+      after: { e1rm_kg: 131.3, load_kg: 112.5, reps: 5, trained_on: '2026-12-15' },
+    },
+    sessions: [],
+  },
+  {
+    id: '01991600-f000-7000-8000-000000000005',
+    status: 'dismissed',
+    created_at: '2026-12-08T14:00:00.000Z',
+    expires_at: '2026-12-22T14:00:00.000Z',
+    settled_at: '2026-12-09T09:10:00.000Z',
+    reason: 'already_handled',
+    signal_kind: 'stalled-progress',
+    change: 'prescription',
+    movement: assistantMovement('14', 'Sentadilla trasera'),
+    language: 'es',
+    message: 'En {m1} repitió {q1} durante {q2} semanas.',
+    for_person: null,
+    figures: {
+      q1: { kind: 'load', value: 90, unit: 'kg' },
+      q2: { kind: 'count', value: 3, of: 'weeks' },
+    },
+    changes: [{ kind: 'target_reps', from: 6, to: 8, unit: null, confirmed: null }],
+    outcome: null,
+    sessions: [],
+  },
+]
+
+export const assistantNotices = [
+  {
+    id: ASSISTANT_UNSEEN_NOTICE_ID,
+    signal_kind: 'progress',
+    movement: assistantMovement('14', 'Sentadilla trasera'),
+    language: 'es',
+    message: '{person} subió {m1} de {q1} a {q2} en {q3} semanas.',
+    figures: {
+      q1: { kind: 'load', value: 90, unit: 'kg' },
+      q2: { kind: 'load', value: 100, unit: 'kg' },
+      q3: { kind: 'count', value: 4, of: 'weeks' },
+    },
+    created_at: '2026-12-24T12:30:00.000Z',
+    seen_at: null,
+  },
+  {
+    id: '01991600-f100-7000-8000-000000000002',
+    signal_kind: 'plan-ending',
+    movement: null,
+    language: 'es',
+    message: 'Su programa termina el {q1}. Le quedan {q2} sesiones planeadas.',
+    figures: {
+      q1: { kind: 'date', value: '2027-01-10' },
+      q2: { kind: 'count', value: 6, of: 'sessions' },
+    },
+    created_at: '2026-12-20T12:30:00.000Z',
+    seen_at: '2026-12-20T18:02:00.000Z',
+  },
+]
+
+export const assistantMutes = [
+  { signal_kind: 'nutrition-gap', muted_at: '2026-12-03T10:00:00.000Z' },
+]
+
+/** A client the assistant watches, with everything above left for the caller. */
+export const watchedClientAssistant = (): StudioApiFixture['clientAssistant'] => ({
+  state: 'active',
+  proposals: structuredClone(assistantProposals),
+  notices: structuredClone(assistantNotices),
+  mutes: structuredClone(assistantMutes),
+})
+
+/** What the home answers when the assistant left something about four clients. */
+export const todayAssistant = {
+  count: 4,
+  items: (
+    [
+      ['Ana Álvarez', clientCard.person_id, 2, 1],
+      ['Alejandro Rangel Buitrago', '01991600-7000-7000-8000-0000000002a1', 1, 0],
+      ['Mariana Ortiz', '01991600-7000-7000-8000-0000000002a2', 0, 2],
+      ['Julián Pardo', '01991600-7000-7000-8000-0000000002a3', 1, 1],
+    ] as const
+  ).map(([display_name, person_id, proposals, notices], index) => ({
+    person_id,
+    display_name,
+    relationship_id: `01991600-7000-7000-8000-0000000003a${String(index)}`,
+    proposals,
+    notices,
+    latest_at: '2026-12-24T12:30:00.000Z',
+  })),
+  link: { operation_id: 'getStudioClientCard', query: {} },
+}
+
 export function createStudioApiFixture(
   overrides: Partial<StudioApiFixture> = {},
 ): StudioApiFixture {
@@ -3612,6 +3867,10 @@ export function createStudioApiFixture(
     prescriptionOutcome: 'revised',
     proposedCorrections: [],
     proposalRegisterOutcome: 'ok',
+    clientAssistant: { state: 'active', proposals: [], notices: [], mutes: [] },
+    assistantDecisionOutcome: 'ok',
+    assistantLevels: {},
+    assistantDailyEmail: {},
     clientProgress: structuredClone(clientProgress),
     relationshipAssignments: structuredClone(relationshipAssignments),
     assignmentsCursor: 'ok',
@@ -3765,6 +4024,8 @@ function defaultResponse(
   request: MockRequest,
   fixture: StudioApiFixture,
 ): MockResponse | undefined {
+  const assistant = assistantResponse(request, fixture)
+  if (assistant) return assistant
   if (request.method === 'GET' && request.path === '/studio/v1/telemetry-config') {
     return {
       status: 200,
@@ -7060,6 +7321,197 @@ function contentPage(items: readonly unknown[], search: string, name: string) {
     data: items.slice(offset, offset + limit),
     page: { has_more: hasMore, next_cursor: hasMore ? `${name}-offset-${offset + limit}` : null },
   }
+}
+
+/*
+ * The assistant in Studio: `OP-ITL-007`, `008`, `009`, `013`, `014`, `015`,
+ * `023`, `025` and `026`. The simulator applies the rules a screen can see.
+ * A decided proposal stops waiting and keeps how it ended, with the values
+ * that entered; a second decision over it is the 409 the server gives. A
+ * notice is seen once and stays as first seen. The level that counts is the
+ * lower of the caller's and the gym's, and one above the gym's is refused.
+ */
+const ASSISTANT_RANK: Readonly<Record<string, number>> = { off: 0, flags: 1, proposes: 2 }
+/** When the simulator says a decision, a «visto» or a mute happened. */
+const ASSISTANT_NOW = '2026-12-25T15:00:00.000Z'
+
+function assistantResponse(
+  request: MockRequest,
+  fixture: StudioApiFixture,
+): MockResponse | undefined {
+  const client = /^\/studio\/v1\/organizations\/[^/]+\/clients\/[^/]+\/intelligence\/(.+)$/.exec(
+    request.path,
+  )
+  if (client) return clientAssistantResponse(request, fixture, client[1] ?? '')
+  const gym = /^\/studio\/v1\/organizations\/([^/]+)\/intelligence\/([a-z-]+)$/.exec(request.path)
+  if (gym) return gymAssistantResponse(request, fixture, gym[1] ?? '', gym[2] ?? '')
+  return undefined
+}
+
+function clientAssistantResponse(
+  request: MockRequest,
+  fixture: StudioApiFixture,
+  rest: string,
+): MockResponse | undefined {
+  const held = fixture.clientAssistant
+  if (request.method === 'GET') {
+    if (rest === 'state') return { status: 200, body: { state: held.state } }
+    if (rest === 'proposals') return { status: 200, body: { data: held.proposals } }
+    if (rest === 'notices') return { status: 200, body: { data: held.notices } }
+    if (rest === 'mutes') return { status: 200, body: { data: held.mutes } }
+    return undefined
+  }
+
+  const decision = /^proposals\/([^/]+)\/(confirmation|dismissal)$/.exec(rest)
+  if (decision && request.method === 'POST') {
+    const refused = assistantRefusal(fixture.assistantDecisionOutcome)
+    if (refused) return refused
+    const proposal = held.proposals.map(objectValue).find((one) => one['id'] === decision[1])
+    if (!proposal) return { status: 404, body: problem('not-found', 404) }
+    if (proposal['status'] !== 'pending') return { status: 409, body: problem('conflict', 409) }
+    const sent = objectValue(request.body)
+    const settled =
+      decision[2] === 'confirmation'
+        ? { status: 'confirmed', reason: null, changes: confirmedChanges(proposal, sent) }
+        : { status: 'dismissed', reason: sent['reason'] ?? null }
+    held.proposals = held.proposals.map((one) =>
+      objectValue(one)['id'] === decision[1]
+        ? { ...objectValue(one), ...settled, settled_at: ASSISTANT_NOW }
+        : one,
+    )
+    return {
+      status: 200,
+      body: {
+        id: proposal['id'],
+        status: settled.status,
+        created_at: proposal['created_at'],
+        expires_at: proposal['expires_at'],
+        settled_at: ASSISTANT_NOW,
+        reason: settled.reason,
+      },
+    }
+  }
+
+  const seen = /^notices\/([^/]+)\/acknowledgement$/.exec(rest)
+  if (seen && request.method === 'POST') {
+    const notice = held.notices.map(objectValue).find((one) => one['id'] === seen[1])
+    if (!notice) return { status: 404, body: problem('not-found', 404) }
+    // Seen stays as it was first seen: a second «visto» answers the first instant.
+    const seenAt = typeof notice['seen_at'] === 'string' ? notice['seen_at'] : ASSISTANT_NOW
+    held.notices = held.notices.map((one) =>
+      objectValue(one)['id'] === seen[1] ? { ...objectValue(one), seen_at: seenAt } : one,
+    )
+    return { status: 200, body: { id: notice['id'], seen_at: seenAt } }
+  }
+
+  const mute = /^mutes\/([a-z-]+)$/.exec(rest)
+  if (mute && (request.method === 'PUT' || request.method === 'DELETE')) {
+    const others = held.mutes.filter((one) => objectValue(one)['signal_kind'] !== mute[1])
+    const kept = held.mutes.find((one) => objectValue(one)['signal_kind'] === mute[1])
+    held.mutes =
+      request.method === 'DELETE'
+        ? others
+        : [...others, kept ?? { signal_kind: mute[1], muted_at: ASSISTANT_NOW }]
+    return { status: 200, body: { data: held.mutes } }
+  }
+  return undefined
+}
+
+/** What entered her plan: the value he named for a kind, or the one proposed. */
+function confirmedChanges(
+  proposal: Record<string, unknown>,
+  sent: Record<string, unknown>,
+): Record<string, unknown>[] {
+  const named = Array.isArray(sent['changes']) ? sent['changes'].map(objectValue) : []
+  const proposed = Array.isArray(proposal['changes']) ? proposal['changes'].map(objectValue) : []
+  return proposed.map((change) => ({
+    ...change,
+    confirmed: named.find((one) => one['kind'] === change['kind'])?.['value'] ?? change['to'],
+  }))
+}
+
+function assistantRefusal(
+  outcome: StudioApiFixture['assistantDecisionOutcome'],
+): MockResponse | undefined {
+  if (outcome === 'ok') return undefined
+  if (outcome === 'failure') return { status: 503, body: problem('upstream-unavailable', 503) }
+  const status = { conflict: 409, 'service-paused': 409, 'scope-required': 403, gone: 404 }
+  if (outcome === 'validation-failed') {
+    return {
+      status: 422,
+      body: problem('validation-failed', 422, { errors: [{ code: 'value', path: '/changes' }] }),
+    }
+  }
+  const code = outcome === 'gone' ? 'not-found' : outcome
+  return { status: status[outcome], body: problem(code, status[outcome]) }
+}
+
+function gymAssistantResponse(
+  request: MockRequest,
+  fixture: StudioApiFixture,
+  organizationId: string,
+  part: string,
+): MockResponse | undefined {
+  if (request.method !== 'GET' && request.method !== 'PUT') return undefined
+  const sent = objectValue(request.body)
+  const own = fixture.assistantLevels[organizationId] ?? {
+    level: 'proposes',
+    maximum_level: 'proposes',
+  }
+  const rank = (level: string) => ASSISTANT_RANK[level] ?? 0
+  const answer = (levels: { level: string; maximum_level: string }) => ({
+    ...levels,
+    effective_level:
+      rank(levels.level) <= rank(levels.maximum_level) ? levels.level : levels.maximum_level,
+  })
+
+  if (part === 'level') {
+    if (request.method === 'GET') return { status: 200, body: answer(own) }
+    const level = String(sent['level'])
+    // Above the gym's maximum is the 409 the control never offers.
+    if (rank(level) > rank(own.maximum_level)) {
+      return { status: 409, body: problem('conflict', 409) }
+    }
+    fixture.assistantLevels[organizationId] = { ...own, level }
+    return { status: 200, body: answer({ ...own, level }) }
+  }
+
+  if (part === 'daily-email') {
+    if (request.method === 'PUT') {
+      fixture.assistantDailyEmail[organizationId] = sent['enabled'] === true
+    }
+    return { status: 200, body: { enabled: fixture.assistantDailyEmail[organizationId] ?? true } }
+  }
+
+  if (part === 'maximum-level') {
+    // Read and set only by whoever holds the capability in that organization.
+    if (!holdsAssistantMaximum(fixture, organizationId)) {
+      return { status: 403, body: problem('forbidden', 403) }
+    }
+    if (request.method === 'PUT') {
+      fixture.assistantLevels[organizationId] = { ...own, maximum_level: String(sent['level']) }
+    }
+    return {
+      status: 200,
+      body: { level: fixture.assistantLevels[organizationId]?.maximum_level ?? own.maximum_level },
+    }
+  }
+  return undefined
+}
+
+function holdsAssistantMaximum(fixture: StudioApiFixture, organizationId: string): boolean {
+  const membership = fixture.memberships
+    .map(objectValue)
+    .find((one) => one['organization_id'] === organizationId && one['status'] === 'active')
+  const roles = Array.isArray(membership?.['roles']) ? membership['roles'] : []
+  return fixture.organizationRoles
+    .map(objectValue)
+    .filter((role) => roles.includes(role['code']))
+    .some((role) =>
+      (Array.isArray(role['capabilities']) ? role['capabilities'] : [])
+        .map(objectValue)
+        .some((capability) => capability['code'] === 'set_assistant_maximum'),
+    )
 }
 
 function objectValue(value: unknown): Record<string, unknown> {
