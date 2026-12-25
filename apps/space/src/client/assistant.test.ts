@@ -139,6 +139,24 @@ describe('the texts this build holds', () => {
   })
 })
 
+describe('the rows that open a screen of the assistant', () => {
+  // The longest caption seen whole on a phone has 35 characters; a longer one was cut.
+  const ONE_LINE = 36
+
+  // A row that ends in a chevron draws its caption on one line and cuts what does not fit.
+  test('T-SPC-UNIT-936 their captions fit one line, in both languages', () => {
+    for (const words of [es, en]) {
+      const captions = [
+        words.assistant.entry.caption,
+        words.assistant.change.row.caption,
+        words.assistant.memory.row.caption,
+        words.assistant.authorization.row(fullDay('2026-12-25T15:00:00.000Z', words)),
+      ]
+      for (const caption of captions) expect(caption.length).toBeLessThanOrEqual(ONE_LINE)
+    }
+  })
+})
+
 describe('the weeks a summary may be asked for', () => {
   test('T-SPC-UNIT-876 this week and the one before, whatever day it is', () => {
     expect(askableWeeks('2026-12-25')).toEqual(['2026-12-21', '2026-12-14'])

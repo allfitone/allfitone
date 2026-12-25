@@ -315,7 +315,7 @@ export const assistant = {
   change: {
     card: 'Spot · Cambio en tu plan',
     screen: 'Cambios en tu plan',
-    row: { name: 'Cambios en tu plan', caption: 'Lo que confirmó tu profesional y cómo te fue' },
+    row: { name: 'Cambios en tu plan', caption: 'Lo que confirmó tu profesional' },
     confirmed: (day: string) => `Lo propuse y tu profesional lo confirmó el ${day}.`,
     adjusted: 'Tu profesional ajustó los valores antes de confirmarlo.',
     observation: 'Tu profesional te escribió',
@@ -351,7 +351,7 @@ export const assistant = {
     screen: 'Lo que Spot sabe de ti',
     row: {
       name: 'Lo que Spot sabe de ti',
-      caption: 'Lo que contaste, tus molestias, notas y propuestas',
+      caption: 'Lo que contaste y lo que anotó',
     },
     lead: 'Esto es todo lo que guardo o leo de ti. No hay nada más.',
     since: (day: string) => `Desde el ${day}`,

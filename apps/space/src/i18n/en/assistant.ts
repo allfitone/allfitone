@@ -69,7 +69,7 @@ const TEXTS: Readonly<Record<string, ConsentWords>> = {
 
 export const assistant: Dictionary['assistant'] = {
   title: 'Spot',
-  entry: { name: 'Spot', caption: 'What it looks at and what it leaves you' },
+  entry: { name: 'Spot', caption: 'What it sees and what it leaves you' },
   unreadable: "I couldn't read this. Check your connection and try again.",
   invite: {
     read: 'Read and authorize',
@@ -295,7 +295,7 @@ export const assistant: Dictionary['assistant'] = {
     screen: 'Changes in your plan',
     row: {
       name: 'Changes in your plan',
-      caption: 'What your professional confirmed and how it went',
+      caption: 'What your professional confirmed',
     },
     confirmed: (day) => `I proposed it and your professional confirmed it on ${day}.`,
     adjusted: 'Your professional adjusted the values before confirming it.',
@@ -332,7 +332,7 @@ export const assistant: Dictionary['assistant'] = {
     screen: 'What Spot knows about you',
     row: {
       name: 'What Spot knows about you',
-      caption: 'What you told us, your discomforts, notes and proposals',
+      caption: 'What you told us and what it noted',
     },
     lead: "This is everything I keep or read about you. There's nothing else.",
     since: (day) => `Since ${day}`,
