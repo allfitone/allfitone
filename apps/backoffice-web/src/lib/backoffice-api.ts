@@ -64,6 +64,7 @@ export type SupportAttentionPanel = AllfitV1Schemas['SupportAttentionPanel']
 export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
 export type SignalCensus = AllfitV1Schemas['SignalCensus']
 export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
 export type SupportBusinessMetric = AllfitV1Schemas['SupportBusinessMetric']
 export type PlatformPlanCatalogue = AllfitV1Schemas['PlatformPlanCatalogue']
 export type PlatformPlan = AllfitV1Schemas['PlatformPlan']
@@ -456,6 +457,11 @@ export const backofficeApi = {
     requestJson<SignalCensus>('/backoffice/v1/support/signal-census', signal ? { signal } : {}),
   assistantRuns: (signal?: AbortSignal) =>
     requestJson<AssistantRuns>('/backoffice/v1/support/assistant-runs', signal ? { signal } : {}),
+  assistantFigures: (signal?: AbortSignal) =>
+    requestJson<AssistantFigures>(
+      '/backoffice/v1/support/assistant-figures',
+      signal ? { signal } : {},
+    ),
 
   verificationRequests: (signal?: AbortSignal) =>
     requestJson<{ items: CredentialVerificationRequest[] }>(

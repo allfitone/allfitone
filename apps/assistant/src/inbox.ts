@@ -44,6 +44,8 @@ export interface Inbox {
   evaluateNext(): Promise<Measure | null>
   /** The next person whose local day ended, or null when nobody is left. */
   sweepNext(): Promise<Measure | null>
+  /** Says how the changes confirmed three weeks ago went, and answers how many it measured. */
+  measureOutcomes(): Promise<number>
   /** Deletes what outlived its term, and answers how many rows. */
   purge(): Promise<number>
   close(): Promise<void>
@@ -130,6 +132,13 @@ export function createInbox(sql: postgres.Sql): Inbox {
           select opened, closed, proposals, notices, silenced, failed from intelligence.sweep_next()`,
       )
       return measured ? { ...measured } : null
+    },
+    async measureOutcomes() {
+      const [row] = await ask(
+        (transaction) => transaction<{ measured: number }[]>`
+          select intelligence.measure_outcomes() as measured`,
+      )
+      return row?.measured ?? 0
     },
     async purge() {
       const [row] = await ask(

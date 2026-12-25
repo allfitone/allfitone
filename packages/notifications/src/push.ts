@@ -19,6 +19,8 @@
  * **A push says what happened and nothing about her** (`NT-3`). The words come from the
  * notice's kind in her language, Spanish while she has none, and carry at most the
  * organization's name: never a person's name, a measure, a meal or anything about health.
+ * What the assistant left is said the same way: that there is a proposal or a note, never
+ * a figure, an exercise or what it found. Its notes stay in the app and have no words here.
  */
 
 import { NotificationDeliveryError, type FetchLike } from './index.js'
@@ -38,6 +40,8 @@ export type PushNoticeKind =
   | 'goal_proposed'
   | 'password_changed'
   | 'email_changed'
+  | 'assistant_proposal'
+  | 'assistant_alert'
 
 export interface PushMessage {
   token: string
@@ -184,6 +188,14 @@ const WORDS: Record<PushLocale, Record<PushNoticeKind, Words>> = {
       title: () => 'Tu correo cambió',
       body: 'Si no fuiste tú, ábrela ahora.',
     },
+    assistant_proposal: {
+      title: () => 'Spot tiene una propuesta para tu rutina',
+      body: 'Ábrela para aceptarla o descartarla.',
+    },
+    assistant_alert: {
+      title: () => 'Spot tiene un aviso sobre tu entrenamiento',
+      body: 'Ábrela para verlo.',
+    },
   },
   en: {
     client_invitation: {
@@ -233,6 +245,14 @@ const WORDS: Record<PushLocale, Record<PushNoticeKind, Words>> = {
     email_changed: {
       title: () => 'Your email changed',
       body: 'If it was not you, open it now.',
+    },
+    assistant_proposal: {
+      title: () => 'Spot has a proposal for your routine',
+      body: 'Open it to accept or dismiss it.',
+    },
+    assistant_alert: {
+      title: () => 'Spot has a note about your training',
+      body: 'Open it to see it.',
     },
   },
 }

@@ -3,6 +3,8 @@ import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 type SignalCensus = AllfitV1Schemas['SignalCensus']
 type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+type AssistantFigures = AllfitV1Schemas['AssistantFigures']
+type AssistantFiguresLine = AllfitV1Schemas['AssistantFiguresLine']
 
 const BACKOFFICE_ORIGIN = 'http://127.0.0.1:3102'
 
@@ -41,6 +43,7 @@ export interface BackofficeFixture {
   business?: BusinessFixture
   signalCensus?: SignalCensusFixture
   assistantRuns?: AssistantRunsFixture
+  assistantFigures?: AssistantFiguresFixture
   verification?: VerificationFixture
   breakGlass?: BreakGlassFixture
   requests: MockRequest[]
@@ -587,6 +590,10 @@ export function directoryOrganization(
  * sign-up that waits, and stops counting for the inviter. Taking the mark back returns
  * the sign-up to what it was and puts it back in line for a number. It refuses a query it
  * cannot read rather than ignoring it.
+ *
+ * It keeps answering what the list's referrals left on a sign-up (its code, who invited
+ * it, its counts, a discard on joining), because the API still does. The screen shows
+ * none of it.
  */
 export interface WaitlistFixture {
   refusal?: { status: number; code: string }
@@ -1197,6 +1204,167 @@ export function signalCensusRecord(overrides: Partial<SignalCensus> = {}): Signa
 export interface AssistantRunsFixture {
   refusal?: { status: number; code: string }
   runs?: AssistantRuns
+}
+
+export interface AssistantFiguresFixture {
+  refusal?: { status: number; code: string }
+  figures?: AssistantFigures
+}
+
+/** A line nobody decided anything on: counts at zero, and nothing to divide by. */
+export const NO_FIGURES: AssistantFiguresLine = {
+  availability: 'available',
+  decided: 0,
+  confirmed: 0,
+  dismissed: 0,
+  expired: 0,
+  confirmed_share: null,
+  confirmed_with_values: 0,
+  confirmed_unadjusted: 0,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: 0,
+  improved: 0,
+  improved_share: null,
+  notes_reacted: 0,
+  notes_useful: 0,
+  useful_share: null,
+}
+
+/** A line with too few people behind it: every figure withheld. */
+export const WITHHELD_FIGURES = Object.fromEntries(
+  Object.keys(NO_FIGURES).map((key) => [key, key === 'availability' ? 'below_threshold' : null]),
+) as AssistantFiguresLine
+
+/** Three months of beta: over the goal, professionals decide in a day, one kind too small. */
+export function assistantFiguresRecord(
+  overrides: Partial<AssistantFigures> = {},
+): AssistantFigures {
+  const decided = (
+    confirmed: number,
+    dismissed: number,
+    expired: number,
+    rest: Partial<AssistantFiguresLine>,
+  ): AssistantFiguresLine => ({
+    ...NO_FIGURES,
+    decided: confirmed + dismissed,
+    confirmed,
+    dismissed,
+    expired,
+    confirmed_share: Math.round((confirmed / (confirmed + dismissed)) * 1000) / 1000,
+    ...rest,
+  })
+  return {
+    generated_at: '2026-12-24T12:00:00.000Z',
+    window_days: 90,
+    minimum_aggregate: 5,
+    confirmed_share_goal: 0.5,
+    total: decided(74, 44, 9, {
+      confirmed_with_values: 61,
+      confirmed_unadjusted: 45,
+      unadjusted_share: 0.738,
+      hours_to_decision: 19.5,
+      measured: 38,
+      improved: 24,
+      improved_share: 0.632,
+      notes_reacted: 132,
+      notes_useful: 97,
+      useful_share: 0.735,
+    }),
+    recipients: [
+      {
+        ...decided(21, 17, 5, {
+          confirmed_with_values: 21,
+          confirmed_unadjusted: 18,
+          unadjusted_share: 0.857,
+          hours_to_decision: 52,
+          measured: 11,
+          improved: 6,
+          improved_share: 0.545,
+          notes_reacted: 132,
+          notes_useful: 97,
+          useful_share: 0.735,
+        }),
+        recipient: 'self',
+        signals: [
+          {
+            ...decided(12, 11, 3, {
+              confirmed_with_values: 12,
+              confirmed_unadjusted: 11,
+              unadjusted_share: 0.917,
+              hours_to_decision: 61,
+              measured: 7,
+              improved: 4,
+              improved_share: 0.571,
+            }),
+            signal_kind: 'stalled-progress',
+          },
+          {
+            ...decided(9, 6, 2, {
+              confirmed_with_values: 9,
+              confirmed_unadjusted: 7,
+              unadjusted_share: 0.778,
+              hours_to_decision: 40,
+              measured: 4,
+              improved: 2,
+              improved_share: 0.5,
+            }),
+            signal_kind: 'performance-drop',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 88,
+            notes_useful: 71,
+            useful_share: 0.807,
+            signal_kind: 'progress',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 31,
+            notes_useful: 17,
+            useful_share: 0.548,
+            signal_kind: 'nutrition-gap',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 13,
+            notes_useful: 9,
+            useful_share: 0.692,
+            signal_kind: 'plan-ending',
+          },
+        ],
+      },
+      {
+        ...decided(53, 27, 4, {
+          confirmed_with_values: 40,
+          confirmed_unadjusted: 27,
+          unadjusted_share: 0.675,
+          hours_to_decision: 14,
+          measured: 27,
+          improved: 18,
+          improved_share: 0.667,
+        }),
+        recipient: 'professional',
+        signals: [
+          { ...WITHHELD_FIGURES, signal_kind: 'missed-sessions' },
+          {
+            ...decided(31, 14, 2, {
+              confirmed_with_values: 31,
+              confirmed_unadjusted: 20,
+              unadjusted_share: 0.645,
+              hours_to_decision: 16.5,
+              measured: 21,
+              improved: 15,
+              improved_share: 0.714,
+            }),
+            signal_kind: 'stalled-progress',
+          },
+          { ...WITHHELD_FIGURES, signal_kind: 'performance-drop' },
+        ],
+      },
+    ],
+    ...overrides,
+  }
 }
 
 /** Nine days in shadow, inside every limit: what is left is time and proposals. */
@@ -2319,6 +2487,12 @@ export async function mockBackofficeApi(
       const { refusal, runs } = fixture.assistantRuns ?? {}
       if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
       else await fulfill(route, 200, runs ?? assistantRunsRecord())
+      return
+    }
+    if (request.path === '/backoffice/v1/support/assistant-figures') {
+      const { refusal, figures } = fixture.assistantFigures ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, figures ?? assistantFiguresRecord())
       return
     }
     if (

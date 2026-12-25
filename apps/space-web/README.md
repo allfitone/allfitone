@@ -29,9 +29,11 @@ browser prefers, Spanish by default.
 
 ## Waitlist
 
-The landing's actions lead to `/{lang}/waitlist`, the page every shared referral
-link opens (`?ref=CODE`); the landing also carries the form in its `#waitlist`
-section. The API's waitlist operations (OP-WL-001 to OP-WL-005, ADR-050) are
+The landing's actions lead to `/{lang}/waitlist`; the landing also carries the
+form in its `#waitlist` section. The first 100 people to confirm are Founding
+Members: they get their number, the early access and the founder price. The list
+had referral links, levels and rewards too, until the owner dropped them in
+December 2026. The API's waitlist operations (OP-WL-001 to OP-WL-005, ADR-050) are
 reached only through this app's server: the browser posts to
 `/api/waitlist/<operation>` (`signups`, `email-requests`, `confirmations`,
 `link-reads`, `departures`), and `src/lib/waitlist-relay.ts` forwards the
@@ -49,11 +51,15 @@ request to `NEXT_PUBLIC_API_URL` with what only the server has:
 The waitlist emails link to three pages, each with its token in the fragment
 (`#token=…`), so it never reaches a server log or a `Referer`:
 
-| Page                         | What it does                                              |
-| ---------------------------- | --------------------------------------------------------- |
-| `/{lang}/waitlist/confirm`   | Confirms the email as soon as it opens                    |
-| `/{lang}/waitlist/referrals` | «Mi link»: the code, the link and the referral count      |
-| `/{lang}/waitlist/leave`     | Asks first, then deletes the sign-up; it cannot be undone |
+| Page                       | What it does                                                   |
+| -------------------------- | -------------------------------------------------------------- |
+| `/{lang}/waitlist/confirm` | Confirms the email as soon as it opens                         |
+| `/{lang}/waitlist/place`   | The person's place: confirmed or not, and the number they hold |
+| `/{lang}/waitlist/leave`   | Asks first, then deletes the sign-up; it cannot be undone      |
+
+The emails sent while the list had referrals link to `/{lang}/waitlist/referrals`,
+which `next.config.ts` redirects to `/{lang}/waitlist/place`; the browser keeps
+the fragment across the redirect.
 
 The page reads the token, takes it off the address bar and keeps it in session
 storage for the tab. A link the API does not recognise shows one message
@@ -63,9 +69,8 @@ whatever the reason, with a form to ask for the email again. The three pages are
 The e2e suite answers `/api/waitlist/*` in the browser, so it never needs the
 API; `src/lib/waitlist-relay.test.ts` covers the relay itself.
 
-The offer, the referral levels and the terms are in the dictionaries
-(`waitlist`, `form`, `founding`, `referrals`, `waitlistPage`). The strategy they
-follow is the owner's launch plan of 2026-11-07.
+The offer and the terms are in the dictionaries (`waitlist`, `form`, `founding`,
+`waitlistPage`).
 
 ## Store links
 

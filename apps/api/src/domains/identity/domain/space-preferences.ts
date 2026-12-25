@@ -36,6 +36,7 @@ export const NOTIFICATION_CATEGORIES: readonly SpaceNotificationCategory[] = [
   'consent',
   'correction',
   'nutrition',
+  'assistant',
   'security',
 ]
 export const NOTIFICATION_CHANNELS: readonly SpaceNotificationChannel[] = ['email', 'push']

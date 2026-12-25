@@ -1567,7 +1567,7 @@ export interface paths {
     }
     /**
      * List my notices
-     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422.
+     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422. What the assistant left for her (the kinds `assistant_proposal`, `assistant_alert` and `assistant_note`) is listed and counted only with `include=assistant`, so a build with no words for those kinds never receives one (ADR-057). Its proposal awaits fourteen days, for whoever trains alone.
      */
     get: operations['listMySpaceNotices']
     put?: never
@@ -5201,6 +5201,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/changes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the changes a professional confirmed for the person
+     * @description HU-SP-131. For whoever trains with a professional: the changes to her plan the assistant proposed to him and he confirmed, and the observations he confirmed, the newest first and twenty at most. Each brings what entered her plan, a short explanation, and three weeks later how it went.
+     *
+     *     What still waits for him, what he dismissed and what expired is never here. The explanation was written for the values that were proposed: when he adjusted them before confirming, the change comes with what entered and no explanation. A change he made by hand is not here either: it reads as it always did. One whose words were emptied, because she withdrew the consent, is not listed.
+     */
+    get: operations['listIntelligenceProfessionalChanges']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/intelligence/proposals': {
     parameters: {
       query?: never
@@ -5533,6 +5555,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/intelligence/daily-email': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant emails this professional about a gym
+     * @description HU-STUDIO-091, criterion 5. Whether they are emailed, at most once every 24 hours, that the assistant left something for them in this gym. Whoever never chose has it on. Anyone with a live membership in an open gym has an answer; anybody else is 403.
+     */
+    get: operations['getProfessionalIntelligenceDailyEmail']
+    /**
+     * Turn the assistant's email about a gym on or off for this professional
+     * @description HU-STUDIO-091, criterion 5. Sets it in this gym, and in no other. Off, they are sent no email about what the assistant left; what waits keeps waiting in Studio. Their level is not changed, and nobody else of the team learns what they chose. The same answer again changes nothing.
+     */
+    put: operations['putProfessionalIntelligenceDailyEmail']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/intelligence/maximum-level': {
     parameters: {
       query?: never
@@ -5596,6 +5642,28 @@ export interface paths {
      * @description HU-STUDIO-091. Lifts a mute of this coach about her. Lifting what is not muted changes nothing. The answer is what they still mute about her.
      */
     delete: operations['unmuteClientIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/state': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant watches a client for this coach
+     * @description HU-STUDIO-090. One word about a client the caller attends: `active`, or the first reason nothing of the assistant reaches him, asked from the widest to the one about her. That she has not agreed to the use of AI is told only when it is the reason, is the same answer whether she never agreed or took it back, and carries no date and nothing of what she has. It reads only: there is nothing here to ask her for it.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused and with nothing of her choice or her plan; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['getClientIntelligenceState']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -6141,6 +6209,29 @@ export interface paths {
      *     Requires `view_platform_metrics`.
      */
     get: operations['readBackofficeAssistantRuns']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/assistant-figures': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how the assistant is doing
+     * @description The five figures the assistant is measured with, over the last `window_days`: confirmed over decided, confirmed without adjusting, the median time to a decision, confirmed that improved and notes that were useful. For everybody, for each side and for each kind of signal.
+     *     Only the first has a goal, `confirmed_share_goal`. What expired is counted apart and is no decision; what waits, is in shadow, was overtaken by the plan or was cancelled is not counted at all.
+     *     A line with one to four people behind it is `below_threshold` with no figure, and so is a line that would give a small one away by subtraction: both sides are told or neither, and the kinds of a side only when the small ones are `minimum_aggregate` people together. With nobody a count reads zero. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantFigures']
     put?: never
     post?: never
     delete?: never
@@ -7086,8 +7177,8 @@ export interface components {
       consent: true
       /** @description The version of the privacy policy the person authorized. */
       policy_version: string
-      /** @description The code of whoever invited them. An unknown code is ignored. */
-      referral_code?: string
+      /** @description Ignored. The list had referrals until December 2026, and a page loaded before then may still send the code of whoever invited the person. It is accepted and not read: nobody is recorded as invited. */
+      referral_code?: unknown
       utm_source?: string
       utm_medium?: string
       utm_campaign?: string
@@ -10673,7 +10764,13 @@ export interface components {
     }
     /** @enum {string} */
     SpaceNotificationCategory:
-      'relationship' | 'assignment' | 'consent' | 'correction' | 'nutrition' | 'security'
+      | 'relationship'
+      | 'assignment'
+      | 'consent'
+      | 'correction'
+      | 'nutrition'
+      | 'assistant'
+      | 'security'
     /**
      * @description V1 sends no SMS (ADR-050).
      * @enum {string}
@@ -10699,7 +10796,7 @@ export interface components {
       enabled: boolean
     }
     SpaceNotificationPreferencesPut: {
-      /** @description Every category and channel exactly once. */
+      /** @description Every category and channel she was given, exactly once: the set is sent back whole, as it was read. */
       preferences: components['schemas']['SpaceNotificationPreferenceChoice'][]
     }
     SpacePreferences: {
@@ -10739,6 +10836,9 @@ export interface components {
       | 'goal_proposed'
       | 'password_changed'
       | 'email_changed'
+      | 'assistant_proposal'
+      | 'assistant_alert'
+      | 'assistant_note'
     /** @enum {string} */
     SpaceNoticeSubjectType:
       | 'invitation'
@@ -10750,6 +10850,8 @@ export interface components {
       | 'nutrition_goal_version'
       | 'password_change'
       | 'identity_action_request'
+      | 'assistant_proposal'
+      | 'assistant_notice'
     SpaceNotice: {
       id: components['schemas']['UuidV7']
       kind: components['schemas']['SpaceNoticeKind']
@@ -10902,6 +11004,7 @@ export interface components {
         team?: components['schemas']['StudioTodayTeam']
         new_relationships?: components['schemas']['StudioTodayRelationships']
         training?: components['schemas']['StudioTodayTraining']
+        assistant?: components['schemas']['StudioTodayAssistant']
       }
       /** @description How the organization is doing: only the indicators the caller's roles open. States, never work waiting. */
       indicators?: {
@@ -11029,6 +11132,31 @@ export interface components {
           /** Format: date-time */
           last_ended_at: string | null
         }
+        /** @description What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice. */
+        assistant?: {
+          proposals: number
+          notices: number
+        }
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    /** @description HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them. */
+    StudioTodayAssistant: {
+      count: number
+      /** @description Whoever has something to decide first, then the newest. */
+      items: {
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        relationship_id: components['schemas']['Uuid']
+        /** @description Proposals that wait for the caller's decision. */
+        proposals: number
+        /** @description Notices the caller has not marked seen. */
+        notices: number
+        /**
+         * Format: date-time
+         * @description When the newest of them was written.
+         */
+        latest_at: string
       }[]
       link: components['schemas']['StudioTodayLink']
     }
@@ -12788,7 +12916,7 @@ export interface components {
      */
     IntelligenceProposalStatus:
       'pending' | 'confirmed' | 'dismissed' | 'expired' | 'superseded' | 'cancelled'
-    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. */
+    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change. */
     IntelligenceProposalReason:
       | (
           | 'not_now'
@@ -12803,6 +12931,7 @@ export interface components {
           | 'session_annulled'
           | 'session_hidden'
           | 'professional_assigned'
+          | 'plan_not_own'
           | 'plan_changed'
           | 'signal_closed'
         )
@@ -12873,6 +13002,8 @@ export interface components {
         /** @description What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed. */
         confirmed: number | null
       }[]
+      /** @description How the change went, three weeks after it was confirmed. Null until then, for an observation, and for one that was never confirmed. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
       /** @description Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today. */
       sessions: {
         id: components['schemas']['Uuid']
@@ -12916,6 +13047,90 @@ export interface components {
     IntelligenceProposalList: {
       data: components['schemas']['IntelligenceProposal'][]
     }
+    /** @description Her best working set of the movement on one side of the change. */
+    IntelligenceOutcomeSet: {
+      /** @description The estimate the rules compare, `load × (1 + reps / 30)`, in kg. */
+      e1rm_kg: number
+      load_kg: number
+      reps: number
+      /** Format: date */
+      trained_on: string
+    }
+    /** @description How a confirmed change went. Her best working set of that movement in the three weeks after the confirmation, against the best of the last week she trained it before. It is measured once and a set logged later changes nothing. For a professional's change, a session she hid from that relationship is not counted. */
+    IntelligenceChangeOutcome: {
+      /**
+       * @description `improved` and `declined` are past two in a hundred of the estimate; `flat` is within it. `unknown` when she did not train the movement since, or nothing of before is left to compare.
+       * @enum {string}
+       */
+      result: 'improved' | 'flat' | 'declined' | 'unknown'
+      /** Format: date-time */
+      measured_at: string
+      /** @description Null for `unknown`, once what the proposal said was emptied, and when one of the two sessions no longer counts for the reader: annulled since, or, for a professional, hidden from his relationship since. */
+      before: components['schemas']['IntelligenceOutcomeSet'] | null
+      /** @description Null whenever `before` is. */
+      after: components['schemas']['IntelligenceOutcomeSet'] | null
+    }
+    /** @description A change of her plan, or an observation, that the assistant proposed to her professional and he confirmed. */
+    IntelligenceProfessionalChange: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      confirmed_at: string
+      relationship_id: components['schemas']['Uuid']
+      /**
+       * @description What the rules saw in what she logged.
+       * @enum {string}
+       */
+      signal_kind: 'missed-sessions' | 'stalled-progress' | 'performance-drop'
+      /**
+       * @description `prescription` adjusted the plan the gym assigned her, and `observation` is a text her professional sent her.
+       * @enum {string}
+       */
+      change: 'prescription' | 'observation'
+      /** @description The movement it is about. Null for an observation. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @description The assignment of hers that changed. Null for an observation. */
+      assignment_id: components['schemas']['Uuid'] | null
+      /** @description What her plan asked and what it asks since, in working sets, repetitions and the load's unit. Empty for an observation. */
+      changes: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        planned_step_id: components['schemas']['Uuid']
+        from: number
+        /** @description What entered her plan, which her professional may have adjusted. */
+        to: number
+        /**
+         * @description The unit of the plan, for a load.
+         * @enum {string|null}
+         */
+        unit: 'kg' | 'lb' | null
+      }[]
+      /** @description Why, written for her. It cites figures by reference, such as `{q1}`, painted from `figures`; `{m1}` stands for the movement's name. Null for an observation, and when her professional adjusted the values. */
+      explanation: {
+        /** @enum {string} */
+        language: 'es' | 'en'
+        message: string
+        /** @description Each figure the text cites, by its reference. */
+        figures: {
+          [key: string]: components['schemas']['IntelligenceFigure']
+        }
+      } | null
+      /** @description What her professional wrote to her, on the session it is about. Null for a change of her plan. */
+      observation: {
+        id: components['schemas']['Uuid']
+        execution_id: components['schemas']['Uuid']
+        content: string
+        /** Format: date-time */
+        written_at: string
+      } | null
+      /** @description How the change went, three weeks after it was confirmed. Null until then and for an observation. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
+    }
+    IntelligenceProfessionalChangeList: {
+      data: components['schemas']['IntelligenceProfessionalChange'][]
+    }
     /**
      * @description How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.
      * @enum {string}
@@ -12929,6 +13144,10 @@ export interface components {
       level: components['schemas']['IntelligenceLevelName']
       maximum_level: components['schemas']['IntelligenceLevelName']
       effective_level: components['schemas']['IntelligenceLevelName']
+    }
+    /** @description Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are. */
+    ProfessionalIntelligenceDailyEmail: {
+      enabled: boolean
     }
     /**
      * @description The kinds of signal the assistant tells about.
@@ -13041,6 +13260,22 @@ export interface components {
        * @description When he marked it seen; null until he does.
        */
       seen_at: string | null
+    }
+    /** @description Whether the assistant watches a client for the professional who asks. */
+    IntelligenceClientState: {
+      /**
+       * @description `active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).
+       * @enum {string}
+       */
+      state:
+        | 'active'
+        | 'not_available'
+        | 'off_for_organization'
+        | 'off_for_you'
+        | 'told_to_substitute'
+        | 'no_consent'
+        | 'not_in_plan'
+        | 'used_up'
     }
     IntelligenceNoticeList: {
       data: components['schemas']['IntelligenceNotice'][]
@@ -14615,6 +14850,126 @@ export interface components {
       to: number
       /** @enum {string|null} */
       unit: 'kg' | 'lb' | null
+    }
+    /** @description The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`. */
+    AssistantFigures: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description How many days back a proposal or a note may have been written. */
+      window_days: number
+      /** @description The fewest people a line has to have behind it to be told. */
+      minimum_aggregate: number
+      /** @description The share of confirmed over decided that lets the assistant open. The only goal. */
+      confirmed_share_goal: number
+      total: components['schemas']['AssistantFiguresLine']
+      /** @description Whoever trains alone first, then the professionals. */
+      recipients: components['schemas']['AssistantFiguresRecipient'][]
+    }
+    /** @description The figures of one group of people. */
+    AssistantFiguresLine: {
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /**
+     * @description `below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.
+     * @enum {string}
+     */
+    AssistantFiguresAvailability: 'available' | 'below_threshold'
+    /** @description The figures of one side, and of each kind of signal with something counted. */
+    AssistantFiguresRecipient: {
+      /** @enum {string} */
+      recipient: 'self' | 'professional'
+      signals: components['schemas']['AssistantFiguresSignal'][]
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /** @description The figures of one kind of signal of one side. */
+    AssistantFiguresSignal: {
+      /** @enum {string} */
+      signal_kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
     }
     /** @description Counts only, each carrying the period it was measured over. No identifier, name or contact travels here, so no figure can be used to reach a person. */
     SupportBusinessPanel: {
@@ -18599,6 +18954,8 @@ export interface operations {
       query?: {
         /** @description `all` by default; `awaiting` keeps only what waits on her decision. */
         filter?: 'all' | 'awaiting'
+        /** @description `assistant` adds what the assistant left for her, to the page and to both counts. Left out, none of it is listed or counted. */
+        include?: 'assistant'
         /** @description The `next_cursor` from a previous page. Opaque. */
         cursor?: string
       }
@@ -25279,6 +25636,31 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listIntelligenceProfessionalChanges: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What her professional confirmed, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProfessionalChangeList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   listIntelligenceProposals: {
     parameters: {
       query?: never
@@ -25882,6 +26264,73 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  getProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the email of this gym is on for them */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+      }
+    }
+    responses: {
+      /** @description The email as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   getOrganizationIntelligenceLevel: {
     parameters: {
       query?: never
@@ -26049,6 +26498,35 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getClientIntelligenceState: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the assistant watches her for him, or why not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceClientState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -27036,6 +27514,32 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AssistantRuns']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantFigures: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The figures of everybody, of each side and of each kind of signal */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantFigures']
         }
       }
       401: components['responses']['Unauthenticated']

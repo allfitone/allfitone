@@ -27,6 +27,7 @@
 [data-global-catalogue],
 [data-legal-holds],
 [data-organization-directory],
+[data-assistant-figures],
 [data-assistant-runs],
 [data-organization-file],
 [data-organization-handover],
@@ -499,6 +500,27 @@
   gap: var(--afo-space-1);
 }
 
+/* Five figures read as one row on a wide screen, where four and one would look unfinished. */
+[data-figures-five] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+/* A kind of signal sits under its side; what says a line is withheld reads as a note. */
+[data-figures-line] {
+  display: grid;
+  gap: var(--afo-space-1);
+  white-space: normal;
+}
+
+[data-figures-line='signal'] {
+  padding-inline-start: var(--afo-space-4);
+}
+
+[data-figures-line] span {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
 /* A rule and what opens it are one cell; the sentence wraps before it widens the table. */
 [data-census-rule] {
   display: grid;
@@ -943,17 +965,13 @@
   min-width: 0;
 }
 
-/* A person is a name, an address and a code: three lines of one cell, so the table
-   keeps a column for everything the team compares between rows. */
+/* A person is a name and an address: two lines of one cell, so the table keeps a
+   column for everything the team compares between rows. */
 [data-waitlist-person],
 [data-waitlist-stack] {
   display: grid;
   gap: 4px;
   justify-items: start;
-}
-
-[data-waitlist-stack][data-align='end'] {
-  justify-items: end;
 }
 
 /* Wide enough for an ordinary address on one line; a longer one wraps. */
@@ -963,8 +981,6 @@
 
 [data-waitlist-email],
 [data-waitlist-confirmed],
-[data-waitlist-inviter],
-[data-waitlist-discard-detail],
 [data-waitlist-fraud-reason],
 [data-waitlist-fraud-withdrawal] {
   font-size: var(--afo-font-size-sm);
@@ -976,8 +992,7 @@
   margin-block-start: 4px;
 }
 
-/* The inviter keeps its name whole, with its code under it. */
-[data-waitlist-inviter],
+/* The reason and its date, one under the other. */
 [data-waitlist-fraud-reason],
 [data-waitlist-fraud-withdrawal] {
   display: grid;
@@ -985,19 +1000,9 @@
   justify-items: start;
 }
 
-[data-waitlist-inviter] {
-  min-width: 9.5rem;
-}
-
 /* The action sits apart from whatever the row says above it. */
 [data-waitlist-stack] > * ~ [data-waitlist-action] {
   margin-block-start: 6px;
-}
-
-[data-waitlist-review] code {
-  font-family: var(--font-mono);
-  font-size: var(--afo-font-size-xs);
-  white-space: nowrap;
 }
 
 /* The reason of a mark, or of taking it back, is read in full: it is the record. */
@@ -1010,7 +1015,7 @@
   box-shadow: inset 3px 0 0 var(--color-destructive, currentColor);
 }
 
-/* Too narrow for six columns: each sign-up becomes a block that names its own
+/* Too narrow for five columns: each sign-up becomes a block that names its own
    fields, so nothing is reached by scrolling sideways. */
 @container waitlist (max-width: 1040px) {
   [data-waitlist-filter-row] {
@@ -1066,12 +1071,7 @@
     content: none;
   }
 
-  [data-waitlist-stack][data-align='end'] {
-    justify-items: start;
-  }
-
-  [data-waitlist-person],
-  [data-waitlist-inviter] {
+  [data-waitlist-person] {
     min-width: 0;
   }
 }

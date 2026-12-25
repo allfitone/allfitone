@@ -92,4 +92,20 @@ describe('the channels table (TECH-44, HU-SP-078)', () => {
     })
     expect(moved.filter((one) => !one.enabled)).toHaveLength(1)
   })
+
+  test('T-SPC-UNIT-869 a category this screen does not draw has no row and is sent back as it was read', () => {
+    const undrawn: ChannelPreference[] = [
+      { category: 'assistant', channel: 'email', enabled: false, locked: false, available: true },
+      { category: 'assistant', channel: 'push', enabled: true, locked: false, available: false },
+    ]
+    const held = [...preferences(), ...undrawn]
+
+    expect(channelTable(held, es).rows).toHaveLength(6)
+    const body = channelChoices(held, 'assignment', 'email', false)
+    expect(body).toHaveLength(14)
+    expect(body.filter((one) => one.category === 'assistant')).toEqual([
+      { category: 'assistant', channel: 'email', enabled: false },
+      { category: 'assistant', channel: 'push', enabled: true },
+    ])
+  })
 })

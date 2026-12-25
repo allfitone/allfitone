@@ -1,8 +1,8 @@
 /**
  * The Allfit Space waitlist: the first 100 people who join and confirm their email
- * are its Founding Members, numbered #001 to #100 in the order they confirm. The
- * number is all it gives: the list had referral levels and rewards until the
- * owner dropped them in December 2026.
+ * are its Founding Members, numbered #001 to #100 in the order they confirm. They
+ * get the number, the early access and the founder price. The list had referral
+ * links, levels and rewards too, until the owner dropped them in December 2026.
  *
  * The rules that need a database (the confirmation email, the numbering) belong
  * to the API. This module only holds what the page shows and sends.

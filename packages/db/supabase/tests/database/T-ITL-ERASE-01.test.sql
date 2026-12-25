@@ -30,6 +30,8 @@ insert into answers values
   -- Her preferences: they go with the account and not with the consent.
   ('settings', 'erased'),
   ('mutes', 'erased'),
+  -- When a professional was last emailed: it names a membership and goes with their account.
+  ('daily_emails', 'erased'),
   -- Figures of what was spent, with nothing she did.
   ('runs', 'kept'),
   -- The same of each step, and its words emptied.
@@ -40,6 +42,7 @@ insert into answers values
   ('consent_versions', 'impersonal'),
   ('signal_rules', 'impersonal'),
   ('signal_census', 'impersonal'),
+  ('outcome_rules', 'impersonal'),
   ('gate_outcomes', 'impersonal'),
   ('exposure', 'impersonal'),
   ('model_catalog', 'impersonal'),
@@ -190,7 +193,8 @@ begin
       where field.attrelid = ('intelligence.' || answers.name)::regclass
         and field.attname in ('person_id', 'subject_person_id')
     ) as who
-    from answers where answers.answer <> 'impersonal'
+    -- The day of an email names a professional and no client: the last part looks at it.
+    from answers where answers.answer <> 'impersonal' and answers.name <> 'daily_emails'
   loop
     execute format('select count(*) from intelligence.%I where %I = $1', one.name, one.who)
     into total using ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid;
@@ -252,13 +256,16 @@ select is(pg_temp.rows_about(2),
 
 insert into intelligence.settings (membership_id, level) values ('019f5b00-0000-7000-8000-000000000212', 'off');
 insert into intelligence.settings (organization_id, level) values ('019f5b00-0000-7000-8000-000000000101', 'flags');
+insert into intelligence.daily_emails (membership_id, event_id, taken_at)
+values ('019f5b00-0000-7000-8000-000000000212', extensions.uuid_generate_v7(), clock_timestamp());
 select set_config('app.actor_person_id', '019f5b00-0000-7000-8000-000000000012', true);
 set local role allfit_owner;
 select intelligence.erase_person('019f5b00-0000-7000-8000-000000000012');
 set local role postgres;
 select is((select count(*)::integer from intelligence.settings where membership_id is not null)
-          + (select count(*)::integer from intelligence.mutes where membership_id is not null), 0,
-  'T-ITL-ERASE-15 what a professional chose goes with their account');
+          + (select count(*)::integer from intelligence.mutes where membership_id is not null)
+          + (select count(*)::integer from intelligence.daily_emails), 0,
+  'T-ITL-ERASE-15 what a professional chose goes with their account, and the day of their last email');
 select is((select array_agg(level) from intelligence.settings), array['flags', 'flags'],
   'T-ITL-ERASE-16 and neither the maximum of the gym nor the level of a client does');
 

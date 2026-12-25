@@ -5,6 +5,7 @@
  * - **Client invitation** (`HU-STUDIO-023`, and `HU-BO-011` when support resends it).
  * - **Professional reassigned**, **cover proposed** and **correction proposed**.
  * - **Plan paused**, **resumed** and **ended** (`payments.subscription_*.v1`).
+ * - **What the assistant left for her**: a proposal or an alert (ADR-057, decision 11).
  *
  * Each takes `locale`, and its Spanish words are exactly the ones these emails always
  * carried. Names of organizations, people and plans are never translated. Dates and money
@@ -632,4 +633,74 @@ function formatMoney(amountMinor: number, currencyCode: string, locale: EmailLan
     style: 'currency',
     currency: currencyCode,
   }).format(amountMinor / 10 ** MINOR_UNIT_EXPONENT)
+}
+
+const ASSISTANT = {
+  es: {
+    assistant_proposal: {
+      subject: 'Spot tiene una propuesta para tu rutina',
+      opening: 'Spot revisó tu entrenamiento y propone un cambio en tu rutina.',
+      unchanged: 'Nada cambia a menos que la aceptes: tu rutina sigue igual.',
+      where:
+        'Puedes verla y aceptarla o descartarla en la app de Allfit Space. Si no respondes, la propuesta vence y tu rutina queda como está.',
+      detailLabel: 'LA PROPONE',
+    },
+    assistant_alert: {
+      subject: 'Spot tiene un aviso sobre tu entrenamiento',
+      opening: 'Spot revisó tu entrenamiento y dejó un aviso para ti.',
+      unchanged: 'Es solo un aviso: no cambia nada en tu rutina ni en tu plan.',
+      where: 'Puedes leerlo en la app de Allfit Space.',
+      detailLabel: 'AVISO DE',
+    },
+  },
+  en: {
+    assistant_proposal: {
+      subject: 'Spot has a proposal for your routine',
+      opening: 'Spot reviewed your training and proposes a change to your routine.',
+      unchanged: 'Nothing changes unless you accept it: your routine stays the same.',
+      where:
+        'You can see it and accept or dismiss it in the Allfit Space app. If you don’t answer, the proposal expires and your routine stays as it is.',
+      detailLabel: 'PROPOSED BY',
+    },
+    assistant_alert: {
+      subject: 'Spot has a note about your training',
+      opening: 'Spot reviewed your training and left a note for you.',
+      unchanged: 'It’s only a note: nothing changes in your routine or your plan.',
+      where: 'You can read it in the Allfit Space app.',
+      detailLabel: 'NOTE FROM',
+    },
+  },
+} as const
+
+/**
+ * Telling somebody the assistant left her a proposal or an alert.
+ *
+ * It says that there is one and where to read it, and nothing of what it says: no figure,
+ * no exercise, no date. What the assistant found is read in the app, where she is already
+ * herself. A proposal says first that nothing changes unless she accepts. No link, for
+ * the reason the others have none.
+ */
+export function renderAssistantNoticeEmail(input: {
+  kind: keyof (typeof ASSISTANT)['es']
+  brandAssetUrl: string
+  locale?: EmailLanguage
+}): Rendered {
+  const locale = input.locale ?? 'es'
+  const words = ASSISTANT[locale][input.kind]
+  return {
+    subject: words.subject,
+    text: [words.opening, words.unchanged, words.where].join('\n\n'),
+    html: invitationEmailHtml({
+      language: locale,
+      product: 'Space',
+      title: words.subject,
+      preheader: escapeHtml(words.unchanged),
+      heading: words.subject,
+      lead: escapeHtml(words.opening),
+      detailLabel: words.detailLabel,
+      detailValue: 'Spot',
+      brandAssetUrl: input.brandAssetUrl,
+      note: `${escapeHtml(words.unchanged)} ${escapeHtml(words.where)}`,
+    }),
+  }
 }

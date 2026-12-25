@@ -42,9 +42,10 @@ on conflict (code) do nothing;
 insert into catalog.movement_muscles (movement_id, muscle_id, is_primary)
 select pg_temp.id('006', 1), id, code = 'chest' from catalog.muscles where code in ('chest', 'triceps');
 
--- One routine with the press, four sets of eight at 80 kg, in a programme of twelve weeks.
+-- One routine with the press, four sets of eight at 80 kg, in a programme of twelve weeks. Both
+-- belong to whoever trains alone: only a plan of her own takes a change of hers.
 insert into planning.session_templates (id, content_scope, owner_person_id, author_person_id, discipline_code, status)
-values (pg_temp.id('007', 1), 'person', pg_temp.id('001', 12), pg_temp.id('001', 12), 'test_strength', 'published');
+values (pg_temp.id('007', 1), 'person', pg_temp.id('001', 2), pg_temp.id('001', 2), 'test_strength', 'published');
 insert into planning.session_template_versions (id, template_id, version_number, discipline_code, activity_type_id, title, content_hash)
 values (pg_temp.id('007', 2), pg_temp.id('007', 1), 1, 'test_strength', '019c0000-0000-7000-8000-000000000011', 'Fuerza', decode(repeat('a1', 32), 'hex'));
 insert into planning.planned_steps (id, template_version_id, position, movement_id) values
@@ -56,7 +57,7 @@ insert into planning.planned_sets (planned_step_id, set_order, kind, target_reps
 select pg_temp.id('007', 3), n, case when n = 1 then 'warmup' else 'normal' end::planning.set_kind,
        case when n = 1 then 12 else 8 end, case when n = 1 then 40 else 80 end, 'kg' from generate_series(1, 5) as n;
 insert into planning.programs (id, content_scope, owner_person_id, author_person_id, status)
-values (pg_temp.id('008', 1), 'person', pg_temp.id('001', 12), pg_temp.id('001', 12), 'published');
+values (pg_temp.id('008', 1), 'person', pg_temp.id('001', 2), pg_temp.id('001', 2), 'published');
 insert into planning.program_versions (id, program_id, version_number, title, content_hash, status, repeats_forever)
 values (pg_temp.id('008', 2), pg_temp.id('008', 1), 1, 'Doce semanas', decode(repeat('a2', 32), 'hex'), 'published', false);
 insert into planning.program_version_sessions (program_version_id, template_version_id, position, week, day)

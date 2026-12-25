@@ -11,6 +11,7 @@ import type postgres from 'postgres'
 
 import {
   RoutineHasUnpublishedChanges,
+  type IntelligenceProfessionalChange,
   type IntelligenceProposal,
   type IntelligenceProposalState,
 } from '../domain/index.js'
@@ -89,7 +90,26 @@ const CARD: IntelligenceProposal = {
   for_person: 'Te eché de menos esta semana.',
   figures: { q1: { kind: 'count', value: 2, of: 'sessions' } },
   changes: [],
+  outcome: null,
   sessions: [],
+}
+const CHANGE: IntelligenceProfessionalChange = {
+  id: PROPOSAL,
+  confirmed_at: '2026-12-24T15:00:00.654321+00:00',
+  relationship_id: '019f1400-0000-7000-8000-000000000201',
+  signal_kind: 'missed-sessions',
+  change: 'observation',
+  movement: null,
+  assignment_id: null,
+  changes: [],
+  explanation: null,
+  observation: {
+    id: '019f1400-0000-7000-8000-000000000921',
+    execution_id: '019f1400-0000-7000-8000-000000000701',
+    content: 'Te eché de menos esta semana.',
+    written_at: '2026-12-24T15:00:00.654321+00:00',
+  },
+  outcome: null,
 }
 
 /** The context every call opens, and the one statement it runs inside it. */
@@ -289,9 +309,19 @@ describe('the proposals, as the database is asked for them', () => {
     }
   })
 
+  test('T-ITL-API-76 she reads what her professional confirmed as herself', async () => {
+    const reads: CapturedQuery[] = []
+    const database = createProposalDatabase(recordingDatabase(reads, { changes: [CHANGE] }))
+    expect(await database.listMyConfirmedChanges({ personId: CLIENT })).toEqual([CHANGE])
+    expect(ran(reads).actor).toBe(CLIENT)
+    expect(reads[1]?.text).toContain('intelligence.list_my_confirmed_changes(')
+    expect(reads[1]?.values).toEqual([CLIENT])
+  })
+
   test('T-ITL-API-33 a database that answers nothing is a failure, never an empty list', async () => {
     const silent = createProposalDatabase(recordingDatabase([], null))
     expect(silent.listMyProposals({ personId: CLIENT })).rejects.toThrow('PostgreSQL')
+    expect(silent.listMyConfirmedChanges({ personId: CLIENT })).rejects.toThrow('PostgreSQL')
     expect(silent.listClientProposals({ ...ABOUT, requestId: REQUEST })).rejects.toThrow(
       'PostgreSQL',
     )

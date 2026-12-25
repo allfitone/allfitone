@@ -202,8 +202,8 @@ select is(pg_temp.keys(:'admin'), pg_temp.keys(:'owner'), 'an admin sees the sam
 
 select is(
   pg_temp.keys(:'coach'),
-  array['client_invitations', 'training'],
-  'a coach sees his invitations and the training of whom he attends'
+  array['assistant', 'client_invitations', 'training'],
+  'a coach sees his invitations, the training of whom he attends and what the assistant left him about them'
 );
 
 select is(

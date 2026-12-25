@@ -9,7 +9,8 @@
  * written, one run at a time, and kept: nobody is told yet.
  *
  * Every hour, at any level, it asks for the census of the days that closed, which is sums
- * about nobody, and deletes what outlived its term.
+ * about nobody, measures how the changes confirmed three weeks ago went, and deletes what
+ * outlived its term.
  *
  * It starts before its migration or its password may have arrived. That is a wait, not a
  * failure: the container stays healthy, says why it waits and looks again.
@@ -35,6 +36,8 @@ export type Entry =
   | { event: 'waiting'; code: string }
   | { event: 'census'; days: number }
   | { event: 'census_failed'; code: string }
+  | { event: 'outcomes'; measured: number }
+  | { event: 'outcomes_failed'; code: string }
   | { event: 'purge'; rows: number }
   | { event: 'purge_failed'; code: string }
   | {
@@ -91,7 +94,7 @@ export function createLook(inbox: Pick<Inbox, 'read'>, log: (entry: Entry) => vo
 
 /** What runs every hour at any level. Asking again costs nothing: what is done is not redone. */
 export function createChores(
-  inbox: Pick<Inbox, 'takeCensus' | 'purge'>,
+  inbox: Pick<Inbox, 'takeCensus' | 'measureOutcomes' | 'purge'>,
   log: (entry: Entry) => void,
   now: () => number = Date.now,
 ) {
@@ -104,6 +107,12 @@ export function createChores(
       if (days > 0) log({ event: 'census', days })
     } catch (error) {
       log({ event: 'census_failed', code: reasonOf(error) })
+    }
+    try {
+      const measured = await inbox.measureOutcomes()
+      if (measured > 0) log({ event: 'outcomes', measured })
+    } catch (error) {
+      log({ event: 'outcomes_failed', code: reasonOf(error) })
     }
     try {
       const rows = await inbox.purge()

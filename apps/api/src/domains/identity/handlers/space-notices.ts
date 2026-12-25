@@ -5,6 +5,9 @@
  * The cursor is opaque to the app: it carries the instant and id of the last notice of a
  * page, and one that cannot be read is 422 rather than a quiet first page. Marking read
  * needs no idempotency key, because reading twice answers the same.
+ *
+ * `include=assistant` adds what the assistant left for her. A build that does not ask
+ * receives none of it, in the page or in the counts.
  */
 
 import { Hono, type Context } from 'hono'
@@ -29,7 +32,8 @@ import {
 } from '../domain/space-notices.js'
 
 const OPERATION = 'space-notices'
-const LIST_PARAMETERS = new Set(['filter', 'cursor'])
+const LIST_PARAMETERS = new Set(['filter', 'cursor', 'include'])
+const INCLUDE_ASSISTANT = 'assistant'
 // Unit separator: nothing a cursor carries can contain it.
 const SEPARATOR = '\u001f'
 
@@ -86,10 +90,16 @@ export function spaceNoticeRoutes(
 function listInput(c: Context): SpaceNoticeListInput | undefined {
   const filter = c.req.query('filter') ?? 'all'
   if (!(NOTICE_FILTERS as readonly string[]).includes(filter)) return undefined
+  const include = c.req.query('include')
+  if (include !== undefined && include !== INCLUDE_ASSISTANT) return undefined
+  const asked: SpaceNoticeListInput = {
+    filter: filter as SpaceNoticeFilter,
+    ...(include === undefined ? {} : { withAssistant: true }),
+  }
   const cursor = c.req.query('cursor')
-  if (cursor === undefined) return { filter: filter as SpaceNoticeFilter }
+  if (cursor === undefined) return asked
   const after = decodeCursor(cursor)
-  return after ? { filter: filter as SpaceNoticeFilter, after } : undefined
+  return after ? { ...asked, after } : undefined
 }
 
 function encodeCursor(occurredAt: string, noticeId: string): string {

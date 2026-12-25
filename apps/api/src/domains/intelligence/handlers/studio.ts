@@ -3,10 +3,12 @@
  * assistant left ready for a coach about a client, read, dismissed and confirmed by the
  * coach it was written for (`OP-ITL-007`, `OP-ITL-008`, `OP-ITL-009`; HU-STUDIO-093,
  * HU-STUDIO-094; ADR-057), what that coach was told about her and marked seen
- * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089) and what he asked not to be told about her
- * (`OP-ITL-013`). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
- * much the assistant does for a professional in a gym and the most its owner allows
- * (`OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
+ * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089), what he asked not to be told about her
+ * (`OP-ITL-013`) and whether the assistant watches her for him at all (`OP-ITL-025`;
+ * HU-STUDIO-090). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
+ * much the assistant does for a professional in a gym, the most its owner allows and
+ * whether it emails them about what waits there (`OP-ITL-014`, `OP-ITL-015`, `OP-ITL-026`;
+ * HU-STUDIO-091).
  *
  * Whom the caller attends, whether she shares her training, which proposals are his,
  * whether one still waits and the access record are PostgreSQL's answers. This route
@@ -28,6 +30,10 @@
  * What he was told is read like her proposals: while she shares her training, recorded
  * before it answers, and only what was written to him. Marking one seen has no body and
  * asks for the same; her own notes and what she answered to them have no route here.
+ *
+ * Whether it watches her is one word PostgreSQL chose, read under the same conditions.
+ * That she has not agreed to the use of AI comes with no date and no history, and there
+ * is no route here to ask her for it: that is hers to decide, in her own application.
  *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
@@ -73,6 +79,7 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
 const MUTES = '/organizations/:organizationId/clients/:personId/intelligence/mutes'
 const NOTICES = '/organizations/:organizationId/clients/:personId/intelligence/notices'
+const STATE = '/organizations/:organizationId/clients/:personId/intelligence/state'
 const GYM = '/organizations/:organizationId/intelligence'
 // What PostgreSQL may refuse of what he sent in a command, and where it is in the body.
 const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>> = {
@@ -262,6 +269,26 @@ export function studioIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-025`.
+  routes.get(STATE, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const read = await intelligence().clientState({
+        personId: actor.personId,
+        ...ids,
+        requestId: randomUUID(),
+      })
+      if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ state: read.state })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   // `OP-ITL-013`. It has no body: the path names the notice.
   routes.post(`${NOTICES}/:noticeId/acknowledgement`, async (c) => {
     const ids = clientPath(c, studioOrigin)
@@ -309,6 +336,43 @@ export function studioIntelligenceRoutes(
       const actor = await studioActor(c, sessions)
       if (actor instanceof Response) return actor
       const set = await intelligence().setProfessionalLevel({ personId: actor.personId, ...sent })
+      c.header('Cache-Control', 'no-store')
+      if (set.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(set.value)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-026`.
+  routes.get(`${GYM}/daily-email`, async (c) => {
+    const ids = organizationPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const theirs = await intelligence().professionalDailyEmail({
+        personId: actor.personId,
+        ...ids,
+      })
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(theirs)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-026`.
+  routes.put(`${GYM}/daily-email`, async (c) => {
+    const sent = await dailyEmailCommand(c, studioOrigin)
+    if (sent instanceof Response) return sent
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const set = await intelligence().setProfessionalDailyEmail({
+        personId: actor.personId,
+        ...sent,
+      })
       c.header('Cache-Control', 'no-store')
       if (set.replayed) c.header('Idempotent-Replay', 'true')
       return c.json(set.value)
@@ -376,6 +440,25 @@ function levelOf(body: unknown): IntelligenceLevel | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
   if (Object.keys(body).some((key) => key !== 'level') || !('level' in body)) return undefined
   return LEVELS.find((level) => level === body.level)
+}
+
+/** A command that turns the daily email of a gym: the gym, on or off, and its receipt. */
+async function dailyEmailCommand(c: Context, origin: string) {
+  const ids = organizationPath(c, origin)
+  if (ids instanceof Response) return ids
+  const payload = await jsonPayload(c)
+  if (payload instanceof Response) return payload
+  const enabled = enabledOf(payload.value)
+  if (enabled === undefined) return problem(c, 'validation-failed')
+  const command = commandContext(c, { enabled })
+  return command ? { ...ids, enabled, ...command } : problem(c, 'invalid-request')
+}
+
+/** On or off, as a body says it, or undefined when the body is anything else. */
+function enabledOf(body: unknown): boolean | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (Object.keys(body).some((key) => key !== 'enabled') || !('enabled' in body)) return undefined
+  return typeof body.enabled === 'boolean' ? body.enabled : undefined
 }
 
 function clientPath(c: Context, origin: string) {

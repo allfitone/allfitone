@@ -9,9 +9,9 @@
  * follow the page language. Every missing field is marked under itself, only
  * the first is announced, and it takes the keyboard. Joined, the form gives way
  * to the next step, confirming the email, which takes focus so it is announced.
- * An address already on the list gets the same answer in other words: what is
- * hers goes to its inbox, which only its owner reads. «Usar otro correo» brings
- * the form back with the name kept.
+ * An address already on the list is told so and nothing more: what belongs to it
+ * goes to its inbox, which only its owner reads. «Usar otro correo» brings the
+ * form back with the name kept.
  *
  * A disposable address is marked under the email field; too many attempts from
  * one connection, or any other failure, under the button.

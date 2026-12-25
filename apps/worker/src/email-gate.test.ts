@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type postgres from 'postgres'
 
+import { createEmailContact } from './email-contact.js'
 import { createEmailGate } from './email-gate.js'
 import { createPushDeliveryDatabase } from './push-deliveries.js'
 
@@ -36,6 +37,25 @@ describe('the worker asks the database, as the worker', () => {
     await expect(
       createEmailGate(recordingDatabase([], () => [{ allowed: null }]))(EVENT),
     ).rejects.toThrow('PostgreSQL did not say whether the email may go')
+  })
+
+  test('T-WRK-GATE-03 the address of an event is asked as the worker, and none is an answer', async () => {
+    const captured: CapturedQuery[] = []
+    expect(
+      await createEmailContact(
+        recordingDatabase(captured, () => [{ contact: 'bea@example.test' }]),
+      )(EVENT),
+    ).toBe('bea@example.test')
+    expect(captured[0]?.text).toContain("set_config('app.actor_kind', 'worker', true)")
+    expect(captured[1]?.text).toContain('identity.email_contact_for_event(')
+    expect(captured[1]?.values).toEqual([EVENT])
+
+    expect(
+      await createEmailContact(recordingDatabase([], () => [{ contact: null }]))(EVENT),
+    ).toBeNull()
+    await expect(createEmailContact(recordingDatabase([], () => []))(EVENT)).rejects.toThrow(
+      'PostgreSQL did not answer where the email goes',
+    )
   })
 
   test('T-WRK-GATE-02 a push is settled with its own token, so a newer one is never retired', async () => {

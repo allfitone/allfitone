@@ -17,6 +17,7 @@ import {
   type IntelligenceMemory,
   type IntelligenceMute,
   type IntelligenceNote,
+  type IntelligenceProfessionalChange,
   type IntelligenceProposal,
   type IntelligenceProposalState,
   type WeeklySummary,
@@ -83,6 +84,7 @@ const waiting: IntelligenceProposal = {
   for_person: null,
   figures: { q1: { kind: 'count', value: 3, of: 'weeks' } },
   changes: [{ kind: 'target_reps', from: 8, to: 10, unit: null, confirmed: null }],
+  outcome: null,
   sessions: [
     {
       id: '019f1400-0000-7000-8000-000000000701',
@@ -92,6 +94,55 @@ const waiting: IntelligenceProposal = {
       best_reps: 8,
     },
   ],
+}
+// What her professional confirmed as it was written, measured three weeks later.
+const explained: IntelligenceProfessionalChange = {
+  id: '019f1400-0000-7000-8000-000000000911',
+  confirmed_at: '2026-12-01T15:00:00.654321+00:00',
+  relationship_id: '019f1400-0000-7000-8000-000000000201',
+  signal_kind: 'stalled-progress',
+  change: 'prescription',
+  movement: { id: '019f1400-0000-7000-8000-000000000301', name: 'Press de banca' },
+  assignment_id: '019f1400-0000-7000-8000-000000000801',
+  changes: [
+    {
+      kind: 'target_load',
+      planned_step_id: '019f1400-0000-7000-8000-000000000811',
+      from: 80,
+      to: 75,
+      unit: 'kg',
+    },
+  ],
+  explanation: {
+    language: 'es',
+    message: 'Llevas {q1} en la misma carga. Bajamos para volver a subir.',
+    figures: { q1: { kind: 'count', value: 3, of: 'weeks' } },
+  },
+  observation: null,
+  outcome: {
+    result: 'improved',
+    measured_at: '2026-12-22T15:00:00.123456+00:00',
+    before: { e1rm_kg: 98.67, load_kg: 80, reps: 7, trained_on: '2026-11-28' },
+    after: { e1rm_kg: 104, load_kg: 80, reps: 9, trained_on: '2026-12-15' },
+  },
+}
+// An observation he confirmed with his own words: no change, no text of the assistant.
+const observed: IntelligenceProfessionalChange = {
+  ...explained,
+  id: '019f1400-0000-7000-8000-000000000912',
+  signal_kind: 'missed-sessions',
+  change: 'observation',
+  movement: null,
+  assignment_id: null,
+  changes: [],
+  explanation: null,
+  observation: {
+    id: '019f1400-0000-7000-8000-000000000921',
+    execution_id: '019f1400-0000-7000-8000-000000000701',
+    content: 'Te vi faltar dos veces: hablemos el lunes.',
+    written_at: '2026-12-01T15:00:00.654321+00:00',
+  },
+  outcome: null,
 }
 const declined: IntelligenceProposalState = {
   id: PROPOSAL,
@@ -154,6 +205,7 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     listWeeklySummaries: async () => ({ data: [summary], nextBefore: null }),
     deleteWeeklySummary: async () => undefined,
     listMyProposals: async () => [waiting],
+    listMyConfirmedChanges: async () => [explained, observed],
     dismissMyProposal: async () => ({ state: declined, replayed: false }),
     confirmMyProposal: async () => ({ state: applied, replayed: false }),
     readMyLevel: async () => 'proposes',
@@ -239,6 +291,7 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-019 GET /space/v1/intelligence/memory',
       'OP-ITL-020 GET /space/v1/intelligence/level',
       'OP-ITL-020 PUT /space/v1/intelligence/level',
+      'OP-ITL-024 GET /space/v1/intelligence/changes',
     ])
   })
 
@@ -251,6 +304,7 @@ describe('the Space intelligence surface honours the contract', () => {
       ['POST', '/weekly-summaries'],
       ['DELETE', `/weekly-summaries/${WEEK}`],
       ['GET', '/proposals'],
+      ['GET', '/changes'],
       ['POST', `/proposals/${PROPOSAL}/dismissal`],
       ['POST', `/proposals/${PROPOSAL}/confirmation`],
       ['GET', '/level'],
@@ -610,6 +664,65 @@ describe('the proposals over her own routine on the Space surface (HU-SP-130)', 
       authorized,
     )
     expect(await empty.json()).toEqual({ data: [] })
+  })
+
+  test('T-ITL-API-74 what her professional confirmed is read as the person the token resolves to, in the contract’s shape', async () => {
+    const asked: unknown[] = []
+    const app = harness({
+      listMyConfirmedChanges: async (input) => {
+        asked.push(input)
+        return [explained, observed]
+      },
+    })
+    const response = await send(app, 'GET', '/changes', authorized)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('IntelligenceProfessionalChangeList', body)
+    expect(body).toEqual({ data: [explained, observed] })
+    expect(asked).toEqual([{ personId: PERSON }])
+
+    // Nothing in the request can name whose changes these are.
+    expect((await send(app, 'GET', `/changes?person_id=${PERSON}`, authorized)).status).toBe(400)
+    expect(asked).toHaveLength(1)
+    const none = harness({ listMyConfirmedChanges: async () => [] })
+    expect(await (await send(none, 'GET', '/changes', authorized)).json()).toEqual({ data: [] })
+
+    // One he adjusted comes without a text, and an unknown outcome without figures.
+    const adjusted: IntelligenceProfessionalChange = {
+      ...explained,
+      explanation: null,
+      outcome: {
+        result: 'unknown',
+        measured_at: explained.confirmed_at,
+        before: null,
+        after: null,
+      },
+    }
+    const bare = harness({ listMyConfirmedChanges: async () => [adjusted] })
+    assertMatchesContract(
+      'IntelligenceProfessionalChangeList',
+      await (await send(bare, 'GET', '/changes', authorized)).json(),
+    )
+  })
+
+  test('T-ITL-API-75 the card of her own proposal says how it went, in the contract’s shape', async () => {
+    const applied: IntelligenceProposal = {
+      ...waiting,
+      status: 'confirmed',
+      settled_at: '2026-12-21T10:00:00.123456+00:00',
+      changes: [{ kind: 'target_reps', from: 8, to: 10, unit: null, confirmed: 10 }],
+      outcome: {
+        result: 'flat',
+        measured_at: '2027-01-11T10:00:00.123456+00:00',
+        before: { e1rm_kg: 76, load_kg: 60, reps: 8, trained_on: '2026-12-18' },
+        after: { e1rm_kg: 76, load_kg: 60, reps: 8, trained_on: '2027-01-05' },
+      },
+    }
+    const app = harness({ listMyProposals: async () => [applied] })
+    const body = await (await send(app, 'GET', '/proposals', authorized)).json()
+    assertMatchesContract('IntelligenceProposalList', body)
+    expect(body).toEqual({ data: [applied] })
   })
 
   test('T-ITL-API-18 saying no is a JSON command that names one reason of the list', async () => {

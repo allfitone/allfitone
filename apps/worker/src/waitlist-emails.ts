@@ -2,18 +2,22 @@
  * Delivery of the Allfit Space waitlist emails (`OP-WL-001` to `OP-WL-003`, ADR-050).
  *
  * `waitlist.email_requested.v1` asks for one of two emails: the confirmation, while the
- * address is unconfirmed, or the person's link once it is. The database decides which is
- * still worth sending. A confirmation whose link a newer one voided, or whose address
+ * address is unconfirmed, or «ya estás en la lista» once it is. The database decides which
+ * is still worth sending. A confirmation whose link a newer one voided, or whose address
  * confirmed meanwhile, comes back `skipped` and is acknowledged without an email.
  *
  * **The tokens are written here and nowhere else.** The outbox carries the identifiers of
  * the token rows, never the tokens: this derives each one again with the versioned key,
  * exactly as the API did when it stored its hash.
  *
- * **Four links, on space-web.** The referral link is public and made for sharing. The
- * confirmation link, the «Ver mis referidos» link and the link to leave are bearer
- * credentials, so their token travels in the fragment, which browsers never send to a server and no access
- * log records. The page reads it and posts it.
+ * **Three links, on space-web.** The confirmation link, the link to the person's place
+ * on the list and the link to leave are bearer credentials, so their token travels in
+ * the fragment, which browsers never send to a server and no access log records. The
+ * page reads it and posts it.
+ *
+ * **No referrals.** The list had them until the owner dropped them in December 2026.
+ * The database still answers with each sign-up's code and counts; nothing here reads
+ * them, so no email depends on them or says them.
  */
 
 import {
@@ -21,7 +25,7 @@ import {
   createWaitlistToken,
   invitationTokenKey,
   renderWaitlistConfirmationEmail,
-  renderWaitlistLinkEmail,
+  renderWaitlistListedEmail,
   type EmailLanguage,
   type EmailSender,
 } from '@allfitone/notifications'
@@ -38,9 +42,6 @@ export interface WaitlistEmailDelivery {
   name?: string
   email?: string
   language?: EmailLanguage
-  referralCode?: string
-  referrals?: number
-  activeReferrals?: number
   confirmationTokenId?: string
   privateTokenId?: string
   tokenKeyVersion?: number
@@ -72,10 +73,6 @@ export function createWaitlistEmailDeliveryDatabase(
             recipient_name: string | null
             recipient_email: string | null
             language: EmailLanguage | null
-            referral_code: string | null
-            referrals: number | null
-            // Absent until the migration that adds it runs: the worker deploys first.
-            active_referrals?: number | null
             confirmation_token_id: string | null
             private_token_id: string | null
             token_key_version: number | null
@@ -89,9 +86,6 @@ export function createWaitlistEmailDeliveryDatabase(
           ...(row.recipient_name ? { name: row.recipient_name } : {}),
           ...(row.recipient_email ? { email: row.recipient_email } : {}),
           ...(row.language ? { language: row.language } : {}),
-          ...(row.referral_code ? { referralCode: row.referral_code } : {}),
-          ...(row.referrals === null ? {} : { referrals: row.referrals }),
-          ...(row.active_referrals == null ? {} : { activeReferrals: row.active_referrals }),
           ...(row.confirmation_token_id ? { confirmationTokenId: row.confirmation_token_id } : {}),
           ...(row.private_token_id ? { privateTokenId: row.private_token_id } : {}),
           ...(row.token_key_version ? { tokenKeyVersion: row.token_key_version } : {}),
@@ -116,31 +110,22 @@ export function waitlistPageUrl(
   return url.toString()
 }
 
-/** What every waitlist email carries: the code, the link to share and the private pages. */
+/** What every waitlist email carries: who it greets and the person's two private pages. */
 export function waitlistRecipient(parts: {
   baseUrl: URL
   brandAssetUrl: string
   language: EmailLanguage
   name: string
-  referralCode: string
-  referrals: number
-  activeReferrals: number
   privateToken: string
 }) {
-  const referralUrl = new URL(`${parts.language}/waitlist`, parts.baseUrl)
-  referralUrl.searchParams.set('ref', parts.referralCode)
   return {
     language: parts.language,
     name: parts.name,
     brandAssetUrl: parts.brandAssetUrl,
-    code: parts.referralCode,
-    referralUrl: referralUrl.toString(),
-    referrals: parts.referrals,
-    activeReferrals: parts.activeReferrals,
-    referralsPageUrl: waitlistPageUrl(
+    placePageUrl: waitlistPageUrl(
       parts.baseUrl,
       parts.language,
-      'waitlist/referrals',
+      'waitlist/place',
       parts.privateToken,
     ),
     leaveUrl: waitlistPageUrl(parts.baseUrl, parts.language, 'waitlist/leave', parts.privateToken),
@@ -181,15 +166,12 @@ export function createWaitlistEmailBatchProcessor(dependencies: {
         await dependencies.queue.ack(message.id)
         return 'skipped'
       }
-      const { kind, name, email, language, referralCode, privateTokenId, tokenKeyVersion } =
-        delivery
+      const { kind, name, email, language, privateTokenId, tokenKeyVersion } = delivery
       if (
         !kind ||
         !name ||
         !email ||
         !language ||
-        !referralCode ||
-        delivery.referrals === undefined ||
         !privateTokenId ||
         !tokenKeyVersion ||
         (kind === 'confirmation' &&
@@ -205,9 +187,6 @@ export function createWaitlistEmailBatchProcessor(dependencies: {
         brandAssetUrl: dependencies.brandAssetUrl,
         language,
         name,
-        referralCode,
-        referrals: delivery.referrals,
-        activeReferrals: delivery.activeReferrals ?? 0,
         privateToken: createWaitlistToken(privateTokenId, key),
       })
       const rendered =
@@ -222,7 +201,7 @@ export function createWaitlistEmailBatchProcessor(dependencies: {
               ),
               expiresAt: delivery.confirmationExpiresAt,
             })
-          : renderWaitlistLinkEmail(recipient)
+          : renderWaitlistListedEmail(recipient)
 
       await dependencies.email.send({
         to: email,

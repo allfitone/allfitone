@@ -22,6 +22,7 @@ const idle: Omit<Inbox, 'read' | 'close'> = {
   takeCensus: () => Promise.resolve(0),
   evaluateNext: () => Promise.resolve(null),
   sweepNext: () => Promise.resolve(null),
+  measureOutcomes: () => Promise.resolve(0),
   purge: () => Promise.resolve(0),
 }
 
@@ -173,7 +174,7 @@ test('T-ITL-SERVICE-10 every hour it counts and purges, and says only what it di
   const entries: Entry[] = []
   let time = 1_000
   const chores = createChores(
-    { takeCensus: answer(days), purge: answer(rows) },
+    { takeCensus: answer(days), measureOutcomes: () => Promise.resolve(0), purge: answer(rows) },
     (entry) => entries.push(entry),
     () => time,
   )
@@ -197,6 +198,42 @@ test('T-ITL-SERVICE-10 every hour it counts and purges, and says only what it di
     { event: 'census', days: 2 },
     { event: 'purge_failed', code: '40P01' },
   ])
+})
+
+test('T-ITL-SERVICE-19 every hour it measures how the confirmed changes went, and a failure keeps nothing else', async () => {
+  const measured: (number | Error)[] = [0, 4, refused('57014')]
+  const entries: Entry[] = []
+  let time = 1_000
+  let purges = 0
+  const chores = createChores(
+    {
+      takeCensus: () => Promise.resolve(0),
+      measureOutcomes: () => {
+        const next = measured.shift() ?? 0
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+      },
+      purge: () => {
+        purges += 1
+        return Promise.resolve(0)
+      },
+    },
+    (entry) => entries.push(entry),
+    () => time,
+  )
+
+  await chores()
+  await chores()
+  expect(measured).toHaveLength(2)
+  time += HOUR_MS
+  await chores()
+  time += HOUR_MS
+  await chores()
+  expect(entries).toEqual([
+    { event: 'outcomes', measured: 4 },
+    { event: 'outcomes_failed', code: '57014' },
+  ])
+  // The purge still ran the hour the measuring failed.
+  expect(purges).toBe(3)
 })
 
 /** Answers with these people, one a call, and then with nobody. */

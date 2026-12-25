@@ -2,9 +2,9 @@
 
 /**
  * The three pages the waitlist emails link to: confirming the email, the person's
- * place on the list and leaving it. Each reads its token from the fragment (`useLinkToken`) and posts it
- * through this app's server; none shows anything about the person before the API has
- * recognised the token.
+ * place on the list and leaving it. Each reads its token from the fragment
+ * (`useLinkToken`) and posts it through this app's server; none shows anything about
+ * the person before the API has recognised the token.
  *
  * Confirming posts as soon as the page opens: opening the link is the action. Leaving
  * never does: it asks first, because the API deletes the sign-up and nothing brings it
@@ -296,7 +296,7 @@ export function ConfirmEmail({ locale, copy, form }: PageProps) {
 
 type PlaceState = 'loading' | 'invalid' | WaitlistLink | Failed
 
-/** What the list holds of the person: whether she confirmed, her number, the way out. */
+/** What the list holds of the person: whether they confirmed, their number, the way out. */
 export function WaitlistPlace({ locale, copy, form }: PageProps) {
   const token = useLinkToken('private')
   const [state, setState] = useState<PlaceState>('loading')

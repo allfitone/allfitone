@@ -1,6 +1,7 @@
 /**
  * PostgreSQL access for the proposals the assistant leaves ready (`OP-ITL-007` to
- * `OP-ITL-012`).
+ * `OP-ITL-012`), and for what a person reads of those her professional confirmed
+ * (`OP-ITL-024`).
  *
  * Each call is one closed function. For a coach it checks that he attends her and that
  * she shares her training, records the read and answers only what was written for him;
@@ -20,6 +21,7 @@
 import { database } from '../../../platform/db/index.js'
 import {
   RoutineHasUnpublishedChanges,
+  type IntelligenceProfessionalChange,
   type IntelligenceProposal,
   type IntelligenceProposalState,
   type ProposalConfirmation,
@@ -46,6 +48,17 @@ export function createProposalDatabase(
         `
         if (!row?.document) throw new Error('PostgreSQL did not answer her proposals')
         return row.document.proposals
+      }),
+
+    listMyConfirmedChanges: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<
+          { document: { changes: IntelligenceProfessionalChange[] } | null }[]
+        >`
+          select intelligence.list_my_confirmed_changes(${input.personId}::uuid) as document
+        `
+        if (!row?.document) throw new Error('PostgreSQL did not answer her confirmed changes')
+        return row.document.changes
       }),
 
     dismissMyProposal: (input) =>
