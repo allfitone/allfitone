@@ -28,6 +28,11 @@ function harness() {
     setMyMute: noting('setMyMute', { value: [], replayed: false }),
     readProfessionalLevel: noting('readProfessionalLevel', theirs),
     setProfessionalLevel: noting('setProfessionalLevel', { value: theirs, replayed: false }),
+    readProfessionalDailyEmail: noting('readProfessionalDailyEmail', { enabled: true }),
+    setProfessionalDailyEmail: noting('setProfessionalDailyEmail', {
+      value: { enabled: false },
+      replayed: false,
+    }),
     readOrganizationLevel: noting('readOrganizationLevel', 'proposes'),
     setOrganizationLevel: noting('setOrganizationLevel', { value: 'off', replayed: true }),
     listClientMutes: noting('listClientMutes', []),
@@ -61,16 +66,22 @@ describe('how much the assistant tells each one (ADR-057, decision 4)', () => {
     ])
   })
 
-  test('T-ITL-API-UNIT-24 a professional reads and sets theirs in one gym, its maximum, and mutes about one client', async () => {
+  test('T-ITL-API-UNIT-24 a professional reads and sets theirs in one gym, its email, its maximum, and mutes about one client', async () => {
     const { database, asked } = harness()
     const service = createProfessionalSettingsService(database)
     const within = { personId: COACH, organizationId: ORGANIZATION }
     const about = { ...within, subjectPersonId: CLIENT }
     const level = { ...within, level: 'flags', ...command } as const
     const most = { ...within, level: 'off', ...command } as const
+    const email = { ...within, enabled: false, ...command } as const
     const mute = { ...about, signalKind: 'missed-sessions', muted: false, ...command } as const
     expect(await service.professionalLevel(within)).toEqual(theirs)
     expect(await service.setProfessionalLevel(level)).toEqual({ value: theirs, replayed: false })
+    expect(await service.professionalDailyEmail(within)).toEqual({ enabled: true })
+    expect(await service.setProfessionalDailyEmail(email)).toEqual({
+      value: { enabled: false },
+      replayed: false,
+    })
     expect(await service.organizationLevel(within)).toBe('proposes')
     expect(await service.setOrganizationLevel(most)).toEqual({ value: 'off', replayed: true })
     expect(await service.clientMutes(about)).toEqual([])
@@ -78,6 +89,8 @@ describe('how much the assistant tells each one (ADR-057, decision 4)', () => {
     expect(asked).toEqual([
       ['readProfessionalLevel', within],
       ['setProfessionalLevel', level],
+      ['readProfessionalDailyEmail', within],
+      ['setProfessionalDailyEmail', email],
       ['readOrganizationLevel', within],
       ['setOrganizationLevel', most],
       ['listClientMutes', about],
@@ -87,9 +100,11 @@ describe('how much the assistant tells each one (ADR-057, decision 4)', () => {
     expect(Object.keys(service).sort()).toEqual([
       'clientMutes',
       'organizationLevel',
+      'professionalDailyEmail',
       'professionalLevel',
       'setClientMute',
       'setOrganizationLevel',
+      'setProfessionalDailyEmail',
       'setProfessionalLevel',
     ])
   })

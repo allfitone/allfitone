@@ -218,6 +218,7 @@ export interface ProposalDatabase {
 
 export type IntelligenceLevel = AllfitV1Schemas['IntelligenceLevelName']
 export type ProfessionalLevel = AllfitV1Schemas['ProfessionalIntelligenceLevel']
+export type ProfessionalDailyEmail = AllfitV1Schemas['ProfessionalIntelligenceDailyEmail']
 export type SignalKind = AllfitV1Schemas['IntelligenceSignalKind']
 export type IntelligenceMute = AllfitV1Schemas['IntelligenceMute']
 
@@ -270,6 +271,12 @@ export interface SettingsDatabase {
   setProfessionalLevel(
     input: IntelligenceCommand & MembershipQuery & { level: IntelligenceLevel },
   ): Promise<Settled<ProfessionalLevel>>
+  /** `OP-ITL-026`. On for whoever never chose. */
+  readProfessionalDailyEmail(input: MembershipQuery): Promise<ProfessionalDailyEmail>
+  /** `OP-ITL-026`. In this gym and no other; their level is not touched. */
+  setProfessionalDailyEmail(
+    input: IntelligenceCommand & MembershipQuery & { enabled: boolean },
+  ): Promise<Settled<ProfessionalDailyEmail>>
   /** `OP-ITL-015`. Only who may set it reads it here. */
   readOrganizationLevel(input: MembershipQuery): Promise<IntelligenceLevel>
   /** `OP-ITL-015`. */

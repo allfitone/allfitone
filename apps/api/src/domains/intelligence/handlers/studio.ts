@@ -6,8 +6,9 @@
  * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089), what he asked not to be told about her
  * (`OP-ITL-013`) and whether the assistant watches her for him at all (`OP-ITL-025`;
  * HU-STUDIO-090). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
- * much the assistant does for a professional in a gym and the most its owner allows
- * (`OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
+ * much the assistant does for a professional in a gym, the most its owner allows and
+ * whether it emails them about what waits there (`OP-ITL-014`, `OP-ITL-015`, `OP-ITL-026`;
+ * HU-STUDIO-091).
  *
  * Whom the caller attends, whether she shares her training, which proposals are his,
  * whether one still waits and the access record are PostgreSQL's answers. This route
@@ -343,6 +344,43 @@ export function studioIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-026`.
+  routes.get(`${GYM}/daily-email`, async (c) => {
+    const ids = organizationPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const theirs = await intelligence().professionalDailyEmail({
+        personId: actor.personId,
+        ...ids,
+      })
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(theirs)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-026`.
+  routes.put(`${GYM}/daily-email`, async (c) => {
+    const sent = await dailyEmailCommand(c, studioOrigin)
+    if (sent instanceof Response) return sent
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const set = await intelligence().setProfessionalDailyEmail({
+        personId: actor.personId,
+        ...sent,
+      })
+      c.header('Cache-Control', 'no-store')
+      if (set.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json(set.value)
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   // `OP-ITL-015`.
   routes.get(`${GYM}/maximum-level`, async (c) => {
     const ids = organizationPath(c, studioOrigin)
@@ -402,6 +440,25 @@ function levelOf(body: unknown): IntelligenceLevel | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
   if (Object.keys(body).some((key) => key !== 'level') || !('level' in body)) return undefined
   return LEVELS.find((level) => level === body.level)
+}
+
+/** A command that turns the daily email of a gym: the gym, on or off, and its receipt. */
+async function dailyEmailCommand(c: Context, origin: string) {
+  const ids = organizationPath(c, origin)
+  if (ids instanceof Response) return ids
+  const payload = await jsonPayload(c)
+  if (payload instanceof Response) return payload
+  const enabled = enabledOf(payload.value)
+  if (enabled === undefined) return problem(c, 'validation-failed')
+  const command = commandContext(c, { enabled })
+  return command ? { ...ids, enabled, ...command } : problem(c, 'invalid-request')
+}
+
+/** On or off, as a body says it, or undefined when the body is anything else. */
+function enabledOf(body: unknown): boolean | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  if (Object.keys(body).some((key) => key !== 'enabled') || !('enabled' in body)) return undefined
+  return typeof body.enabled === 'boolean' ? body.enabled : undefined
 }
 
 function clientPath(c: Context, origin: string) {
