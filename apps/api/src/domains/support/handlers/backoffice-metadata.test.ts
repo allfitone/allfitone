@@ -407,6 +407,76 @@ const assistantRuns: AllfitV1Schemas['AssistantRuns'] = {
   ],
 }
 
+const zeroFigures = {
+  availability: 'available',
+  decided: 0,
+  confirmed: 0,
+  dismissed: 0,
+  expired: 0,
+  confirmed_share: null,
+  confirmed_with_values: 0,
+  confirmed_unadjusted: 0,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: 0,
+  improved: 0,
+  improved_share: null,
+  notes_reacted: 0,
+  notes_useful: 0,
+  useful_share: null,
+} as const satisfies AllfitV1Schemas['AssistantFiguresLine']
+
+const withheldFigures: AllfitV1Schemas['AssistantFiguresLine'] = {
+  availability: 'below_threshold',
+  decided: null,
+  confirmed: null,
+  dismissed: null,
+  expired: null,
+  confirmed_share: null,
+  confirmed_with_values: null,
+  confirmed_unadjusted: null,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: null,
+  improved: null,
+  improved_share: null,
+  notes_reacted: null,
+  notes_useful: null,
+  useful_share: null,
+}
+
+const assistantFigures: AllfitV1Schemas['AssistantFigures'] = {
+  generated_at: '2026-09-17T18:00:00.000Z',
+  window_days: 90,
+  minimum_aggregate: 5,
+  confirmed_share_goal: 0.5,
+  total: {
+    ...zeroFigures,
+    decided: 12,
+    confirmed: 7,
+    dismissed: 5,
+    expired: 2,
+    confirmed_share: 0.583,
+    confirmed_with_values: 6,
+    confirmed_unadjusted: 4,
+    unadjusted_share: 0.667,
+    hours_to_decision: 9.5,
+  },
+  recipients: [
+    { ...zeroFigures, recipient: 'self', signals: [] },
+    {
+      ...zeroFigures,
+      recipient: 'professional',
+      decided: 12,
+      confirmed: 7,
+      dismissed: 5,
+      expired: 2,
+      confirmed_share: 0.583,
+      signals: [{ ...withheldFigures, signal_kind: 'missed-sessions' }],
+    },
+  ],
+}
+
 let businessCalls: CapturedCall[] = []
 
 function businessService(overrides: Partial<SupportBusinessService> = {}): SupportBusinessService {
@@ -422,6 +492,10 @@ function businessService(overrides: Partial<SupportBusinessService> = {}): Suppo
     readAssistantRuns: (reader, input) => {
       businessCalls.push({ operation: 'readAssistantRuns', reader, input })
       return Promise.resolve(assistantRuns)
+    },
+    readAssistantFigures: (reader, input) => {
+      businessCalls.push({ operation: 'readAssistantFigures', reader, input })
+      return Promise.resolve(assistantFigures)
     },
     ...overrides,
   }
@@ -473,6 +547,7 @@ describe('Backoffice support metadata API contract', () => {
           'NEW-SUP-JOB-HEALTH',
           'OP-ITL-021',
           'OP-ITL-022',
+          'OP-ITL-027',
         ].includes(operation.allfitOperation),
       )
       .map((operation) => `${operation.method} ${colonPath(operation.path)}`)
@@ -482,7 +557,7 @@ describe('Backoffice support metadata API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(11)
+    expect(contract).toHaveLength(12)
     expect(mounted).toEqual(contract)
   })
 
@@ -501,6 +576,7 @@ describe('Backoffice support metadata API contract', () => {
     expect(mounted).toContain('GET /backoffice/v1/support/business')
     expect(mounted).toContain('GET /backoffice/v1/support/signal-census')
     expect(mounted).toContain('GET /backoffice/v1/support/assistant-runs')
+    expect(mounted).toContain('GET /backoffice/v1/support/assistant-figures')
     expect(mounted).toContain('GET /backoffice/v1/support/billing-follow-up')
     expect(mounted).toContain('GET /backoffice/v1/support/job-health')
   })
@@ -1016,6 +1092,39 @@ describe('Backoffice support metadata API contract', () => {
             attentionService(),
             businessService({ readAssistantRuns: () => Promise.reject(error) }),
           ).fetch(request('/support/assistant-runs')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
+  })
+
+  test('T-SUP-API-56 reads the figures of the assistant as they are, withheld lines included', async () => {
+    const response = await routes().fetch(request('/support/assistant-figures'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(assistantFigures)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readAssistantFigures'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-57 refuses the figures without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/assistant-figures', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readAssistantFigures: () => Promise.reject(error) }),
+          ).fetch(request('/support/assistant-figures')),
       ),
     )
     expect(answers.map((answer) => answer.status)).toEqual([403, 503])

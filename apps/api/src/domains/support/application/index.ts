@@ -12,6 +12,7 @@ import { figuresFrom, render } from '@allfitone/coaching-proposals'
 
 import type { BackofficeActor } from '../../identity/index.js'
 import type {
+  AssistantFigures,
   AssistantRuns,
   AssistantShadowText,
   BreakGlassCategory,
@@ -245,6 +246,10 @@ export interface SupportBusinessService {
   read(reader: SupportReader, input: { requestId: string }): Promise<SupportBusinessPanel>
   readSignalCensus(reader: SupportReader, input: { requestId: string }): Promise<SignalCensus>
   readAssistantRuns(reader: SupportReader, input: { requestId: string }): Promise<AssistantRuns>
+  readAssistantFigures(
+    reader: SupportReader,
+    input: { requestId: string },
+  ): Promise<AssistantFigures>
 }
 
 /** Who a text names, for a reader who must not learn who she is. */
@@ -293,6 +298,7 @@ export function createSupportBusinessService(
       const kept = await database.readAssistantRuns({ ...reader, ...input })
       return { ...kept, texts: kept.texts.map(shadowTextAsRead) }
     },
+    readAssistantFigures: (reader, input) => database.readAssistantFigures({ ...reader, ...input }),
   }
 }
 
