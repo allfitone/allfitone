@@ -76,6 +76,32 @@ describe('the Space notices bindings', () => {
     ])
   })
 
+  test('T-IDN-UNIT-14 the assistant is named only when asked for, so a database that has not learned it still lists', async () => {
+    const captured: CapturedQuery[] = []
+    await setDatabase(recordingDatabase(captured, () => [{ page: PAGE }]))
+
+    await createSpaceNoticesDatabase().list({ ...HOLDER, filter: 'all', limit: 30 })
+    await createSpaceNoticesDatabase().list({
+      ...HOLDER,
+      filter: 'all',
+      limit: 30,
+      withAssistant: true,
+    })
+
+    expect(captured[1]?.values).toHaveLength(7)
+    expect(captured[3]?.text).toContain('identity.list_my_notices(')
+    expect(captured[3]?.values).toEqual([
+      'workos',
+      'https://issuer.test',
+      'user_1',
+      'all',
+      30,
+      null,
+      null,
+      true,
+    ])
+  })
+
   test('T-IDN-UNIT-09 marking read names the notice, and an answer without it is a failure', async () => {
     const captured: CapturedQuery[] = []
     await setDatabase(recordingDatabase(captured, () => [{ notice: { id: NOTICE } }]))
