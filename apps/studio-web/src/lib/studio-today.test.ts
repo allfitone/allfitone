@@ -5,6 +5,8 @@ import {
   adherenceHasSessions,
   latestAdherence,
   monthChange,
+  assistantRowHref,
+  assistantWaitingWords,
   noticeGroups,
   adherenceWeekName,
   adherenceWeekValue,
@@ -77,28 +79,69 @@ describe('the order the panel reads its notices in', () => {
     expect(noticesInReadingOrder({})).toEqual([])
   })
 
-  // The home has no screen for it yet: listed by accident it would have no words and no row.
-  test('leaves out what the assistant left, in the order and in every group', () => {
+  const left = (count: number): NonNullable<StudioToday['notices']['assistant']> => ({
+    count,
+    items:
+      count === 0
+        ? []
+        : [
+            {
+              person_id: PERSON,
+              display_name: 'Ana Cliente',
+              relationship_id: RELATIONSHIP,
+              proposals: 1,
+              notices: 0,
+              latest_at: '2026-12-24T15:00:00+00:00',
+            },
+          ],
+    link: link('getStudioClientCard'),
+  })
+
+  // A change ready to confirm is a decision somebody wrote for him: it is read before his own lists.
+  test('reads what the assistant left before the caller’s own training', () => {
     const notices: StudioToday['notices'] = {
-      training: { count: 0, items: [], link: link('getStudioClientCard') },
-      assistant: {
-        count: 1,
-        items: [
-          {
-            person_id: PERSON,
-            display_name: 'Ana Cliente',
-            relationship_id: RELATIONSHIP,
-            proposals: 1,
-            notices: 0,
-            latest_at: '2026-12-24T15:00:00+00:00',
-          },
-        ],
-        link: link('getStudioClientCard'),
-      },
+      training: { count: 1, items: [trainingItem()], link: link('getStudioClientCard') },
+      assistant: left(1),
     }
 
-    expect(noticesInReadingOrder(notices)).toEqual(['training'])
+    expect(noticesInReadingOrder(notices)).toEqual(['assistant', 'training'])
+    expect(noticeGroups(notices).next).toEqual(['assistant', 'training'])
+  })
+
+  // «Spot: al día» would say the assistant looked and found nothing, which nobody knows.
+  test('never lists the assistant as clear: with nothing left it is not named', () => {
+    const notices: StudioToday['notices'] = {
+      training: { count: 0, items: [], link: link('getStudioClientCard') },
+      assistant: left(0),
+    }
+
     expect(noticeGroups(notices)).toEqual({ waiting: [], next: [], clear: ['training'] })
+  })
+})
+
+describe('what the assistant left, in the home’s words', () => {
+  test('counts proposals and notices, each in its number', () => {
+    expect(assistantWaitingWords({ proposals: 1, notices: 0 })).toBe('1 propuesta de Spot')
+    expect(assistantWaitingWords({ proposals: 0, notices: 2 })).toBe('2 avisos de Spot')
+    expect(assistantWaitingWords({ proposals: 2, notices: 1 })).toBe(
+      '2 propuestas y 1 aviso de Spot',
+    )
+    expect(assistantWaitingWords({ proposals: 0, notices: 0 })).toBe('')
+  })
+
+  test('a row opens the screen where he decides, not her card', () => {
+    expect(assistantRowHref(ORGANIZATION, { person_id: PERSON })).toBe(
+      `/organizations/${ORGANIZATION}/clients/people/${PERSON}/assistant`,
+    )
+  })
+
+  test('a training row says what the assistant left about that client, after its own', () => {
+    expect(trainingRowSentence(trainingItem({ assistant: { proposals: 1, notices: 1 } }))).toBe(
+      '3 de 5 sesiones sin registrar · 1 propuesta y 1 aviso de Spot',
+    )
+    expect(trainingRowSentence(trainingItem({ assistant: { proposals: 0, notices: 0 } }))).toBe(
+      '3 de 5 sesiones sin registrar',
+    )
   })
 })
 
