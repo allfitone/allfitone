@@ -50,7 +50,7 @@ const WORKER_SOURCE = import.meta.dir
  * notice, but no worker delivers them yet. Each joins the list with its consumer.
  */
 const DELIVERY_EVENT =
-  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
+  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
 
 function enqueuedDeliveryEvents(): string[] {
   const found = new Set<string>()
@@ -89,6 +89,7 @@ describe('outbox delivery coverage', () => {
     expect(events).toContain('identity.account_erased.v1')
     expect(events).toContain('intelligence.proposal_written.v1')
     expect(events).toContain('intelligence.notice_written.v1')
+    expect(events).toContain('intelligence.left_for_professional.v1')
   })
 
   test('and would notice an event the worker never mentions', () => {

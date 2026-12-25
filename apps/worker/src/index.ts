@@ -61,6 +61,10 @@ import {
   type GatewayTokenRefreshResult,
 } from './gateway-token-refresh.js'
 import { createSubstitutionBatchProcessor } from './substitution-proposals.js'
+import {
+  createAssistantDailyEmailBatchProcessor,
+  createDailyEmailDay,
+} from './assistant-daily-email.js'
 import { createAssistantNoticeBatchProcessor } from './assistant-notices.js'
 import { createCorrectionProposalBatchProcessor } from './correction-proposals.js'
 import {
@@ -505,6 +509,15 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     emailContact: createEmailContact(sql),
     emailLocale,
   })
+  // To a professional, in Studio: the same base the team's invitations link to.
+  const assistantDailyEmails = createAssistantDailyEmailBatchProcessor({
+    queue,
+    email,
+    day: createDailyEmailDay(sql),
+    publicBaseUrl,
+    brandAssetUrl,
+    deliveryEnabled,
+  })
   const backofficeAuthentication = createBackofficeAuthBatchProcessor({
     queue,
     database: createBackofficeAuthCleanupDatabase(sql),
@@ -718,6 +731,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await substitutions(),
         await correctionProposals(),
         await assistantNotices(),
+        await assistantDailyEmails(),
         await subscriptionNotices(),
         await checkoutPreparations(),
         await gatewayNotifications(),

@@ -1,10 +1,11 @@
 /**
  * PostgreSQL access for how much the assistant tells each one (`OP-ITL-013`, `OP-ITL-014`,
- * `OP-ITL-015`, `OP-ITL-018` and `OP-ITL-020`).
+ * `OP-ITL-015`, `OP-ITL-018`, `OP-ITL-020` and `OP-ITL-026`).
  *
  * Each call is one closed function that reads or writes only what the caller set: a
- * person's own level and mutes, a professional's level in one gym, the maximum of a gym
- * for whoever may set it, and what a coach muted about one client he attends. Whether a
+ * person's own level and mutes, a professional's level in one gym and whether they are
+ * emailed about it, the maximum of a gym for whoever may set it, and what a coach muted
+ * about one client he attends. Whether a
  * level goes above the maximum, and who attends whom, are decided there.
  *
  * A command answers how the setting now stands together with whether it had been answered
@@ -15,6 +16,7 @@ import { database } from '../../../platform/db/index.js'
 import type {
   IntelligenceLevel,
   IntelligenceMute,
+  ProfessionalDailyEmail,
   ProfessionalLevel,
   SettingsDatabase,
 } from '../domain/index.js'
@@ -88,6 +90,28 @@ export function createSettingsDatabase(
         const [row] = await transaction<Document<Replayed<ProfessionalLevel>>>`
           select intelligence.set_professional_level(
             ${input.personId}::uuid, ${input.organizationId}::uuid, ${input.level}::text,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          ) as document
+        `
+        const { replayed, ...value } = answered(row?.document)
+        return { value, replayed }
+      }),
+
+    readProfessionalDailyEmail: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<Document<ProfessionalDailyEmail>>`
+          select intelligence.read_professional_daily_email(
+            ${input.personId}::uuid, ${input.organizationId}::uuid
+          ) as document
+        `
+        return answered(row?.document)
+      }),
+
+    setProfessionalDailyEmail: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<Document<Replayed<ProfessionalDailyEmail>>>`
+          select intelligence.set_professional_daily_email(
+            ${input.personId}::uuid, ${input.organizationId}::uuid, ${input.enabled}::boolean,
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
           ) as document
         `

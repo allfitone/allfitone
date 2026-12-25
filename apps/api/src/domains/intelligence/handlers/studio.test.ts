@@ -54,6 +54,7 @@ const OPERATIONS = [
   'OP-ITL-015',
   'OP-ITL-023',
   'OP-ITL-025',
+  'OP-ITL-026',
 ]
 const COACH = '019f1400-0000-7000-8000-000000000012'
 const ORGANIZATION = '019f1400-0000-7000-8000-000000000101'
@@ -178,6 +179,14 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
       calls.push({ operation: 'setProfessionalLevel', input: { ...input } })
       return { value: { ...THEIRS, level: input.level }, replayed: false }
     },
+    professionalDailyEmail: async (input) => {
+      calls.push({ operation: 'professionalDailyEmail', input: { ...input } })
+      return { enabled: true }
+    },
+    setProfessionalDailyEmail: async (input) => {
+      calls.push({ operation: 'setProfessionalDailyEmail', input: { ...input } })
+      return { value: { enabled: input.enabled }, replayed: false }
+    },
     organizationLevel: async (input) => {
       calls.push({ operation: 'organizationLevel', input: { ...input } })
       return 'flags'
@@ -288,7 +297,7 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(13)
+    expect(declared).toHaveLength(15)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
     expect(operations.filter((operation) => operation.security.join() !== 'cookieAuth')).toEqual([])
     // And the application serves them, not only the router.
@@ -643,6 +652,109 @@ const RECEIPT = {
 }
 const said = (calls: Call[]) =>
   calls.map(({ operation, input: { requestHash: _hash, ...input } }) => ({ operation, input }))
+
+describe('a professional turns the assistant’s email about a gym on or off (OP-ITL-026)', () => {
+  test('T-ITL-API-81 whether it is on is read as the coach of the session, in the gym the path names', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const response = await ask(service, 'GET', `${GYM}/daily-email`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('ProfessionalIntelligenceDailyEmail', body)
+    expect(body).toEqual({ enabled: true })
+    expect(calls).toEqual([
+      {
+        operation: 'professionalDailyEmail',
+        input: { personId: COACH, organizationId: ORGANIZATION },
+      },
+    ])
+
+    // Only the Studio origin with its session cookie, and a gym the path names whole.
+    const elsewhere = await app(service).request(`${GYM}/daily-email`, {
+      headers: { ...HEADERS, origin: 'https://evil.example.test' },
+    })
+    expect(elsewhere.status).toBe(403)
+    const anonymous = await app(service).request(`${GYM}/daily-email`, {
+      headers: { origin: HEADERS.origin },
+    })
+    expect(anonymous.status).toBe(401)
+    const malformed = await ask(
+      service,
+      'GET',
+      '/studio/v1/organizations/nope/intelligence/daily-email',
+    )
+    expect(malformed.status).toBe(400)
+    expect(calls).toHaveLength(1)
+  })
+
+  test('T-ITL-API-82 turning it is a JSON command that says on or off and nothing else', async () => {
+    const calls: Call[] = []
+    const service = intelligence(calls)
+    const turn = (body: unknown, headers?: Record<string, string>) =>
+      ask(service, 'PUT', `${GYM}/daily-email`, body, headers)
+    expect((await turn({ enabled: false }, BODILESS)).status).toBe(415)
+    expect((await turn({ enabled: false }, { 'content-type': 'application/json' })).status).toBe(
+      400,
+    )
+    for (const body of [
+      'off',
+      {},
+      { enabled: 'no' },
+      { enabled: null },
+      { enabled: 0 },
+      { enabled: false, level: 'off' },
+    ]) {
+      const refused = await turn(body)
+      expect([refused.status, await code(refused)]).toEqual([422, 'validation-failed'])
+    }
+    expect(calls).toEqual([])
+
+    assertMatchesContract('ProfessionalIntelligenceDailyEmail', { enabled: false })
+    const response = await turn({ enabled: false })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('idempotent-replay')).toBeNull()
+    const body = await response.json()
+    assertMatchesContract('ProfessionalIntelligenceDailyEmail', body)
+    expect(body).toEqual({ enabled: false })
+    expect(said(calls)).toEqual([
+      {
+        operation: 'setProfessionalDailyEmail',
+        input: { personId: COACH, organizationId: ORGANIZATION, enabled: false, ...RECEIPT },
+      },
+    ])
+  })
+
+  test('T-ITL-API-83 a repeated command says so, on and off are different requests, and a refusal keeps its reason', async () => {
+    const hashes: string[] = []
+    const replaying = intelligence([], {
+      setProfessionalDailyEmail: async (input) => {
+        hashes.push(Buffer.from(input.requestHash).toString('hex'))
+        return { value: { enabled: input.enabled }, replayed: true }
+      },
+    })
+    const again = await ask(replaying, 'PUT', `${GYM}/daily-email`, { enabled: false })
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    await ask(replaying, 'PUT', `${GYM}/daily-email`, { enabled: true })
+    expect(new Set(hashes).size).toBe(2)
+
+    const refusal = async (error: unknown) => {
+      const response = await ask(
+        intelligence([], { setProfessionalDailyEmail: failing(error) }),
+        'PUT',
+        `${GYM}/daily-email`,
+        { enabled: true },
+      )
+      return [response.status, await code(response), response.headers.get('retry-after')]
+    }
+    // Not of this gym, or of one that is not open.
+    expect(await refusal(databaseError('42501'))).toEqual([403, 'forbidden', null])
+    expect(await refusal(databaseError('23505'))).toEqual([409, 'conflict', null])
+    expect(await refusal(databaseError('40001'))).toEqual([409, 'idempotency-in-progress', '1'])
+    expect(await refusal(new Error('connection lost'))).toEqual([503, 'upstream-unavailable', null])
+  })
+})
 
 describe('a professional chooses how much the assistant does for them in a gym (OP-ITL-014)', () => {
   test('T-ITL-API-54 their level is read as the coach of the session, in the gym the path names', async () => {

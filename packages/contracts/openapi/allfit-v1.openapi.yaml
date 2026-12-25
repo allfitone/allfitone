@@ -14217,6 +14217,90 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /studio/v1/organizations/{organizationId}/intelligence/daily-email:
+    get:
+      tags: [Studio Intelligence]
+      operationId: getProfessionalIntelligenceDailyEmail
+      x-allfit-operation: OP-ITL-026
+      x-allfit-cache: private-no-store
+      summary: Read whether the assistant emails this professional about a gym
+      description: >-
+        HU-STUDIO-091, criterion 5. Whether they are emailed, at most once every 24
+        hours, that the assistant left something for them in this gym. Whoever never
+        chose has it on. Anyone with a live membership in an open gym has an answer;
+        anybody else is 403.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: Whether the email of this gym is on for them
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIntelligenceDailyEmail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Studio Intelligence]
+      operationId: putProfessionalIntelligenceDailyEmail
+      x-allfit-operation: OP-ITL-026
+      x-allfit-cache: no-store
+      summary: Turn the assistant's email about a gym on or off for this professional
+      description: >-
+        HU-STUDIO-091, criterion 5. Sets it in this gym, and in no other. Off, they
+        are sent no email about what the assistant left; what waits keeps waiting in
+        Studio. Their level is not changed, and nobody else of the team learns what
+        they chose. The same answer again changes nothing.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalIntelligenceDailyEmail'
+      responses:
+        '200':
+          description: The email as it now stands, kept, unchanged or replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIntelligenceDailyEmail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /studio/v1/organizations/{organizationId}/intelligence/maximum-level:
     get:
       tags: [Studio Intelligence]
@@ -32185,6 +32269,18 @@ components:
           $ref: '#/components/schemas/IntelligenceLevelName'
         effective_level:
           $ref: '#/components/schemas/IntelligenceLevelName'
+
+    ProfessionalIntelligenceDailyEmail:
+      description: >-
+        Whether a professional is emailed, at most once every 24 hours, that the
+        assistant left something for them in one gym. The email says that something
+        waits and how many things, never what they are.
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
 
     IntelligenceSignalKind:
       description: The kinds of signal the assistant tells about.

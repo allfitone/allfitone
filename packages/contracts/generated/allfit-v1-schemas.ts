@@ -13590,6 +13590,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ProfessionalIntelligenceDailyEmail: {
+    description:
+      'Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled'],
+    properties: {
+      enabled: {
+        type: 'boolean',
+      },
+    },
+  },
   ProfessionalIntelligenceLevel: {
     description:
       'What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts.',

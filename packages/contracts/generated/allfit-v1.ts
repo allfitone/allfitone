@@ -5555,6 +5555,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/intelligence/daily-email': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant emails this professional about a gym
+     * @description HU-STUDIO-091, criterion 5. Whether they are emailed, at most once every 24 hours, that the assistant left something for them in this gym. Whoever never chose has it on. Anyone with a live membership in an open gym has an answer; anybody else is 403.
+     */
+    get: operations['getProfessionalIntelligenceDailyEmail']
+    /**
+     * Turn the assistant's email about a gym on or off for this professional
+     * @description HU-STUDIO-091, criterion 5. Sets it in this gym, and in no other. Off, they are sent no email about what the assistant left; what waits keeps waiting in Studio. Their level is not changed, and nobody else of the team learns what they chose. The same answer again changes nothing.
+     */
+    put: operations['putProfessionalIntelligenceDailyEmail']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/intelligence/maximum-level': {
     parameters: {
       query?: never
@@ -13097,6 +13121,10 @@ export interface components {
       level: components['schemas']['IntelligenceLevelName']
       maximum_level: components['schemas']['IntelligenceLevelName']
       effective_level: components['schemas']['IntelligenceLevelName']
+    }
+    /** @description Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are. */
+    ProfessionalIntelligenceDailyEmail: {
+      enabled: boolean
     }
     /**
      * @description The kinds of signal the assistant tells about.
@@ -26082,6 +26110,73 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ProfessionalIntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the email of this gym is on for them */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+      }
+    }
+    responses: {
+      /** @description The email as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
         }
       }
       400: components['responses']['BadRequest']
