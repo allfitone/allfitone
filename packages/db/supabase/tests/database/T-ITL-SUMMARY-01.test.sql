@@ -15,7 +15,7 @@
 -- policies, its trigger and its actor checks: every forbidden act succeeded.
 begin;
 
-select plan(72);
+select plan(75);
 
 -- ———————————————————————————————— fixture
 
@@ -288,6 +288,24 @@ select is(
 select is(
   (select count(*)::integer from system.idempotency_keys where operation_code = 'OP-ITL-004'), 0,
   'T-ITL-SUMMARY-08 and holds no key, so the same request can be sent again once it may');
+
+-- While only the team is told no plan is on sale yet, so hers is not asked.
+savepoint unasked;
+insert into intelligence.exposure (level) values ('internal');
+select is(
+  pg_temp.refusal($$ select pg_temp.ask('019f5a00-0000-7000-8000-000000000003', pg_temp.monday(), 92) $$),
+  'allowed', 'T-ITL-SUMMARY-38 while only the team is told, the consent is enough');
+rollback to savepoint unasked;
+insert into intelligence.exposure (level) values ('shadow');
+select is(
+  pg_temp.refusal($$ select pg_temp.ask('019f5a00-0000-7000-8000-000000000003', pg_temp.monday(), 92) $$),
+  'allowed', 'T-ITL-SUMMARY-39 and so it is while nobody is told');
+rollback to savepoint unasked;
+insert into intelligence.exposure (level) values ('beta');
+select is(
+  pg_temp.refusal($$ select pg_temp.ask('019f5a00-0000-7000-8000-000000000003', pg_temp.monday(), 92) $$),
+  'AF402:weekly_summary', 'T-ITL-SUMMARY-40 from the first invited gym her plan is asked again');
+rollback to savepoint unasked;
 
 -- ———————————————————————————————— the week, read as herself (OP-ITL-004)
 
