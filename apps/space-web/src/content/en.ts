@@ -40,10 +40,8 @@ export const en: Dictionary = {
       'Pull session in progress: four sets of pull-ups at 35 kg, against 32.5 kg last time.',
     today: {
       label: '4 of 4 sets',
-      value: '35',
-      unit: 'kg × 6, today',
-      previous: '32.5',
-      previousLabel: 'last time',
+      value: '35 kg × 6, today',
+      previous: '32.5 last time',
     },
     todayAlt: "Allfit Space Today screen: the day's Pull session and the week at a glance.",
     programAlt: 'Upper and lower programme detail: 10 weeks, 4 days a week and its sessions.',
@@ -84,7 +82,7 @@ export const en: Dictionary = {
     alt: 'What you share screen: each gym with the categories it can see.',
     demo: {
       label: 'Your gym sees',
-      hint: 'try changing it',
+      hint: 'Try changing it',
       items: ['Your training with them', 'Your measurements and photos', 'Your meals'],
       on: 'Sees it',
       off: 'Does not see it',

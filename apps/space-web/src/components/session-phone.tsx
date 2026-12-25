@@ -13,8 +13,9 @@
  * Each one moves the volume, the set count and the progress bar.
  *
  * On www the reader's scroll logs the sets. Here the phone opens the page, so
- * it logs them on its own and starts over. Under reduced motion it stays as
- * the app took the capture.
+ * it logs them on its own, once, in under five seconds, and stays on the last
+ * one: nothing on the page keeps moving without a way to stop it (WCAG 2.2.2).
+ * Under reduced motion it stays as the app took the capture.
  */
 
 import Image from 'next/image'
@@ -35,8 +36,8 @@ const WAITING_SETS = [
   { order: 4, top: 932 },
 ] as const
 
-/** How long each state stays up, in ms: at rest, one set, two, three. */
-const HOLD = [1600, 1500, 1500, 3200] as const
+/** How long each state stays up before the next set, in ms: at rest, one set, two. */
+const HOLD = [1600, 1500, 1500] as const
 
 /** What the screen reads once `logged` sets are on it. */
 function sessionAt(logged: number) {
@@ -88,10 +89,13 @@ export function SessionPhone({ alt }: { alt: string }) {
         window.clearTimeout(still)
       }
     }
+    const wait = HOLD[logged]
+    // The third set is the last: the session stays as it is.
+    if (wait === undefined) return
     const timer = window.setTimeout(() => {
       setLive(true)
-      setLogged((current) => (current + 1) % HOLD.length)
-    }, HOLD[logged])
+      setLogged((current) => current + 1)
+    }, wait)
     return () => {
       window.clearTimeout(timer)
     }

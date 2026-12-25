@@ -39,10 +39,20 @@ const HAS_STORE = Boolean(
 )
 const WEEKS = [26, 34, 42, 51, 59, 67, 75, 83, 92, 100]
 
+/** «35 kg × 6, hoy»: the figure the hero draws large, and what it counts beside it. */
+function figureOf(text: string): { figure: string; rest: string } {
+  const at = text.indexOf(' ')
+  return at < 0
+    ? { figure: text, rest: '' }
+    : { figure: text.slice(0, at), rest: text.slice(at + 1) }
+}
+
 export default async function Landing({ params }: LocaleParams) {
   const { lang } = await params
   if (!isLocale(lang)) notFound()
   const copy = dictionaryFor(lang)
+  const today = figureOf(copy.hero.today.value)
+  const before = figureOf(copy.hero.today.previous)
 
   return (
     <div className="landing">
@@ -78,10 +88,10 @@ export default async function Landing({ params }: LocaleParams) {
               </div>
               <div className="lhero__today" aria-hidden="true">
                 <p className="lhero__today-label">{copy.hero.today.label}</p>
-                <p className="lhero__today-value">{copy.hero.today.value}</p>
-                <p className="lhero__today-unit">{copy.hero.today.unit}</p>
-                <p className="lhero__before-value">{copy.hero.today.previous}</p>
-                <p className="lhero__before-label">{copy.hero.today.previousLabel}</p>
+                <p className="lhero__today-value">{today.figure}</p>
+                <p className="lhero__today-unit">{today.rest}</p>
+                <p className="lhero__before-value">{before.figure}</p>
+                <p className="lhero__before-label">{before.rest}</p>
               </div>
             </div>
           </div>

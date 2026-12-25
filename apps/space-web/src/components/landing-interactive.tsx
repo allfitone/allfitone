@@ -16,21 +16,26 @@ import type { Dictionary } from '@/content'
 
 function useTurn(count: number, every: number, first = 0) {
   const [index, setIndex] = useState(first)
-  const [picked, setPicked] = useState(false)
+  const [held, setHeld] = useState(false)
 
   useEffect(() => {
-    if (picked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (held || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = window.setInterval(() => setIndex((current) => (current + 1) % count), every)
     return () => window.clearInterval(timer)
-  }, [picked, count, every])
+  }, [held, count, every])
 
-  return [
+  return {
     index,
-    (next: number) => {
-      setPicked(true)
+    /** The visitor chose: it stays there and stops turning for good. */
+    pick: (next: number) => {
+      setHeld(true)
       setIndex(next)
     },
-  ] as const
+    /** Stops the turning where it is, as soon as the keyboard reaches the choices. */
+    hold: () => {
+      setHeld(true)
+    },
+  }
 }
 
 const PROGRAM_PHOTOS = [
@@ -41,12 +46,12 @@ const PROGRAM_PHOTOS = [
 ]
 
 export function ProgramPicker({ items }: { items: Dictionary['programs']['items'] }) {
-  const [active, pick] = useTurn(items.length, 4000)
+  const { index: active, pick, hold } = useTurn(items.length, 4000)
   const current = items[active]
 
   return (
     <>
-      <ul className="program-list" role="list">
+      <ul className="program-list" role="list" onFocus={hold}>
         {items.map((program, index) => (
           <li key={program.name}>
             <button
@@ -86,11 +91,11 @@ export function ProgramPicker({ items }: { items: Dictionary['programs']['items'
 const CARDS = ['/images/cards/card5.webp', '/images/cards/card2.webp', '/images/cards/photoA.webp']
 
 export function RecordCards({ copy }: { copy: Dictionary['records'] }) {
-  const [active, pick] = useTurn(CARDS.length, 5000, 1)
+  const { index: active, pick, hold } = useTurn(CARDS.length, 5000, 1)
 
   return (
     <>
-      <div className="record-tabs" role="group" aria-label={copy.pick}>
+      <div className="record-tabs" role="group" aria-label={copy.pick} onFocus={hold}>
         {copy.tabs.map((tab, index) => (
           <button
             key={tab}

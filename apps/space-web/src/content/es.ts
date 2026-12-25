@@ -45,10 +45,9 @@ export const es = {
       'Sesión de Tirón en curso: cuatro series de dominadas con 35 kg, frente a los 32,5 kg de la vez anterior.',
     today: {
       label: '4 de 4 series',
-      value: '35',
-      unit: 'kg × 6, hoy',
-      previous: '32,5',
-      previousLabel: 'la vez anterior',
+      // The figure is drawn large and the rest beside it: the page splits at the first space.
+      value: '35 kg × 6, hoy',
+      previous: '32,5 la vez anterior',
     },
     todayAlt: 'Pantalla Hoy de Allfit Space: la sesión de Tirón del día y el resumen de la semana.',
     programAlt:
@@ -90,7 +89,7 @@ export const es = {
     alt: 'Pantalla Lo que compartes: cada gimnasio con las categorías que puede ver.',
     demo: {
       label: 'Tu gimnasio ve',
-      hint: 'prueba a cambiarlo',
+      hint: 'Prueba a cambiarlo',
       items: ['Tu entrenamiento con ellos', 'Tus medidas y fotos', 'Tus comidas'],
       on: 'Lo ve',
       off: 'No lo ve',

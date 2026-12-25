@@ -80,7 +80,7 @@ export function Header({
   const lockup = <ProductLockup product="space" surface="dark" aria-hidden="true" />
 
   return (
-    <div className="site-top">
+    <header className="site-top">
       <div className="site-nav-dock">
         <div className="shell">
           <nav className="site-nav" aria-label={copy.label}>
@@ -164,6 +164,6 @@ export function Header({
           </nav>
         </div>
       </div>
-    </div>
+    </header>
   )
 }

@@ -49,7 +49,8 @@ test.describe('language', () => {
 
   test('the switch keeps the visitor on the same page', async ({ page }) => {
     await page.goto('/es')
-    await page.getByRole('link', { name: 'EN', exact: true }).click()
+    // The same switch as www.allfit.one: two buttons named by their language.
+    await page.getByRole('banner').getByRole('button', { name: 'English' }).click()
     await expect(page).toHaveURL(/\/en$/)
   })
 })
@@ -76,19 +77,39 @@ test('every section link in the header lands on its section, named in English', 
   }
 })
 
-test('the share story moves only when the visitor picks a step', async ({ page }) => {
+// The cards turn on their own, so the visitor needs a way to stop them (WCAG 2.2.2):
+// picking one, or reaching the choices with the keyboard, holds them for good.
+test('the share cards stop turning once the visitor picks one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/es')
-  const story = page.locator('#records-story')
-  await story.scrollIntoViewIfNeeded()
-  // It used to advance on its own every 2.8 s, with no way to pause it (WCAG 2.2.2).
-  await page.waitForTimeout(3500)
-  await expect(story).toHaveAttribute('data-step', '0')
+  const cards = page.getByRole('group', { name: 'Elige la tarjeta' })
+  await cards.scrollIntoViewIfNeeded()
+  const muscles = cards.getByRole('button', { name: 'Músculos' })
+  await muscles.click()
+  await expect(muscles).toHaveAttribute('aria-pressed', 'true')
+  // One turn takes 5 s.
+  await page.waitForTimeout(6000)
+  await expect(muscles).toHaveAttribute('aria-pressed', 'true')
+})
 
-  const choose = page.getByRole('button', { name: /ELIGES/ })
-  await choose.click()
-  await expect(story).toHaveAttribute('data-step', '1')
-  await expect(choose).toHaveAttribute('aria-current', 'step')
+test('the share cards stop turning when the keyboard reaches them', async ({ page }) => {
+  await page.goto('/es')
+  const cards = page.getByRole('group', { name: 'Elige la tarjeta' })
+  await cards.scrollIntoViewIfNeeded()
+  await cards.getByRole('button').first().focus()
+  const pressed = cards.locator('[aria-pressed="true"]')
+  const held = await pressed.textContent()
+  await page.waitForTimeout(6000)
+  await expect(pressed).toHaveText(held ?? '')
+})
+
+// The hero's phone logs its three sets once and stays: nothing loops on the page.
+test('the phone in the hero logs its sets once and stays', async ({ page }) => {
+  await page.goto('/es')
+  const phone = page.locator('.session-phone')
+  await expect(phone).toHaveAttribute('data-logged', '3', { timeout: 8000 })
+  await page.waitForTimeout(3000)
+  await expect(phone).toHaveAttribute('data-logged', '3')
 })
 
 test('the footer opens Allfit One and Allfit Studio side by side, in new tabs', async ({
