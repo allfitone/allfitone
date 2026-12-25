@@ -46,6 +46,8 @@ const TODAY_LINKS: Readonly<Record<keyof StudioTodayNotices, TodayLink>> = {
   team: { operation_id: 'listStudioOrganizationMemberships', query: {} },
   new_relationships: { operation_id: 'listStudioOrganizationClients', query: { status: 'active' } },
   training: { operation_id: 'getStudioClientCard', query: {} },
+  // What the assistant left is read on her card, where it is seen and decided.
+  assistant: { operation_id: 'getStudioClientCard', query: {} },
 }
 
 export function presentCard(card: ClientCard): AllfitV1Schemas['StudioClientCard'] {
@@ -69,6 +71,7 @@ export function presentToday(today: StudioToday): AllfitV1Schemas['StudioToday']
     team,
     new_relationships,
     training,
+    assistant,
   } = today.notices
   return {
     ...today,
@@ -93,6 +96,7 @@ export function presentToday(today: StudioToday): AllfitV1Schemas['StudioToday']
         new_relationships: { ...new_relationships, link: TODAY_LINKS.new_relationships },
       }),
       ...(training && { training: { ...training, link: TODAY_LINKS.training } }),
+      ...(assistant && { assistant: { ...assistant, link: TODAY_LINKS.assistant } }),
     },
   }
 }
