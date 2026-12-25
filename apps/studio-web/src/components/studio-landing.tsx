@@ -3,8 +3,17 @@
 import { ProductLockup } from '@allfitone/react/brand'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
+import { IconButton } from '@allfitone/react/components/icon-button'
 import {
-  SiteContainer,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@allfitone/react/components/sheet'
+import {
   SiteFooter,
   SiteFooterBar,
   SiteFooterLink,
@@ -13,143 +22,77 @@ import {
   SiteFooterPartner,
   SiteFooterPartnerLegal,
   SiteFooterPartnerText,
-  SiteHeader,
-  SiteHeaderActions,
-  SiteHeaderHome,
-  SiteHeaderLink,
-  SiteHeaderNav,
-  SiteLanguageLink,
-  SiteLanguageSwitch,
 } from '@allfitone/react/components/site-shell'
-import { ExternalIcon, ForwardIcon, FoundationIcon, type IconName } from '@allfitone/react/icons'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
+import { ExternalIcon, ForwardIcon, FoundationIcon } from '@allfitone/react/icons'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Suspense, useEffect, useState, type MouseEvent } from 'react'
 
 import type { Dictionary } from '@/content'
 import { openAnalyticsPreferences } from './analytics-controls'
-import { useLandingMotion } from './landing-motion'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
 import { legalUrl, type LegalDocument } from '@/lib/legal'
-import {
-  DEFAULT_LOCALE,
-  isLocale,
-  LOCALES,
-  signInPath,
-  signUpPath,
-  type Locale,
-} from '@/lib/locale'
+import { DEFAULT_LOCALE, isLocale, signInPath, signUpPath, type Locale } from '@/lib/locale'
 import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/session-activity'
 
 /**
  * What a signed-out visitor to studio.allfit.one sees first: what Studio is,
- * then the way in. It belongs to the same family as the Allfit Space landing —
- * the shared site header and footer, its condensed display titles and tall
- * product cards — on a white canvas instead of Space's night.
+ * then the way in. The page is the owner's December 2026 design: a light hero
+ * over a ground that drifts, the three steps from the plan to what happened,
+ * one night section on what a client shares, what Studio manages, and a closing
+ * that starts an account or asks for the price.
  *
- * One idea carries the page: what a client logs in Space arrives in Studio. The
- * client's data is always drawn on a dark surface (Space's world) set inside the
- * white workspace, so the hero sheet, the sharing card and the session cards all
- * say the same thing without a caption.
+ * Every screen of Studio shown here is a real capture of the app, never a
+ * drawing of one. The sample organization is «Allfit Gym» and its people are
+ * invented. The captures are in Spanish in both languages, as the app is.
  *
- * Every product object is illustrative, never live data. The main action starts
- * an account and «Entra» signs one in; both reach the same workspace.
+ * The bar at the top is the one www.allfit.one has: it floats on the page's
+ * column, stays with the reader and, below 1024px, moves its sections into a
+ * sheet.
  *
- * The page is public and asks the API nothing, so it paints from the server.
- * Who is here is only asked once somebody asks to enter — see `enterStudio`.
+ * The main action starts an account and «Entra» signs one in; both reach the
+ * same workspace. The page is public and asks the API nothing, so it paints
+ * from the server. Who is here is only asked once somebody asks to enter — see
+ * `enterStudio`.
  *
  * It speaks Spanish and English, at `/es` and `/en`. Its words come from
  * `@/content`; what stays the same in both languages is declared below.
- *
- * The footer matches the Space landing's: Allfit One and Allfit Space as two
- * buttons, the company's filled and the sibling product's outlined, then the
- * three legal documents on www.allfit.one. Every one of those leaves the
- * landing, so each opens in a new tab and says so in its accessible name. One
- * more entry stays here: it reopens the analytics question, which the landing
- * keeps nothing floating for, so an answer can be changed as easily as given.
  */
 
 const WORKSPACE_ENTRY = '/app'
+const SALES_EMAIL = 'hello@allfit.one'
 
 const NVIDIA_TRADEMARK =
   '© 2026 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.'
 
-type Tone = 'solid' | 'ghost' | 'accent'
-
-/** A display title whose lines rise one after another, as on the Space landing:
- *  the hero's on load, every other one the first time it scrolls into view. Only
- *  the hero's lines change tone; every section title is one colour. */
-function Title({
-  as: Tag = 'h2',
-  id,
-  lines,
-  tones = [],
-}: {
-  as?: 'h1' | 'h2'
-  id: string
-  lines: readonly string[]
-  tones?: readonly Tone[]
-}) {
-  return (
-    <Tag
-      id={id}
-      data-studio-display={Tag === 'h1' ? 'hero' : 'section'}
-      data-reveal={Tag === 'h1' ? undefined : 'mask'}
-    >
-      {lines.map((line, index) => (
-        <span
-          key={line}
-          data-studio-display-line
-          data-line={index}
-          data-tone={tones[index] ?? 'solid'}
-        >
-          <span>{line}</span>
-        </span>
-      ))}
-    </Tag>
-  )
-}
-
-/** Illustrative only: one client's session, planned against logged. */
-const SHEET_ROWS = [
-  { exercise: 'squat', planned: '4 × 6', logged: '4 × 6' },
-  { exercise: 'bench', planned: '4 × 8', logged: '3 × 8', direction: 'below' },
-  { exercise: 'row', planned: '3 × 10', logged: '3 × 12', direction: 'above' },
-  { exercise: 'deadlift', planned: '3 × 8', logged: '3 × 8' },
-] as const
-
-const ROSTER = [
-  { key: 'laura', initials: 'LM', name: 'Laura Méndez' },
-  { key: 'camilo', initials: 'CR', name: 'Camilo Rojas' },
-  { key: 'valentina', initials: 'VP', name: 'Valentina Pardo' },
-] as const
-
-const STEPS = ['invite', 'versions', 'week'] as const
-
 const LEGAL: readonly LegalDocument[] = ['terms', 'privacy', 'analytics']
 
-const VERSIONS = [
-  { label: 'v3', current: true },
-  { label: 'v2', current: false },
-  { label: 'v1', current: false },
-] as const
+/** A capture of the app: its file under `/images/landing` and its size in pixels. */
+interface Capture {
+  file: string
+  width: number
+  height: number
+}
 
-const WEEK = [
-  { day: 'mon', done: 4, planned: 4 },
-  { day: 'tue', done: 0, planned: 0 },
-  { day: 'wed', done: 5, planned: 5 },
-  { day: 'thu', done: 0, planned: 0 },
-  { day: 'fri', done: 3, planned: 4 },
-  { day: 'sat', done: 0, planned: 3 },
-] as const
+const CAPTURES = {
+  weeks: { file: 'progress-weeks', width: 736, height: 1410 },
+  sets: { file: 'session-sets', width: 1056, height: 1792 },
+  lifts: { file: 'progress-lifts', width: 736, height: 1230 },
+  invite: { file: 'clients', width: 1040, height: 1448 },
+  versions: { file: 'program-agenda', width: 976, height: 2124 },
+  week: { file: 'prescription', width: 1056, height: 1500 },
+  card: { file: 'client-card', width: 1216, height: 1862 },
+  home: { file: 'home', width: 2560, height: 1440 },
+  invitation: { file: 'invitation', width: 796, height: 1876 },
+  cardNarrow: { file: 'client-card-narrow', width: 736, height: 1988 },
+  homeNarrow: { file: 'home-narrow', width: 780, height: 1400 },
+} satisfies Record<string, Capture>
 
-const SHARING = [
-  { category: 'training', shared: true },
-  { category: 'progress', shared: true },
-  { category: 'nutrition', shared: false },
-  { category: 'health', shared: false },
-] as const
+const HERO_SHOTS = ['weeks', 'sets', 'lifts'] as const
+const STEPS = ['invite', 'versions', 'week'] as const
+const STEP_SECONDS = 6
 
 const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
   'consent',
@@ -157,88 +100,62 @@ const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
   'history',
 ]
 
-const MODULES: readonly { key: keyof Dictionary['modules']['items']; icon: IconName }[] = [
-  { key: 'people', icon: 'people' },
-  { key: 'training', icon: 'training' },
-  { key: 'progress', icon: 'progress' },
-  { key: 'team', icon: 'team' },
-  { key: 'plans', icon: 'business' },
+const MODULES: readonly (keyof Dictionary['modules']['items'])[] = [
+  'people',
+  'training',
+  'progress',
+  'team',
+  'plans',
 ]
 
-function SharingList({ copy }: { copy: Dictionary['sharing'] }) {
+function Shot({
+  capture,
+  alt,
+  sizes,
+  priority = false,
+  width,
+}: {
+  capture: Capture
+  alt: string
+  sizes: string
+  priority?: boolean
+  /** One of a pair: the capture for wide screens or the one for a phone. */
+  width?: 'wide' | 'narrow'
+}) {
   return (
-    <ul data-studio-object-list>
-      {SHARING.map((item) => (
-        <li key={item.category} data-shared={item.shared ? 'true' : 'false'}>
-          <span>{copy.categories[item.category]}</span>
-          <span data-studio-object-state>{item.shared ? copy.shared : copy.notShared}</span>
-        </li>
-      ))}
-    </ul>
+    <Image
+      data-sl-width={width}
+      src={`/images/landing/${capture.file}.webp`}
+      alt={alt}
+      width={capture.width}
+      height={capture.height}
+      sizes={sizes}
+      quality={90}
+      priority={priority}
+    />
   )
 }
 
-function StepObject({ kind, copy }: { kind: (typeof STEPS)[number]; copy: Dictionary }) {
-  if (kind === 'invite') {
-    return (
-      <div data-studio-object="invite" data-afo-theme="dark">
-        <div data-studio-object-person>
-          <span data-studio-avatar>CR</span>
-          <span>
-            <strong>Camilo Rojas</strong>
-            <small>{copy.people.camilo}</small>
-          </span>
-        </div>
-        <SharingList copy={copy.sharing} />
-      </div>
-    )
-  }
-
-  if (kind === 'versions') {
-    return (
-      <div data-studio-object="versions">
-        <p data-studio-object-heading>
-          <strong>{copy.how.versions.template}</strong>
-          <small>Laura Méndez</small>
-        </p>
-        <ol data-studio-versions>
-          {VERSIONS.map((version) => (
-            <li key={version.label} data-current={version.current ? 'true' : undefined}>
-              <span data-studio-version-label>{version.label}</span>
-              <span>{copy.how.versions.notes[version.label]}</span>
-              {version.current ? (
-                <span data-studio-version-current>{copy.how.versions.current}</span>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      </div>
-    )
-  }
-
+/** The light that drifts behind the hero, the night section and the closing. */
+function Ground() {
   return (
-    <div data-studio-object="week" data-afo-theme="dark">
-      <p data-studio-object-heading>
-        <strong>{copy.how.week.title}</strong>
-        <small>{copy.how.week.count}</small>
-      </p>
-      <ol data-studio-week>
-        {WEEK.map((day) => (
-          <li
-            key={day.day}
-            data-rest={day.planned === 0 ? 'true' : undefined}
-            data-planned={day.planned}
-            data-done={day.done}
-          >
-            <span data-studio-week-bar>
-              <span data-studio-week-fill />
-            </span>
-            <span data-studio-week-day>{copy.how.week.days[day.day]}</span>
-          </li>
-        ))}
-      </ol>
-      <p data-studio-object-note>{copy.how.week.note}</p>
+    <div data-sl-ground aria-hidden="true">
+      <span data-sl-drift="a" />
+      <span data-sl-drift="b" />
+      <span data-sl-drift="c" />
+      <span data-sl-grain />
     </div>
+  )
+}
+
+/** The last word of a title takes the accent, as the design draws it. */
+function withAccent(text: string) {
+  const at = text.lastIndexOf(' ')
+  if (at < 0) return text
+  return (
+    <>
+      {text.slice(0, at)} <span data-sl-accent>{text.slice(at + 1)}</span>
+    </>
   )
 }
 
@@ -265,32 +182,6 @@ function wayIn(screen: (locale: Locale) => string) {
 
 const enterStudio = wayIn(signInPath)
 const startStudio = wayIn(signUpPath)
-
-function LanguageSwitch({
-  locale,
-  label,
-  placement,
-}: {
-  locale: Locale
-  label: string
-  placement: 'header' | 'footer'
-}) {
-  return (
-    <SiteLanguageSwitch aria-label={label} data-studio-language={placement}>
-      {LOCALES.map((option) => (
-        <SiteLanguageLink
-          key={option}
-          render={<Link href={`/${option}`} />}
-          hrefLang={option}
-          lang={option}
-          current={option === locale}
-        >
-          {option.toUpperCase()}
-        </SiteLanguageLink>
-      ))}
-    </SiteLanguageSwitch>
-  )
-}
 
 const RETURN_REASONS = [
   { param: 'logout', value: 'partial' },
@@ -356,16 +247,205 @@ function ReturnNotice({ copy }: { copy: Dictionary }) {
   return null
 }
 
+function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
+  const router = useRouter()
+  return (
+    <ToggleGroup
+      data-sl-language
+      aria-label={label}
+      value={[locale]}
+      onValueChange={(value) => {
+        const next: unknown = value[0]
+        // Keeps the visitor on the same section in the other language.
+        if (typeof next === 'string' && isLocale(next) && next !== locale) {
+          router.push(`/${next}${window.location.hash}`)
+        }
+      }}
+    >
+      <ToggleGroupItem data-sl-language-item value="es" aria-label="Español" lang="es">
+        ES
+      </ToggleGroupItem>
+      <ToggleGroupItem data-sl-language-item value="en" aria-label="English" lang="en">
+        EN
+      </ToggleGroupItem>
+    </ToggleGroup>
+  )
+}
+
+function Navbar({ locale, copy }: { locale: Locale; copy: Dictionary }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => {
+    setMenuOpen(false)
+  }
+  const links = [
+    { href: '#how-it-works', label: copy.nav.how },
+    { href: '#privacy', label: copy.nav.privacy },
+    { href: '#modules', label: copy.nav.modules },
+  ]
+
+  return (
+    <div data-sl-top>
+      <div data-sl-dock>
+        <div data-sl-shell>
+          <nav data-sl-nav aria-label={copy.nav.label}>
+            {/* Not a link: this page is home. */}
+            <div data-sl-nav-home>
+              <ProductLockup product="studio" surface="light" title="Allfit Studio" />
+            </div>
+
+            <div data-sl-nav-links>
+              {links.map((link) => (
+                <a key={link.href} data-sl-nav-link href={link.href}>
+                  {link.label}
+                </a>
+              ))}
+            </div>
+
+            <div data-sl-nav-end>
+              <div data-sl-nav-language>
+                <LanguageSwitch locale={locale} label={copy.nav.language} />
+              </div>
+              {/* It stays at every width: whoever comes back every day is looking
+                  for this, not for the hero. */}
+              <a
+                data-studio-header-action
+                data-sl-action
+                data-slot="button"
+                data-variant="outline"
+                className={buttonVariants({ variant: 'outline' })}
+                href={WORKSPACE_ENTRY}
+                onClick={enterStudio}
+              >
+                {copy.nav.enter}
+              </a>
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                <SheetTrigger
+                  render={
+                    <IconButton data-sl-nav-menu aria-label={copy.nav.openMenu} variant="outline" />
+                  }
+                >
+                  <FoundationIcon name="menu" size="sm" decorative />
+                </SheetTrigger>
+                <SheetContent
+                  id="mobile-navigation"
+                  data-sl-sheet
+                  side="right"
+                  showCloseButton={false}
+                >
+                  <SheetHeader data-sl-sheet-head>
+                    <SheetTitle>{copy.nav.label}</SheetTitle>
+                    <SheetDescription>{copy.nav.menu}</SheetDescription>
+                  </SheetHeader>
+                  <div data-sl-sheet-bar>
+                    <ProductLockup product="studio" surface="light" aria-hidden="true" />
+                    <div data-sl-sheet-bar-end>
+                      <LanguageSwitch locale={locale} label={copy.nav.language} />
+                      <SheetClose
+                        render={<IconButton aria-label={copy.nav.closeMenu} variant="outline" />}
+                      >
+                        <FoundationIcon name="close" size="sm" decorative />
+                      </SheetClose>
+                    </div>
+                  </div>
+                  <div data-sl-sheet-content>
+                    <nav data-sl-sheet-nav aria-label={copy.nav.menu}>
+                      {links.map((link) => (
+                        <a key={link.href} data-sl-sheet-link href={link.href} onClick={closeMenu}>
+                          {link.label}
+                        </a>
+                      ))}
+                    </nav>
+                    <a
+                      data-slot="button"
+                      data-variant="default"
+                      data-studio-action
+                      data-sl-sheet-action
+                      data-sl-action
+                      className={buttonVariants({ size: 'lg' })}
+                      href={WORKSPACE_ENTRY}
+                      onClick={startStudio}
+                    >
+                      {copy.hero.cta}
+                      <ForwardIcon data-icon="inline-end" decorative />
+                    </a>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The three steps and the screen each one leads to. They turn on their own
+ * until the visitor picks one, and never under reduced motion.
+ */
+function Steps({ copy }: { copy: Dictionary['how'] }) {
+  const [step, setStep] = useState<(typeof STEPS)[number]>('invite')
+  const [picked, setPicked] = useState(false)
+
+  useEffect(() => {
+    if (picked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      setStep((current) => STEPS[(STEPS.indexOf(current) + 1) % STEPS.length] ?? 'invite')
+    }, STEP_SECONDS * 1000)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [picked])
+
+  return (
+    <Tabs
+      data-sl-how
+      data-turning={picked ? 'false' : 'true'}
+      orientation="vertical"
+      value={step}
+      onValueChange={(value: unknown) => {
+        const next = STEPS.find((candidate) => candidate === value)
+        if (!next) return
+        setPicked(true)
+        setStep(next)
+      }}
+    >
+      <TabsList data-sl-steps>
+        {STEPS.map((key, index) => (
+          <TabsTrigger key={key} data-sl-step value={key}>
+            <span data-sl-step-number>{index + 1}</span>
+            <span data-sl-step-body>
+              <span data-sl-step-title>{copy.steps[key].title}</span>
+              <span data-sl-step-text>{copy.steps[key].text}</span>
+            </span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {STEPS.map((key) => (
+        <TabsContent key={key} data-sl-stage data-afo-theme="dark" value={key}>
+          <Ground />
+          <figure data-sl-stage-shot>
+            <Shot
+              capture={CAPTURES[key]}
+              alt={copy.shots[key]}
+              sizes="(max-width: 700px) 86vw, 460px"
+            />
+          </figure>
+        </TabsContent>
+      ))}
+    </Tabs>
+  )
+}
+
 export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictionary }) {
   const router = useRouter()
-  const site = useRef<HTMLDivElement>(null)
-  useLandingMotion(site)
   const parentSiteUrl = `https://www.allfit.one/${locale}`
   const spaceSiteUrl = `https://space.allfit.one/${locale}`
   const family = [
     { name: 'Allfit One', href: parentSiteUrl, variant: 'default' },
     { name: 'Allfit Space', href: spaceSiteUrl, variant: 'outline' },
   ] as const
+  const [first, second, third, fourth] = copy.hero.title
 
   // A tab that opened an invitation belongs on it, including after a close the
   // recovery lock forced on the way: that close always returns here.
@@ -374,58 +454,37 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
   }, [router])
 
   return (
-    <div data-studio-site ref={site}>
+    <div data-studio-site data-sl>
       <a data-studio-skip href="#content">
         {copy.nav.skip}
       </a>
-      <SiteHeader data-studio-header>
-        {/* Not a link: this page is home. */}
-        <SiteHeaderHome render={<div />}>
-          <ProductLockup product="studio" surface="light" title="Allfit Studio" />
-        </SiteHeaderHome>
-        <SiteHeaderNav aria-label={copy.nav.label}>
-          <SiteHeaderLink href="#how-it-works">{copy.nav.how}</SiteHeaderLink>
-          <SiteHeaderLink href="#privacy">{copy.nav.privacy}</SiteHeaderLink>
-          <SiteHeaderLink href="#modules">{copy.nav.modules}</SiteHeaderLink>
-        </SiteHeaderNav>
-        <SiteHeaderActions>
-          {/* Below 390px it moves to the footer, so that «Entrar» keeps its place here. */}
-          <LanguageSwitch locale={locale} label={copy.nav.language} placement="header" />
-          {/* It stays at every width: the header follows the scroll, and whoever
-              comes back every day is looking for this, not for the hero. */}
-          <a
-            data-studio-header-action
-            data-slot="button"
-            data-variant="outline"
-            className={buttonVariants({ variant: 'outline' })}
-            href={WORKSPACE_ENTRY}
-            onClick={enterStudio}
-          >
-            {copy.nav.enter}
-          </a>
-        </SiteHeaderActions>
-      </SiteHeader>
+      <Navbar locale={locale} copy={copy} />
 
       <main id="content" data-studio-landing>
-        <section data-studio-hero aria-labelledby="studio-landing-title">
-          <SiteContainer data-studio-hero-grid>
-            <div data-studio-hero-copy>
-              {/* Only this notice depends on the address, so only it waits for the client. */}
-              <Suspense fallback={null}>
-                <ReturnNotice copy={copy} />
-              </Suspense>
-              <Title
-                as="h1"
-                id="studio-landing-title"
-                lines={copy.hero.title}
-                tones={['solid', 'solid', 'accent', 'accent']}
-              />
-              <p data-studio-lead>{copy.hero.lead}</p>
-              <div data-studio-actions>
+        <section data-sl-hero aria-labelledby="studio-landing-title">
+          <Ground />
+          <div data-sl-shell data-sl-hero-inner>
+            {/* Only this notice depends on the address, so only it waits for the client. */}
+            <Suspense fallback={null}>
+              <ReturnNotice copy={copy} />
+            </Suspense>
+            <h1 id="studio-landing-title" data-sl-hero-title>
+              <span>
+                {first} {second}
+              </span>
+              <span data-sl-accent>
+                {third} {fourth}
+              </span>
+            </h1>
+            <div data-sl-hero-row>
+              <p data-sl-lead>{copy.hero.lead}</p>
+              <div data-sl-actions>
                 <a
                   data-slot="button"
                   data-variant="default"
                   data-studio-action
+                  data-sl-ink-action
+                  data-sl-action
                   className={buttonVariants({ size: 'lg' })}
                   href={WORKSPACE_ENTRY}
                   onClick={startStudio}
@@ -433,7 +492,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                   {copy.hero.cta}
                   <ForwardIcon data-icon="inline-end" decorative />
                 </a>
-                <p data-studio-note>
+                <p data-sl-note>
                   {copy.hero.account}{' '}
                   <a data-studio-sign-in-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
                     {copy.hero.signIn}
@@ -442,194 +501,153 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
               </div>
             </div>
 
-            {/* The client's session, drawn on Space's night, arriving in the white workspace. */}
-            <figure data-studio-hero-stage aria-hidden="true">
-              <div data-studio-sheet data-afo-theme="dark">
-                <div data-studio-sheet-head>
-                  <span data-studio-avatar>LM</span>
-                  <span>
-                    <strong>Laura Méndez</strong>
-                    <small>{copy.sheet.program}</small>
-                  </span>
-                </div>
-                <p data-studio-sheet-shared>
-                  <FoundationIcon name="permissions" decorative />
-                  {copy.sheet.shared}
-                </p>
-                <div data-studio-sheet-grid>
-                  <span data-studio-sheet-column>{copy.sheet.columns.exercise}</span>
-                  <span data-studio-sheet-column>{copy.sheet.columns.planned}</span>
-                  <span data-studio-sheet-column>{copy.sheet.columns.logged}</span>
-                  {SHEET_ROWS.map((row, index) => (
-                    <div key={row.exercise} data-studio-sheet-row data-row={index}>
-                      <span data-studio-sheet-exercise>
-                        {copy.sheet.exercises[row.exercise]}
-                        {'direction' in row ? (
-                          <span data-studio-sheet-change data-direction={row.direction}>
-                            {copy.sheet.changes[row.exercise]}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span data-studio-sheet-value>{row.planned}</span>
-                      <span
-                        data-studio-sheet-value
-                        data-studio-sheet-logged
-                        data-direction={'direction' in row ? row.direction : undefined}
-                      >
-                        {row.logged}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p data-studio-sheet-foot>{copy.sheet.footer}</p>
-              </div>
-            </figure>
-          </SiteContainer>
+            {/* Three screens of one client, as her coach reads them. */}
+            <div data-sl-hero-shots>
+              {HERO_SHOTS.map((key) => (
+                <figure key={key} data-sl-shot={key} data-afo-theme="dark">
+                  <Shot
+                    capture={CAPTURES[key]}
+                    alt={copy.hero.shots[key]}
+                    sizes={
+                      key === 'sets'
+                        ? '(max-width: 700px) 92vw, 500px'
+                        : '(max-width: 700px) 92vw, 340px'
+                    }
+                    priority={key === 'sets'}
+                  />
+                </figure>
+              ))}
+            </div>
+          </div>
         </section>
 
-        <section id="how-it-works" data-studio-section aria-labelledby="studio-landing-how">
-          <SiteContainer>
-            <div data-studio-section-head>
-              <Title id="studio-landing-how" lines={copy.how.title} />
-            </div>
-            <ul data-studio-steps data-reveal="card">
-              {STEPS.map((step) => (
-                <li key={step} data-studio-step>
-                  <h3>{copy.how.steps[step].title}</h3>
-                  <p>{copy.how.steps[step].text}</p>
-                  <div data-studio-step-stage aria-hidden="true">
-                    <StepObject kind={step} copy={copy} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </SiteContainer>
+        <section id="how-it-works" data-sl-section aria-labelledby="studio-landing-how">
+          <div data-sl-shell>
+            <h2 id="studio-landing-how" data-sl-title="md">
+              {copy.how.title.join(' ')}
+            </h2>
+            <Steps copy={copy.how} />
+          </div>
         </section>
 
         <section
           id="privacy"
-          data-studio-section
-          data-studio-band
+          data-sl-night
           data-afo-theme="dark"
           aria-labelledby="studio-landing-privacy"
         >
-          <SiteContainer>
-            <div data-studio-privacy>
-              <div data-studio-privacy-copy>
-                <Title id="studio-landing-privacy" lines={copy.privacy.title} />
-                <p data-studio-lead>{copy.privacy.lead}</p>
-              </div>
-              <div data-studio-privacy-stage aria-hidden="true" data-reveal>
-                <div data-studio-object="invite">
-                  <div data-studio-object-person>
-                    <span data-studio-avatar>LM</span>
-                    <span>
-                      <strong>Laura Méndez</strong>
-                      <small>{copy.sharing.yours}</small>
-                    </span>
-                  </div>
-                  <SharingList copy={copy.sharing} />
-                </div>
-              </div>
+          <Ground />
+          <div data-sl-shell data-sl-night-inner>
+            <div data-sl-head>
+              <h2 id="studio-landing-privacy" data-sl-title="xl">
+                {withAccent(copy.privacy.title.join(' '))}
+              </h2>
+              <p data-sl-lead>{copy.privacy.lead}</p>
             </div>
-            <ul data-studio-pillars>
-              {PILLARS.map((pillar) => (
-                <li key={pillar} data-studio-pillar>
-                  <h3>{copy.privacy.pillars[pillar].title}</h3>
-                  <p>{copy.privacy.pillars[pillar].text}</p>
+            <div data-sl-privacy>
+              <ul data-sl-pillars>
+                {PILLARS.map((key) => (
+                  <li key={key}>
+                    <h3>{copy.privacy.pillars[key].title}</h3>
+                    <p>{copy.privacy.pillars[key].text}</p>
+                  </li>
+                ))}
+              </ul>
+              <figure data-sl-privacy-shot>
+                <Shot capture={CAPTURES.card} alt={copy.privacy.shot} sizes="600px" width="wide" />
+                <Shot
+                  capture={CAPTURES.cardNarrow}
+                  alt={copy.privacy.shot}
+                  sizes="92vw"
+                  width="narrow"
+                />
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section id="modules" data-sl-section aria-labelledby="studio-landing-modules">
+          <div data-sl-shell>
+            <div data-sl-head>
+              <h2 id="studio-landing-modules" data-sl-title="md">
+                {copy.modules.title.join(' ')}
+              </h2>
+              <p data-sl-lead>{copy.modules.lead}</p>
+            </div>
+            <figure data-sl-window data-afo-theme="dark">
+              <Ground />
+              <Shot
+                capture={CAPTURES.home}
+                alt={copy.modules.shot}
+                sizes="(max-width: 1300px) 92vw, 1140px"
+                width="wide"
+              />
+              <Shot
+                capture={CAPTURES.homeNarrow}
+                alt={copy.modules.shot}
+                sizes="92vw"
+                width="narrow"
+              />
+            </figure>
+            <ul data-sl-modules>
+              {MODULES.map((key) => (
+                <li key={key}>
+                  <h3>{copy.modules.items[key].name}</h3>
+                  <p>{copy.modules.items[key].description}</p>
                 </li>
               ))}
             </ul>
-          </SiteContainer>
+          </div>
         </section>
 
-        <section id="modules" data-studio-section aria-labelledby="studio-landing-modules">
-          <SiteContainer>
-            <div data-studio-section-head data-split="true">
-              <Title id="studio-landing-modules" lines={copy.modules.title} />
-              <p data-studio-lead>{copy.modules.lead}</p>
-            </div>
-            <div data-studio-modules-grid>
-              <ol data-studio-modules>
-                {MODULES.map((module) => (
-                  <li key={module.key} data-studio-module>
-                    <h3>{copy.modules.items[module.key].name}</h3>
-                    <p>{copy.modules.items[module.key].description}</p>
-                  </li>
-                ))}
-              </ol>
-
-              {/* The workspace itself: the sidebar these five become, open on Personas. */}
-              <div data-studio-workspace aria-hidden="true" data-reveal="card">
-                <div data-studio-workspace-nav data-afo-theme="dark">
-                  <ProductLockup product="studio" surface="dark" />
-                  <ul>
-                    {MODULES.map((module) => (
-                      <li key={module.key}>
-                        <FoundationIcon name={module.icon} decorative />
-                        <span>{copy.modules.items[module.key].name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div data-studio-workspace-main>
-                  <p data-studio-workspace-title>{copy.people.title}</p>
-                  <ul data-studio-workspace-list>
-                    {ROSTER.map((person) => (
-                      <li key={person.key}>
-                        <span data-studio-avatar>{person.initials}</span>
-                        <span>
-                          <strong>{person.name}</strong>
-                          <small>{copy.people[person.key]}</small>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+        <section data-sl-closing aria-labelledby="studio-landing-closing">
+          <Ground />
+          <div data-sl-shell data-sl-closing-inner>
+            <div data-sl-closing-row>
+              <div data-sl-closing-copy>
+                <h2 id="studio-landing-closing" data-sl-title="xl">
+                  {copy.closing.title.join(' ')}
+                </h2>
+                <div data-sl-actions>
+                  <a
+                    data-slot="button"
+                    data-variant="default"
+                    data-studio-action
+                    data-sl-ink-action
+                    data-sl-action
+                    className={buttonVariants({ size: 'lg' })}
+                    href={WORKSPACE_ENTRY}
+                    onClick={startStudio}
+                  >
+                    {copy.closing.cta}
+                    <ForwardIcon data-icon="inline-end" decorative />
+                  </a>
+                  <p data-sl-note>{copy.closing.note}</p>
                 </div>
               </div>
+              <figure data-sl-shot="invitation" data-afo-theme="dark">
+                <Shot
+                  capture={CAPTURES.invitation}
+                  alt={copy.closing.shot}
+                  sizes="(max-width: 700px) 92vw, 380px"
+                />
+              </figure>
             </div>
-
-            {/* Space's night, because this is the one thing here that is Space. */}
-            <div data-studio-space data-afo-theme="dark">
-              <ProductLockup product="space" surface="dark" aria-hidden="true" />
-              <div>
-                <h3>{copy.modules.space.title}</h3>
-                <p>{copy.modules.space.text}</p>
-              </div>
+            <div data-sl-price>
+              <h3>{copy.closing.price.label}</h3>
+              <p>{copy.closing.price.text}</p>
               <a
                 data-slot="button"
-                data-variant="secondary"
-                className={buttonVariants({ variant: 'secondary', size: 'lg' })}
-                href={spaceSiteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${copy.modules.space.cta} ${copy.links.newTab}`}
+                data-variant="outline"
+                data-sl-action
+                className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                href={`mailto:${SALES_EMAIL}`}
               >
-                {copy.modules.space.cta}
-                <ExternalIcon data-icon="inline-end" decorative />
-              </a>
-            </div>
-          </SiteContainer>
-        </section>
-
-        <section data-studio-closing aria-labelledby="studio-landing-closing">
-          <SiteContainer data-studio-closing-inner>
-            <Title id="studio-landing-closing" lines={copy.closing.title} />
-            <div data-studio-closing-actions>
-              <a
-                data-slot="button"
-                data-variant="default"
-                data-studio-action
-                className={buttonVariants({ size: 'lg' })}
-                href={WORKSPACE_ENTRY}
-                onClick={startStudio}
-              >
-                {copy.closing.cta}
+                {copy.closing.price.cta}
                 <ForwardIcon data-icon="inline-end" decorative />
               </a>
-              <p data-studio-note>{copy.closing.note}</p>
             </div>
-          </SiteContainer>
+          </div>
         </section>
       </main>
 
@@ -686,7 +704,6 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
               {copy.footer.analyticsPreferences}
             </SiteFooterLink>
           </SiteFooterLinks>
-          <LanguageSwitch locale={locale} label={copy.nav.language} placement="footer" />
         </SiteFooterBar>
         <SiteFooterMeta>{copy.footer.rights}</SiteFooterMeta>
       </SiteFooter>
