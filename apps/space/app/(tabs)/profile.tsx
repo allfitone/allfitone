@@ -20,8 +20,10 @@
  * decides which is which.
  */
 
+import { AssistantMark } from '@allfitone/react-native/assistant-mark'
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
@@ -32,6 +34,8 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
+import { consentStanding, type AssistantConsent } from '../../src/client/assistant'
+import { assistant } from '../../src/client/assistant-transport'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
 import { foundingMemberLabel } from '../../src/client/fitness-profile'
@@ -61,6 +65,8 @@ export interface ProfileSources {
   readonly readPlan: () => Promise<ProStatus>
   /** The latest weight in kilos; undefined when none was ever recorded. */
   readonly readWeight: () => Promise<number | undefined>
+  /** Whether a text is in force and what she holds: it decides if the assistant's row exists. */
+  readonly readAssistantConsent: () => Promise<AssistantConsent>
   readonly signOut: SignOutFlow
 }
 
@@ -79,6 +85,7 @@ export default function ProfileRoute() {
           const latest = latestOf(records, 'body_weight')
           return latest?.value
         }),
+      readAssistantConsent: () => assistant.consent(),
       signOut: createSpaceSignOutFlow(),
     }
   }, [])
@@ -98,6 +105,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
   // `undefined` while it loads; `null` when the first read failed, drawn as before: no card.
   const [plan, setPlan] = useState<ProStatus | null | undefined>(undefined)
   const [weight, setWeight] = useState<number | undefined>(undefined)
+  // Hidden until a read says a text is in force that this build has the words for.
+  const [assistantShown, setAssistantShown] = useState(false)
   // A fact that did not load leaves its row quieter, and the screen says so once, with a
   // way to ask again: a quiet row alone read as the answer (TECH-402).
   const [someFailed, setSomeFailed] = useState(false)
@@ -118,6 +127,10 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
           },
         ),
         sources.readWeight().then((read) => active && setWeight(read)),
+        sources.readAssistantConsent().then((read) => {
+          const standing = consentStanding(read, text.assistant.consent.texts)
+          if (active) setAssistantShown(standing.kind !== 'hidden')
+        }),
       ]
       void Promise.allSettled(reads).then((settled) => {
         if (!active) return
@@ -128,7 +141,7 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
         active = false
       }
       // `attempt` is only here so that «Reintentar» asks again.
-    }, [sources, attempt]),
+    }, [sources, attempt, text.assistant.consent.texts]),
   )
 
   const retry = () => {
@@ -334,6 +347,16 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
         </ProfileGroup>
 
         <ProfileGroup label={t.groups.privacy}>
+          {assistantShown ? (
+            <ContentRow
+              glyph={<AssistantMark size={20} />}
+              name={text.assistant.entry.name}
+              caption={text.assistant.entry.caption}
+              trailing={{ kind: 'chevron' }}
+              onPress={() => router.push('/assistant')}
+              testID="profile-assistant"
+            />
+          ) : null}
           <ProfileRow
             icon="permissions"
             title={t.rows.sharing.title}
