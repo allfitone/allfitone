@@ -12788,7 +12788,7 @@ export interface components {
      */
     IntelligenceProposalStatus:
       'pending' | 'confirmed' | 'dismissed' | 'expired' | 'superseded' | 'cancelled'
-    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. */
+    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change. */
     IntelligenceProposalReason:
       | (
           | 'not_now'
@@ -12803,6 +12803,7 @@ export interface components {
           | 'session_annulled'
           | 'session_hidden'
           | 'professional_assigned'
+          | 'plan_not_own'
           | 'plan_changed'
           | 'signal_closed'
         )

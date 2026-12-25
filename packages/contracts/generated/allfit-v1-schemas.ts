@@ -8354,7 +8354,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   },
   IntelligenceProposalReason: {
     description:
-      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`) or superseded (`plan_changed`, `signal_closed`). Null otherwise.',
+      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change.',
     oneOf: [
       {
         type: 'string',
@@ -8371,6 +8371,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           'session_annulled',
           'session_hidden',
           'professional_assigned',
+          'plan_not_own',
           'plan_changed',
           'signal_closed',
         ],
