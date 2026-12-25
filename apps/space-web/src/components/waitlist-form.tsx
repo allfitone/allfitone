@@ -3,16 +3,15 @@
 /**
  * The Allfit Space waitlist form, on the landing and the waitlist page: a first
  * name, an email and the authorization to process them (Ley 1581 de 2012), with
- * the privacy policy one click away. A visitor who arrived through someone's
- * link sees whose code they join with.
+ * the privacy policy one click away.
  *
  * Validation runs on submit; the browser's own bubbles are off so the messages
  * follow the page language. Every missing field is marked under itself, only
  * the first is announced, and it takes the keyboard. Joined, the form gives way
- * to the person's code, link and share actions (`WaitlistShare`), and the
- * confirmation takes focus so it is announced. An address already on the list
- * gets neither code nor counter on screen: they go to its inbox, which only its
- * owner reads. «Usar otro correo» brings the form back with the name kept.
+ * to the next step, confirming the email, which takes focus so it is announced.
+ * An address already on the list gets the same answer in other words: what is
+ * hers goes to its inbox, which only its owner reads. «Usar otro correo» brings
+ * the form back with the name kept.
  *
  * A disposable address is marked under the email field; too many attempts from
  * one connection, or any other failure, under the button.
@@ -22,11 +21,10 @@ import { FoundationIcon } from '@allfitone/react/icons'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { around } from '@/components/text'
-import { WaitlistShare } from '@/components/waitlist-share'
 import type { Dictionary } from '@/content'
 import { legalUrl } from '@/lib/legal'
 import type { Locale } from '@/lib/locale'
-import { useCampaign, useReferralCode } from '@/lib/referral'
+import { useCampaign } from '@/lib/campaign'
 import { CONTACT_EMAIL } from '@/lib/site'
 import {
   isPlausibleEmail,
@@ -44,15 +42,12 @@ const FIELD_ORDER: readonly Field[] = ['name', 'email', 'consent']
 export function WaitlistForm({
   locale,
   copy,
-  rewards,
   newWindow,
 }: {
   locale: Locale
   copy: Dictionary['form']
-  rewards: Dictionary['referrals']['rewards']
   newWindow: string
 }) {
-  const referredBy = useReferralCode()
   const campaign = useCampaign()
   const [status, setStatus] = useState<Status>('idle')
   const [errors, setErrors] = useState<Errors>({})
@@ -70,7 +65,6 @@ export function WaitlistForm({
   const fieldId = (field: Field) => `${id}-${field}`
   const errorId = (field: Field) => `${id}-${field}-error`
   const failedId = `${id}-failed`
-  const referredId = `${id}-referred`
 
   // Focus moves only once the swapped block or the error exists, so it waits for the render.
   useEffect(() => {
@@ -126,7 +120,6 @@ export function WaitlistForm({
         name,
         email,
         consent: true,
-        referredBy,
         campaign,
         locale,
       })
@@ -171,17 +164,6 @@ export function WaitlistForm({
           {/* Where the mail actually is, when it is not where she looked. */}
           <p className="joined__hint">{copy.joinedSpam}</p>
         </div>
-        {joined.status === 'joined' ? (
-          <WaitlistShare
-            locale={locale}
-            copy={copy}
-            newWindow={newWindow}
-            code={joined.code}
-            referrals={joined.referrals}
-            activeReferrals={joined.activeReferrals}
-            rewards={rewards}
-          />
-        ) : null}
         <button type="button" className="text-button" onClick={reset}>
           {copy.reset}
         </button>
@@ -292,21 +274,11 @@ export function WaitlistForm({
         {fieldMessage('consent')}
       </div>
 
-      {referredBy ? (
-        <p id={referredId} className="join-form__referred">
-          <FoundationIcon name="people" size="sm" decorative />
-          <span>{around(copy.referredBy, 'code', <strong>{referredBy}</strong>)}</span>
-        </p>
-      ) : null}
-
       <button
         type="submit"
         className="cta join-form__submit"
         disabled={pending}
-        aria-describedby={
-          [failed ? failedId : null, referredBy ? referredId : null].filter(Boolean).join(' ') ||
-          undefined
-        }
+        aria-describedby={failed ? failedId : undefined}
       >
         {pending ? (
           <>

@@ -1,24 +1,20 @@
 /**
- * The waitlist page, where the landing's actions and every shared referral link
- * lead. The offer is the title; the form sits beside it from 1081px and stays in
- * view while the context scrolls: the Founding Members, the referral levels,
- * what Allfit Pro is and the terms. Below that width the form comes right after
- * the lead, so the action is never more than a screen away.
+ * The waitlist page, where the landing's actions lead. It is drawn as the landing is: the offer as the title, across the page
+ * and over the same slow light, then the form beside the context from 1081px,
+ * where it stays in view while the context scrolls: the Founding Members, what
+ * Allfit Pro is and the terms. Below that width the form
+ * comes right after the lead, so the action is never more than a screen away.
  *
- * The title rises once, on load, the page's one moment of motion. The context
- * is a document: sentence-case headings, hairlines and term–value rows, with no
- * cards or labels above headings. The one exception is the referral levels,
- * drawn as the landing's tiles so the table reads the same on both pages; the
- * form's panel takes the cyan edge, since it is the one place to act.
+ * The context is a document: hairlines and term–value rows, with no cards or
+ * labels above headings.
  */
 
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { Ambient, highlighted } from '@/components/ambient'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { ReferralLevels } from '@/components/referral-levels'
-import { Title } from '@/components/title'
 import { WaitlistForm } from '@/components/waitlist-form'
 import { dictionaryFor } from '@/content'
 import type { LocaleParams } from '@/lib/route'
@@ -38,65 +34,56 @@ export default async function WaitlistPage({ params }: LocaleParams) {
   if (!isLocale(lang)) notFound()
   const copy = dictionaryFor(lang)
   const page = copy.waitlistPage
-  // «{count} referidos activos»: the tile sets the count apart, so the unit goes alone.
-  const referralUnit = copy.referrals.people.replace('{count}', '').trim()
 
   return (
-    <>
+    <div className="landing">
       <Header locale={lang} copy={copy.nav} path={WAITLIST_PATH} sections={false} />
-      <main id="content" className="join">
-        <div className="wrap join__grid">
-          <header className="join__intro">
-            <Title as="h1" lines={page.title} highlight={page.highlight} reveal={false} />
-            <p className="lead">{page.lead}</p>
-          </header>
+      <main id="content" className="wl">
+        <Ambient />
+        <div className="shell wl__inner">
+          <h1 className="ltitle wl__title">
+            {page.title.map((line) => (
+              <span key={line}>{highlighted(line, page.highlight)}</span>
+            ))}
+          </h1>
+          <div className="wl__grid">
+            <p className="llead wl__lead">{page.lead}</p>
 
-          <section className="join__form" aria-labelledby="join-title">
-            <div className="join-panel">
-              <h2 id="join-title" className="join-panel__title">
-                {page.joinTitle}
-              </h2>
-              <WaitlistForm
-                locale={lang}
-                copy={copy.form}
-                rewards={copy.referrals.rewards}
-                newWindow={copy.footer.newWindow}
-              />
+            <section className="wl__form" aria-labelledby="join-title">
+              <div className="join-panel">
+                <h2 id="join-title" className="join-panel__title">
+                  {page.joinTitle}
+                </h2>
+                <WaitlistForm locale={lang} copy={copy.form} newWindow={copy.footer.newWindow} />
+              </div>
+            </section>
+
+            <div className="wl__details">
+              <section className="terms-block" aria-labelledby="founding-title">
+                <h2 id="founding-title">{copy.founding.title}</h2>
+                <Rows rows={copy.founding.rows} />
+              </section>
+
+              <section className="terms-block" aria-labelledby="pro-title">
+                <h2 id="pro-title">{page.pro.title}</h2>
+                <p>{page.pro.text}</p>
+                <Rows rows={page.pro.rows} />
+              </section>
+
+              <section id="terms" className="terms-block" aria-labelledby="terms-title">
+                <h2 id="terms-title">{page.terms.title}</h2>
+                <ul className="terms-block__list">
+                  {page.terms.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
             </div>
-          </section>
-
-          <div className="join__details">
-            <section className="terms-block" aria-labelledby="founding-title">
-              <h2 id="founding-title">{copy.founding.title}</h2>
-              <Rows rows={copy.founding.rows} />
-            </section>
-
-            <section className="terms-block" aria-labelledby="referrals-title">
-              <h2 id="referrals-title">{copy.referrals.title}</h2>
-              <p>{copy.referrals.text}</p>
-              <ReferralLevels rewards={copy.referrals.rewards} unit={referralUnit} />
-              <p className="terms-block__note">{copy.referrals.note}</p>
-            </section>
-
-            <section className="terms-block" aria-labelledby="pro-title">
-              <h2 id="pro-title">{page.pro.title}</h2>
-              <p>{page.pro.text}</p>
-              <Rows rows={page.pro.rows} />
-            </section>
-
-            <section id="terms" className="terms-block" aria-labelledby="terms-title">
-              <h2 id="terms-title">{page.terms.title}</h2>
-              <ul className="terms-block__list">
-                {page.terms.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </section>
           </div>
         </div>
       </main>
       <Footer locale={lang} copy={copy} />
-    </>
+    </div>
   )
 }
 

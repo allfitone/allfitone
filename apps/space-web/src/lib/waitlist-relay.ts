@@ -53,16 +53,7 @@ const CDN_HEADER = 'x-origin-verify'
 
 /** The fields each operation forwards. Anything else the browser sends is dropped. */
 const FIELDS: Record<WaitlistOperation, readonly string[]> = {
-  signups: [
-    'name',
-    'email',
-    'language',
-    'consent',
-    'referral_code',
-    'utm_source',
-    'utm_medium',
-    'utm_campaign',
-  ],
+  signups: ['name', 'email', 'language', 'consent', 'utm_source', 'utm_medium', 'utm_campaign'],
   'email-requests': ['email'],
   confirmations: ['token'],
   'link-reads': ['token'],
