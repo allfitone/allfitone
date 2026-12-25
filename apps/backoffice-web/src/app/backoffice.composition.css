@@ -27,6 +27,7 @@
 [data-global-catalogue],
 [data-legal-holds],
 [data-organization-directory],
+[data-assistant-figures],
 [data-assistant-runs],
 [data-organization-file],
 [data-organization-handover],
@@ -497,6 +498,27 @@
   display: flex;
   align-items: center;
   gap: var(--afo-space-1);
+}
+
+/* Five figures read as one row on a wide screen, where four and one would look unfinished. */
+[data-figures-five] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+/* A kind of signal sits under its side; what says a line is withheld reads as a note. */
+[data-figures-line] {
+  display: grid;
+  gap: var(--afo-space-1);
+  white-space: normal;
+}
+
+[data-figures-line='signal'] {
+  padding-inline-start: var(--afo-space-4);
+}
+
+[data-figures-line] span {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
 }
 
 /* A rule and what opens it are one cell; the sentence wraps before it widens the table. */
