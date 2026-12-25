@@ -15,7 +15,7 @@
 -- policies, its trigger and its actor checks: every forbidden act succeeded.
 begin;
 
-select plan(75);
+select plan(87);
 
 -- ———————————————————————————————— fixture
 
@@ -310,6 +310,115 @@ rollback to savepoint unasked;
 -- ———————————————————————————————— the week, read as herself (OP-ITL-004)
 
 select set_config('app.actor_person_id', '019f5a00-0000-7000-8000-000000000001', true);
+
+-- ———————————————————————————————— what a summary cost (TECH-353)
+
+savepoint counted;
+insert into intelligence.model_catalog (model, vendor, takes_images, takes_tools, usd_input, usd_output)
+values ('bedrock/us.anthropic.priced-model', 'anthropic', false, false, 3, 15);
+
+-- What today holds, a line a role and model.
+create function pg_temp.spent()
+returns jsonb
+language sql
+as $fn$
+  select coalesce(jsonb_agg(jsonb_build_array(role, model, requests, cost_micro_usd) order by role, model), '[]'::jsonb)
+  from intelligence.spend_days where day = (clock_timestamp() at time zone 'UTC')::date
+$fn$;
+
+select is(
+  (select jsonb_build_array(needs_images, needs_tools, right_at_least) from intelligence.model_roles
+   where role = 'weekly-summary'),
+  '[false, false, 0.9]'::jsonb,
+  'T-ITL-SUMMARY-41 the weekly summary is a role of a model, with the bar its evaluation asks');
+
+select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 201);
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(201),
+  'answered', 'bedrock/us.anthropic.priced-model', 1650, 195, pg_temp.written('Con precio.'));
+
+select is(
+  (select cost_micro_usd from intelligence.runs where id = pg_temp.command(201)), 7875::bigint,
+  'T-ITL-SUMMARY-42 an answered run keeps what it cost, at the price of its exact model');
+
+select is(
+  pg_temp.spent(), '[["weekly-summary", "bedrock/us.anthropic.priced-model", 1, 7875]]'::jsonb,
+  'T-ITL-SUMMARY-43 and the day counts it under the role of the summary');
+
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(201),
+  'answered', 'bedrock/us.anthropic.priced-model', 1650, 195, pg_temp.written('Con precio.'));
+
+select is(
+  pg_temp.spent(), '[["weekly-summary", "bedrock/us.anthropic.priced-model", 1, 7875]]'::jsonb,
+  'T-ITL-SUMMARY-44 closing it twice counts it once');
+
+select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 202);
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(202),
+  'refused', 'bedrock/us.anthropic.priced-model', 1840, 40, null);
+
+select is(
+  jsonb_build_array((select cost_micro_usd from intelligence.runs where id = pg_temp.command(202)), pg_temp.spent()),
+  '[6120, [["weekly-summary", "bedrock/us.anthropic.priced-model", 2, 13995]]]'::jsonb,
+  'T-ITL-SUMMARY-45 an answer that was refused was paid for, and counts');
+
+select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 203);
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(203),
+  'unavailable', 'bedrock/us.anthropic.priced-model', null, null, null);
+
+select is(
+  jsonb_build_array((select cost_micro_usd from intelligence.runs where id = pg_temp.command(203)), pg_temp.spent()),
+  '[null, [["weekly-summary", "bedrock/us.anthropic.priced-model", 3, 13995]]]'::jsonb,
+  'T-ITL-SUMMARY-46 a model that never answered was asked: the request counts and no cost is made up');
+
+select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 204);
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(204),
+  'nothing-logged', null, null, null, null);
+
+select is(
+  pg_temp.spent(), '[["weekly-summary", "bedrock/us.anthropic.priced-model", 3, 13995]]'::jsonb,
+  'T-ITL-SUMMARY-47 a week with nothing logged asks no model and adds nothing');
+
+select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 205);
+select intelligence.finish_weekly_summary('019f5a00-0000-7000-8000-000000000001', pg_temp.command(205),
+  'answered', 'bedrock/us.anthropic.test-model', 1840, 96, pg_temp.written('Sin precio.'));
+
+select is(
+  jsonb_build_array((select cost_micro_usd from intelligence.runs where id = pg_temp.command(205)), pg_temp.spent()),
+  '[null, [["weekly-summary", "bedrock/us.anthropic.priced-model", 3, 13995]]]'::jsonb,
+  'T-ITL-SUMMARY-48 a model the catalogue does not price keeps an unknown cost, and no line');
+
+-- A line of the assistant's, to prove a person's request neither reads nor moves it.
+insert into intelligence.spend_days (day, role, model, requests, cost_micro_usd)
+values ((clock_timestamp() at time zone 'UTC')::date, 'signal-response', 'bedrock/us.anthropic.priced-model', 1, 4500);
+
+set local role allfit_owner;
+
+select is(
+  (select array_agg(role) from intelligence.spend_days), array['weekly-summary'],
+  'T-ITL-RLS-20 straight at the table, a person''s request reads the summary''s line and not the assistant''s');
+
+select throws_ok(
+  $$ insert into intelligence.spend_days (day, role, model, requests, cost_micro_usd)
+     values (current_date - 30, 'signal-response', 'bedrock/us.anthropic.priced-model', 1, 1) $$,
+  '42501', null, 'T-ITL-RLS-21 and adds no line to what the assistant spent');
+
+update intelligence.spend_days set cost_micro_usd = 1 where role = 'signal-response';
+delete from intelligence.spend_days;
+reset role;
+select is(
+  pg_temp.spent(),
+  '[["signal-response", "bedrock/us.anthropic.priced-model", 1, 4500],
+    ["weekly-summary", "bedrock/us.anthropic.priced-model", 3, 13995]]'::jsonb,
+  'T-ITL-RLS-22 it moves nothing of the assistant''s, and no policy lets a line be deleted');
+
+set local role allfit_owner;
+select set_config('app.actor_kind', 'support', true);
+select throws_ok(
+  $$ insert into intelligence.spend_days (day, role, model, requests, cost_micro_usd)
+     values (current_date - 30, 'weekly-summary', 'bedrock/us.anthropic.priced-model', 1, 1) $$,
+  '42501', null, 'T-ITL-RLS-23 and who is not a person adds no line of the summary');
+reset role;
+
+rollback to savepoint counted;
 
 select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 1) as opened \gset
 
