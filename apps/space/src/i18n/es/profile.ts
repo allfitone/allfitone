@@ -12,7 +12,7 @@ export const profile = {
     you: 'Tú',
     account: 'Cuenta',
     gyms: 'Tus gimnasios',
-    privacy: 'Mis datos',
+    privacy: 'Privacidad',
     plan: 'Plan y pagos',
   },
   rows: {
