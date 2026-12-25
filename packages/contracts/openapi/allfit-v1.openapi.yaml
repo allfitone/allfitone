@@ -13314,6 +13314,47 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/intelligence/changes:
+    get:
+      tags: [Space Intelligence]
+      operationId: listIntelligenceProfessionalChanges
+      x-allfit-operation: OP-ITL-024
+      x-allfit-cache: private, no-store
+      summary: List the changes a professional confirmed for the person
+      description: >-
+        HU-SP-131. For whoever trains with a professional: the changes to her plan
+        the assistant proposed to him and he confirmed, and the observations he
+        confirmed, the newest first and twenty at most. Each brings what entered her
+        plan, a short explanation, and three weeks later how it went.
+
+
+        What still waits for him, what he dismissed and what expired is never here.
+        The explanation was written for the values that were proposed: when he
+        adjusted them before confirming, the change comes with what entered and no
+        explanation. A change he made by hand is not here either: it reads as it
+        always did. One whose words were emptied, because she withdrew the consent,
+        is not listed.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: What her professional confirmed, the newest first
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceProfessionalChangeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/intelligence/proposals:
     get:
       tags: [Space Intelligence]
@@ -31613,6 +31654,7 @@ components:
         - for_person
         - figures
         - changes
+        - outcome
         - sessions
       properties:
         id:
@@ -31705,6 +31747,13 @@ components:
                 description: >-
                   What entered the plan, which whoever confirmed may have adjusted.
                   Null until it is confirmed.
+        outcome:
+          description: >-
+            How the change went, three weeks after it was confirmed. Null until then,
+            for an observation, and for one that was never confirmed.
+          oneOf:
+            - $ref: '#/components/schemas/IntelligenceChangeOutcome'
+            - type: 'null'
         sessions:
           type: array
           maxItems: 12
@@ -31786,6 +31835,200 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/IntelligenceProposal'
+
+    IntelligenceOutcomeSet:
+      type: object
+      additionalProperties: false
+      required: [e1rm_kg, load_kg, reps, trained_on]
+      description: Her best working set of the movement on one side of the change.
+      properties:
+        e1rm_kg:
+          type: number
+          description: The estimate the rules compare, `load × (1 + reps / 30)`, in kg.
+        load_kg:
+          type: number
+        reps:
+          type: integer
+          minimum: 1
+          maximum: 12
+        trained_on:
+          type: string
+          format: date
+
+    IntelligenceChangeOutcome:
+      type: object
+      additionalProperties: false
+      required: [result, measured_at, before, after]
+      description: >-
+        How a confirmed change went. Her best working set of that movement in the
+        three weeks after the confirmation, against the best of the last week she
+        trained it before. It is measured once and a set logged later changes
+        nothing. For a professional's change, a session she hid from that
+        relationship is not counted.
+      properties:
+        result:
+          type: string
+          enum: [improved, flat, declined, unknown]
+          description: >-
+            `improved` and `declined` are past two in a hundred of the estimate;
+            `flat` is within it. `unknown` when she did not train the movement
+            since, or nothing of before is left to compare.
+        measured_at:
+          type: string
+          format: date-time
+        before:
+          description: >-
+            Null for `unknown`, once what the proposal said was emptied, and when one
+            of the two sessions no longer counts for the reader: annulled since, or,
+            for a professional, hidden from his relationship since.
+          oneOf:
+            - $ref: '#/components/schemas/IntelligenceOutcomeSet'
+            - type: 'null'
+        after:
+          description: Null whenever `before` is.
+          oneOf:
+            - $ref: '#/components/schemas/IntelligenceOutcomeSet'
+            - type: 'null'
+
+    IntelligenceProfessionalChange:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - confirmed_at
+        - relationship_id
+        - signal_kind
+        - change
+        - movement
+        - assignment_id
+        - changes
+        - explanation
+        - observation
+        - outcome
+      description: >-
+        A change of her plan, or an observation, that the assistant proposed to her
+        professional and he confirmed.
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        confirmed_at:
+          type: string
+          format: date-time
+        relationship_id:
+          $ref: '#/components/schemas/Uuid'
+        signal_kind:
+          type: string
+          enum: [missed-sessions, stalled-progress, performance-drop]
+          description: What the rules saw in what she logged.
+        change:
+          type: string
+          enum: [prescription, observation]
+          description: >-
+            `prescription` adjusted the plan the gym assigned her, and `observation`
+            is a text her professional sent her.
+        movement:
+          description: >-
+            The movement it is about. Null for an observation. `name` is null for
+            one only she can name.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name]
+              properties:
+                id:
+                  $ref: '#/components/schemas/Uuid'
+                name:
+                  type: [string, 'null']
+            - type: 'null'
+        assignment_id:
+          description: The assignment of hers that changed. Null for an observation.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        changes:
+          type: array
+          maxItems: 3
+          description: >-
+            What her plan asked and what it asks since, in working sets, repetitions
+            and the load's unit. Empty for an observation.
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, planned_step_id, from, to, unit]
+            properties:
+              kind:
+                type: string
+                enum: [target_load, target_sets, target_reps]
+              planned_step_id:
+                $ref: '#/components/schemas/Uuid'
+              from:
+                type: number
+              to:
+                type: number
+                description: What entered her plan, which her professional may have adjusted.
+              unit:
+                type: [string, 'null']
+                enum: [kg, lb, null]
+                description: The unit of the plan, for a load.
+        explanation:
+          description: >-
+            Why, written for her. It cites figures by reference, such as `{q1}`,
+            painted from `figures`; `{m1}` stands for the movement's name. Null for
+            an observation, and when her professional adjusted the values.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [language, message, figures]
+              properties:
+                language:
+                  type: string
+                  enum: [es, en]
+                message:
+                  type: string
+                  maxLength: 300
+                figures:
+                  type: object
+                  description: Each figure the text cites, by its reference.
+                  additionalProperties:
+                    $ref: '#/components/schemas/IntelligenceFigure'
+            - type: 'null'
+        observation:
+          description: >-
+            What her professional wrote to her, on the session it is about. Null for
+            a change of her plan.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, execution_id, content, written_at]
+              properties:
+                id:
+                  $ref: '#/components/schemas/Uuid'
+                execution_id:
+                  $ref: '#/components/schemas/Uuid'
+                content:
+                  type: string
+                written_at:
+                  type: string
+                  format: date-time
+            - type: 'null'
+        outcome:
+          description: >-
+            How the change went, three weeks after it was confirmed. Null until then
+            and for an observation.
+          oneOf:
+            - $ref: '#/components/schemas/IntelligenceChangeOutcome'
+            - type: 'null'
+
+    IntelligenceProfessionalChangeList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/IntelligenceProfessionalChange'
 
     IntelligenceLevelName:
       description: >-
