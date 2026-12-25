@@ -55,6 +55,11 @@ const UNITS: Record<string, [one: string, many: string]> = {
   weeks: ['semana', 'semanas'],
   days: ['día', 'días'],
   months: ['mes', 'meses'],
+  programs: ['programa', 'programas'],
+  routines: ['rutina', 'rutinas'],
+  proposals: ['propuesta', 'propuestas'],
+  notices: ['aviso', 'avisos'],
+  summaries: ['resumen', 'resúmenes'],
 }
 
 export type Tone = 'success' | 'warning' | 'secondary'
@@ -76,6 +81,15 @@ export function versionStatus(status: PlatformPlanVersion['status']): {
 
 export function isValidPlanCode(value: string): boolean {
   return PLAN_CODE.test(value.trim())
+}
+
+/** `payments.resolve_pro` recognises Pro only as the published paid plan with this code. */
+export const PRO_PLAN_CODE = 'pro'
+
+/** A paid plan under any other code takes money and grants nothing, and a code never changes. */
+export function chargesWithoutPro(code: string, kind: PlatformPlanKind | ''): boolean {
+  const typed = code.trim()
+  return kind === 'paid' && typed !== '' && typed !== PRO_PLAN_CODE
 }
 
 export function isValidPlanName(value: string): boolean {
@@ -258,7 +272,7 @@ export function featureLimits(
 export function plansMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Los planes de Allfit piden el deber «manage_platform_commercial». Los deberes vencen por diseño: pide que te lo asignen de nuevo.',
+      'Los planes de Allfit One piden el deber «manage_platform_commercial». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
     'network-unavailable': 'No hay conexión con el API.',

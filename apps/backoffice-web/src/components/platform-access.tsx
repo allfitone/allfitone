@@ -9,8 +9,19 @@
  * inventory says the operator holds. That is deliberate. The inventory is
  * evidence, and using it to decide what to render would turn it into an
  * authorization cache — exactly what the story forbids. Every action is
- * attempted and the API answers from its own transaction, so a duty that expires
- * mid-session fails the next command instead of the next render.
+ * attempted and the API answers from its own transaction.
+ *
+ * ADR-046: the admin role brings every duty and they last as long as it does, so
+ * there is no duty form. A duty held through the role offers no action of its own.
+ *
+ * HU-BO-029 c1: every assignment says who holds it and who granted it, by name, with
+ * the short identifier beside it for a case. The person who receives the role is found
+ * with the same search as /people, so nobody types an identifier; that search is
+ * recorded on everyone it answers, as it is there.
+ *
+ * Granting the role is the screen's one primary action, in a dialog over the
+ * inventory, and the inventory is two tabs kept in the address: the base role, and
+ * the duties with their filters on one row.
  */
 
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
@@ -23,8 +34,20 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@allfitone/react/components/dialog'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@allfitone/react/components/dropdown-menu'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { toast } from '@allfitone/react/components/sonner'
 import {
   Select,
   SelectContent,
@@ -32,7 +55,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
-import { Spinner } from '@allfitone/react/components/spinner'
 import {
   Table,
   TableBody,
@@ -42,7 +64,10 @@ import {
   TableRow,
   TableState,
 } from '@allfitone/react/components/table'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
+import { FoundationIcon } from '@allfitone/react/icons'
+import { useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
   BackofficeApiError,
@@ -51,25 +76,43 @@ import {
   newBackofficeCommand,
   type PlatformDutyAssignment,
   type PlatformDutyCode,
+  type PlatformDutyFilters,
   type PlatformRoleAssignment,
+  type SupportPeopleSearch,
 } from '@/lib/backoffice-api'
 import {
-  DEFAULT_DUTY_DAYS,
-  MAX_DUTY_DAYS,
+  actorModeLabel,
+  assuranceLabel,
+  canRecertify,
+  DUTY_STATUS_FILTERS,
   PLATFORM_DUTY_CODES,
-  dutyExpiryFromDays,
   dutyLabel,
+  dutyOutcome,
   dutyStatusLabel,
   dutyStatusTone,
+  dutyWindowLabel,
   formatInstant,
   isDutyClosed,
-  isValidDutyDays,
+  isHeldThroughRole,
   isValidPersonId,
-  isValidReasonCode,
+  personName,
   platformAccessMessage,
+  roleOutcome,
   roleStatusLabel,
   roleStatusTone,
+  teamHref,
+  teamTabFromQuery,
+  type PlatformDutyStatus,
 } from '@/lib/platform-access'
+import { isSearchable, supportMetadataMessage } from '@/lib/support-metadata'
+
+import { ConfirmDialog } from './confirm-action'
+import { PageHeader } from './page-header'
+import { RecordId } from './record-id'
+import { RowMenu } from './row-menu'
+import { ScreenFailure, ScreenLoading, ScreenRefusal } from './screen-state'
+
+type PersonMatch = SupportPeopleSearch['items'][number]
 
 type LoadState = 'loading' | 'ready' | 'forbidden' | 'error'
 
@@ -82,35 +125,58 @@ interface Inventory {
 
 const EMPTY: Inventory = { roles: [], roleCursor: null, duties: [], dutyCursor: null }
 
+/** HU-BO-029 c2: what the duty list is narrowed to; empty means every value. */
+interface DutyFilter {
+  status: PlatformDutyStatus | ''
+  dutyCode: PlatformDutyCode | ''
+}
+
+// A select item needs a value of its own; this one stands for "no filter".
+const ALL = 'all'
+
+function dutyQuery(filter: DutyFilter): PlatformDutyFilters {
+  return {
+    ...(filter.status === '' ? {} : { status: filter.status }),
+    ...(filter.dutyCode === '' ? {} : { dutyCode: filter.dutyCode }),
+  }
+}
+
 export function PlatformAccess() {
+  const tab = teamTabFromQuery(useSearchParams().get('tab'))
   const [state, setState] = useState<LoadState>('loading')
   const [inventory, setInventory] = useState<Inventory>(EMPTY)
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [appending, setAppending] = useState<'roles' | 'duties' | null>(null)
+  const [dutyFilter, setDutyFilter] = useState<DutyFilter>({ status: '', dutyCode: '' })
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const [roles, duties] = await Promise.all([
-        backofficeApi.platformRoles(undefined, signal),
-        backofficeApi.platformDuties({}, signal),
-      ])
-      setInventory({
-        roles: roles.data,
-        roleCursor: roles.page.next_cursor,
-        duties: duties.data,
-        dutyCursor: duties.page.next_cursor,
-      })
-      setState('ready')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      if (error instanceof BackofficeApiError && error.status === 401) {
-        window.location.assign('/')
-        return
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const [roles, duties] = await Promise.all([
+          backofficeApi.platformRoles(undefined, signal),
+          backofficeApi.platformDuties(dutyQuery(dutyFilter), signal),
+        ])
+        setInventory({
+          roles: roles.data,
+          roleCursor: roles.page.next_cursor,
+          duties: duties.data,
+          dutyCursor: duties.page.next_cursor,
+        })
+        setState('ready')
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        if (error instanceof BackofficeApiError && error.status === 401) {
+          window.location.assign('/')
+          return
+        }
+        setState(
+          error instanceof BackofficeApiError && error.status === 403 ? 'forbidden' : 'error',
+        )
       }
-      setState(error instanceof BackofficeApiError && error.status === 403 ? 'forbidden' : 'error')
-    }
-  }, [])
+    },
+    [dutyFilter],
+  )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -129,7 +195,7 @@ export function PlatformAccess() {
     const cursor = which === 'roles' ? inventory.roleCursor : inventory.dutyCursor
     if (!cursor) return
     setAppending(which)
-    setNotice(null)
+    setFailure(null)
     try {
       if (which === 'roles') {
         const page = await backofficeApi.platformRoles(cursor)
@@ -139,7 +205,7 @@ export function PlatformAccess() {
           roleCursor: page.page.next_cursor,
         }))
       } else {
-        const page = await backofficeApi.platformDuties({ cursor })
+        const page = await backofficeApi.platformDuties({ ...dutyQuery(dutyFilter), cursor })
         setInventory((current) => ({
           ...current,
           duties: [...current.duties, ...page.data],
@@ -147,7 +213,7 @@ export function PlatformAccess() {
         }))
       }
     } catch (error) {
-      setNotice({ tone: 'danger', message: failureMessage(error) })
+      setFailure(failureMessage(error))
     } finally {
       setAppending(null)
     }
@@ -156,13 +222,14 @@ export function PlatformAccess() {
   const run = useCallback(
     async (operation: () => Promise<unknown>, success: string) => {
       setBusy(true)
-      setNotice(null)
+      setFailure(null)
       try {
         await operation()
         await load()
-        setNotice({ tone: 'success', message: success })
+        // Where the operator looks, whichever section the command came from.
+        toast.success(success)
       } catch (error) {
-        setNotice({ tone: 'danger', message: failureMessage(error) })
+        setFailure(failureMessage(error))
       } finally {
         setBusy(false)
       }
@@ -170,102 +237,117 @@ export function PlatformAccess() {
     [load],
   )
 
-  if (state === 'loading') {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Equipo de Allfit
-          </CardTitle>
-          <CardDescription>Cargando el inventario de acceso.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Spinner />
-        </CardContent>
-      </Card>
-    )
-  }
+  if (state === 'loading') return <ScreenLoading label="Cargando el inventario de acceso" />
 
   if (state === 'forbidden') {
     return (
-      <Alert live="polite" variant="warning">
-        <AlertTitle>No puedes ver este inventario</AlertTitle>
-        <AlertDescription>
-          Consultarlo exige un deber vigente de administración o de auditoría de accesos, con AAL2.
-          El rol base por sí solo no alcanza.
-        </AlertDescription>
-      </Alert>
+      <ScreenRefusal
+        title="No puedes ver este inventario"
+        duties={['manage_platform_access', 'audit_platform_access']}
+      >
+        Consultarlo exige el rol de administrador vigente, con dos factores. Si lo tenías, puede
+        haber sido retirado.
+      </ScreenRefusal>
     )
   }
 
   if (state === 'error') {
     return (
-      <Alert live="assertive" variant="danger">
-        <AlertTitle>No se pudo cargar el inventario</AlertTitle>
-        <AlertDescription>
-          El servicio no respondió.{' '}
-          <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
-            Reintentar
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <ScreenFailure
+        refused={false}
+        duties={[]}
+        title="No se pudo cargar el inventario"
+        message={'El servicio no respondió.'}
+        onRetry={() => void load()}
+      />
     )
   }
 
   return (
     <div data-platform-access>
-      {notice ? (
-        <Alert live="polite" variant={notice.tone === 'success' ? 'success' : 'danger'}>
-          <AlertTitle>{notice.tone === 'success' ? 'Hecho' : 'No se aplicó'}</AlertTitle>
-          <AlertDescription>{notice.message}</AlertDescription>
+      <PageHeader
+        description="Quién del equipo de Allfit One llega a los datos, con qué deber y desde cuándo. El rol de administrador trae todos los deberes mientras dure."
+        actions={
+          <GrantRoleDialog
+            busy={busy}
+            onGrant={(person) =>
+              void run(
+                () => backofficeApi.grantPlatformRole(person.person_id, newBackofficeCommand()),
+                roleOutcome('granted', person.display_name),
+              )
+            }
+          />
+        }
+      />
+
+      {failure ? (
+        <Alert live="polite" variant="danger">
+          <AlertTitle>No se aplicó</AlertTitle>
+          <AlertDescription>{failure}</AlertDescription>
         </Alert>
       ) : null}
 
-      <BaseRoleSection
-        assignments={inventory.roles}
-        busy={busy}
-        hasMore={inventory.roleCursor !== null}
-        appending={appending === 'roles'}
-        onLoadMore={() => void loadMore('roles')}
-        onGrant={(personId) =>
-          run(
-            () => backofficeApi.grantPlatformRole(personId, newBackofficeCommand()),
-            'Rol base otorgado.',
+      {/* Next keeps `useSearchParams` in step with the history API: no navigation, no reload. */}
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          window.history.replaceState(
+            null,
+            '',
+            teamHref(teamTabFromQuery(typeof value === 'string' ? value : null)),
           )
         }
-        onRevoke={(assignmentId) =>
-          run(
-            () => backofficeApi.revokePlatformRole(assignmentId, newBackofficeCommand()),
-            'Rol base retirado. Se cerraron sus deberes y su sesión.',
-          )
-        }
-      />
-
-      <DutySection
-        assignments={inventory.duties}
-        busy={busy}
-        hasMore={inventory.dutyCursor !== null}
-        appending={appending === 'duties'}
-        onLoadMore={() => void loadMore('duties')}
-        onGrant={(input) =>
-          run(
-            () => backofficeApi.grantPlatformDuty(input, newBackofficeCommand()),
-            'Deber otorgado.',
-          )
-        }
-        onSuspend={(assignmentId) =>
-          run(
-            () => backofficeApi.suspendPlatformDuty(assignmentId, newBackofficeCommand()),
-            'Deber suspendido. Deja de autorizar desde la próxima transacción.',
-          )
-        }
-        onRevoke={(assignmentId) =>
-          run(
-            () => backofficeApi.revokePlatformDuty(assignmentId, newBackofficeCommand()),
-            'Deber revocado.',
-          )
-        }
-      />
+        data-team-tabs
+      >
+        <TabsList variant="line" aria-label="Secciones del equipo">
+          <TabsTrigger value="roles">Rol base</TabsTrigger>
+          <TabsTrigger value="duties">Deberes</TabsTrigger>
+        </TabsList>
+        <TabsContent value="roles" data-record-tab>
+          <BaseRoleSection
+            assignments={inventory.roles}
+            busy={busy}
+            hasMore={inventory.roleCursor !== null}
+            appending={appending === 'roles'}
+            onLoadMore={() => void loadMore('roles')}
+            onRevoke={(assignment) =>
+              run(
+                () => backofficeApi.revokePlatformRole(assignment.id, newBackofficeCommand()),
+                roleOutcome('revoked', assignment.person_name),
+              )
+            }
+          />
+        </TabsContent>
+        <TabsContent value="duties" data-record-tab>
+          <DutySection
+            assignments={inventory.duties}
+            filter={dutyFilter}
+            onFilter={setDutyFilter}
+            busy={busy}
+            hasMore={inventory.dutyCursor !== null}
+            appending={appending === 'duties'}
+            onLoadMore={() => void loadMore('duties')}
+            onSuspend={(assignment) =>
+              run(
+                () => backofficeApi.suspendPlatformDuty(assignment.id, newBackofficeCommand()),
+                dutyOutcome('suspended', assignment.duty_code, assignment.person_name),
+              )
+            }
+            onRevoke={(assignment) =>
+              run(
+                () => backofficeApi.revokePlatformDuty(assignment.id, newBackofficeCommand()),
+                dutyOutcome('revoked', assignment.duty_code, assignment.person_name),
+              )
+            }
+            onRecertify={(assignment) =>
+              run(
+                () => backofficeApi.recertifyPlatformDuty(assignment.id, newBackofficeCommand()),
+                dutyOutcome('recertified', assignment.duty_code, assignment.person_name),
+              )
+            }
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
@@ -276,7 +358,6 @@ function BaseRoleSection({
   hasMore,
   appending,
   onLoadMore,
-  onGrant,
   onRevoke,
 }: {
   assignments: PlatformRoleAssignment[]
@@ -284,23 +365,8 @@ function BaseRoleSection({
   hasMore: boolean
   appending: boolean
   onLoadMore: () => void
-  onGrant: (personId: string) => void
-  onRevoke: (assignmentId: string) => void
+  onRevoke: (assignment: PlatformRoleAssignment) => Promise<void>
 }) {
-  const [personId, setPersonId] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!isValidPersonId(personId)) {
-      setError('Escribe el identificador de la persona.')
-      return
-    }
-    setError(null)
-    setPersonId('')
-    onGrant(personId)
-  }
-
   return (
     <Card>
       <CardHeader>
@@ -308,31 +374,11 @@ function BaseRoleSection({
           Rol base
         </CardTitle>
         <CardDescription>
-          `allfit_admin` permite iniciar sesión y nada más. No concede ninguna operación sin un
-          deber vigente.
+          El rol de administrador trae todos los deberes mientras dure. Nadie se lo otorga a sí
+          mismo, y retirarlo revoca sus deberes y cierra su sesión.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} data-platform-form noValidate>
-          <FieldGroup>
-            <Field orientation="responsive">
-              <FieldLabel htmlFor="platform-role-person">Persona que recibe el rol</FieldLabel>
-              <Input
-                id="platform-role-person"
-                value={personId}
-                onChange={(event) => setPersonId(event.target.value)}
-                placeholder="019a3000-0000-7000-8000-000000000001"
-                autoComplete="off"
-                disabled={busy}
-              />
-              <Button type="submit" disabled={busy}>
-                Otorgar rol base
-              </Button>
-            </Field>
-            {error ? <FieldError>{error}</FieldError> : null}
-          </FieldGroup>
-        </form>
-
+      <CardContent data-card-body>
         <Table scrollAreaLabel="Asignaciones de rol base">
           <TableHeader>
             <TableRow>
@@ -341,24 +387,22 @@ function BaseRoleSection({
               <TableHead>Otorgó</TableHead>
               <TableHead>Desde</TableHead>
               <TableHead>Retirado</TableHead>
-              <TableHead align="end">Acción</TableHead>
+              <TableHead align="end" aria-label="Acciones" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {assignments.length === 0 ? (
-              <TableRow>
-                <TableState
-                  colSpan={6}
-                  state="empty"
-                  title="Nadie tiene rol base"
-                  description="Sólo la ceremonia de arranque puede crear los primeros dos administradores."
-                />
-              </TableRow>
+              <TableState
+                colSpan={6}
+                state="empty"
+                title="Nadie tiene rol base"
+                description="Sólo la ceremonia de arranque puede crear los primeros dos administradores."
+              />
             ) : (
               assignments.map((assignment) => (
                 <TableRow key={assignment.id}>
                   <TableCell>
-                    <code>{assignment.person_id}</code>
+                    <PersonCell name={assignment.person_name} personId={assignment.person_id} />
                   </TableCell>
                   <TableCell>
                     <Badge variant={roleStatusTone(assignment.status)}>
@@ -366,21 +410,16 @@ function BaseRoleSection({
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <code>{assignment.granted_by_person_id}</code>
+                    <PersonCell
+                      name={assignment.granted_by_name}
+                      personId={assignment.granted_by_person_id}
+                    />
                   </TableCell>
                   <TableCell>{formatInstant(assignment.granted_at)}</TableCell>
                   <TableCell>{formatInstant(assignment.revoked_at)}</TableCell>
                   <TableCell align="end">
                     {assignment.status === 'active' ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        disabled={busy}
-                        onClick={() => onRevoke(assignment.id)}
-                      >
-                        Retirar
-                      </Button>
+                      <RoleActions assignment={assignment} busy={busy} onRevoke={onRevoke} />
                     ) : (
                       <span>—</span>
                     )}
@@ -403,60 +442,27 @@ function BaseRoleSection({
 
 function DutySection({
   assignments,
+  filter,
+  onFilter,
   busy,
   hasMore,
   appending,
   onLoadMore,
-  onGrant,
   onSuspend,
   onRevoke,
+  onRecertify,
 }: {
   assignments: PlatformDutyAssignment[]
+  filter: DutyFilter
+  onFilter: (next: DutyFilter) => void
   busy: boolean
   hasMore: boolean
   appending: boolean
   onLoadMore: () => void
-  onGrant: (input: {
-    personId: string
-    dutyCode: PlatformDutyCode
-    validTo: string
-    reasonCode: string
-  }) => void
-  onSuspend: (assignmentId: string) => void
-  onRevoke: (assignmentId: string) => void
+  onSuspend: (assignment: PlatformDutyAssignment) => void
+  onRevoke: (assignment: PlatformDutyAssignment) => Promise<void>
+  onRecertify: (assignment: PlatformDutyAssignment) => void
 }) {
-  const [personId, setPersonId] = useState('')
-  const [dutyCode, setDutyCode] = useState<PlatformDutyCode>('diagnose_support_metadata')
-  const [days, setDays] = useState(String(DEFAULT_DUTY_DAYS))
-  const [reasonCode, setReasonCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    const parsedDays = Number(days)
-    if (!isValidPersonId(personId)) {
-      setError('Escribe el identificador de la persona.')
-      return
-    }
-    if (!isValidDutyDays(parsedDays)) {
-      setError(`La vigencia va de 1 a ${MAX_DUTY_DAYS} días.`)
-      return
-    }
-    if (!isValidReasonCode(reasonCode)) {
-      setError('La referencia sólo admite letras, números y . _ : - y espacios.')
-      return
-    }
-    setError(null)
-    setPersonId('')
-    setReasonCode('')
-    onGrant({
-      personId,
-      dutyCode,
-      validTo: dutyExpiryFromDays(parsedDays),
-      reasonCode,
-    })
-  }
-
   return (
     <Card>
       <CardHeader>
@@ -464,71 +470,62 @@ function DutySection({
           Deberes de plataforma
         </CardTitle>
         <CardDescription>
-          Cada deber es temporal, exige AAL2 y lo otorga otra persona. Vencer, suspender o revocar
-          corta sus operaciones en la siguiente transacción.
+          El rol de administrador trae los trece deberes, con dos factores, y duran lo que dure el
+          rol. Un deber temporal de antes vence en su fecha y aún se puede suspender o revocar.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} data-platform-form noValidate>
-          <FieldGroup>
-            <Field orientation="responsive">
-              <FieldLabel htmlFor="platform-duty-person">Persona que recibe el deber</FieldLabel>
-              <Input
-                id="platform-duty-person"
-                value={personId}
-                onChange={(event) => setPersonId(event.target.value)}
-                placeholder="019a3000-0000-7000-8000-000000000001"
-                autoComplete="off"
-                disabled={busy}
-              />
-            </Field>
-            <Field orientation="responsive">
-              <FieldLabel htmlFor="platform-duty-code">Deber</FieldLabel>
-              <Select
-                value={dutyCode}
-                onValueChange={(value) => setDutyCode(value as PlatformDutyCode)}
-              >
-                <SelectTrigger id="platform-duty-code" disabled={busy}>
-                  <SelectValue>{dutyLabel(dutyCode)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {PLATFORM_DUTY_CODES.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {dutyLabel(code)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field orientation="responsive">
-              <FieldLabel htmlFor="platform-duty-days">Vigencia en días</FieldLabel>
-              <Input
-                id="platform-duty-days"
-                type="number"
-                min={1}
-                max={MAX_DUTY_DAYS}
-                value={days}
-                onChange={(event) => setDays(event.target.value)}
-                disabled={busy}
-              />
-            </Field>
-            <Field orientation="responsive">
-              <FieldLabel htmlFor="platform-duty-reason">Referencia</FieldLabel>
-              <Input
-                id="platform-duty-reason"
-                value={reasonCode}
-                onChange={(event) => setReasonCode(event.target.value)}
-                placeholder="CASE-2026-014"
-                autoComplete="off"
-                disabled={busy}
-              />
-              <Button type="submit" disabled={busy}>
-                Otorgar deber
-              </Button>
-            </Field>
-            {error ? <FieldError>{error}</FieldError> : null}
-          </FieldGroup>
-        </form>
+      <CardContent data-card-body>
+        <div role="group" aria-label="Filtrar los deberes" data-list-toolbar>
+          <div data-list-filter>
+            <Select
+              value={filter.status === '' ? ALL : filter.status}
+              onValueChange={(value) =>
+                onFilter({
+                  ...filter,
+                  status: value === ALL || value === null ? '' : (value as PlatformDutyStatus),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Estado del deber" disabled={busy}>
+                <SelectValue>
+                  {DUTY_STATUS_FILTERS.find((option) => option.value === filter.status)?.label}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {DUTY_STATUS_FILTERS.map((option) => (
+                  <SelectItem key={option.value || ALL} value={option.value || ALL}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div data-list-filter>
+            <Select
+              value={filter.dutyCode === '' ? ALL : filter.dutyCode}
+              onValueChange={(value) =>
+                onFilter({
+                  ...filter,
+                  dutyCode: value === ALL || value === null ? '' : (value as PlatformDutyCode),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Filtrar por deber" disabled={busy}>
+                <SelectValue>
+                  {filter.dutyCode === '' ? 'Todos los deberes' : dutyLabel(filter.dutyCode)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Todos los deberes</SelectItem>
+                {PLATFORM_DUTY_CODES.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {dutyLabel(code)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
 
         <Table scrollAreaLabel="Asignaciones de deber">
           <TableHeader>
@@ -537,72 +534,58 @@ function DutySection({
               <TableHead>Deber</TableHead>
               <TableHead>Modo</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead>AAL</TableHead>
+              <TableHead>Verificación</TableHead>
               <TableHead>Vigencia</TableHead>
               <TableHead>Otorgó</TableHead>
               <TableHead>Recertificado</TableHead>
-              <TableHead align="end">Acciones</TableHead>
+              <TableHead align="end" aria-label="Acciones" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {assignments.length === 0 ? (
-              <TableRow>
-                <TableState
-                  colSpan={9}
-                  state="empty"
-                  title="Nadie tiene deberes vigentes"
-                  description="Sin un deber, quien tenga rol base puede entrar pero no ejecutar nada."
-                />
-              </TableRow>
+              <TableState
+                colSpan={9}
+                state="empty"
+                title="Nadie tiene deberes"
+                description="Los deberes llegan con el rol de administrador."
+              />
             ) : (
               assignments.map((assignment) => (
                 <TableRow key={assignment.id}>
                   <TableCell>
-                    <code>{assignment.person_id}</code>
+                    <PersonCell name={assignment.person_name} personId={assignment.person_id} />
                   </TableCell>
                   <TableCell>{dutyLabel(assignment.duty_code)}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">{assignment.actor_mode}</Badge>
+                    <Badge variant="outline">{actorModeLabel(assignment.actor_mode)}</Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant={dutyStatusTone(assignment.status)}>
                       {dutyStatusLabel(assignment.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell numeric>{assignment.required_aal}</TableCell>
+                  <TableCell>{assuranceLabel(assignment.required_aal)}</TableCell>
+                  <TableCell>{dutyWindowLabel(assignment)}</TableCell>
                   <TableCell>
-                    {formatInstant(assignment.valid_from)} → {formatInstant(assignment.valid_to)}
-                  </TableCell>
-                  <TableCell>
-                    <code>{assignment.granted_by_person_id}</code>
+                    <PersonCell
+                      name={assignment.granted_by_name}
+                      personId={assignment.granted_by_person_id}
+                    />
                   </TableCell>
                   <TableCell>{formatInstant(assignment.recertified_at)}</TableCell>
                   <TableCell align="end">
                     {isDutyClosed(assignment.status) ? (
                       <span>—</span>
+                    ) : isHeldThroughRole(assignment) ? (
+                      <span>Sigue al rol</span>
                     ) : (
-                      <>
-                        {assignment.status !== 'suspended' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => onSuspend(assignment.id)}
-                          >
-                            Suspender
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          disabled={busy}
-                          onClick={() => onRevoke(assignment.id)}
-                        >
-                          Revocar
-                        </Button>
-                      </>
+                      <DutyActions
+                        assignment={assignment}
+                        busy={busy}
+                        onSuspend={onSuspend}
+                        onRevoke={onRevoke}
+                        onRecertify={onRecertify}
+                      />
                     )}
                   </TableCell>
                 </TableRow>
@@ -618,6 +601,254 @@ function DutySection({
         />
       </CardContent>
     </Card>
+  )
+}
+
+/**
+ * The person who receives the role is found with the same search as /people, so
+ * nobody types an identifier. That search is recorded on everyone it answers, and
+ * the dialog says so before anyone searches.
+ */
+function GrantRoleDialog({
+  busy,
+  onGrant,
+}: {
+  busy: boolean
+  onGrant: (person: PersonMatch) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [term, setTerm] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [found, setFound] = useState<SupportPeopleSearch | null>(null)
+  const [chosen, setChosen] = useState<PersonMatch | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  function reset() {
+    setTerm('')
+    setFound(null)
+    setChosen(null)
+    setError(null)
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault()
+    const wanted = term.trim()
+    if (!isSearchable(wanted)) {
+      setError('Escribe al menos dos caracteres del nombre, el correo o el teléfono.')
+      return
+    }
+    setError(null)
+    setChosen(null)
+    setSearching(true)
+    try {
+      setFound(await backofficeApi.searchSupportPeople({ query: wanted, caseReference: '' }))
+    } catch (failure) {
+      setFound(null)
+      setError(searchFailureMessage(failure))
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  // The dialog closes on the order; the toast or the screen's alert says how it went.
+  function grant() {
+    if (!chosen || !isValidPersonId(chosen.person_id)) {
+      setError('Elige a la persona que recibe el rol.')
+      return
+    }
+    const person = chosen
+    setOpen(false)
+    reset()
+    onGrant(person)
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) reset()
+        setOpen(next)
+      }}
+    >
+      <DialogTrigger render={<Button type="button" disabled={busy} />}>
+        <FoundationIcon name="add" decorative />
+        Otorgar el rol base
+      </DialogTrigger>
+      <DialogContent data-grant-role-dialog>
+        <DialogHeader>
+          <DialogTitle>Otorgar el rol base</DialogTitle>
+          <DialogDescription>
+            Trae todos los deberes mientras dure. Nadie se lo otorga a sí mismo.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={(event) => void search(event)} data-backoffice-form noValidate>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="platform-role-person">Buscar a quien recibe el rol</FieldLabel>
+              <Input
+                id="platform-role-person"
+                value={term}
+                onChange={(event) => setTerm(event.target.value)}
+                placeholder="Nombre, correo o teléfono"
+                autoComplete="off"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'platform-role-person-issue' : undefined}
+                disabled={busy || searching}
+              />
+              {error ? <FieldError id="platform-role-person-issue">{error}</FieldError> : null}
+            </Field>
+            <div data-form-actions>
+              <Button type="submit" variant="outline" disabled={busy || searching}>
+                {searching ? 'Buscando…' : 'Buscar'}
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+        <p data-role-search-note>
+          La búsqueda queda registrada, y cada persona que aparece la ve en su historial.
+        </p>
+
+        {found ? (
+          found.items.length === 0 ? (
+            <p data-role-candidates-empty>Nadie coincide con esa búsqueda.</p>
+          ) : (
+            <ul data-role-candidates aria-label="Personas que coinciden">
+              {found.items.map((person) => (
+                <li key={person.person_id} data-role-candidate={person.person_id}>
+                  <strong>{person.display_name}</strong>{' '}
+                  <span>{person.contact_email ?? 'Sin correo'}</span>{' '}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={chosen?.person_id === person.person_id ? 'default' : 'outline'}
+                    aria-pressed={chosen?.person_id === person.person_id}
+                    disabled={busy}
+                    onClick={() => setChosen(person)}
+                  >
+                    Elegir
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : null}
+        {found?.has_more ? (
+          <p data-role-candidates-more>Coinciden más personas: escribe algo más preciso.</p>
+        ) : null}
+
+        {chosen ? (
+          <p data-role-chosen>
+            Recibirá el rol base: <strong>{chosen.display_name}</strong>
+            {chosen.contact_email ? ` (${chosen.contact_email})` : ''}
+          </p>
+        ) : null}
+
+        <DialogFooter data-confirm-footer>
+          <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+          {chosen ? (
+            <Button type="button" disabled={busy} onClick={grant}>
+              Otorgar el rol a {chosen.display_name}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Withdrawing cuts the person out at once, so the menu only opens the question. */
+function RoleActions({
+  assignment,
+  busy,
+  onRevoke,
+}: {
+  assignment: PlatformRoleAssignment
+  busy: boolean
+  onRevoke: (assignment: PlatformRoleAssignment) => Promise<void>
+}) {
+  const [asking, setAsking] = useState(false)
+  const menu = useRef<HTMLButtonElement>(null)
+  const name = personName(assignment.person_name)
+
+  return (
+    <>
+      <RowMenu label={`Acciones del rol base de ${name}`} disabled={busy} triggerRef={menu}>
+        <DropdownMenuItem variant="destructive" onClick={() => setAsking(true)}>
+          Retirar el rol base
+        </DropdownMenuItem>
+      </RowMenu>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocus={menu}
+        title="¿Retirar el rol base?"
+        confirmLabel="Retirar el rol"
+        busyLabel="Retirando…"
+        keepLabel="Conservar el rol"
+        busy={busy}
+        onConfirm={() => onRevoke(assignment)}
+      >
+        {name} deja de poder entrar al Backoffice ahora mismo: se cierran sus deberes vigentes y su
+        sesión. No se puede deshacer; volver a darle acceso exige otorgar el rol de nuevo.
+      </ConfirmDialog>
+    </>
+  )
+}
+
+/**
+ * Recertifying and suspending run at once and the toast says what changed;
+ * revoking cannot be undone, so it asks first and comes last, set apart.
+ */
+function DutyActions({
+  assignment,
+  busy,
+  onSuspend,
+  onRevoke,
+  onRecertify,
+}: {
+  assignment: PlatformDutyAssignment
+  busy: boolean
+  onSuspend: (assignment: PlatformDutyAssignment) => void
+  onRevoke: (assignment: PlatformDutyAssignment) => Promise<void>
+  onRecertify: (assignment: PlatformDutyAssignment) => void
+}) {
+  const [asking, setAsking] = useState(false)
+  const menu = useRef<HTMLButtonElement>(null)
+  const name = personName(assignment.person_name)
+  const duty = dutyLabel(assignment.duty_code)
+  const recertifiable = canRecertify(assignment.status)
+  const suspendable = assignment.status !== 'suspended'
+
+  return (
+    <>
+      <RowMenu label={`Acciones de «${duty}» de ${name}`} disabled={busy} triggerRef={menu}>
+        {recertifiable ? (
+          <DropdownMenuItem onClick={() => onRecertify(assignment)}>Recertificar</DropdownMenuItem>
+        ) : null}
+        {suspendable ? (
+          <DropdownMenuItem onClick={() => onSuspend(assignment)}>Suspender</DropdownMenuItem>
+        ) : null}
+        {recertifiable || suspendable ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem variant="destructive" onClick={() => setAsking(true)}>
+          Revocar el deber
+        </DropdownMenuItem>
+      </RowMenu>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocus={menu}
+        title="¿Revocar este deber?"
+        confirmLabel="Revocar el deber"
+        busyLabel="Revocando…"
+        keepLabel="Conservar el deber"
+        busy={busy}
+        onConfirm={() => onRevoke(assignment)}
+      >
+        {name} deja de poder {duty.toLowerCase()} desde la siguiente transacción. A diferencia de
+        suspender, no se puede deshacer: para devolvérselo hay que otorgar un deber nuevo.
+      </ConfirmDialog>
+    </>
   )
 }
 
@@ -642,6 +873,21 @@ function LoadMore({
       {appending ? 'Cargando…' : label}
     </Button>
   )
+}
+
+/** The name reads first; the short identifier stays beside it for a case, whole on hover. */
+function PersonCell({ name, personId }: { name: string | null; personId: string }) {
+  return (
+    <span data-person-cell>
+      {personName(name)} <RecordId id={personId} />
+    </span>
+  )
+}
+
+function searchFailureMessage(error: unknown): string {
+  if (error instanceof BackofficeNetworkError) return platformAccessMessage('network-unavailable')
+  if (error instanceof BackofficeApiError) return supportMetadataMessage(error.code)
+  return platformAccessMessage('upstream-unavailable')
 }
 
 function failureMessage(error: unknown): string {

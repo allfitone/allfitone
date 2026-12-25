@@ -115,13 +115,20 @@ export interface WorkOSUserManagement {
   /** Marks the address verified. Does not authenticate; that is a second call. */
   verifyEmail(options: { code: string; userId: string }): Promise<unknown>
 
-  updateUser(options: { userId: string; email: string }): Promise<unknown>
+  updateUser(options: {
+    userId: string
+    email?: string
+    emailVerified?: boolean
+    password?: string
+  }): Promise<unknown>
 
   /** The SDK returns an AutoPaginatable; we only need the current page. */
   listSessions(userId: string): Promise<{ data: WorkOSSession[] }>
 
   /** Revokes exactly one session. There is no revoke-all in the SDK. */
   revokeSession(options: { sessionId: string }): Promise<void>
+  /** SDK 10.9.0: removes the user from the directory, every application included. */
+  deleteUser(userId: string): Promise<void>
 
   getJwksUrl(clientId: string): string
 
@@ -133,7 +140,7 @@ export interface WorkOSUserManagement {
   getAuthorizationUrl(options: {
     clientId: string
     redirectUri: string
-    provider: 'authkit'
+    provider: 'authkit' | 'GoogleOAuth'
     state?: string
     maxAge?: number
   }): string

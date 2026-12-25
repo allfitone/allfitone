@@ -5,17 +5,30 @@
  * complete.
  *
  * The activity type is chosen from the global catalogue rather than typed:
- * `OP-CAT-008` and `OP-CAT-012` live on `/catalog/v1`, the one surface with no
- * tenant and no subject, so the operator reads the same published content Studio
- * and Space read. Pasting an identifier was only ever a stand-in for that read.
+ * `OP-CAT-008` and `OP-CAT-012` are read on `/backoffice/v1/catalog`, the same
+ * published content Studio and Space read, served where the Backoffice session
+ * cookie travels. Pasting an identifier was only ever a stand-in for that read.
  *
  * Showing what is already effective before publishing matters: a correction is a
  * new version, never an edit, and the operator should see which version they are
  * about to supersede. What the response then carries is the evidence the story
  * asks for — the version number the server assigned, and the association it
  * closed with the window that closed it.
+ *
+ * Publishing asks first, once the form has said what is missing: a published
+ * version cannot be edited, only superseded. What worked pops up as a toast.
  */
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@allfitone/react/components/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
@@ -26,7 +39,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import {
   Select,
@@ -46,7 +65,10 @@ import {
   TableRow,
 } from '@allfitone/react/components/table'
 import { Textarea } from '@allfitone/react/components/textarea'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { toast } from '@allfitone/react/components/sonner'
+import { useEffect, useMemo, useState } from 'react'
+
+import { ConfirmAction } from './confirm-action'
 
 import {
   BackofficeApiError,
@@ -75,6 +97,9 @@ import {
   parseJsonDocument,
   resultContractMessage,
   toContractFixtures,
+  versionLine,
+  versionsSummary,
+  type ResultContractVersion,
   type ActivityFamily,
   type FixtureDraft,
 } from '@/lib/result-contracts'
@@ -89,12 +114,14 @@ export function ResultContractPublication() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [published, setPublished] = useState<ResultContract | null>(null)
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
+  // Only what failed stays on the page; what worked pops up as a toast.
+  const [notice, setNotice] = useState<string | null>(null)
   const [disciplines, setDisciplines] = useState<CatalogDiscipline[]>([])
   const [activityTypes, setActivityTypes] = useState<CatalogActivityType[]>([])
   const [catalogueError, setCatalogueError] = useState<string | null>(null)
   const [effective, setEffective] = useState<ActivityTypeResultContract[] | null>(null)
   const [catalogueRevision, setCatalogueRevision] = useState(0)
+  const [versions, setVersions] = useState<ResultContractVersion[] | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -137,6 +164,24 @@ export function ResultContractPublication() {
     return () => controller.abort()
   }, [activityTypeId, catalogueRevision])
 
+  // HU-BO-023: every version of the chosen type, so an older one can be deprecated too.
+  useEffect(() => {
+    if (!isValidActivityTypeId(activityTypeId)) {
+      setVersions(null)
+      return
+    }
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const read = await backofficeApi.resultContractVersions(activityTypeId, controller.signal)
+        setVersions(read.items)
+      } catch {
+        if (!controller.signal.aborted) setVersions(null)
+      }
+    })()
+    return () => controller.abort()
+  }, [activityTypeId, catalogueRevision])
+
   const activityTypeGroups = useMemo(
     () => groupActivityTypes(activityTypes, disciplines),
     [activityTypes, disciplines],
@@ -148,37 +193,41 @@ export function ResultContractPublication() {
     )
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  /** Says what is missing before the question opens; the question is for a complete version. */
+  function ready(): boolean {
     if (!isValidContractCode(contractCode)) {
       setError('El código va en minúsculas, con puntos o guiones bajos, y al menos dos caracteres.')
-      return
+      return false
     }
     if (!isValidActivityTypeId(activityTypeId)) {
       setError('Elige el tipo de actividad al que aplica el contrato.')
-      return
+      return false
     }
-    const parsedEnvelope = parseJsonDocument(envelope)
-    if (!parsedEnvelope.ok) {
-      setError('El envelope debe ser un objeto JSON.')
-      return
+    if (!parseJsonDocument(envelope).ok) {
+      setError('Los campos de la sesión deben ser un objeto JSON.')
+      return false
     }
-    const parsedMinimums = parseJsonDocument(minimums)
-    if (!parsedMinimums.ok) {
+    if (!parseJsonDocument(minimums).ok) {
       setError('Los mínimos deben ser un objeto JSON.')
-      return
+      return false
     }
     const broken = fixtures.map(fixtureIssue).find((issue) => issue !== undefined)
     if (broken) {
       setError(fixtureIssueMessage(broken))
-      return
+      return false
     }
     if (!fixturesDemonstrateBothOutcomes(fixtures)) {
       setError('Hace falta un caso que el contrato acepte y uno que rechace.')
-      return
+      return false
     }
-
     setError(null)
+    return true
+  }
+
+  async function submit() {
+    const parsedEnvelope = parseJsonDocument(envelope)
+    const parsedMinimums = parseJsonDocument(minimums)
+    if (!parsedEnvelope.ok || !parsedMinimums.ok) return
     setBusy(true)
     setNotice(null)
     try {
@@ -195,12 +244,29 @@ export function ResultContractPublication() {
       )
       setPublished(resource)
       setCatalogueRevision((current) => current + 1)
-      setNotice({
-        tone: 'success',
-        message: `Publicada la versión ${resource.version_number} de ${resource.contract_code}.`,
-      })
+      toast.success(`Publicada la versión ${resource.version_number} de ${resource.contract_code}.`)
     } catch (failure) {
-      setNotice({ tone: 'danger', message: failureMessage(failure) })
+      setNotice(failureMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deprecateVersion(contract: ResultContractVersion) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const resource = await backofficeApi.deprecateResultContract(
+        contract.id,
+        newBackofficeCommand(),
+      )
+      if (published?.id === resource.id) setPublished(resource)
+      setCatalogueRevision((current) => current + 1)
+      toast.success(
+        `Deprecada la versión ${resource.version_number} de ${resource.contract_code}. Las ejecuciones que ya la congelaron siguen válidas.`,
+      )
+    } catch (failure) {
+      setNotice(failureMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -217,12 +283,9 @@ export function ResultContractPublication() {
       )
       setPublished(resource)
       setCatalogueRevision((current) => current + 1)
-      setNotice({
-        tone: 'success',
-        message: 'Contrato deprecado. Las ejecuciones que ya lo congelaron siguen válidas.',
-      })
+      toast.success('Contrato deprecado. Las ejecuciones que ya lo congelaron siguen válidas.')
     } catch (failure) {
-      setNotice({ tone: 'danger', message: failureMessage(failure) })
+      setNotice(failureMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -231,9 +294,9 @@ export function ResultContractPublication() {
   return (
     <div data-result-contracts>
       {notice ? (
-        <Alert live="polite" variant={notice.tone === 'success' ? 'success' : 'danger'}>
-          <AlertTitle>{notice.tone === 'success' ? 'Hecho' : 'No se publicó'}</AlertTitle>
-          <AlertDescription>{notice.message}</AlertDescription>
+        <Alert live="polite" variant="danger">
+          <AlertTitle>No se aplicó</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -253,11 +316,24 @@ export function ResultContractPublication() {
             Una versión publicada no se edita: corregirla exige publicar la siguiente, y publicarla
             no reinterpreta las sesiones ya registradas. El servidor asigna el número de versión.
           </CardDescription>
+          {/* HU-BO-023 c1: publishing does not change what counts as complete yet; say so. */}
+          <Alert live="off" variant="info" data-contract-minimums-note>
+            <AlertTitle>Los mínimos todavía no se aplican</AlertTitle>
+            <AlertDescription>
+              Hoy la ejecución da por completa una sesión con al menos un resultado. Los mínimos que
+              publiques quedan guardados con la versión y se aplicarán cuando la ejecución los lea.
+            </AlertDescription>
+          </Alert>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} data-result-contract-form noValidate>
+        <CardContent data-card-body>
+          <form
+            onSubmit={(event) => event.preventDefault()}
+            data-backoffice-form
+            data-result-contract-form
+            noValidate
+          >
             <FieldGroup>
-              <Field orientation="responsive">
+              <Field>
                 <FieldLabel htmlFor="contract-code">Código del contrato</FieldLabel>
                 <Input
                   id="contract-code"
@@ -268,7 +344,7 @@ export function ResultContractPublication() {
                   disabled={busy}
                 />
               </Field>
-              <Field orientation="responsive">
+              <Field>
                 <FieldLabel htmlFor="contract-family">Familia de actividad</FieldLabel>
                 <Select
                   value={activityFamily}
@@ -286,9 +362,16 @@ export function ResultContractPublication() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field orientation="responsive">
+              <Field>
                 <FieldLabel htmlFor="contract-activity-type">Tipo de actividad</FieldLabel>
+                {/* Without its items the trigger showed the chosen type's identifier. */}
                 <Select
+                  items={activityTypeGroups.flatMap((group) =>
+                    group.activityTypes.map((activityType) => ({
+                      value: activityType.id,
+                      label: activityType.name,
+                    })),
+                  )}
                   value={activityTypeId}
                   onValueChange={(value) => setActivityTypeId(value ?? '')}
                 >
@@ -313,14 +396,20 @@ export function ResultContractPublication() {
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="contract-envelope">Envelope</FieldLabel>
+                {/* The contract calls it the envelope; the operator is told what it holds. */}
+                <FieldLabel htmlFor="contract-envelope">Campos de la sesión</FieldLabel>
                 <Textarea
                   id="contract-envelope"
                   value={envelope}
                   onChange={(event) => setEnvelope(event.target.value)}
                   rows={5}
+                  aria-describedby="contract-envelope-description"
                   disabled={busy}
                 />
+                <FieldDescription id="contract-envelope-description">
+                  Lo que registra toda sesión de este tipo, campo por campo, y desde qué nivel de
+                  detalle se exige cada uno. Va en JSON.
+                </FieldDescription>
               </Field>
               <Field>
                 <FieldLabel htmlFor="contract-minimums">Mínimos por completitud</FieldLabel>
@@ -359,9 +448,24 @@ export function ResultContractPublication() {
                 </Field>
               ))}
               {error ? <FieldError>{error}</FieldError> : null}
-              <Button type="submit" disabled={busy}>
-                Publicar versión
-              </Button>
+              <div data-form-actions>
+                <ConfirmAction
+                  tone="default"
+                  trigger={<Button type="button" disabled={busy} />}
+                  label="Publicar versión"
+                  title={`¿Publicar una versión de ${contractCode.trim() || 'este contrato'}?`}
+                  confirmLabel="Publicar"
+                  busyLabel="Publicando…"
+                  keepLabel="Seguir editando"
+                  busy={busy}
+                  canOpen={ready}
+                  onConfirm={submit}
+                >
+                  Una versión publicada no se edita: corregirla exige publicar la siguiente. Cierra
+                  la asociación vigente del tipo de actividad y no reinterpreta las sesiones ya
+                  registradas.
+                </ConfirmAction>
+              </div>
             </FieldGroup>
           </form>
         </CardContent>
@@ -369,8 +473,12 @@ export function ResultContractPublication() {
 
       {effective ? <EffectiveContracts contracts={effective} /> : null}
 
+      {versions ? (
+        <ContractVersions versions={versions} busy={busy} onDeprecate={deprecateVersion} />
+      ) : null}
+
       {published ? (
-        <PublishedContract contract={published} busy={busy} onDeprecate={() => void deprecate()} />
+        <PublishedContract contract={published} busy={busy} onDeprecate={deprecate} />
       ) : (
         <Alert live="off" variant="info">
           <AlertTitle>Todavía no publicaste una versión</AlertTitle>
@@ -403,7 +511,7 @@ function EffectiveContracts({ contracts }: { contracts: readonly ActivityTypeRes
         </CardDescription>
       </CardHeader>
       {contracts.length > 0 ? (
-        <CardContent>
+        <CardContent data-card-body>
           <Table scrollAreaLabel="Contratos vigentes">
             <TableHeader>
               <TableRow>
@@ -432,6 +540,88 @@ function EffectiveContracts({ contracts }: { contracts: readonly ActivityTypeRes
   )
 }
 
+/** Every version of the chosen type, newest first; any in force can be deprecated. */
+function ContractVersions({
+  versions,
+  busy,
+  onDeprecate,
+}: {
+  versions: ResultContractVersion[]
+  busy: boolean
+  onDeprecate: (contract: ResultContractVersion) => Promise<void>
+}) {
+  const [deprecating, setDeprecating] = useState<string | null>(null)
+
+  return (
+    <Card data-contract-versions>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          Versiones de este tipo
+        </CardTitle>
+        <CardDescription data-contract-versions-summary>
+          {versionsSummary(versions)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent data-card-body>
+        {versions.length > 0 ? (
+          <ul>
+            {versions.map((contract) => (
+              <li key={contract.id} data-contract-version={contract.status}>
+                {versionLine(contract)} Publicada el {formatInstant(contract.published_at)}.{' '}
+                {contract.status === 'published' ? (
+                  <AlertDialog
+                    open={deprecating === contract.id}
+                    onOpenChange={(next) => {
+                      // Closing mid-flight would hide a request that is still going to land.
+                      if (busy) return
+                      setDeprecating(next ? contract.id : null)
+                    }}
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      aria-label={`Deprecar la versión ${contract.version_number} de ${contract.contract_code}`}
+                      onClick={() => setDeprecating(contract.id)}
+                    >
+                      Deprecar
+                    </Button>
+                    <AlertDialogContent data-deprecate-version-dialog>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          ¿Deprecar la versión {contract.version_number} de {contract.contract_code}
+                          ?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Ninguna sesión nueva volverá a validarse con ella. Las sesiones que ya la
+                          congelaron conservan el contrato tal como lo aceptaron.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={busy}>Conservar la versión</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          disabled={busy}
+                          onClick={() =>
+                            void onDeprecate(contract).then(() => setDeprecating(null))
+                          }
+                        >
+                          {busy ? 'Deprecando…' : 'Deprecar'}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
+
 function PublishedContract({
   contract,
   busy,
@@ -439,8 +629,9 @@ function PublishedContract({
 }: {
   contract: ResultContract
   busy: boolean
-  onDeprecate: () => void
+  onDeprecate: () => Promise<void>
 }) {
+  const [deprecating, setDeprecating] = useState(false)
   const superseded = contract.activity_type_bindings.filter((binding) => binding.valid_to !== null)
 
   return (
@@ -454,7 +645,7 @@ function PublishedContract({
           {activityFamilyLabel(contract.activity_family)}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent data-card-body>
         <FieldGroup>
           <Field orientation="responsive">
             <FieldLabel htmlFor="published-status">Estado</FieldLabel>
@@ -503,9 +694,45 @@ function PublishedContract({
         ) : null}
 
         {contract.status === 'published' ? (
-          <Button type="button" variant="destructive" disabled={busy} onClick={onDeprecate}>
-            Deprecar esta versión
-          </Button>
+          <AlertDialog
+            open={deprecating}
+            onOpenChange={(next) => {
+              // Closing mid-flight would hide a request that is still going to land.
+              if (busy) return
+              setDeprecating(next)
+            }}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setDeprecating(true)}
+            >
+              Deprecar esta versión
+            </Button>
+            <AlertDialogContent data-deprecate-contract-dialog>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  ¿Deprecar la versión {contract.version_number} de {contract.contract_code}?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Ninguna sesión nueva volverá a validarse con ella. Las sesiones que ya la
+                  congelaron conservan el contrato tal como lo aceptaron. Una versión deprecada no
+                  se vuelve a publicar: corregirla exige publicar la siguiente.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy}>Conservar la versión</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void onDeprecate().then(() => setDeprecating(false))}
+                >
+                  {busy ? 'Deprecando…' : 'Deprecar'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         ) : null}
       </CardContent>
     </Card>

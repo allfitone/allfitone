@@ -3,15 +3,48 @@ import path from 'node:path'
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Only the container build sets this; Vercel keeps its own output.
+  // Only the container build sets this; local builds keep the default output.
   ...(process.env.NEXT_OUTPUT === 'standalone'
     ? { output: 'standalone', outputFileTracingRoot: path.resolve(process.cwd(), '../..') }
     : {}),
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
+  // The legal documents moved to www.allfit.one in November 2026, one set for every
+  // product. Redirects run before `proxy.ts`, so the unprefixed paths go straight there.
+  async redirects() {
+    return [
+      ...['terms', 'privacy'].flatMap((document) => [
+        {
+          source: `/:locale(es|en)/${document}`,
+          destination: `https://www.allfit.one/:locale/legal/${document}`,
+          permanent: true,
+        },
+        {
+          source: `/${document}`,
+          destination: `https://www.allfit.one/es/legal/${document}`,
+          permanent: true,
+        },
+      ]),
+    ]
+  },
+  // The pages the waitlist emails open hold a person's token, and the account pages are one
+  // person's: out of search, and no `Referer` for any link they lead to. Metadata says the same.
+  async headers() {
+    const headers = [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+    ]
+    return [
+      '/:locale(es|en)/waitlist/:page(confirm|referrals|leave)',
+      '/:locale(es|en)/sign-in',
+      '/:locale(es|en)/gyms/:path*',
+      '/:locale(es|en)/subscriptions',
+      '/:locale(es|en)/subscriptions/:path*',
+    ].map((source) => ({ source, headers }))
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
-    // Programme covers fill tall cards; 75 smears their dark gradients.
+    // Programme covers and the Pro photo have dark gradients that 75 smears.
     qualities: [75, 88],
   },
 }

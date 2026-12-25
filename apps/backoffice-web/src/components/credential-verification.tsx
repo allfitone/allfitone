@@ -24,6 +24,9 @@
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
+import { MomentField } from './date-fields'
+import { ScreenEmpty, ScreenFailure, ScreenLoading } from './screen-state'
+
 import {
   Card,
   CardContent,
@@ -40,7 +43,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
-import { Spinner } from '@allfitone/react/components/spinner'
+import { toast } from '@allfitone/react/components/sonner'
+import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import {
@@ -59,6 +63,7 @@ import {
   decisionSuccess,
   draftFor,
   formatDay,
+  kindHint,
   kindLabel,
   methodHint,
   methodLabel,
@@ -69,11 +74,14 @@ import {
   toDecision,
   validitySentence,
   verificationMessage,
+  verificationQueueMessage,
   type CredentialRenewalDue,
   type CredentialVerificationMethod,
   type CredentialVerificationRequest,
+  type DecisionIssue,
   type VerificationDraft,
 } from '@/lib/credential-verification'
+import { isRefusal } from '@/lib/screen-state'
 
 type LoadState = 'loading' | 'ready' | 'failed'
 
@@ -82,10 +90,14 @@ export function CredentialVerification() {
   const [requests, setRequests] = useState<CredentialVerificationRequest[]>([])
   const [renewals, setRenewals] = useState<CredentialRenewalDue[]>([])
   const [failure, setFailure] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
+  const [refused, setRefused] = useState(false)
+  // Only what failed stays on the page; what worked pops up as a toast.
+  const [notice, setNotice] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState<VerificationDraft | null>(null)
-  const [issue, setIssue] = useState<string | null>(null)
+  const [issue, setIssue] = useState<DecisionIssue | null>(null)
+  // A refused decision is said beside its button, not at the top of the page.
+  const [decisionFailure, setDecisionFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -103,7 +115,8 @@ export function CredentialVerification() {
         window.location.assign('/')
         return
       }
-      setFailure(failureMessage(caught))
+      setRefused(isRefusal(caught))
+      setFailure(failureMessage(caught, verificationQueueMessage))
       setState('failed')
     }
   }, [])
@@ -118,6 +131,7 @@ export function CredentialVerification() {
     setActiveId(request.request_id)
     setDraft(draftFor(request))
     setIssue(null)
+    setDecisionFailure(null)
     setNotice(null)
   }
 
@@ -125,6 +139,7 @@ export function CredentialVerification() {
     setActiveId(null)
     setDraft(null)
     setIssue(null)
+    setDecisionFailure(null)
   }
 
   function update<K extends keyof VerificationDraft>(field: K, value: VerificationDraft[K]) {
@@ -136,10 +151,11 @@ export function CredentialVerification() {
     if (!draft) return
     const broken = decisionIssue(draft)
     if (broken || !draft.result) {
-      setIssue(decisionIssueMessage(broken ?? 'result'))
+      setIssue(broken ?? 'result')
       return
     }
     setIssue(null)
+    setDecisionFailure(null)
     setBusy(true)
     setNotice(null)
     try {
@@ -149,13 +165,16 @@ export function CredentialVerification() {
       )
       close()
       await load()
-      setNotice({ tone: 'success', message: decisionSuccess(outcome) })
+      toast.success(decisionSuccess(outcome))
     } catch (caught) {
-      setNotice({ tone: 'danger', message: failureMessage(caught) })
-      // A request decided elsewhere is stale on screen; reading again removes it.
+      // A request decided elsewhere is stale on screen; reading again removes it,
+      // and with it the form, so the reason goes to the page.
       if (caught instanceof BackofficeApiError && caught.code === 'conflict') {
+        setNotice(failureMessage(caught))
         close()
         await load()
+      } else {
+        setDecisionFailure(failureMessage(caught))
       }
     } finally {
       setBusy(false)
@@ -168,33 +187,34 @@ export function CredentialVerification() {
     try {
       await backofficeApi.openVerificationRenewal(due.credential_id, newBackofficeCommand())
       await load()
-      setNotice({ tone: 'success', message: RENEWAL_OPENED })
+      toast.success(RENEWAL_OPENED)
     } catch (caught) {
-      setNotice({ tone: 'danger', message: failureMessage(caught) })
+      setNotice(failureMessage(caught))
     } finally {
       setBusy(false)
     }
   }
 
-  if (state === 'loading') return <Spinner />
+  if (state === 'loading') return <ScreenLoading />
 
   if (state === 'failed') {
     return (
-      <Alert live="assertive" variant="danger">
-        <AlertTitle>No se pudo leer la cola de verificación</AlertTitle>
-        <AlertDescription>
-          {failure ?? verificationMessage('upstream-unavailable')}
-        </AlertDescription>
-      </Alert>
+      <ScreenFailure
+        refused={refused}
+        duties={['verify_professional_credentials']}
+        title="No se pudo leer la cola de verificación"
+        message={failure ?? verificationMessage('upstream-unavailable')}
+        onRetry={() => void load()}
+      />
     )
   }
 
   return (
     <div data-credential-verification>
       {notice ? (
-        <Alert live="polite" variant={notice.tone === 'success' ? 'success' : 'danger'}>
-          <AlertTitle>{notice.tone === 'success' ? 'Hecho' : 'No se aplicó'}</AlertTitle>
-          <AlertDescription>{notice.message}</AlertDescription>
+        <Alert live="polite" variant="danger">
+          <AlertTitle>No se aplicó</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -212,12 +232,9 @@ export function CredentialVerification() {
       </Card>
 
       {requests.length === 0 ? (
-        <Alert live="off" variant="info">
-          <AlertTitle>No hay títulos esperando verificación</AlertTitle>
-          <AlertDescription>
-            Cuando alguien declare o corrija un título aparecerá aquí, sin que tenga que pedirlo.
-          </AlertDescription>
-        </Alert>
+        <ScreenEmpty title="No hay títulos esperando verificación">
+          Cuando alguien declare o corrija un título aparecerá aquí, sin que tenga que pedirlo.
+        </ScreenEmpty>
       ) : (
         requests.map((request) => {
           const previous = previousSentence(request)
@@ -232,58 +249,57 @@ export function CredentialVerification() {
                   {request.holder_given_name} {request.holder_family_name}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <FieldGroup>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`vr-kind-${request.request_id}`}>Solicitud</FieldLabel>
+              <CardContent data-card-body>
+                <dl data-facts>
+                  <dt>Solicitud</dt>
+                  <dd>
                     <Badge id={`vr-kind-${request.request_id}`} variant="secondary">
                       {kindLabel(request.kind)}
                     </Badge>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`vr-issuer-${request.request_id}`}>Emisor</FieldLabel>
+                    {kindHint(request.kind) ? (
+                      <span data-verification-kind-hint> {kindHint(request.kind)}</span>
+                    ) : null}
+                  </dd>
+                  <dt>Emisor</dt>
+                  <dd>
                     <span id={`vr-issuer-${request.request_id}`}>{request.issuer}</span>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`vr-identifier-${request.request_id}`}>
-                      Identificador
-                    </FieldLabel>
+                  </dd>
+                  <dt>Identificador</dt>
+                  <dd>
                     <code id={`vr-identifier-${request.request_id}`}>
                       {request.credential_identifier ?? 'Sin identificador declarado'}
                     </code>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`vr-dates-${request.request_id}`}>
-                      Fechas declaradas
-                    </FieldLabel>
+                  </dd>
+                  <dt>Fechas declaradas</dt>
+                  <dd>
                     <span id={`vr-dates-${request.request_id}`}>
                       Expedido: {request.issued_on ?? 'sin fecha'} · Vence:{' '}
                       {request.expires_on ?? 'sin fecha'}
                     </span>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`vr-where-${request.request_id}`}>
-                      Dónde verificar
-                    </FieldLabel>
+                  </dd>
+                  <dt>Dónde verificar</dt>
+                  <dd>
                     <span id={`vr-where-${request.request_id}`}>
                       {methodLabel(request.suggested_method)}.{' '}
                       {methodHint(request.suggested_method)}
                     </span>
-                  </Field>
-                </FieldGroup>
-
-                {/* A plain anchor, not a Button rendered as one: opening the registry is
-                    navigation, and the Button primitive exposes its element as a button. */}
-                {request.verification_url ? (
-                  <a
-                    data-verification-registry-link
-                    href={request.verification_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Abrir el registro
-                  </a>
-                ) : null}
+                    {/* A plain anchor: opening the registry is navigation. It sits with where
+                        to check, not against «Decidir», where it read as part of the decision. */}
+                    {request.verification_url ? (
+                      <>
+                        {' '}
+                        <a
+                          data-verification-registry-link
+                          href={request.verification_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Abrir el registro
+                        </a>
+                      </>
+                    ) : null}
+                  </dd>
+                </dl>
 
                 {previous ? (
                   <Alert live="off" variant="info">
@@ -300,37 +316,44 @@ export function CredentialVerification() {
                 ) : editing ? (
                   <form
                     onSubmit={(event) => void submit(event, request)}
+                    data-backoffice-form
                     data-verification-form
                     noValidate
                   >
                     <FieldGroup>
                       <Field>
                         <FieldLabel htmlFor="vr-result">Resultado</FieldLabel>
-                        <span id="vr-result" data-verification-choice>
-                          {VERIFICATION_RESULTS.map((result) => {
-                            const selected = draft.result === result
-                            return (
-                              <Button
-                                key={result}
-                                type="button"
-                                aria-pressed={selected}
-                                disabled={busy}
-                                onClick={() => update('result', result)}
-                                {...(selected ? {} : { variant: 'outline' as const })}
-                              >
-                                {resultLabel(result)}
-                              </Button>
-                            )
-                          })}
-                        </span>
+                        <ToggleGroup
+                          id="vr-result"
+                          data-verification-choice
+                          aria-label="Resultado"
+                          aria-describedby={issue === 'result' ? 'vr-result-issue' : undefined}
+                          value={draft.result ? [draft.result] : []}
+                          onValueChange={(values) => {
+                            const next = values[0]
+                            if (next && next !== draft.result) update('result', next)
+                          }}
+                          disabled={busy}
+                        >
+                          {VERIFICATION_RESULTS.map((result) => (
+                            <ToggleGroupItem key={result} value={result}>
+                              {resultLabel(result)}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
                         {draft.result ? (
                           <span data-verification-explanation>
                             {resultExplanation(draft.result)}
                           </span>
                         ) : null}
+                        {issue === 'result' ? (
+                          <FieldError id="vr-result-issue">
+                            {decisionIssueMessage(issue)}
+                          </FieldError>
+                        ) : null}
                       </Field>
 
-                      <Field orientation="responsive">
+                      <Field>
                         <FieldLabel htmlFor="vr-method">Cómo lo verificaste</FieldLabel>
                         <Select
                           value={draft.method}
@@ -350,20 +373,36 @@ export function CredentialVerification() {
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field orientation="responsive">
+                      <Field>
                         <FieldLabel htmlFor="vr-authority">Autoridad consultada</FieldLabel>
                         <Input
                           id="vr-authority"
+                          aria-invalid={
+                            sourceMissing(issue, draft.sourceAuthority) ? true : undefined
+                          }
+                          aria-describedby={
+                            sourceMissing(issue, draft.sourceAuthority)
+                              ? 'vr-source-issue'
+                              : undefined
+                          }
                           value={draft.sourceAuthority}
                           onChange={(event) => update('sourceAuthority', event.target.value)}
                           autoComplete="off"
                           disabled={busy}
                         />
                       </Field>
-                      <Field orientation="responsive">
+                      <Field>
                         <FieldLabel htmlFor="vr-jurisdiction">Jurisdicción</FieldLabel>
                         <Input
                           id="vr-jurisdiction"
+                          aria-invalid={
+                            sourceMissing(issue, draft.sourceJurisdiction) ? true : undefined
+                          }
+                          aria-describedby={
+                            sourceMissing(issue, draft.sourceJurisdiction)
+                              ? 'vr-source-issue'
+                              : undefined
+                          }
                           value={draft.sourceJurisdiction}
                           onChange={(event) => update('sourceJurisdiction', event.target.value)}
                           placeholder="CO"
@@ -371,62 +410,90 @@ export function CredentialVerification() {
                           disabled={busy}
                         />
                       </Field>
-                      <Field orientation="responsive">
+                      <Field>
                         <FieldLabel htmlFor="vr-reference">Referencia en la fuente</FieldLabel>
                         <Input
                           id="vr-reference"
+                          aria-invalid={
+                            sourceMissing(issue, draft.sourceReference) ? true : undefined
+                          }
+                          aria-describedby={
+                            sourceMissing(issue, draft.sourceReference)
+                              ? 'vr-source-issue'
+                              : undefined
+                          }
                           value={draft.sourceReference}
                           onChange={(event) => update('sourceReference', event.target.value)}
                           autoComplete="off"
                           disabled={busy}
                         />
                       </Field>
-                      <Field orientation="responsive">
+                      <Field>
                         <FieldLabel htmlFor="vr-status">Lo que dijo la fuente</FieldLabel>
                         <Input
                           id="vr-status"
+                          aria-invalid={sourceMissing(issue, draft.sourceStatus) ? true : undefined}
+                          aria-describedby={
+                            sourceMissing(issue, draft.sourceStatus) ? 'vr-source-issue' : undefined
+                          }
                           value={draft.sourceStatus}
                           onChange={(event) => update('sourceStatus', event.target.value)}
                           placeholder="Vigente"
                           autoComplete="off"
                           disabled={busy}
                         />
+                        {issue === 'source' ? (
+                          <FieldError id="vr-source-issue">
+                            {decisionIssueMessage(issue)}
+                          </FieldError>
+                        ) : null}
                       </Field>
-                      <Field orientation="responsive">
-                        <FieldLabel htmlFor="vr-checked">Consultado el</FieldLabel>
-                        <Input
-                          id="vr-checked"
-                          type="datetime-local"
-                          value={draft.sourceCheckedAt}
-                          onChange={(event) => update('sourceCheckedAt', event.target.value)}
-                          disabled={busy}
-                        />
-                      </Field>
-                      <Field orientation="responsive">
-                        <FieldLabel htmlFor="vr-source-valid-to">
-                          La fuente dice que vence
-                        </FieldLabel>
-                        <Input
-                          id="vr-source-valid-to"
-                          type="datetime-local"
-                          value={draft.sourceValidTo}
-                          onChange={(event) => update('sourceValidTo', event.target.value)}
-                          disabled={busy}
-                        />
-                      </Field>
+                      <MomentField
+                        id="vr-checked"
+                        legend="Consultado el"
+                        value={draft.sourceCheckedAt}
+                        onChange={(value) => update('sourceCheckedAt', value)}
+                        defaultTime="00:00"
+                        disabled={busy}
+                      />
+                      {issue === 'checked' ? (
+                        <FieldError data-verification-checked-issue>
+                          {decisionIssueMessage(issue)}
+                        </FieldError>
+                      ) : null}
+                      <MomentField
+                        id="vr-source-valid-to"
+                        legend="La fuente dice que vence"
+                        value={draft.sourceValidTo}
+                        onChange={(value) => update('sourceValidTo', value)}
+                        defaultTime="23:59"
+                        disabled={busy}
+                      />
+                      {issue === 'lapsed' ? (
+                        <FieldError data-verification-valid-to-issue>
+                          {decisionIssueMessage(issue)}
+                        </FieldError>
+                      ) : null}
 
                       <Alert live="off" variant="info" data-verification-validity>
                         <AlertTitle>La vigencia no se elige</AlertTitle>
                         <AlertDescription>{validitySentence()}</AlertDescription>
                       </Alert>
 
-                      {issue ? <FieldError>{issue}</FieldError> : null}
-                      <Button type="submit" disabled={busy}>
-                        Registrar decisión
-                      </Button>
-                      <Button type="button" variant="outline" disabled={busy} onClick={close}>
-                        Cancelar
-                      </Button>
+                      {decisionFailure ? (
+                        <Alert live="assertive" variant="danger" data-verification-failure>
+                          <AlertTitle>No se registró la decisión</AlertTitle>
+                          <AlertDescription>{decisionFailure}</AlertDescription>
+                        </Alert>
+                      ) : null}
+                      <div data-form-actions>
+                        <Button type="submit" disabled={busy}>
+                          Registrar decisión
+                        </Button>
+                        <Button type="button" variant="outline" disabled={busy} onClick={close}>
+                          Cancelar
+                        </Button>
+                      </div>
                     </FieldGroup>
                   </form>
                 ) : (
@@ -453,12 +520,9 @@ export function CredentialVerification() {
       </Card>
 
       {renewals.length === 0 ? (
-        <Alert live="off" variant="info">
-          <AlertTitle>Ninguna verificación por vencer</AlertTitle>
-          <AlertDescription>
-            Cuando una vigencia esté por terminar aparecerá aquí, para abrir su renovación a tiempo.
-          </AlertDescription>
-        </Alert>
+        <ScreenEmpty icon="time" title="Ninguna verificación por vencer">
+          Cuando una vigencia esté por terminar aparecerá aquí, para abrir su renovación a tiempo.
+        </ScreenEmpty>
       ) : (
         renewals.map((due) => (
           <Card key={due.credential_id} data-verification-renewal>
@@ -470,7 +534,7 @@ export function CredentialVerification() {
                 {due.holder_given_name} {due.holder_family_name} · {due.issuer}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent data-card-body>
               <Alert live="off" variant="warning">
                 <AlertTitle>{renewalSentence(due)}</AlertTitle>
                 <AlertDescription>
@@ -489,8 +553,16 @@ export function CredentialVerification() {
   )
 }
 
-function failureMessage(error: unknown): string {
-  if (error instanceof BackofficeNetworkError) return verificationMessage('network-unavailable')
-  if (error instanceof BackofficeApiError) return verificationMessage(error.code)
-  return verificationMessage('upstream-unavailable')
+/** A source field left empty is marked when the source is what is missing. */
+function sourceMissing(issue: DecisionIssue | null, value: string): boolean {
+  return issue === 'source' && value.trim() === ''
+}
+
+function failureMessage(
+  error: unknown,
+  messageFor: (code: string) => string = verificationMessage,
+): string {
+  if (error instanceof BackofficeNetworkError) return messageFor('network-unavailable')
+  if (error instanceof BackofficeApiError) return messageFor(error.code)
+  return messageFor('upstream-unavailable')
 }

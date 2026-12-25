@@ -24,7 +24,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
-import { Spinner } from '@allfitone/react/components/spinner'
 import {
   Table,
   TableBody,
@@ -34,6 +33,8 @@ import {
   TableRow,
 } from '@allfitone/react/components/table'
 import { useEffect, useRef, useState } from 'react'
+
+import { ScreenLoading } from './screen-state'
 
 import {
   BackofficeApiError,
@@ -136,11 +137,11 @@ export function OrganizationTeamInvitations({ organizationId }: { organizationId
         <CardDescription>
           Reenviar nunca cambia a quién va, el rol ni el gimnasio. Una invitación vigente sale igual
           y su primer correo sigue sirviendo; una vencida se reemplaza por una nueva que firma
-          Allfit.
+          Allfit One.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {state === 'loading' ? <Spinner /> : null}
+      <CardContent data-card-body>
+        {state === 'loading' ? <ScreenLoading /> : null}
 
         {state === 'failed' ? (
           <Alert live="polite" variant="warning">

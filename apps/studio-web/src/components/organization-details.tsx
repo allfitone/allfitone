@@ -9,19 +9,17 @@
  * this account has no membership in must render the same screen. PostgreSQL
  * already answers both with the same error, and telling them apart here would
  * hand anyone a way to probe which organizations exist.
+ *
+ * The shape is the one every other read register in Studio uses: the page
+ * header carries the sentence that explains the view, and each region below is
+ * a section with its own heading and its own action, set apart by a hairline
+ * rather than boxed in a card. The two cards this screen used to stack were
+ * the only page regions in Studio drawn as boxes.
  */
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@allfitone/react/components/card'
 import {
   Empty,
   EmptyDescription,
@@ -31,12 +29,26 @@ import {
 } from '@allfitone/react/components/empty'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@allfitone/react/components/table'
+import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { FoundationIcon } from '@allfitone/react/icons'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 
 import { organizationTypeLabel } from './membership-selector'
+import { OrganizationAssistant } from './organization-assistant'
+import { OrganizationClosure } from './organization-closure'
 import { useOrganizationContext } from './organization-context'
+import { WorkspacePageHeader } from './workspace-page-header'
+import { canSetAssistantMaximum } from '@/lib/assistant-settings'
+import { canCloseOrganization, closureBlockedReason } from '@/lib/organization-closure'
 import { partitionSites, siteStatusLabel } from '@/lib/organization-details'
 import { canManageOrganization } from '@/lib/organization-profile'
 import { canManageSites } from '@/lib/organization-sites'
@@ -46,14 +58,32 @@ import {
   isStudioNotFound,
   organizationQueryOptions,
   organizationRolesQueryOptions,
+  organizationSubscriptionsQueryOptions,
 } from '@/lib/studio-query'
+import { useCompactTable } from '@/lib/use-compact-table'
 
 const LEGAL_NAME_ABSENT = 'Sin razón social registrada'
+const SUBSCRIPTION_PAGE_SIZE = 50
 
 export function OrganizationDetails() {
   const { current } = useOrganizationContext()
   const query = useQuery(organizationQueryOptions(current.organization_id))
   const rolesQuery = useQuery(organizationRolesQueryOptions(current.organization_id))
+  /*
+   * Only the owner can close, so only the owner pays for this read.
+   * `payments.check_organization_closure` refuses the closure while any
+   * subscription is not `ended` — a suspended one included — so the screen
+   * needs them all, not the active ones.
+   */
+  const mayClose = canCloseOrganization(current.roles, rolesQuery.data?.items)
+  const subscriptionsQuery = useInfiniteQuery({
+    ...organizationSubscriptionsQueryOptions(
+      current.organization_id,
+      'all',
+      SUBSCRIPTION_PAGE_SIZE,
+    ),
+    enabled: mayClose,
+  })
   const organization = query.data
 
   if (query.isPending) return <LoadingState />
@@ -62,15 +92,23 @@ export function OrganizationDetails() {
   if (!organization) return <FailureState onRetry={() => void query.refetch()} />
 
   const sites = partitionSites(organization.sites)
-  // Offered only to a role the server would accept, for the same reason the
-  // sites panel gates its own action: a click that can only be refused costs
-  // the person a trip and teaches them nothing.
-  const editPath = canManageOrganization(current.roles, rolesQuery.data?.items)
-    ? `/organizations/${current.organization_id}/organization/edit`
-    : null
+  /*
+   * Offered only where the server would accept it, on both axes. The role is
+   * the familiar one; the status is the database's: `update_organization`,
+   * `create_site` and `update_site` each require `organization.status =
+   * 'active'` and raise `P0002` otherwise, which these forms report as «Esta
+   * organización ya no existe» — false, and alarming, about an organization
+   * that does exist and is closed. A click that can only be refused costs the
+   * person a trip and teaches them nothing.
+   */
+  const organizationIsActive = organization.status === 'active'
+  const editPath =
+    organizationIsActive && canManageOrganization(current.roles, rolesQuery.data?.items)
+      ? `/organizations/${current.organization_id}/organization/edit`
+      : null
 
   return (
-    <div data-organization-details>
+    <section data-organization-details aria-label="Organización">
       {query.isFetching ? (
         <p data-query-refreshing role="status" aria-live="polite">
           Actualizando los datos de la organización…
@@ -78,19 +116,24 @@ export function OrganizationDetails() {
       ) : null}
 
       {/* No title of its own: the workspace bar above already carries the h1
-          for this route, and a second one repeated the word it was reading. */}
-      <Card data-organization-identity>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Datos
-          </CardTitle>
-          <CardDescription>
-            Así identifica Allfit a tu organización. Esta vista no cambia roles ni permisos.
-          </CardDescription>
-          <CardAction data-organization-identity-action>
-            <Badge variant={organization.status === 'active' ? 'success' : 'secondary'}>
-              {organization.status === 'active' ? 'Activa' : 'Cerrada'}
-            </Badge>
+          for this route, and a second one repeated the word it was reading.
+          No organization name either — it is one of the three facts below, and
+          the bar carries it too. Said three times it informs nobody, and it
+          made every locator for that name ambiguous. */}
+      <WorkspacePageHeader description="Los datos con los que Allfit identifica a tu organización, y las sedes desde las que opera." />
+
+      <section data-workspace-section aria-labelledby="organization-facts-title">
+        <header data-workspace-section-heading>
+          <div data-workspace-section-heading-text>
+            <WorkspaceTitle as="h2" id="organization-facts-title">
+              Datos
+            </WorkspaceTitle>
+          </div>
+          <div data-workspace-section-heading-actions>
+            {/* Only the closure is worth a badge. «Activa» said the same thing
+                on every visit, which is what made the account screen drop its
+                own two: a badge that never varies carries no information. */}
+            {organization.status === 'active' ? null : <Badge variant="secondary">Cerrada</Badge>}
             {editPath ? (
               <Link
                 href={editPath}
@@ -102,35 +145,53 @@ export function OrganizationDetails() {
                 Editar datos
               </Link>
             ) : null}
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <dl data-organization-facts>
-            <DetailFact label="Nombre" value={organization.display_name} />
-            <DetailFact
-              label="Razón social"
-              value={organization.legal_name ?? LEGAL_NAME_ABSENT}
-              absent={organization.legal_name === null}
-            />
-            <DetailFact label="Tipo" value={organizationTypeLabel(organization.type_code)} />
-          </dl>
-        </CardContent>
-      </Card>
+          </div>
+        </header>
+        <dl data-organization-facts>
+          <DetailFact label="Nombre" value={organization.display_name} />
+          <DetailFact
+            label="Razón social"
+            value={organization.legal_name ?? LEGAL_NAME_ABSENT}
+            absent={organization.legal_name === null}
+          />
+          <DetailFact label="Tipo" value={organizationTypeLabel(organization.type_code)} />
+        </dl>
+      </section>
 
-      <SitesPanel
+      <SitesSection
         sites={sites}
         total={organization.sites.length}
         newSitePath={
-          canManageSites(current.roles, rolesQuery.data?.items)
+          organizationIsActive && canManageSites(current.roles, rolesQuery.data?.items)
             ? `/organizations/${current.organization_id}/organization/sites/new`
             : null
         }
       />
-    </div>
+
+      {organizationIsActive && canSetAssistantMaximum(current.roles, rolesQuery.data?.items) ? (
+        <OrganizationAssistant
+          organizationId={current.organization_id}
+          organizationName={organization.display_name}
+        />
+      ) : null}
+
+      {/* Last, and only for the owner: a destructive action belongs at the end
+          of what it destroys, never beside the link that edits it. An already
+          closed organization is not offered it again. */}
+      {mayClose && organization.status === 'active' ? (
+        <OrganizationClosure
+          organizationId={current.organization_id}
+          organizationName={organization.display_name}
+          blockedReason={closureBlockedReason(
+            subscriptionsQuery.data?.pages.flatMap((page) => page.data) ?? [],
+          )}
+        />
+      ) : null}
+    </section>
   )
 }
 
-function SitesPanel({
+function SitesSection({
   sites,
   total,
   newSitePath,
@@ -139,17 +200,27 @@ function SitesPanel({
   total: number
   newSitePath: string | null
 }) {
+  const ordered = [...sites.active, ...sites.inactive]
+  const editBasePath = newSitePath?.replace(/\/new$/, '') ?? null
+  const { compact, measuredRef } = useCompactTable<HTMLElement>()
+
   return (
-    <Card data-organization-sites>
-      <CardHeader>
-        <CardTitle role="heading" aria-level={2}>
-          Sedes
-        </CardTitle>
-        <CardDescription>Los lugares desde los que opera tu organización.</CardDescription>
+    <section
+      ref={measuredRef}
+      data-workspace-section
+      data-organization-sites
+      aria-labelledby="organization-sites-title"
+    >
+      <header data-workspace-section-heading>
+        <div data-workspace-section-heading-text>
+          <WorkspaceTitle as="h2" id="organization-sites-title">
+            Sedes
+          </WorkspaceTitle>
+        </div>
         {/* Only for a role the server would accept. Offering it to everyone
             would spend a click to reach a refusal. */}
         {newSitePath ? (
-          <CardAction>
+          <div data-workspace-section-heading-actions>
             <Link
               href={newSitePath}
               data-slot="button"
@@ -158,46 +229,76 @@ function SitesPanel({
             >
               Registrar sede
             </Link>
-          </CardAction>
+          </div>
         ) : null}
-      </CardHeader>
-      <CardContent>
-        {total === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <FoundationIcon name="organization" decorative />
-              </EmptyMedia>
-              <EmptyTitle>Aún no hay sedes registradas</EmptyTitle>
-              <EmptyDescription>
-                Cuando registres una sede aparecerá aquí con su dirección y su estado.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <>
-            {/* Two figures, so the strip shares the row the way the account
-                screen does. Withdrawn sites still count: they are the reason
-                a site never disappears from this list. */}
-            <div data-organization-signals data-signals-multiple>
-              <StatStrip>
-                <StatStripItem value={sites.active.length} label="Sedes activas" />
-                <StatStripItem value={sites.inactive.length} label="Sedes inactivas" />
-              </StatStrip>
-            </div>
+      </header>
+      {total === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FoundationIcon name="organization" decorative />
+            </EmptyMedia>
+            <EmptyTitle>Aún no hay sedes registradas</EmptyTitle>
+            <EmptyDescription>
+              Cuando registres una sede aparecerá aquí con su dirección y su estado.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <>
+          {/* Two figures, so the strip shares the row the way the account
+              screen does. Withdrawn sites still count: they are the reason
+              a site never disappears from this list. */}
+          <div data-organization-signals data-signals-multiple>
+            <StatStrip>
+              <StatStripItem value={sites.active.length} label="Sedes activas" />
+              <StatStripItem value={sites.inactive.length} label="Sedes inactivas" />
+            </StatStrip>
+          </div>
+          {/* Four facts per site do not fit the space a narrow register has,
+              so it gets the same data as rows. Only one presentation is
+              rendered — see useCompactTable. */}
+          {compact ? (
             <ul data-organization-site-list aria-label="Sedes de la organización">
-              {[...sites.active, ...sites.inactive].map((site) => (
+              {ordered.map((site) => (
                 <SiteRow
                   key={site.id}
                   site={site}
-                  editPath={newSitePath ? `${newSitePath.replace(/\/new$/, '')}/${site.id}` : null}
+                  editPath={editBasePath ? `${editBasePath}/${site.id}` : null}
                 />
               ))}
             </ul>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          ) : (
+            <Table
+              aria-label="Sedes de la organización"
+              scrollAreaLabel="Tabla de sedes de la organización"
+              data-studio-register="sites"
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sede</TableHead>
+                  <TableHead>Dirección</TableHead>
+                  <TableHead>Estado</TableHead>
+                  {/* No column for an action nobody on this screen may take:
+                      an empty one would be four headings and three facts. */}
+                  {editBasePath ? <TableHead>Acciones</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordered.map((site) => (
+                  <SiteTableRow
+                    key={site.id}
+                    site={site}
+                    editPath={editBasePath ? `${editBasePath}/${site.id}` : null}
+                    withActions={editBasePath !== null}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -229,6 +330,57 @@ function SiteRow({ site, editPath }: { site: OrganizationSite; editPath: string 
         </Link>
       ) : null}
     </li>
+  )
+}
+
+/**
+ * The same four facts as the row above, in columns. The heading row is what
+ * makes them legible once the canvas is wide: without it a name at the left of
+ * a 400px column and a badge at the left of the next read as a row that drifted
+ * apart, which is the shape the canvas is not allowed to buy.
+ */
+function SiteTableRow({
+  site,
+  editPath,
+  withActions,
+}: {
+  site: OrganizationSite
+  editPath: string | null
+  withActions: boolean
+}) {
+  return (
+    <TableRow
+      data-organization-site
+      {...(site.status === 'inactive' ? { 'data-site-inactive': '' } : {})}
+    >
+      <TableCell>
+        <strong data-organization-site-name>{site.name}</strong>
+      </TableCell>
+      <TableCell>
+        <span data-organization-site-address>{site.address ?? 'Sin dirección registrada'}</span>
+      </TableCell>
+      <TableCell>
+        <Badge variant={site.status === 'active' ? 'success' : 'secondary'}>
+          {siteStatusLabel(site.status)}
+        </Badge>
+      </TableCell>
+      {withActions ? (
+        <TableCell>
+          {editPath ? (
+            <Link
+              href={editPath}
+              data-organization-site-edit
+              aria-label={`Editar ${site.name}`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              data-slot="button"
+              data-variant="ghost"
+            >
+              Editar
+            </Link>
+          ) : null}
+        </TableCell>
+      ) : null}
+    </TableRow>
   )
 }
 

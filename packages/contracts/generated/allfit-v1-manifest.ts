@@ -11,6 +11,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeAccessEvents',
       allfitOperation: 'OP-SUP-009',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -18,6 +19,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getBackofficeAuthenticationAttempt',
       allfitOperation: 'OP-IDN-033',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeAttemptAuth'],
     },
     {
       method: 'POST',
@@ -25,6 +27,7 @@ export const allfitV1ContractManifest = {
       operationId: 'logoutBackofficeSession',
       allfitOperation: 'OP-IDN-036',
       responses: ['204', '403'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -32,6 +35,7 @@ export const allfitV1ContractManifest = {
       operationId: 'requestBackofficePasswordReset',
       allfitOperation: 'OP-IDN-037',
       responses: ['202', '400', '403', '429'],
+      security: [],
     },
     {
       method: 'POST',
@@ -39,6 +43,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startBackofficePasswordAuthentication',
       allfitOperation: 'OP-IDN-032',
       responses: ['200', '400', '401', '403', '429', '503'],
+      security: [],
     },
     {
       method: 'POST',
@@ -46,6 +51,7 @@ export const allfitV1ContractManifest = {
       operationId: 'verifyBackofficeTotp',
       allfitOperation: 'OP-IDN-034',
       responses: ['204', '400', '401', '403', '409', '429', '503'],
+      security: ['backofficeAttemptAuth'],
     },
     {
       method: 'GET',
@@ -53,6 +59,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeBreakGlassRequests',
       allfitOperation: 'OP-SUP-001',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -60,6 +67,7 @@ export const allfitV1ContractManifest = {
       operationId: 'requestBackofficeBreakGlass',
       allfitOperation: 'OP-SUP-001',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -67,13 +75,7 @@ export const allfitV1ContractManifest = {
       operationId: 'closeBackofficeBreakGlass',
       allfitOperation: 'OP-SUP-004',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
-    },
-    {
-      method: 'POST',
-      path: '/backoffice/v1/break-glass/requests/{requestId}/decisions',
-      operationId: 'decideBackofficeBreakGlass',
-      allfitOperation: 'OP-SUP-002',
-      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -81,6 +83,7 @@ export const allfitV1ContractManifest = {
       operationId: 'exerciseBackofficeBreakGlass',
       allfitOperation: 'OP-SUP-003',
       responses: ['200', '400', '401', '403', '404', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -88,6 +91,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reviewBackofficeBreakGlass',
       allfitOperation: 'OP-SUP-006',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -95,6 +99,31 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeBreakGlassReviewQueue',
       allfitOperation: 'OP-SUP-006',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/catalog/activity-types',
+      operationId: 'listBackofficeCatalogActivityTypes',
+      allfitOperation: 'OP-CAT-008',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/catalog/activity-types/{activityTypeId}/result-contracts',
+      operationId: 'listBackofficeCatalogActivityTypeResultContracts',
+      allfitOperation: 'OP-CAT-012',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/catalog/disciplines',
+      operationId: 'listBackofficeCatalogDisciplines',
+      allfitOperation: 'OP-CAT-007',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -102,6 +131,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeGlobalCatalogue',
       allfitOperation: 'NEW-CAT-GLOBAL-PUBLISH',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -109,6 +139,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishCatalogueActivityType',
       allfitOperation: 'OP-CAT-004',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -116,6 +147,7 @@ export const allfitV1ContractManifest = {
       operationId: 'archiveCatalogueActivityType',
       allfitOperation: 'OP-CAT-005',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -123,6 +155,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishCatalogueDiscipline',
       allfitOperation: 'OP-CAT-004',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -130,6 +163,23 @@ export const allfitV1ContractManifest = {
       operationId: 'archiveCatalogueDiscipline',
       allfitOperation: 'OP-CAT-005',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/catalogue/equipment',
+      operationId: 'publishCatalogueEquipment',
+      allfitOperation: 'OP-CAT-004',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/catalogue/equipment/{code}/archival',
+      operationId: 'archiveCatalogueEquipment',
+      allfitOperation: 'OP-CAT-005',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -137,6 +187,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishCatalogueMovement',
       allfitOperation: 'OP-CAT-004',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -144,6 +195,15 @@ export const allfitV1ContractManifest = {
       operationId: 'archiveCatalogueMovement',
       allfitOperation: 'OP-CAT-005',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/catalogue/movements/{movementId}/equipment',
+      operationId: 'setCatalogueMovementEquipment',
+      allfitOperation: 'OP-CAT-016',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -151,6 +211,15 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeErasureRequests',
       allfitOperation: 'OP-PRV-021',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/legal-holds',
+      operationId: 'listBackofficeLegalHolds',
+      allfitOperation: 'OP-PRV-024',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -158,6 +227,7 @@ export const allfitV1ContractManifest = {
       operationId: 'applyBackofficeLegalHold',
       allfitOperation: 'OP-PRV-009',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -165,6 +235,7 @@ export const allfitV1ContractManifest = {
       operationId: 'releaseBackofficeLegalHold',
       allfitOperation: 'OP-PRV-010',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -172,6 +243,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeOrganizations',
       allfitOperation: 'NEW-SUP-ORG-SEARCH',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -179,6 +251,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createBackofficeOrganizationHandover',
       allfitOperation: 'OP-ORG-018',
       responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -186,6 +259,15 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeOrganizationFile',
       allfitOperation: 'NEW-SUP-ORG-DETAIL',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/organizations/{organizationId}/activation',
+      operationId: 'activateBackofficeOrganization',
+      allfitOperation: 'OP-ORG-026',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -193,6 +275,7 @@ export const allfitV1ContractManifest = {
       operationId: 'cancelBackofficeOrganizationHandover',
       allfitOperation: 'OP-ORG-022',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -200,6 +283,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeClientInvitations',
       allfitOperation: 'NEW-IDN-CLIENT-RESEND',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -207,6 +291,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resendBackofficeClientInvitation',
       allfitOperation: 'OP-IDN-051',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '429', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -214,6 +299,7 @@ export const allfitV1ContractManifest = {
       operationId: 'setBackofficeOrganizationGuestQuota',
       allfitOperation: 'OP-ORG-023',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -221,6 +307,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeOrganizationHandover',
       allfitOperation: 'OP-ORG-018',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -228,6 +315,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resendBackofficeOrganizationHandover',
       allfitOperation: 'OP-ORG-021',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -235,6 +323,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reactivateBackofficeOrganization',
       allfitOperation: 'OP-ORG-025',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -242,6 +331,7 @@ export const allfitV1ContractManifest = {
       operationId: 'suspendBackofficeOrganization',
       allfitOperation: 'OP-ORG-024',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -249,6 +339,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeTeamInvitations',
       allfitOperation: 'NEW-IDN-RESEND',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -256,6 +347,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resendBackofficeTeamInvitation',
       allfitOperation: 'OP-IDN-052',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '429', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -263,6 +355,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startBackofficeAccountRecovery',
       allfitOperation: 'OP-IDN-053',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '429', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -270,6 +363,7 @@ export const allfitV1ContractManifest = {
       operationId: 'cancelBackofficeAccountRecovery',
       allfitOperation: 'OP-IDN-055',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -277,6 +371,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resendBackofficeAccountRecovery',
       allfitOperation: 'OP-IDN-054',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '429', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -284,6 +379,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeAccountRecovery',
       allfitOperation: 'NEW-IDN-ACTION',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -291,6 +387,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficePlatformPlans',
       allfitOperation: 'NEW-PAY-PLATFORM-PLAN',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -298,6 +395,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createBackofficePlatformPlan',
       allfitOperation: 'OP-PAY-024',
       responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -305,6 +403,7 @@ export const allfitV1ContractManifest = {
       operationId: 'proposeBackofficePlatformPlanVersion',
       allfitOperation: 'OP-PAY-025',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -312,6 +411,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishBackofficePlatformPlanVersion',
       allfitOperation: 'OP-PAY-017',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -319,6 +419,7 @@ export const allfitV1ContractManifest = {
       operationId: 'withdrawBackofficePlatformPlanVersion',
       allfitOperation: 'OP-PAY-026',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -326,6 +427,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficePlatformDuties',
       allfitOperation: 'OP-SUP-011',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -333,6 +435,15 @@ export const allfitV1ContractManifest = {
       operationId: 'grantBackofficePlatformDuty',
       allfitOperation: 'OP-SUP-010',
       responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/platform/duty-assignments/{assignmentId}/recertification',
+      operationId: 'recertifyBackofficePlatformDuty',
+      allfitOperation: 'OP-SUP-010',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -340,6 +451,7 @@ export const allfitV1ContractManifest = {
       operationId: 'revokeBackofficePlatformDuty',
       allfitOperation: 'OP-SUP-010',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -347,6 +459,7 @@ export const allfitV1ContractManifest = {
       operationId: 'suspendBackofficePlatformDuty',
       allfitOperation: 'OP-SUP-010',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -354,6 +467,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficePlatformRoles',
       allfitOperation: 'OP-SUP-008',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -361,6 +475,7 @@ export const allfitV1ContractManifest = {
       operationId: 'grantBackofficePlatformRole',
       allfitOperation: 'OP-SUP-007',
       responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -368,6 +483,15 @@ export const allfitV1ContractManifest = {
       operationId: 'revokeBackofficePlatformRole',
       allfitOperation: 'OP-SUP-007',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/result-contracts',
+      operationId: 'listResultContractVersions',
+      allfitOperation: 'NEW-CAT-CONTRACT-VERSIONS',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -375,6 +499,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishResultContract',
       allfitOperation: 'OP-CAT-006',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -382,6 +507,7 @@ export const allfitV1ContractManifest = {
       operationId: 'deprecateResultContract',
       allfitOperation: 'OP-CAT-006',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -389,6 +515,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeScopeDefinitions',
       allfitOperation: 'OP-PRV-011',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -396,6 +523,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishBackofficeScopeDefinition',
       allfitOperation: 'OP-PRV-011',
       responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -403,6 +531,23 @@ export const allfitV1ContractManifest = {
       operationId: 'getBackofficeSession',
       allfitOperation: 'OP-IDN-035',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/support/assistant-figures',
+      operationId: 'readBackofficeAssistantFigures',
+      allfitOperation: 'OP-ITL-027',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/support/assistant-runs',
+      operationId: 'readBackofficeAssistantRuns',
+      allfitOperation: 'OP-ITL-022',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -410,6 +555,15 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeSupportAttention',
       allfitOperation: 'NEW-SUP-ATTENTION',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/support/billing-follow-up',
+      operationId: 'readBackofficeBillingFollowUp',
+      allfitOperation: 'NEW-SUP-BILLING-FOLLOW-UP',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -417,6 +571,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeSupportBusiness',
       allfitOperation: 'NEW-SUP-DASHBOARD',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -424,6 +579,15 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeSupportDeliveryCircuits',
       allfitOperation: 'OP-SUP-005',
       responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/backoffice/v1/support/job-health',
+      operationId: 'readBackofficeJobHealth',
+      allfitOperation: 'NEW-SUP-JOB-HEALTH',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -431,6 +595,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeSupportOperations',
       allfitOperation: 'OP-SUP-005',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -438,6 +603,7 @@ export const allfitV1ContractManifest = {
       operationId: 'searchBackofficeSupportPeople',
       allfitOperation: 'OP-SUP-005',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -445,6 +611,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeSupportPersonMetadata',
       allfitOperation: 'OP-SUP-005',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -452,13 +619,15 @@ export const allfitV1ContractManifest = {
       operationId: 'readBackofficeSupportPersonPayments',
       allfitOperation: 'NEW-SUP-PERSON-PAYMENTS',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
-      path: '/backoffice/v1/telemetry-config',
-      operationId: 'getBackofficeTelemetryConfig',
-      allfitOperation: 'OP-SYS-011',
-      responses: ['200'],
+      path: '/backoffice/v1/support/signal-census',
+      operationId: 'readBackofficeSignalCensus',
+      allfitOperation: 'OP-ITL-021',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -466,6 +635,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeVerificationRenewals',
       allfitOperation: 'OP-IDN-011',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -473,6 +643,7 @@ export const allfitV1ContractManifest = {
       operationId: 'openBackofficeVerificationRenewal',
       allfitOperation: 'OP-IDN-011',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -480,6 +651,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listBackofficeVerificationRequests',
       allfitOperation: 'OP-IDN-011',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'POST',
@@ -487,27 +659,39 @@ export const allfitV1ContractManifest = {
       operationId: 'createBackofficeVerification',
       allfitOperation: 'OP-IDN-011',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
-      path: '/catalog/v1/activity-types',
-      operationId: 'listCatalogActivityTypes',
-      allfitOperation: 'OP-CAT-008',
-      responses: ['200', '401', '403', '503'],
+      path: '/backoffice/v1/waitlist/signups',
+      operationId: 'listBackofficeWaitlistSignups',
+      allfitOperation: 'OP-WL-011',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/waitlist/signups/{signupId}/fraud',
+      operationId: 'markBackofficeWaitlistSignupAsFraud',
+      allfitOperation: 'OP-WL-012',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/backoffice/v1/waitlist/signups/{signupId}/fraud/withdrawal',
+      operationId: 'withdrawBackofficeWaitlistFraudMark',
+      allfitOperation: 'OP-WL-016',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
-      path: '/catalog/v1/activity-types/{activityTypeId}/result-contracts',
-      operationId: 'listCatalogActivityTypeResultContracts',
-      allfitOperation: 'OP-CAT-012',
-      responses: ['200', '400', '401', '403', '404', '503'],
-    },
-    {
-      method: 'GET',
-      path: '/catalog/v1/disciplines',
-      operationId: 'listCatalogDisciplines',
-      allfitOperation: 'OP-CAT-007',
-      responses: ['200', '401', '403', '503'],
+      path: '/backoffice/v1/waitlist/totals',
+      operationId: 'readBackofficeWaitlistTotals',
+      allfitOperation: 'OP-WL-011',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
     },
     {
       method: 'GET',
@@ -515,13 +699,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listEquipment',
       allfitOperation: 'OP-CAT-011',
       responses: ['200', '401', '403', '503'],
-    },
-    {
-      method: 'GET',
-      path: '/catalog/v1/information-categories',
-      operationId: 'listCatalogInformationCategories',
-      allfitOperation: 'OP-PRV-022',
-      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -529,6 +707,7 @@ export const allfitV1ContractManifest = {
       operationId: 'searchMovements',
       allfitOperation: 'OP-CAT-009',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -536,6 +715,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readMovement',
       allfitOperation: 'OP-CAT-010',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -543,6 +723,15 @@ export const allfitV1ContractManifest = {
       operationId: 'listMuscles',
       allfitOperation: 'OP-CAT-015',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/access-events',
+      operationId: 'listMyAccessEvents',
+      allfitOperation: 'OP-PRV-015',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -550,6 +739,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyAgenda',
       allfitOperation: 'OP-PLN-016',
       responses: ['200', '304', '400', '401', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -557,6 +747,7 @@ export const allfitV1ContractManifest = {
       operationId: 'selfAssignSpaceProgram',
       allfitOperation: 'OP-PLN-011',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -564,6 +755,7 @@ export const allfitV1ContractManifest = {
       operationId: 'requestSpacePasswordReset',
       allfitOperation: 'OP-IDN-042',
       responses: ['202', '400', '429'],
+      security: [],
     },
     {
       method: 'POST',
@@ -571,6 +763,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startSpaceRegistration',
       allfitOperation: 'OP-IDN-038',
       responses: ['202', '400', '422', '429', '503'],
+      security: [],
     },
     {
       method: 'POST',
@@ -578,6 +771,7 @@ export const allfitV1ContractManifest = {
       operationId: 'verifySpaceRegistration',
       allfitOperation: 'OP-IDN-039',
       responses: ['200', '400', '401', '429', '503'],
+      security: [],
     },
     {
       method: 'DELETE',
@@ -585,6 +779,7 @@ export const allfitV1ContractManifest = {
       operationId: 'signOutOfSpace',
       allfitOperation: 'OP-IDN-048',
       responses: ['204'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -592,6 +787,7 @@ export const allfitV1ContractManifest = {
       operationId: 'signInToSpace',
       allfitOperation: 'OP-IDN-040',
       responses: ['200', '400', '401', '429', '503'],
+      security: [],
     },
     {
       method: 'POST',
@@ -599,6 +795,7 @@ export const allfitV1ContractManifest = {
       operationId: 'refreshSpaceSession',
       allfitOperation: 'OP-IDN-041',
       responses: ['200', '400', '401', '429', '503'],
+      security: [],
     },
     {
       method: 'GET',
@@ -606,13 +803,15 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyBodyPhotos',
       allfitOperation: 'OP-IDN-058',
       responses: ['200', '401', '403'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
       path: '/space/v1/body-photos',
       operationId: 'recordMyBodyPhoto',
       allfitOperation: 'OP-IDN-056',
-      responses: ['201', '400', '401', '403', '422'],
+      responses: ['201', '400', '401', '403', '413', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'DELETE',
@@ -620,6 +819,23 @@ export const allfitV1ContractManifest = {
       operationId: 'deleteMyBodyPhoto',
       allfitOperation: 'OP-IDN-057',
       responses: ['204', '401', '403', '404'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/body-photos/{photoId}/shares',
+      operationId: 'shareMyBodyPhoto',
+      allfitOperation: 'OP-IDN-061',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/body-photos/{photoId}/shares/{relationshipId}',
+      operationId: 'withdrawMyBodyPhotoShare',
+      allfitOperation: 'OP-IDN-062',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -627,6 +843,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceBodyProgress',
       allfitOperation: 'OP-IDN-015',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -634,13 +851,15 @@ export const allfitV1ContractManifest = {
       operationId: 'recordSpaceBodyProgress',
       allfitOperation: 'OP-IDN-006',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'DELETE',
       path: '/space/v1/body-progress/{recordId}',
       operationId: 'deleteSpaceBodyProgress',
       allfitOperation: 'OP-IDN-007',
-      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      responses: ['200', '202', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -648,6 +867,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMySpaceClientInvitations',
       allfitOperation: 'OP-IDN-056',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -655,6 +875,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readMySpaceClientInvitation',
       allfitOperation: 'OP-REL-015',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -662,6 +883,7 @@ export const allfitV1ContractManifest = {
       operationId: 'decideSpaceClientInvitation',
       allfitOperation: 'OP-IDN-009',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -669,6 +891,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resolveSpaceClientInvitation',
       allfitOperation: 'OP-REL-015',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -676,6 +899,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMySpaceConsents',
       allfitOperation: 'OP-PRV-013',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -683,6 +907,31 @@ export const allfitV1ContractManifest = {
       operationId: 'revokeConsentGrant',
       allfitOperation: 'OP-PRV-005',
       responses: ['200', '400', '401', '404', '409', '410'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/correction-proposals',
+      operationId: 'listMyCorrectionProposals',
+      allfitOperation: 'OP-EXE-020',
+      responses: ['200', '400', '401', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/correction-proposals/{proposalId}/decision',
+      operationId: 'decideMyCorrectionProposal',
+      allfitOperation: 'OP-EXE-013',
+      responses: ['200', '400', '401', '404', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/erasure-requests',
+      operationId: 'eraseMyAccount',
+      allfitOperation: 'OP-PRV-008',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -690,6 +939,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyExecutions',
       allfitOperation: 'OP-EXE-014',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -697,6 +947,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startFreeSession',
       allfitOperation: 'OP-EXE-004',
       responses: ['201', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -704,6 +955,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyExecution',
       allfitOperation: 'OP-EXE-015',
       responses: ['200', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -711,6 +963,7 @@ export const allfitV1ContractManifest = {
       operationId: 'abandonExecution',
       allfitOperation: 'OP-EXE-003',
       responses: ['200', '400', '401', '403', '404', '409'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -718,6 +971,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyFinishedExecution',
       allfitOperation: 'OP-EXE-023',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -725,6 +979,7 @@ export const allfitV1ContractManifest = {
       operationId: 'finalizeExecution',
       allfitOperation: 'OP-EXE-006',
       responses: ['200', '400', '401', '404', '409', '422', '428'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -732,6 +987,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyInvalidationPreview',
       allfitOperation: 'OP-EXE-024',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -739,6 +995,7 @@ export const allfitV1ContractManifest = {
       operationId: 'annulMyExecution',
       allfitOperation: 'OP-EXE-009',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -746,6 +1003,7 @@ export const allfitV1ContractManifest = {
       operationId: 'repeatMyExecution',
       allfitOperation: 'OP-EXE-025',
       responses: ['201', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -753,6 +1011,7 @@ export const allfitV1ContractManifest = {
       operationId: 'replaceExecutionResults',
       allfitOperation: 'OP-EXE-005',
       responses: ['200', '400', '401', '404', '409', '422', '428'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -760,6 +1019,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reviseMyExecution',
       allfitOperation: 'OP-EXE-007',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -767,6 +1027,23 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyExecutionSummary',
       allfitOperation: 'OP-EXE-021',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/executions/{executionId}/visibility',
+      operationId: 'hideMyExecution',
+      allfitOperation: 'OP-PRV-006',
+      responses: ['200', '400', '401', '404', '409', '410', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/executions/{executionId}/visibility/{relationshipId}',
+      operationId: 'restoreMyExecution',
+      allfitOperation: 'OP-PRV-007',
+      responses: ['200', '400', '401', '404', '409', '410', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -774,6 +1051,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceHealthContext',
       allfitOperation: 'OP-IDN-049',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -781,13 +1059,23 @@ export const allfitV1ContractManifest = {
       operationId: 'declareSpaceHealthContext',
       allfitOperation: 'OP-IDN-008',
       responses: ['201', '400', '401', '403', '409', '410', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'DELETE',
       path: '/space/v1/health-context/{claimId}',
       operationId: 'deleteSpaceHealthContext',
       allfitOperation: 'OP-IDN-050',
-      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      responses: ['200', '202', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/health-context/{claimId}',
+      operationId: 'correctSpaceHealthContext',
+      allfitOperation: 'OP-IDN-067',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -795,6 +1083,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyHistoryImports',
       allfitOperation: 'OP-EXE-030',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -802,6 +1091,7 @@ export const allfitV1ContractManifest = {
       operationId: 'stageMyHistoryImport',
       allfitOperation: 'OP-EXE-027',
       responses: ['200', '201', '400', '401', '403', '409', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -809,6 +1099,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyHistoryImport',
       allfitOperation: 'OP-EXE-030',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -816,6 +1107,7 @@ export const allfitV1ContractManifest = {
       operationId: 'commitMyHistoryImport',
       allfitOperation: 'OP-EXE-028',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -823,6 +1115,7 @@ export const allfitV1ContractManifest = {
       operationId: 'undoMyHistoryImport',
       allfitOperation: 'OP-EXE-029',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -830,6 +1123,255 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyHistoryMonth',
       allfitOperation: 'OP-EXE-022',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/changes',
+      operationId: 'listIntelligenceProfessionalChanges',
+      allfitOperation: 'OP-ITL-024',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/consent',
+      operationId: 'getIntelligenceConsent',
+      allfitOperation: 'OP-ITL-003',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/intelligence/consent',
+      operationId: 'giveIntelligenceConsent',
+      allfitOperation: 'OP-ITL-001',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/intelligence/consent/withdrawal',
+      operationId: 'withdrawIntelligenceConsent',
+      allfitOperation: 'OP-ITL-002',
+      responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/level',
+      operationId: 'getIntelligenceLevel',
+      allfitOperation: 'OP-ITL-020',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/intelligence/level',
+      operationId: 'putIntelligenceLevel',
+      allfitOperation: 'OP-ITL-020',
+      responses: ['200', '400', '401', '403', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/memory',
+      operationId: 'readIntelligenceMemory',
+      allfitOperation: 'OP-ITL-019',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/mutes',
+      operationId: 'listIntelligenceMutes',
+      allfitOperation: 'OP-ITL-018',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/intelligence/mutes/{signalKind}',
+      operationId: 'unmuteIntelligenceSignalKind',
+      allfitOperation: 'OP-ITL-018',
+      responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/intelligence/mutes/{signalKind}',
+      operationId: 'muteIntelligenceSignalKind',
+      allfitOperation: 'OP-ITL-018',
+      responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/notes',
+      operationId: 'listIntelligenceNotes',
+      allfitOperation: 'OP-ITL-016',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/intelligence/notes/{noteId}',
+      operationId: 'deleteIntelligenceNote',
+      allfitOperation: 'OP-ITL-016',
+      responses: ['204', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/intelligence/notes/{noteId}/reaction',
+      operationId: 'reactToIntelligenceNote',
+      allfitOperation: 'OP-ITL-017',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/proposals',
+      operationId: 'listIntelligenceProposals',
+      allfitOperation: 'OP-ITL-011',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/intelligence/proposals/{proposalId}',
+      operationId: 'forgetIntelligenceProposal',
+      allfitOperation: 'OP-ITL-019',
+      responses: ['204', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/intelligence/proposals/{proposalId}/confirmation',
+      operationId: 'confirmIntelligenceProposal',
+      allfitOperation: 'OP-ITL-010',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/intelligence/proposals/{proposalId}/dismissal',
+      operationId: 'dismissIntelligenceProposal',
+      allfitOperation: 'OP-ITL-012',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/intelligence/weekly-summaries',
+      operationId: 'listWeeklySummaries',
+      allfitOperation: 'OP-ITL-005',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/intelligence/weekly-summaries',
+      operationId: 'requestWeeklySummary',
+      allfitOperation: 'OP-ITL-004',
+      responses: ['200', '400', '401', '403', '409', '410', '415', '422', '429', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/intelligence/weekly-summaries/{weekStartsOn}',
+      operationId: 'deleteWeeklySummary',
+      allfitOperation: 'OP-ITL-006',
+      responses: ['204', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/me',
+      operationId: 'readSpaceIdentity',
+      allfitOperation: 'OP-IDN-012',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PATCH',
+      path: '/space/v1/me/contact',
+      operationId: 'correctSpaceContact',
+      allfitOperation: 'OP-IDN-021',
+      responses: ['200', '202', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/me/contact/verification',
+      operationId: 'verifySpaceContact',
+      allfitOperation: 'OP-IDN-022',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/me/name',
+      operationId: 'correctSpaceName',
+      allfitOperation: 'OP-IDN-063',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/me/notification-preferences',
+      operationId: 'getMySpaceNotificationPreferences',
+      allfitOperation: 'OP-IDN-023',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/me/notification-preferences',
+      operationId: 'putMySpaceNotificationPreferences',
+      allfitOperation: 'OP-IDN-024',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/me/password',
+      operationId: 'changeSpacePassword',
+      allfitOperation: 'OP-IDN-066',
+      responses: ['204', '400', '401', '403', '415', '422', '429', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/me/preferences',
+      operationId: 'getMySpacePreferences',
+      allfitOperation: 'OP-IDN-070',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/me/preferences',
+      operationId: 'putMySpacePreferences',
+      allfitOperation: 'OP-IDN-071',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/space/v1/me/push-devices/{deviceId}',
+      operationId: 'retireMySpacePushDevice',
+      allfitOperation: 'OP-IDN-073',
+      responses: ['204', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/me/push-devices/{deviceId}',
+      operationId: 'registerMySpacePushDevice',
+      allfitOperation: 'OP-IDN-072',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -837,6 +1379,23 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyContent',
       allfitOperation: 'OP-PLN-025',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/notices',
+      operationId: 'listMySpaceNotices',
+      allfitOperation: 'OP-IDN-074',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/notices/{noticeId}/read',
+      operationId: 'markMySpaceNoticeRead',
+      allfitOperation: 'OP-IDN-075',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -844,6 +1403,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyNutritionDailySummaries',
       allfitOperation: 'OP-NUT-005',
       responses: ['200', '400', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -851,6 +1411,7 @@ export const allfitV1ContractManifest = {
       operationId: 'searchNutritionFoods',
       allfitOperation: 'OP-NUT-014',
       responses: ['200', '400', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -858,6 +1419,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyFrequentNutritionFoods',
       allfitOperation: 'OP-NUT-015',
       responses: ['200', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -865,6 +1427,7 @@ export const allfitV1ContractManifest = {
       operationId: 'decideNutritionGoalVersion',
       allfitOperation: 'OP-NUT-008',
       responses: ['200', '400', '401', '404', '409'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -872,6 +1435,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyNutritionGoals',
       allfitOperation: 'OP-NUT-006',
       responses: ['200', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -879,6 +1443,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishSelfNutritionGoalVersion',
       allfitOperation: 'OP-NUT-007',
       responses: ['201', '400', '401', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -886,20 +1451,23 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyNutritionMeals',
       allfitOperation: 'OP-NUT-002',
       responses: ['200', '400', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
       path: '/space/v1/nutrition/meals',
       operationId: 'createNutritionMeal',
       allfitOperation: 'OP-NUT-001',
-      responses: ['201', '400', '401', '409', '410', '422'],
+      responses: ['201', '400', '401', '409', '410', '413', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'DELETE',
       path: '/space/v1/nutrition/meals/{mealId}',
       operationId: 'deleteNutritionMeal',
       allfitOperation: 'OP-NUT-004',
-      responses: ['204', '401', '404', '409', '410'],
+      responses: ['202', '204', '401', '404', '409', '410'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -907,13 +1475,15 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyNutritionMeal',
       allfitOperation: 'OP-NUT-002',
       responses: ['200', '401', '404'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PATCH',
       path: '/space/v1/nutrition/meals/{mealId}',
       operationId: 'updateNutritionMeal',
       allfitOperation: 'OP-NUT-003',
-      responses: ['200', '400', '401', '404', '409', '422', '428'],
+      responses: ['200', '400', '401', '404', '409', '413', '422', '428'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -921,6 +1491,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getNutritionRecognitionConsent',
       allfitOperation: 'OP-NUT-017',
       responses: ['200', '401'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -928,13 +1499,15 @@ export const allfitV1ContractManifest = {
       operationId: 'acceptNutritionRecognitionConsent',
       allfitOperation: 'OP-NUT-017',
       responses: ['200', '400', '401', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
       path: '/space/v1/nutrition/recognitions',
       operationId: 'recognizeNutritionPhoto',
       allfitOperation: 'OP-NUT-016',
-      responses: ['200', '400', '401', '403', '422', '503'],
+      responses: ['200', '400', '401', '403', '413', '422', '429', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -942,6 +1515,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startSpaceOnboardingAttempt',
       allfitOperation: 'OP-IDN-001',
       responses: ['200', '400', '401', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -949,6 +1523,7 @@ export const allfitV1ContractManifest = {
       operationId: 'declareSpaceBiologicalSex',
       allfitOperation: 'OP-IDN-045',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -956,6 +1531,7 @@ export const allfitV1ContractManifest = {
       operationId: 'completeSpaceOnboarding',
       allfitOperation: 'OP-IDN-003',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -963,6 +1539,7 @@ export const allfitV1ContractManifest = {
       operationId: 'recordSpaceAdultEligibilityEvidence',
       allfitOperation: 'OP-IDN-002',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -970,6 +1547,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createSpacePendingFitnessId',
       allfitOperation: 'OP-IDN-043',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -977,6 +1555,7 @@ export const allfitV1ContractManifest = {
       operationId: 'skipSpaceOnboardingStep',
       allfitOperation: 'OP-IDN-047',
       responses: ['204', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -984,6 +1563,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getSpaceCurrentOnboardingAttempt',
       allfitOperation: 'OP-IDN-044',
       responses: ['200', '401', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -991,6 +1571,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceOrganizationPlans',
       allfitOperation: 'OP-PAY-011',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -998,6 +1579,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startPlannedSessionAttempt',
       allfitOperation: 'OP-EXE-001',
       responses: ['201', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1005,6 +1587,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readSpacePro',
       allfitOperation: 'OP-PAY-020',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1012,6 +1595,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceProPayments',
       allfitOperation: 'NEW-PAY-PRO-PAYMENTS',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1019,6 +1603,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceProPlans',
       allfitOperation: 'OP-PAY-018',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1026,6 +1611,23 @@ export const allfitV1ContractManifest = {
       operationId: 'recordSpaceProPurchase',
       allfitOperation: 'OP-PAY-019',
       responses: ['201', '400', '401', '403', '409', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/profile',
+      operationId: 'readSpaceFitnessProfile',
+      allfitOperation: 'OP-IDN-013',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/profile/biological-sex',
+      operationId: 'correctSpaceBiologicalSex',
+      allfitOperation: 'OP-IDN-064',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1033,6 +1635,15 @@ export const allfitV1ContractManifest = {
       operationId: 'declareSpaceProfileClaim',
       allfitOperation: 'OP-IDN-004',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/profile/equipment',
+      operationId: 'declareSpaceAvailableEquipment',
+      allfitOperation: 'OP-IDN-065',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1040,6 +1651,7 @@ export const allfitV1ContractManifest = {
       operationId: 'declareSpaceFocusAreas',
       allfitOperation: 'OP-IDN-046',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1047,6 +1659,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpacePrograms',
       allfitOperation: 'OP-PLN-020',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1054,6 +1667,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createMyProgram',
       allfitOperation: 'OP-PLN-006',
       responses: ['201', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -1061,6 +1675,7 @@ export const allfitV1ContractManifest = {
       operationId: 'setMyProgramCover',
       allfitOperation: 'OP-PLN-033',
       responses: ['200', '401', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1068,6 +1683,7 @@ export const allfitV1ContractManifest = {
       operationId: 'discardMyProgram',
       allfitOperation: 'OP-PLN-029',
       responses: ['200', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1075,6 +1691,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readMyProgramDraft',
       allfitOperation: 'OP-PLN-026',
       responses: ['200', '401', '403', '404'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -1082,6 +1699,7 @@ export const allfitV1ContractManifest = {
       operationId: 'replaceMyProgramDraft',
       allfitOperation: 'OP-PLN-007',
       responses: ['200', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1089,6 +1707,7 @@ export const allfitV1ContractManifest = {
       operationId: 'duplicateMyProgram',
       allfitOperation: 'OP-PLN-035',
       responses: ['200', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1096,6 +1715,7 @@ export const allfitV1ContractManifest = {
       operationId: 'removeMyProgram',
       allfitOperation: 'OP-PLN-034',
       responses: ['200', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1103,6 +1723,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishMyProgram',
       allfitOperation: 'OP-PLN-008',
       responses: ['201', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1110,6 +1731,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getSpaceProgramVersion',
       allfitOperation: 'OP-PLN-021',
       responses: ['200', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1117,6 +1739,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyPrograms',
       allfitOperation: 'OP-PLN-020',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -1124,6 +1747,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reorderMyPrograms',
       allfitOperation: 'OP-PLN-024',
       responses: ['200', '400', '401', '403'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1131,6 +1755,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readMyUnpublishedProgram',
       allfitOperation: 'OP-PLN-030',
       responses: ['200', '401', '403'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1138,6 +1763,7 @@ export const allfitV1ContractManifest = {
       operationId: 'compareMyPeriods',
       allfitOperation: 'OP-EXE-026',
       responses: ['200', '400', '401', '403'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1145,6 +1771,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceRelationships',
       allfitOperation: 'OP-REL-012',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1152,6 +1779,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyRelationshipEvents',
       allfitOperation: 'OP-REL-014',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1159,6 +1787,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyRelationshipSubstitutions',
       allfitOperation: 'OP-REL-013',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1166,6 +1795,7 @@ export const allfitV1ContractManifest = {
       operationId: 'decideMyRelationshipSubstitution',
       allfitOperation: 'OP-REL-005',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1173,6 +1803,7 @@ export const allfitV1ContractManifest = {
       operationId: 'endMyRelationshipSubstitution',
       allfitOperation: 'OP-REL-006',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1180,6 +1811,7 @@ export const allfitV1ContractManifest = {
       operationId: 'endMyRelationship',
       allfitOperation: 'OP-REL-007',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1187,6 +1819,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createMySessionTemplate',
       allfitOperation: 'OP-PLN-001',
       responses: ['201', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1194,6 +1827,7 @@ export const allfitV1ContractManifest = {
       operationId: 'discardMySessionTemplate',
       allfitOperation: 'OP-PLN-028',
       responses: ['200', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1201,6 +1835,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readMySessionTemplateDraft',
       allfitOperation: 'OP-PLN-023',
       responses: ['200', '401', '403', '404'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -1208,6 +1843,7 @@ export const allfitV1ContractManifest = {
       operationId: 'replaceMySessionTemplateDraft',
       allfitOperation: 'OP-PLN-002',
       responses: ['200', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1215,6 +1851,7 @@ export const allfitV1ContractManifest = {
       operationId: 'duplicateMySessionTemplate',
       allfitOperation: 'OP-PLN-036',
       responses: ['200', '401', '403', '404', '409'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1222,6 +1859,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishMySessionTemplate',
       allfitOperation: 'OP-PLN-003',
       responses: ['201', '400', '401', '403', '404', '409', '422'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1229,6 +1867,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listSpaceSubscriptions',
       allfitOperation: 'OP-PAY-013',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1236,6 +1875,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createSpaceSubscription',
       allfitOperation: 'OP-PAY-012',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'POST',
@@ -1243,6 +1883,23 @@ export const allfitV1ContractManifest = {
       operationId: 'cancelSpaceSubscription',
       allfitOperation: 'OP-PAY-015',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/subscriptions/{subscriptionId}/checkout',
+      operationId: 'getSpaceSubscriptionCheckout',
+      allfitOperation: 'OP-PAY-027',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/subscriptions/{subscriptionId}/payments',
+      operationId: 'listSpaceSubscriptionPayments',
+      allfitOperation: 'OP-PAY-014',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1250,6 +1907,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getSpaceTelemetryConfig',
       allfitOperation: 'OP-SYS-011',
       responses: ['200'],
+      security: [],
     },
     {
       method: 'GET',
@@ -1257,6 +1915,55 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyToday',
       allfitOperation: 'OP-PLN-022',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/visibility-denials',
+      operationId: 'listMyVisibilityDenials',
+      allfitOperation: 'OP-PRV-017',
+      responses: ['200', '400', '401', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/waitlist/confirmations',
+      operationId: 'confirmSpaceWaitlistEmail',
+      allfitOperation: 'OP-WL-002',
+      responses: ['200', '400', '404', '429'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/waitlist/departures',
+      operationId: 'leaveSpaceWaitlist',
+      allfitOperation: 'OP-WL-005',
+      responses: ['204', '400', '404', '429'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/waitlist/email-requests',
+      operationId: 'requestSpaceWaitlistEmail',
+      allfitOperation: 'OP-WL-003',
+      responses: ['202', '400', '404', '429'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/waitlist/link-reads',
+      operationId: 'readSpaceWaitlistLink',
+      allfitOperation: 'OP-WL-004',
+      responses: ['200', '400', '404', '429'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/waitlist/signups',
+      operationId: 'joinSpaceWaitlist',
+      allfitOperation: 'OP-WL-001',
+      responses: ['201', '202', '400', '404', '422', '429'],
+      security: [],
     },
     {
       method: 'GET',
@@ -1264,6 +1971,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyWeekPlan',
       allfitOperation: 'OP-PLN-022',
       responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
     },
     {
       method: 'GET',
@@ -1271,6 +1979,7 @@ export const allfitV1ContractManifest = {
       operationId: 'completeStudioAuthentication',
       allfitOperation: 'OP-IDN-026',
       responses: ['303', '400', '401', '403', '503'],
+      security: [],
     },
     {
       method: 'POST',
@@ -1278,6 +1987,39 @@ export const allfitV1ContractManifest = {
       operationId: 'logoutStudioSession',
       allfitOperation: 'OP-IDN-028',
       responses: ['303', '403'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/auth/password-resets',
+      operationId: 'requestStudioPasswordReset',
+      allfitOperation: 'OP-IDN-079',
+      responses: ['202', '400', '403', '429'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/auth/registrations',
+      operationId: 'startStudioRegistration',
+      allfitOperation: 'OP-IDN-077',
+      responses: ['202', '400', '403', '422', '429', '503'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/auth/registrations/verification',
+      operationId: 'verifyStudioRegistration',
+      allfitOperation: 'OP-IDN-078',
+      responses: ['204', '400', '401', '403', '429', '503'],
+      security: [],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/auth/sessions',
+      operationId: 'signInStudioWithPassword',
+      allfitOperation: 'OP-IDN-076',
+      responses: ['204', '400', '401', '403', '429', '503'],
+      security: [],
     },
     {
       method: 'GET',
@@ -1285,6 +2027,31 @@ export const allfitV1ContractManifest = {
       operationId: 'startStudioAuthentication',
       allfitOperation: 'OP-IDN-025',
       responses: ['302', '503'],
+      security: [],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/catalog/activity-types',
+      operationId: 'listStudioCatalogActivityTypes',
+      allfitOperation: 'OP-CAT-008',
+      responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/catalog/disciplines',
+      operationId: 'listStudioCatalogDisciplines',
+      allfitOperation: 'OP-CAT-007',
+      responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/catalog/information-categories',
+      operationId: 'listStudioCatalogInformationCategories',
+      allfitOperation: 'OP-PRV-022',
+      responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1292,6 +2059,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getStudioEntryContext',
       allfitOperation: 'OP-ORG-020',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1299,6 +2067,7 @@ export const allfitV1ContractManifest = {
       operationId: 'decideStudioTeamInvitation',
       allfitOperation: 'OP-IDN-009',
       responses: ['200', '400', '401', '403', '404', '409', '422', '429', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1306,6 +2075,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resolveStudioTeamInvitation',
       allfitOperation: 'OP-IDN-016',
       responses: ['200', '403', '404', '422', '429', '503'],
+      security: [],
     },
     {
       method: 'GET',
@@ -1313,6 +2083,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyStudioProfessionalProfile',
       allfitOperation: 'OP-IDN-017',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1320,6 +2091,23 @@ export const allfitV1ContractManifest = {
       operationId: 'listMyStudioMemberships',
       allfitOperation: 'OP-ORG-014',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/me/preferences',
+      operationId: 'getMyStudioPreferences',
+      allfitOperation: 'OP-IDN-068',
+      responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/me/preferences',
+      operationId: 'putMyStudioPreferences',
+      allfitOperation: 'OP-IDN-069',
+      responses: ['200', '400', '401', '403', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1327,6 +2115,7 @@ export const allfitV1ContractManifest = {
       operationId: 'declareMyStudioProfessionalCredential',
       allfitOperation: 'OP-IDN-029',
       responses: ['201', '400', '401', '403', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1334,6 +2123,7 @@ export const allfitV1ContractManifest = {
       operationId: 'retireMyStudioProfessionalCredential',
       allfitOperation: 'OP-IDN-031',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1341,6 +2131,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reviseMyStudioProfessionalCredential',
       allfitOperation: 'OP-IDN-030',
       responses: ['201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'PUT',
@@ -1348,6 +2139,7 @@ export const allfitV1ContractManifest = {
       operationId: 'putMyStudioProfessionalProfile',
       allfitOperation: 'OP-IDN-010',
       responses: ['200', '400', '401', '403', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1355,6 +2147,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOfferableScopes',
       allfitOperation: 'OP-REL-016',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1362,6 +2155,7 @@ export const allfitV1ContractManifest = {
       operationId: 'startStudioOnboardingAttempt',
       allfitOperation: 'OP-IDN-001',
       responses: ['200', '401', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1369,6 +2163,7 @@ export const allfitV1ContractManifest = {
       operationId: 'completeStudioOnboarding',
       allfitOperation: 'OP-IDN-003',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1376,6 +2171,7 @@ export const allfitV1ContractManifest = {
       operationId: 'recordStudioAdultEligibilityEvidence',
       allfitOperation: 'OP-IDN-002',
       responses: ['200', '400', '401', '403', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1383,6 +2179,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOrganizationTypes',
       allfitOperation: 'OP-ORG-019',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1390,6 +2187,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createStudioOrganization',
       allfitOperation: 'OP-ORG-001',
       responses: ['201', '400', '401', '403', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1397,6 +2195,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getStudioOrganization',
       allfitOperation: 'OP-ORG-013',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'PATCH',
@@ -1404,6 +2203,31 @@ export const allfitV1ContractManifest = {
       operationId: 'updateStudioOrganization',
       allfitOperation: 'OP-ORG-002',
       responses: ['200', '400', '401', '403', '404', '409', '422', '428', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/cancellation',
+      operationId: 'cancelProgramAssignment',
+      allfitOperation: 'OP-PLN-014',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/prescription-revisions',
+      operationId: 'revisePrescription',
+      allfitOperation: 'OP-PLN-013',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/prescription',
+      operationId: 'readAssignmentPrescription',
+      allfitOperation: 'OP-PLN-037',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1411,6 +2235,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioAuthorizedScopes',
       allfitOperation: 'OP-PRV-023',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1418,6 +2243,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createStudioClientInvitation',
       allfitOperation: 'OP-REL-001',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '429', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1425,48 +2251,207 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOrganizationClients',
       allfitOperation: 'OP-REL-010',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}',
+      operationId: 'getStudioClientCard',
+      allfitOperation: 'OP-REL-019',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/body-photos',
+      operationId: 'listAuthorizedClientBodyPhotos',
+      allfitOperation: 'OP-IDN-059',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/body-photos/{photoId}/content',
+      operationId: 'getAuthorizedClientBodyPhotoContent',
+      allfitOperation: 'OP-IDN-060',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/body-progress',
+      operationId: 'listAuthorizedClientBodyProgress',
+      allfitOperation: 'OP-IDN-019',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/correction-proposals',
+      operationId: 'proposeClientCorrection',
+      allfitOperation: 'OP-EXE-012',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/executions',
+      operationId: 'listAuthorizedClientExecutions',
+      allfitOperation: 'OP-EXE-017',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/executions/{executionId}',
       operationId: 'getAuthorizedClientExecution',
       allfitOperation: 'OP-EXE-018',
-      responses: ['200', '401', '403', '404'],
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/health-context',
+      operationId: 'listAuthorizedClientHealthContext',
+      allfitOperation: 'OP-IDN-020',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes',
+      operationId: 'listClientIntelligenceMutes',
+      allfitOperation: 'OP-ITL-013',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes/{signalKind}',
+      operationId: 'unmuteClientIntelligenceSignalKind',
+      allfitOperation: 'OP-ITL-013',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes/{signalKind}',
+      operationId: 'muteClientIntelligenceSignalKind',
+      allfitOperation: 'OP-ITL-013',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices',
+      operationId: 'listClientIntelligenceNotices',
+      allfitOperation: 'OP-ITL-023',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices/{noticeId}/acknowledgement',
+      operationId: 'acknowledgeClientIntelligenceNotice',
+      allfitOperation: 'OP-ITL-013',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals',
+      operationId: 'listClientIntelligenceProposals',
+      allfitOperation: 'OP-ITL-007',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/confirmation',
+      operationId: 'confirmClientIntelligenceProposal',
+      allfitOperation: 'OP-ITL-009',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/dismissal',
+      operationId: 'dismissClientIntelligenceProposal',
+      allfitOperation: 'OP-ITL-008',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/state',
+      operationId: 'getClientIntelligenceState',
+      allfitOperation: 'OP-ITL-025',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/daily-summaries',
       operationId: 'listAuthorizedClientNutritionDailySummaries',
       allfitOperation: 'OP-NUT-010',
-      responses: ['200', '400', '401', '403', '404'],
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/goals/versions',
       operationId: 'listAuthorizedClientNutritionGoalVersions',
       allfitOperation: 'OP-NUT-011',
-      responses: ['200', '401', '403', '404'],
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/goals/versions',
       operationId: 'proposeClientNutritionGoalVersion',
       allfitOperation: 'OP-NUT-012',
-      responses: ['201', '400', '401', '403', '404', '409', '422'],
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/meals',
       operationId: 'listAuthorizedClientNutritionMeals',
       allfitOperation: 'OP-NUT-009',
-      responses: ['200', '400', '401', '403', '404'],
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/meals/{mealId}/photo',
       operationId: 'getAuthorizedClientNutritionMealPhoto',
       allfitOperation: 'OP-NUT-013',
-      responses: ['200', '401', '404'],
+      responses: ['200', '400', '401', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/observations',
+      operationId: 'recordClientObservation',
+      allfitOperation: 'OP-EXE-010',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/profile',
+      operationId: 'getAuthorizedClientTrainingProfile',
+      allfitOperation: 'OP-IDN-018',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/progress',
+      operationId: 'getAuthorizedClientProgress',
+      allfitOperation: 'OP-EXE-019',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1474,6 +2459,127 @@ export const allfitV1ContractManifest = {
       operationId: 'closeStudioOrganization',
       allfitOperation: 'OP-ORG-012',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/correction-proposals',
+      operationId: 'listProposedCorrections',
+      allfitOperation: 'OP-EXE-020',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-access-cases',
+      operationId: 'listHistoricalAccessCases',
+      allfitOperation: 'OP-PRV-025',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/historical-access-cases',
+      operationId: 'openHistoricalAccessCase',
+      allfitOperation: 'OP-PRV-018',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/historical-access-cases/{caseId}/closure',
+      operationId: 'closeHistoricalAccessCase',
+      allfitOperation: 'OP-PRV-019',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}',
+      operationId: 'getHistoricalRelationship',
+      allfitOperation: 'OP-PRV-020',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/body-progress',
+      operationId: 'listFrozenBodyProgress',
+      allfitOperation: 'OP-PRV-020',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/executions',
+      operationId: 'listFrozenExecutions',
+      allfitOperation: 'OP-PRV-020',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/executions/{executionId}',
+      operationId: 'getFrozenExecution',
+      allfitOperation: 'OP-PRV-020',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/nutrition/goal-versions',
+      operationId: 'listFrozenNutritionGoalVersions',
+      allfitOperation: 'OP-NUT-011',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/daily-email',
+      operationId: 'getProfessionalIntelligenceDailyEmail',
+      allfitOperation: 'OP-ITL-026',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/daily-email',
+      operationId: 'putProfessionalIntelligenceDailyEmail',
+      allfitOperation: 'OP-ITL-026',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/level',
+      operationId: 'getProfessionalIntelligenceLevel',
+      allfitOperation: 'OP-ITL-014',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/level',
+      operationId: 'putProfessionalIntelligenceLevel',
+      allfitOperation: 'OP-ITL-014',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/maximum-level',
+      operationId: 'getOrganizationIntelligenceLevel',
+      allfitOperation: 'OP-ITL-015',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/maximum-level',
+      operationId: 'putOrganizationIntelligenceLevel',
+      allfitOperation: 'OP-ITL-015',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1481,6 +2587,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioTeamInvitations',
       allfitOperation: 'OP-ORG-016',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1488,6 +2595,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createStudioTeamInvitation',
       allfitOperation: 'OP-ORG-005',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '429', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1495,6 +2603,7 @@ export const allfitV1ContractManifest = {
       operationId: 'revokeStudioTeamInvitation',
       allfitOperation: 'OP-ORG-006',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1502,6 +2611,7 @@ export const allfitV1ContractManifest = {
       operationId: 'resignStudioOrganizationMembership',
       allfitOperation: 'OP-ORG-010',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1509,6 +2619,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOrganizationMemberships',
       allfitOperation: 'OP-ORG-015',
       responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1516,6 +2627,7 @@ export const allfitV1ContractManifest = {
       operationId: 'grantStudioOrganizationMembershipRole',
       allfitOperation: 'OP-ORG-007',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'DELETE',
@@ -1523,6 +2635,7 @@ export const allfitV1ContractManifest = {
       operationId: 'revokeStudioOrganizationMembershipRole',
       allfitOperation: 'OP-ORG-008',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1530,6 +2643,55 @@ export const allfitV1ContractManifest = {
       operationId: 'terminateStudioOrganizationMembership',
       allfitOperation: 'OP-ORG-009',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/movements',
+      operationId: 'searchOrganizationMovements',
+      allfitOperation: 'OP-CAT-009',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/movements',
+      operationId: 'createOrganizationMovement',
+      allfitOperation: 'OP-CAT-001',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/movements/{movementId}',
+      operationId: 'readOrganizationMovement',
+      allfitOperation: 'OP-CAT-010',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PATCH',
+      path: '/studio/v1/organizations/{organizationId}/movements/{movementId}',
+      operationId: 'updateOrganizationMovement',
+      allfitOperation: 'OP-CAT-002',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/movements/{movementId}/archival',
+      operationId: 'archiveOrganizationMovement',
+      allfitOperation: 'OP-CAT-003',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/observations/{observationId}/revisions',
+      operationId: 'reviseClientObservation',
+      allfitOperation: 'OP-EXE-011',
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1537,6 +2699,79 @@ export const allfitV1ContractManifest = {
       operationId: 'transferStudioOrganizationOwnership',
       allfitOperation: 'OP-ORG-011',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'DELETE',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'disconnectStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['204', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'readStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/payment-gateway',
+      operationId: 'startStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['303', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PATCH',
+      path: '/studio/v1/organizations/{organizationId}/planned-sessions/{plannedSessionId}',
+      operationId: 'reschedulePlannedSession',
+      allfitOperation: 'OP-PLN-012',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/plans',
+      operationId: 'listStudioOrganizationPlans',
+      allfitOperation: 'OP-PAY-006',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/plans',
+      operationId: 'createStudioOrganizationPlan',
+      allfitOperation: 'OP-PAY-002',
+      responses: ['201', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PATCH',
+      path: '/studio/v1/organizations/{organizationId}/plans/{planId}',
+      operationId: 'renameStudioOrganizationPlan',
+      allfitOperation: 'OP-PAY-003',
+      responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/plans/{planId}/versions',
+      operationId: 'publishStudioPlanVersion',
+      allfitOperation: 'OP-PAY-004',
+      responses: ['200', '201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/studio/v1/organizations/{organizationId}/plans/{planId}/versions/{planVersionId}/deprecation',
+      operationId: 'deprecateStudioPlanVersion',
+      allfitOperation: 'OP-PAY-005',
+      responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1544,6 +2779,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listOrganizationPrograms',
       allfitOperation: 'OP-PLN-020',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1551,6 +2787,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createOrganizationProgram',
       allfitOperation: 'OP-PLN-006',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'PUT',
@@ -1558,6 +2795,7 @@ export const allfitV1ContractManifest = {
       operationId: 'replaceOrganizationProgramDraft',
       allfitOperation: 'OP-PLN-007',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '428', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1565,6 +2803,15 @@ export const allfitV1ContractManifest = {
       operationId: 'publishProgramVersion',
       allfitOperation: 'OP-PLN-008',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '428', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/programs/{programId}/versions/{versionNumber}',
+      operationId: 'getOrganizationProgramVersion',
+      allfitOperation: 'OP-PLN-021',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1572,6 +2819,7 @@ export const allfitV1ContractManifest = {
       operationId: 'deprecateOrganizationProgramVersion',
       allfitOperation: 'OP-PLN-009',
       responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1579,13 +2827,23 @@ export const allfitV1ContractManifest = {
       operationId: 'readStudioRelationship',
       allfitOperation: 'OP-REL-011',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/relationships/{relationshipId}/assignments',
+      operationId: 'listRelationshipAssignments',
+      allfitOperation: 'OP-PLN-018',
+      responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
       path: '/studio/v1/organizations/{organizationId}/relationships/{relationshipId}/assignments',
       operationId: 'assignProgramVersion',
       allfitOperation: 'OP-PLN-010',
-      responses: ['201', '400', '401', '403', '404', '409', '422'],
+      responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1593,6 +2851,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioRelationshipEvents',
       allfitOperation: 'OP-REL-014',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1600,6 +2859,7 @@ export const allfitV1ContractManifest = {
       operationId: 'assignRelationshipHolder',
       allfitOperation: 'OP-REL-002',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1607,6 +2867,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reassignRelationshipHolder',
       allfitOperation: 'OP-REL-003',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1614,6 +2875,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listRelationshipSubstitutions',
       allfitOperation: 'OP-REL-013',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1621,6 +2883,7 @@ export const allfitV1ContractManifest = {
       operationId: 'proposeRelationshipSubstitution',
       allfitOperation: 'OP-REL-004',
       responses: ['200', '201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1628,6 +2891,7 @@ export const allfitV1ContractManifest = {
       operationId: 'endRelationshipSubstitution',
       allfitOperation: 'OP-REL-006',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1635,6 +2899,7 @@ export const allfitV1ContractManifest = {
       operationId: 'requestRelationshipTermination',
       allfitOperation: 'OP-REL-009',
       responses: ['201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1642,6 +2907,7 @@ export const allfitV1ContractManifest = {
       operationId: 'rejectRelationshipTerminationRequest',
       allfitOperation: 'OP-REL-018',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1649,6 +2915,7 @@ export const allfitV1ContractManifest = {
       operationId: 'withdrawRelationshipTerminationRequest',
       allfitOperation: 'OP-REL-017',
       responses: ['200', '400', '401', '403', '404', '409', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1656,6 +2923,7 @@ export const allfitV1ContractManifest = {
       operationId: 'terminateRelationship',
       allfitOperation: 'OP-REL-008',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1663,6 +2931,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOrganizationRoles',
       allfitOperation: 'OP-ORG-017',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1670,6 +2939,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listOrganizationSessionTemplates',
       allfitOperation: 'OP-PLN-019',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1677,6 +2947,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createOrganizationSessionTemplate',
       allfitOperation: 'OP-PLN-001',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1684,6 +2955,7 @@ export const allfitV1ContractManifest = {
       operationId: 'readSessionTemplateDraft',
       allfitOperation: 'OP-PLN-023',
       responses: ['200', '401', '403', '404'],
+      security: ['bearerAuth'],
     },
     {
       method: 'PUT',
@@ -1691,6 +2963,7 @@ export const allfitV1ContractManifest = {
       operationId: 'replaceOrganizationSessionTemplateDraft',
       allfitOperation: 'OP-PLN-002',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '428', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1698,6 +2971,7 @@ export const allfitV1ContractManifest = {
       operationId: 'publishOrganizationSessionTemplateVersion',
       allfitOperation: 'OP-PLN-003',
       responses: ['201', '400', '401', '403', '404', '409', '415', '422', '428', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1705,6 +2979,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getOrganizationSessionTemplateVersion',
       allfitOperation: 'OP-PLN-021',
       responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1712,6 +2987,7 @@ export const allfitV1ContractManifest = {
       operationId: 'deprecateOrganizationSessionTemplateVersion',
       allfitOperation: 'OP-PLN-005',
       responses: ['200', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1719,6 +2995,7 @@ export const allfitV1ContractManifest = {
       operationId: 'deriveOrganizationSessionTemplateVersion',
       allfitOperation: 'OP-PLN-004',
       responses: ['200', '400', '401', '403', '404', '409', '415', '428', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1726,6 +3003,7 @@ export const allfitV1ContractManifest = {
       operationId: 'createStudioOrganizationSite',
       allfitOperation: 'OP-ORG-003',
       responses: ['201', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'PATCH',
@@ -1733,6 +3011,7 @@ export const allfitV1ContractManifest = {
       operationId: 'updateStudioOrganizationSite',
       allfitOperation: 'OP-ORG-004',
       responses: ['200', '400', '401', '403', '404', '409', '422', '428', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1740,6 +3019,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioOrganizationSubscriptions',
       allfitOperation: 'OP-PAY-007',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1747,6 +3027,7 @@ export const allfitV1ContractManifest = {
       operationId: 'reactivateStudioSubscription',
       allfitOperation: 'OP-PAY-009',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1754,6 +3035,7 @@ export const allfitV1ContractManifest = {
       operationId: 'suspendStudioSubscription',
       allfitOperation: 'OP-PAY-008',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1761,6 +3043,15 @@ export const allfitV1ContractManifest = {
       operationId: 'endStudioSubscription',
       allfitOperation: 'OP-PAY-010',
       responses: ['200', '400', '401', '403', '404', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/today',
+      operationId: 'getStudioToday',
+      allfitOperation: 'OP-REL-020',
+      responses: ['200', '400', '401', '403', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1768,6 +3059,7 @@ export const allfitV1ContractManifest = {
       operationId: 'decideStudioOwnershipInvitation',
       allfitOperation: 'OP-IDN-009',
       responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'POST',
@@ -1775,6 +3067,15 @@ export const allfitV1ContractManifest = {
       operationId: 'resolveStudioOwnershipInvitation',
       allfitOperation: 'OP-IDN-016',
       responses: ['200', '403', '404', '422', '503'],
+      security: [],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/payment-gateway/callback',
+      operationId: 'completeStudioGatewayConnection',
+      allfitOperation: 'OP-PAY-001',
+      responses: ['303'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1782,6 +3083,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioProfessionalCredentialTypes',
       allfitOperation: 'OP-CAT-014',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1789,6 +3091,7 @@ export const allfitV1ContractManifest = {
       operationId: 'listStudioProfessionalSpecialties',
       allfitOperation: 'OP-CAT-013',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1796,6 +3099,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getStudioSession',
       allfitOperation: 'OP-IDN-027',
       responses: ['200', '401', '403', '503'],
+      security: ['cookieAuth'],
     },
     {
       method: 'GET',
@@ -1803,6 +3107,7 @@ export const allfitV1ContractManifest = {
       operationId: 'getStudioTelemetryConfig',
       allfitOperation: 'OP-SYS-011',
       responses: ['200'],
+      security: [],
     },
   ],
   exclusions: [
@@ -1831,6 +3136,15 @@ export const allfitV1ContractManifest = {
       lifecycle: 'permanent',
       reason:
         'Google Play notifications pushed by Pub/Sub with an OIDC token (OP-PAY-023); it is not a client API.',
+    },
+    {
+      method: 'POST',
+      path: '/webhooks/mercado-pago',
+      classification: 'operational',
+      owner: 'payments',
+      lifecycle: 'permanent',
+      reason:
+        'Mercado Pago notifications signed with x-signature (ADR-056, OP-PAY-016); they are only written to the inbox, and it is not a client API.',
     },
     {
       method: 'POST',

@@ -78,19 +78,21 @@ export function spacePlanningRoutes(
       const requestId = c.req.header('x-request-id') ?? ''
       // Composed, not centralised: each domain answers for its own, and the surface
       // joins them because the screen cannot draw any of them without the others.
-      const [catalogue, session, week, progress, openFree] = await Promise.all([
-        planning().readCatalogue({ personId, requestId }),
+      const [named, session, week, progress, open] = await Promise.all([
+        planning().readProfileAndAssignment({ personId, requestId }),
         planning().readTodaySession({ personId, timezone, requestId }),
         executions().readWeekSummary({ personId, timezone, requestId }),
         planning().readWeekProgress({ personId, timezone, requestId }),
-        executions().readOpenFreeSession({ personId, requestId }),
+        executions().readOpenSessions({ personId, requestId }),
       ])
       return c.json(
         {
-          profile: catalogue.profile,
-          current_assignment: catalogue.current_assignment,
+          profile: named.profile,
+          current_assignment: named.current_assignment,
           session,
-          open_free_session_id: openFree,
+          open_session: open[0] ?? null,
+          // The apps installed before `open_session` know only this one.
+          open_free_session_id: open.find((one) => one.title === null)?.executed_session_id ?? null,
           // Execution answers for what was trained; Planning answers for what was
           // planned. Execution's own counts are person-wide — every programme at once —
           // and this screen names one programme, so the counts come from Planning.
@@ -597,7 +599,9 @@ export function spacePlanningRoutes(
 }
 
 function failure(c: Context, cause: unknown): Response {
-  if (cause instanceof SpaceActorError) return fail(c, 'forbidden')
+  if (cause instanceof SpaceActorError) {
+    return fail(c, cause.code === 'account-closed' ? cause.code : 'forbidden')
+  }
   // The plan does not open this: the app offers Pro for exactly the function named.
   const feature = planLimitFeature(cause)
   if (feature) return failPlanLimit(c, feature)

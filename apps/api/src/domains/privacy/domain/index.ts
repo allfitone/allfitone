@@ -26,6 +26,9 @@ export type ErasureRequestPage = AllfitV1Schemas['ErasureRequestPage']
 export type ErasureRequestState = AllfitV1Schemas['ErasureRequestState']
 export type LegalHold = AllfitV1Schemas['LegalHold']
 export type LegalHoldApplication = AllfitV1Schemas['LegalHoldApplication']
+export type LegalHoldPage = AllfitV1Schemas['LegalHoldPage']
+export type LegalHoldState = AllfitV1Schemas['LegalHoldState']
+export type HoldableClassification = LegalHoldApplication['data_classification_codes'][number]
 export type LegalHoldReason = AllfitV1Schemas['LegalHoldReason']
 export type AuthorizedScope = AllfitV1Schemas['AuthorizedScopeItem']
 export type AuthorizedScopePage = AllfitV1Schemas['AuthorizedScopePage']
@@ -100,6 +103,45 @@ export interface AccessEventFilters {
   from?: string | undefined
   to?: string | undefined
   limit?: number | undefined
+  cursor?: AccessEventCursor | undefined
+}
+
+export const DEFAULT_ACCESS_EVENT_PAGE = 50
+export const MAX_ACCESS_EVENT_PAGE = 200
+
+/**
+ * The last record a page showed (HU-BO-030). Both halves, because one read writes
+ * several records in the same instant and time alone would skip or repeat them.
+ */
+export interface AccessEventCursor {
+  at: string
+  id: string
+}
+
+const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Microseconds, as PostgreSQL stores them: a Date would round them off and skip records.
+const RECORD_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/
+
+export function encodeAccessEventCursor(cursor: AccessEventCursor): string {
+  return Buffer.from(JSON.stringify({ at: cursor.at, id: cursor.id }), 'utf8').toString('base64url')
+}
+
+/** It feeds a sort key the database trusts, so anything malformed is no cursor at all. */
+export function decodeAccessEventCursor(value: string): AccessEventCursor | undefined {
+  if (value.length < 16 || value.length > 1024) return undefined
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+    const at: unknown = 'at' in parsed ? parsed.at : undefined
+    const id: unknown = 'id' in parsed ? parsed.id : undefined
+    if (typeof at !== 'string' || !RECORD_INSTANT.test(at) || Number.isNaN(Date.parse(at))) {
+      return undefined
+    }
+    if (typeof id !== 'string' || !RECORD_ID.test(id)) return undefined
+    return { at, id }
+  } catch {
+    return undefined
+  }
 }
 
 export const ERASURE_REQUEST_STATES: readonly ErasureRequestState[] = ['open', 'closed']
@@ -125,7 +167,15 @@ export const LEGAL_HOLD_REASONS: readonly LegalHoldReason[] = [
   'tax_or_accounting_obligation',
 ]
 
-export const MAX_HELD_ITEMS = 500
+/** Only what the platform disposes of: a hold over anything else would keep nothing. */
+export const HOLDABLE_CLASSIFICATIONS: readonly HoldableClassification[] = [
+  'body',
+  'health',
+  'nutrition',
+]
+export const LEGAL_HOLD_STATES: readonly LegalHoldState[] = ['active', 'ended']
+export const DEFAULT_HOLD_PAGE = 50
+export const MAX_HOLD_PAGE = 100
 export const MAX_HOLD_SCOPE = 500
 export const MAX_HOLD_CASE_REFERENCE = 120
 
@@ -134,7 +184,13 @@ export interface LegalHoldResult {
   replayed: boolean
 }
 
+export interface LegalHoldFilters {
+  status: LegalHoldState
+  limit: number
+}
+
 export interface LegalHoldDatabase {
+  list(input: PrivacyCurator & { requestId: string } & LegalHoldFilters): Promise<LegalHoldPage>
   apply(
     input: PrivacyCurator &
       ScopeCommandContext & { requestId: string; application: LegalHoldApplication },
@@ -201,9 +257,103 @@ export interface MyConsentDatabase {
   revoke(command: MyConsentCommand): Promise<{ resource: GrantRevocation; replayed: boolean }>
 }
 
+/**
+ * One session she hides from one relationship (`OP-PRV-006`, `OP-PRV-007`,
+ * `OP-PRV-017`). Only she ever reads it.
+ */
+export type SessionVisibilityDenial = AllfitV1Schemas['SessionVisibilityDenial']
+
+export interface SessionVisibilityCommand {
+  personId: string
+  executionId: string
+  relationshipId: string
+  idempotencyKey: string
+  commandId: string
+  requestHash: Uint8Array
+}
+
+export interface SessionVisibilityCursor {
+  deniedAt: string
+  id: string
+}
+
+export interface SessionVisibilityPage {
+  items: SessionVisibilityDenial[]
+  hasMore: boolean
+  nextCursor?: SessionVisibilityCursor
+}
+
+export interface SessionVisibilityDatabase {
+  hide(
+    command: SessionVisibilityCommand,
+  ): Promise<{ resource: SessionVisibilityDenial; replayed: boolean }>
+  restore(
+    command: SessionVisibilityCommand,
+  ): Promise<{ resource: SessionVisibilityDenial; replayed: boolean }>
+  listMine(input: {
+    personId: string
+    limit: number
+    cursor?: SessionVisibilityCursor
+  }): Promise<SessionVisibilityPage>
+}
+
 export interface AuthorizedScopeDatabase {
   list(
     personId: string,
     query: AuthorizedScopeQuery,
   ): Promise<{ items: AuthorizedScope[]; hasMore: boolean }>
+}
+
+/**
+ * OP-PRV-015. One read of her data by somebody else, as she sees it: who read and for
+ * which organization, never the record's id, which only the cursor carries.
+ */
+export type MyAccessEvent = AllfitV1Schemas['MyAccessEvent']
+
+export interface MyAccessLogQuery {
+  personId: string
+  limit: number
+  scopeCode?: ScopeCode
+  cursor?: AccessEventCursor
+}
+
+export interface MyAccessLogPage {
+  items: MyAccessEvent[]
+  hasMore: boolean
+  /** The last record shown, to resume after it; null on an empty page. */
+  last: AccessEventCursor | null
+}
+
+export interface MyAccessLogDatabase {
+  listMine(query: MyAccessLogQuery): Promise<MyAccessLogPage>
+}
+
+/*
+ * Her cursor also carries the category it was issued under, so a page never resumes a
+ * different question from a position that means nothing in it.
+ */
+export function encodeMyAccessEventCursor(
+  cursor: AccessEventCursor,
+  scopeCode: ScopeCode | undefined,
+): string {
+  return Buffer.from(
+    JSON.stringify({ at: cursor.at, id: cursor.id, scope: scopeCode ?? null }),
+    'utf8',
+  ).toString('base64url')
+}
+
+export function decodeMyAccessEventCursor(
+  value: string,
+  scopeCode: ScopeCode | undefined,
+): AccessEventCursor | undefined {
+  const cursor = decodeAccessEventCursor(value)
+  if (!cursor) return undefined
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
+    const scope =
+      typeof parsed === 'object' && parsed !== null && 'scope' in parsed ? parsed.scope : undefined
+    return scope === (scopeCode ?? null) ? cursor : undefined
+  } catch {
+    return undefined
+  }
 }

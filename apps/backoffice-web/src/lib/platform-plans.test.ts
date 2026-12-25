@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   changeLines,
+  chargesWithoutPro,
   featureLimits,
   formatPrice,
   hasFreePlan,
@@ -106,6 +107,11 @@ describe('platform plan presentation', () => {
     expect(limitPhrase({ enabled: true, limit_value: 1 }, 'weeks')).toBe('Hasta 1 semana')
     expect(limitPhrase({ enabled: true, limit_value: 12 }, 'weeks')).toBe('Hasta 12 semanas')
     expect(limitPhrase({ enabled: true, limit_value: 3 }, null)).toBe('Hasta 3')
+    expect(limitPhrase({ enabled: true, limit_value: 1 }, 'summaries')).toBe('Hasta 1 resumen')
+    expect(limitPhrase({ enabled: true, limit_value: 4 }, 'proposals')).toBe('Hasta 4 propuestas')
+    expect(limitPhrase({ enabled: true, limit_value: 8 }, 'notices')).toBe('Hasta 8 avisos')
+    expect(limitPhrase({ enabled: true, limit_value: 3 }, 'routines')).toBe('Hasta 3 rutinas')
+    expect(limitPhrase({ enabled: true, limit_value: 1 }, 'programs')).toBe('Hasta 1 programa')
     expect(limitPhrase({ enabled: true, limit_value: 3 }, 'sessions')).toBe('Hasta 3 sessions')
   })
 
@@ -194,6 +200,16 @@ describe('platform plan presentation', () => {
     expect(isValidPlanCode('premium_anual')).toBe(true)
     expect(isValidPlanCode('Premium')).toBe(false)
     expect(isValidPlanCode('p')).toBe(false)
+  })
+
+  // Pro is the published paid plan whose code is exactly `pro`; any other paid code sells nothing.
+  test('warns that a paid plan with another code charges without giving Pro', () => {
+    expect(chargesWithoutPro('premium', 'paid')).toBe(true)
+    expect(chargesWithoutPro('pro', 'paid')).toBe(false)
+    expect(chargesWithoutPro(' pro ', 'paid')).toBe(false)
+    expect(chargesWithoutPro('premium', 'free')).toBe(false)
+    expect(chargesWithoutPro('', 'paid')).toBe(false)
+    expect(chargesWithoutPro('premium', '')).toBe(false)
   })
 
   test('explains each refusal for the action that met it', () => {

@@ -23,7 +23,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     ],
     properties: {
       actor_person_id: {
-        $ref: '#/components/schemas/Uuid',
+        description:
+          'Who read. Null when the assistant did: it reads as itself, and no person is its author (ADR-057).',
+        type: ['string', 'null'],
+        format: 'uuid',
       },
       subject_person_id: {
         type: ['string', 'null'],
@@ -62,13 +65,16 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   AccessEventPage: {
     type: 'object',
     additionalProperties: false,
-    required: ['items', 'withheld_from_you'],
+    required: ['items', 'withheld_from_you', 'page'],
     properties: {
       items: {
         type: 'array',
         items: {
           $ref: '#/components/schemas/AccessEvent',
         },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
       },
       withheld_from_you: {
         type: 'integer',
@@ -87,6 +93,56 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     description:
       'How the access was authorised. `break_glass` is the exceptional path and is the only one subject to the per-case auditor disqualification.',
     enum: ['live', 'frozen', 'break_glass', 'organization_operational', 'support_metadata'],
+  },
+  AccountErasure: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['categories'],
+    properties: {
+      categories: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/AccountErasureCategory',
+        },
+      },
+    },
+  },
+  AccountErasureCategory: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now.',
+    required: ['category', 'action', 'status', 'retained_until'],
+    properties: {
+      category: {
+        type: 'string',
+        enum: ['audit', 'body', 'health', 'identity_pii', 'nutrition', 'operational', 'training'],
+      },
+      action: {
+        type: 'string',
+        enum: ['delete', 'anonymize', 'retain_restricted'],
+      },
+      status: {
+        type: 'string',
+        enum: ['pending', 'executed', 'suspended'],
+      },
+      retained_until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  AccountErasureCreate: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The whole account; erasing single categories is not offered yet.',
+    required: ['scope'],
+    properties: {
+      scope: {
+        type: 'string',
+        enum: ['account'],
+      },
+    },
   },
   AccountRecoveryCommand: {
     type: 'object',
@@ -395,6 +451,29 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['admin', 'coach', 'staff'],
   },
+  AssignmentCancellation: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'status', 'cancelled_at', 'sessions_cancelled'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        type: 'string',
+        enum: ['cancelled'],
+      },
+      cancelled_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      sessions_cancelled: {
+        type: 'integer',
+        minimum: 0,
+        description: 'How many sessions still to come stopped; the started ones never do.',
+      },
+    },
+  },
   AssignmentManagement: {
     type: 'object',
     additionalProperties: false,
@@ -409,9 +488,782 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  AssignmentPrescription: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['assignment_id', 'program_version_id', 'routines'],
+    properties: {
+      assignment_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      program_version_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      routines: {
+        type: 'array',
+        description:
+          'The routines the assigned version composes, each once, in the order the program first uses them. A session of the assignment names its routine by `template_version_id`.',
+        items: {
+          $ref: '#/components/schemas/AssignmentPrescriptionRoutine',
+        },
+      },
+    },
+  },
+  AssignmentPrescriptionRoutine: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['template_version_id', 'title', 'steps'],
+    properties: {
+      template_version_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      title: {
+        type: 'string',
+      },
+      steps: {
+        type: 'array',
+        description: "In the routine's own order.",
+        items: {
+          $ref: '#/components/schemas/AssignmentPrescriptionStep',
+        },
+      },
+    },
+  },
+  AssignmentPrescriptionStep: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['planned_step_id', 'step', 'adjustments'],
+    properties: {
+      planned_step_id: {
+        $ref: '#/components/schemas/Uuid',
+        description: 'What `revisePrescription` takes to adjust this step.',
+      },
+      step: {
+        $ref: '#/components/schemas/PlannedStepContent',
+        description: 'The step as its routine published it, untouched by any adjustment.',
+      },
+      adjustments: {
+        type: 'array',
+        description:
+          'The revisions in force on this step for this person, the latest of each kind, by kind. Empty until the step is adjusted.',
+        items: {
+          $ref: '#/components/schemas/PrescriptionRevision',
+        },
+      },
+    },
+  },
   AssignmentStatus: {
     type: 'string',
     enum: ['proposed', 'active', 'ended'],
+  },
+  AssistantFigures: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`.',
+    required: [
+      'generated_at',
+      'window_days',
+      'minimum_aggregate',
+      'confirmed_share_goal',
+      'total',
+      'recipients',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      window_days: {
+        type: 'integer',
+        minimum: 1,
+        description: 'How many days back a proposal or a note may have been written.',
+      },
+      minimum_aggregate: {
+        type: 'integer',
+        minimum: 1,
+        description: 'The fewest people a line has to have behind it to be told.',
+      },
+      confirmed_share_goal: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description:
+          'The share of confirmed over decided that lets the assistant open. The only goal.',
+      },
+      total: {
+        $ref: '#/components/schemas/AssistantFiguresLine',
+      },
+      recipients: {
+        type: 'array',
+        minItems: 2,
+        maxItems: 2,
+        description: 'Whoever trains alone first, then the professionals.',
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresRecipient',
+        },
+      },
+    },
+  },
+  AssistantFiguresAvailability: {
+    type: 'string',
+    description:
+      '`below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.',
+    enum: ['available', 'below_threshold'],
+  },
+  AssistantFiguresLine: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one group of people.',
+    required: [
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresRecipient: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one side, and of each kind of signal with something counted.',
+    required: [
+      'recipient',
+      'signals',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      recipient: {
+        type: 'string',
+        enum: ['self', 'professional'],
+      },
+      signals: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/AssistantFiguresSignal',
+        },
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantFiguresSignal: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The figures of one kind of signal of one side.',
+    required: [
+      'signal_kind',
+      'availability',
+      'decided',
+      'confirmed',
+      'dismissed',
+      'expired',
+      'confirmed_share',
+      'confirmed_with_values',
+      'confirmed_unadjusted',
+      'unadjusted_share',
+      'hours_to_decision',
+      'measured',
+      'improved',
+      'improved_share',
+      'notes_reacted',
+      'notes_useful',
+      'useful_share',
+    ],
+    properties: {
+      signal_kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      availability: {
+        $ref: '#/components/schemas/AssistantFiguresAvailability',
+      },
+      decided: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Confirmed and dismissed.',
+      },
+      confirmed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      dismissed: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      expired: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Counted apart: what nobody decided in time is no decision.',
+      },
+      confirmed_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Confirmed among decided.',
+      },
+      confirmed_with_values: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones that still hold their values: not an observation, nor one emptied since.',
+      },
+      confirmed_unadjusted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, the ones where every value entered the plan as it was proposed.',
+      },
+      unadjusted_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Unadjusted among the confirmed ones with values.',
+      },
+      hours_to_decision: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'The median hours between a proposal appearing and being decided.',
+      },
+      measured: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Confirmed ones with an outcome three weeks later. `unknown` is not an outcome.',
+      },
+      improved: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      improved_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Improved among measured.',
+      },
+      notes_reacted: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Notes told to a person that she reacted to.',
+      },
+      notes_useful: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      useful_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'Useful among the notes somebody reacted to.',
+      },
+    },
+  },
+  AssistantRuns: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What the assistant did in its last fourteen days and the last texts it kept in shadow. A share is null while there is nothing to divide by.',
+    required: [
+      'generated_at',
+      'days_needed',
+      'without_model_limit',
+      'refused_limit',
+      'proposals_needed',
+      'summary',
+      'days',
+      'reasons',
+      'texts',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      days_needed: {
+        type: 'integer',
+        minimum: 1,
+      },
+      without_model_limit: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of what is written that a rule has to stay under.',
+      },
+      refused_limit: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of the drafts of a model that the refused ones have to stay under.',
+      },
+      proposals_needed: {
+        type: 'integer',
+        minimum: 1,
+        description: 'How many proposals in shadow somebody has to read.',
+      },
+      summary: {
+        $ref: '#/components/schemas/AssistantRunsSummary',
+      },
+      days: {
+        type: 'array',
+        maxItems: 14,
+        items: {
+          $ref: '#/components/schemas/AssistantRunsDay',
+        },
+      },
+      reasons: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/AssistantRunsReason',
+        },
+      },
+      texts: {
+        type: 'array',
+        maxItems: 50,
+        items: {
+          $ref: '#/components/schemas/AssistantShadowText',
+        },
+      },
+    },
+  },
+  AssistantRunsDay: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['day', 'runs', 'by_model', 'by_rule', 'cancelled', 'broken', 'cost_usd'],
+    properties: {
+      day: {
+        type: 'string',
+        format: 'date',
+      },
+      runs: {
+        type: 'integer',
+        minimum: 0,
+      },
+      by_model: {
+        type: 'integer',
+        minimum: 0,
+      },
+      by_rule: {
+        type: 'integer',
+        minimum: 0,
+      },
+      cancelled: {
+        type: 'integer',
+        minimum: 0,
+      },
+      broken: {
+        type: 'integer',
+        minimum: 0,
+      },
+      cost_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+    },
+  },
+  AssistantRunsReason: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Why runs did not end in a text of a model, the commonest first.',
+    required: ['reason', 'runs'],
+    properties: {
+      reason: {
+        type: 'string',
+        enum: [
+          'model-unavailable',
+          'model-rejected',
+          'answer-refused',
+          'out-of-turns',
+          'out-of-time',
+          'out-of-tokens',
+          'guardrail',
+          'no-model',
+          'day-ceiling',
+          'attempts',
+          'not-for-a-model',
+          'signal-over',
+          'no-longer-allowed',
+          'consent-withdrawn',
+        ],
+      },
+      runs: {
+        type: 'integer',
+        minimum: 1,
+      },
+    },
+  },
+  AssistantRunsSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'days_counted',
+      'runs',
+      'by_model',
+      'by_rule',
+      'cancelled',
+      'broken',
+      'without_model_share',
+      'drafts',
+      'refused_share',
+      'proposals_in_shadow',
+      'cost_usd',
+      'verdict',
+    ],
+    properties: {
+      days_counted: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Days since the first run, up to `days_needed`.',
+      },
+      runs: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Runs that ended in the fourteen days.',
+      },
+      by_model: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Of those, how many left a text a model wrote.',
+      },
+      by_rule: {
+        type: 'integer',
+        minimum: 0,
+        description: 'How many left the notice of a rule instead.',
+      },
+      cancelled: {
+        type: 'integer',
+        minimum: 0,
+        description: 'How many ended with nothing to tell, such as a signal that was over.',
+      },
+      broken: {
+        type: 'integer',
+        minimum: 0,
+        description: 'How many were given up after every try.',
+      },
+      without_model_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: '`by_rule` over what was written.',
+      },
+      drafts: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Drafts a model handed in, accepted or not.',
+      },
+      refused_share: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of those drafts the check refused.',
+      },
+      proposals_in_shadow: {
+        type: 'integer',
+        minimum: 0,
+      },
+      cost_usd: {
+        type: 'number',
+        minimum: 0,
+        description: 'What the requests of the fourteen days cost.',
+      },
+      verdict: {
+        $ref: '#/components/schemas/AssistantRunsVerdict',
+      },
+    },
+  },
+  AssistantRunsVerdict: {
+    type: 'string',
+    description:
+      '`exceeded` with a broken run or over a limit; otherwise `waiting` until there are enough days and proposals, and then `met`. Whether a proposal would do harm is for whoever reads them to say.',
+    enum: ['waiting', 'met', 'exceeded'],
+  },
+  AssistantShadowChange: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'One value of a plan the proposal would change.',
+    required: ['kind', 'from', 'to', 'unit'],
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['target_load', 'target_reps', 'target_sets'],
+      },
+      from: {
+        type: 'number',
+        exclusiveMinimum: 0,
+      },
+      to: {
+        type: 'number',
+        exclusiveMinimum: 0,
+      },
+      unit: {
+        type: ['string', 'null'],
+        enum: ['kg', 'lb', null],
+      },
+    },
+  },
+  AssistantShadowText: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'One text kept in shadow, with its figures painted in its language. The person is «tu cliente» or «your client» where the text names her.',
+    required: [
+      'id',
+      'kind',
+      'written_by',
+      'written_on',
+      'signal_kind',
+      'recipient',
+      'language',
+      'message',
+      'for_person',
+      'changes',
+    ],
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      kind: {
+        type: 'string',
+        enum: ['proposal', 'notice'],
+      },
+      written_by: {
+        type: 'string',
+        enum: ['model', 'rule'],
+      },
+      written_on: {
+        type: 'string',
+        format: 'date',
+      },
+      signal_kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      recipient: {
+        type: 'string',
+        description: 'Who would read it, her professional or she herself.',
+        enum: ['professional', 'self'],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: 'string',
+        maxLength: 1000,
+      },
+      for_person: {
+        type: ['string', 'null'],
+        maxLength: 1000,
+        description: 'What her professional could send her, when the text is for one.',
+      },
+      changes: {
+        type: 'array',
+        maxItems: 3,
+        items: {
+          $ref: '#/components/schemas/AssistantShadowChange',
+        },
+      },
+    },
   },
   Attempt: {
     type: 'object',
@@ -490,6 +1342,27 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       status: {
         $ref: '#/components/schemas/ExecutionStatus',
+      },
+    },
+  },
+  AttentionAwaitingActivationNotice: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory.',
+    required: ['availability', 'count', 'oldest_requested_at'],
+    properties: {
+      availability: {
+        type: 'string',
+        enum: ['available', 'withheld'],
+      },
+      count: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      oldest_requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
       },
     },
   },
@@ -680,50 +1553,53 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
-  AuthenticatedMediaLink: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['href', 'method'],
-    example: {
-      href: '/studio/v1/organizations/018f6f8d-2b00-7a00-8000-000000000101/clients/018f6f8d-2b00-7a00-8000-000000000102/nutrition/meals/0190f2d6-68d0-7b4a-8d7f-d152223eed28/photo',
-      method: 'GET',
-    },
-    properties: {
-      href: {
-        type: 'string',
-        format: 'uri-reference',
-        pattern: '^/studio/v1/organizations/[^/?#]+/clients/[^/?#]+/nutrition/meals/[^/?#]+/photo$',
-        description:
-          'Authenticated API URL; the bearer token and live authorization are required on every GET.',
-      },
-      method: {
-        type: 'string',
-        const: 'GET',
-      },
-    },
-  },
   AuthorizedExecution: {
+    description:
+      'One session as the list shows it, with what was recorded in it. A load and a distance come back as the person typed them. No heart rate, pain, body weight or capture device.',
     type: 'object',
     additionalProperties: false,
     required: [
       'id',
       'started_at',
+      'ended_at',
       'timezone',
+      'activity_type_code',
+      'activity_type_name',
+      'discipline_code',
       'achieved_level',
-      'strength_sets',
-      'body_weight',
-      'pain_reports',
+      'origin',
+      'planned_session_id',
       'applied_scope',
+      'segments',
+      'strength_sets',
+      'endurance_laps',
+      'interval_results',
+      'round_results',
+      'mobility_results',
+      'observations',
     ],
     example: {
       id: '0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b',
       started_at: '2026-07-27T06:04:00-05:00',
+      ended_at: '2026-07-27T07:01:00-05:00',
       timezone: 'America/Bogota',
+      activity_type_code: 'strength_training',
+      activity_type_name: 'Strength training',
+      discipline_code: 'strength',
       achieved_level: 'detailed',
+      origin: 'relationship',
+      planned_session_id: '0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a60',
+      applied_scope: {
+        code: 'relationship_training',
+        version: 1,
+      },
+      segments: [],
       strength_sets: [
         {
+          segment_position: null,
           order: 1,
           movement_id: '018f6f8d-2b00-7a00-8000-000000000601',
+          movement_name: 'Back squat',
           achieved_reps: 8,
           load: {
             value: 80,
@@ -732,12 +1608,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           rpe: 8,
         },
       ],
-      body_weight: null,
-      pain_reports: null,
-      applied_scope: {
-        code: 'relationship_training',
-        version: 1,
-      },
+      endurance_laps: [],
+      interval_results: [],
+      round_results: [],
+      mobility_results: [],
+      observations: [],
     },
     properties: {
       id: {
@@ -747,145 +1622,95 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         format: 'date-time',
       },
+      ended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
       timezone: {
         $ref: '#/components/schemas/IanaTimeZone',
       },
+      activity_type_code: {
+        type: 'string',
+      },
+      activity_type_name: {
+        type: 'string',
+      },
+      discipline_code: {
+        type: 'string',
+      },
       achieved_level: {
-        $ref: '#/components/schemas/CompletenessLevel',
-      },
-      strength_sets: {
-        type: 'array',
-        items: {
-          $ref: '#/components/schemas/AuthorizedStrengthSet',
-        },
-      },
-      body_weight: {
         oneOf: [
           {
-            $ref: '#/components/schemas/MeasuredValue',
+            $ref: '#/components/schemas/CompletenessLevel',
           },
           {
             type: 'null',
           },
         ],
       },
-      pain_reports: {
-        type: ['array', 'null'],
-        items: {
-          type: 'string',
-          maxLength: 500,
-        },
+      origin: {
+        $ref: '#/components/schemas/AuthorizedExecutionOrigin',
+      },
+      planned_session_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
       },
       applied_scope: {
         $ref: '#/components/schemas/AppliedScope',
       },
-    },
-  },
-  AuthorizedNutritionMeal: {
-    type: 'object',
-    additionalProperties: false,
-    required: [
-      'id',
-      'occurred_at',
-      'local_date',
-      'timezone',
-      'meal_type',
-      'note',
-      'revision_number',
-      'items',
-      'photo',
-      'applied_scopes',
-    ],
-    example: {
-      id: '0190f2d6-68d0-7b4a-8d7f-d152223eed28',
-      occurred_at: '2026-07-28T12:30:00-05:00',
-      local_date: '2026-07-28',
-      timezone: 'America/Bogota',
-      meal_type: 'lunch',
-      note: 'Registro manual',
-      revision_number: 0,
-      items: [
-        {
-          position: 1,
-          name: 'Pollo con arroz',
-          quantity: 320,
-          quantity_unit: 'g',
-          nutrients: [
-            {
-              nutrient_code: 'protein',
-              value: 42,
-              unit: 'g',
-            },
-          ],
-        },
-      ],
-      photo: {
-        href: '/studio/v1/organizations/018f6f8d-2b00-7a00-8000-000000000101/clients/018f6f8d-2b00-7a00-8000-000000000102/nutrition/meals/0190f2d6-68d0-7b4a-8d7f-d152223eed28/photo',
-        method: 'GET',
-      },
-      applied_scopes: [
-        {
-          code: 'nutrition_intake',
-          version: 1,
-        },
-        {
-          code: 'nutrition_media',
-          version: 1,
-        },
-      ],
-    },
-    properties: {
-      id: {
-        $ref: '#/components/schemas/Uuid',
-      },
-      occurred_at: {
-        type: 'string',
-        format: 'date-time',
-      },
-      local_date: {
-        type: 'string',
-        format: 'date',
-      },
-      timezone: {
-        $ref: '#/components/schemas/IanaTimeZone',
-      },
-      meal_type: {
-        $ref: '#/components/schemas/MealType',
-      },
-      note: {
-        type: ['string', 'null'],
-        maxLength: 1000,
-      },
-      revision_number: {
-        type: 'integer',
-        minimum: 0,
-      },
-      items: {
+      observations: {
+        description:
+          "What this relationship's coaches noted on the session, oldest first, each under its own category: one of health context only while she shares it.",
         type: 'array',
         items: {
-          $ref: '#/components/schemas/NutritionMealItem',
+          $ref: '#/components/schemas/ProfessionalObservation',
         },
       },
-      photo: {
-        oneOf: [
-          {
-            $ref: '#/components/schemas/AuthenticatedMediaLink',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      applied_scopes: {
+      segments: {
         type: 'array',
-        maxItems: 2,
         items: {
-          $ref: '#/components/schemas/AppliedScope',
+          $ref: '#/components/schemas/ExecutionDetailSegment',
+        },
+      },
+      strength_sets: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailStrengthSet',
+        },
+      },
+      endurance_laps: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailEnduranceLap',
+        },
+      },
+      interval_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailIntervalResult',
+        },
+      },
+      round_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailRoundResult',
+        },
+      },
+      mobility_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailMobilityResult',
         },
       },
     },
   },
-  AuthorizedNutritionMealPage: {
+  AuthorizedExecutionOrigin: {
+    description:
+      '`relationship` was produced inside this relationship and is shown under `relationship_training`; `prior` is what she trained on her own, shown under `prior_training_history`.',
+    type: 'string',
+    enum: ['relationship', 'prior'],
+  },
+  AuthorizedExecutionPage: {
     type: 'object',
     additionalProperties: false,
     required: ['data', 'page'],
@@ -893,11 +1718,74 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       data: {
         type: 'array',
         items: {
-          $ref: '#/components/schemas/AuthorizedNutritionMeal',
+          $ref: '#/components/schemas/AuthorizedExecutionSummary',
         },
       },
       page: {
         $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  AuthorizedExecutionSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'started_at',
+      'ended_at',
+      'timezone',
+      'activity_type_code',
+      'activity_type_name',
+      'discipline_code',
+      'achieved_level',
+      'origin',
+      'planned_session_id',
+      'applied_scope',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      ended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      activity_type_code: {
+        type: 'string',
+      },
+      activity_type_name: {
+        type: 'string',
+      },
+      discipline_code: {
+        type: 'string',
+      },
+      achieved_level: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/CompletenessLevel',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      origin: {
+        $ref: '#/components/schemas/AuthorizedExecutionOrigin',
+      },
+      planned_session_id: {
+        description: 'The planned session it fulfilled; only for a session of this relationship.',
+        type: ['string', 'null'],
+        format: 'uuid',
+      },
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
       },
     },
   },
@@ -985,39 +1873,30 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
-  AuthorizedStrengthSet: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['order', 'movement_id', 'achieved_reps', 'load', 'rpe'],
-    properties: {
-      order: {
-        type: 'integer',
-        minimum: 1,
-      },
-      movement_id: {
-        type: ['string', 'null'],
-        format: 'uuid',
-      },
-      achieved_reps: {
-        type: ['integer', 'null'],
-        minimum: 1,
-      },
-      load: {
-        oneOf: [
-          {
-            $ref: '#/components/schemas/Load',
-          },
-          {
-            type: 'null',
-          },
-        ],
-      },
-      rpe: {
-        type: ['number', 'null'],
-        minimum: 0,
-        maximum: 10,
-      },
+  AvailableEquipmentPiece: {
+    type: 'string',
+    enum: [
+      'bodyweight',
+      'dumbbell',
+      'kettlebell',
+      'barbell',
+      'bench',
+      'pull_up_bar',
+      'cable',
+      'machine',
+      'cardio_machine',
+    ],
+    description:
+      'HU-SP-013 criterion 2. The codes of the equipment catalogue, listed here because the question cannot wait for that catalogue to be published.',
+  },
+  AvailableEquipmentSet: {
+    type: 'array',
+    uniqueItems: true,
+    maxItems: 9,
+    items: {
+      $ref: '#/components/schemas/AvailableEquipmentPiece',
     },
+    description: 'Always ordered by code.',
   },
   BackofficeAccountRecovery: {
     type: 'object',
@@ -1292,7 +2171,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   BackofficeGlobalCatalogue: {
     type: 'object',
     additionalProperties: false,
-    required: ['disciplines', 'activity_types', 'movements', 'equipment_availability'],
+    required: ['disciplines', 'activity_types', 'movements', 'equipment', 'equipment_availability'],
     properties: {
       disciplines: {
         type: 'array',
@@ -1312,7 +2191,15 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           $ref: '#/components/schemas/GlobalCatalogueEntry',
         },
       },
+      equipment: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/GlobalCatalogueEquipment',
+        },
+      },
       equipment_availability: {
+        description:
+          'Always `available` now that equipment is published here. Kept for screens that still read it.',
         $ref: '#/components/schemas/SupportBlockAvailability',
       },
     },
@@ -1522,6 +2409,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       suspension: {
         $ref: '#/components/schemas/OrganizationSuspension',
       },
+      activation: {
+        $ref: '#/components/schemas/OrganizationActivation',
+      },
     },
   },
   BackofficeOrganizationPage: {
@@ -1557,6 +2447,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'active_member_count',
       'site_count',
       'people_served',
+      'awaiting_activation',
     ],
     properties: {
       organization_id: {
@@ -1599,6 +2490,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         minimum: 0,
         description: 'How many people the gym serves now. The file carries the states.',
       },
+      awaiting_activation: {
+        type: 'boolean',
+        description: 'Created in Studio and not yet activated by Allfit (TECH-403).',
+      },
     },
   },
   BackofficePasswordRequest: {
@@ -1627,7 +2522,6 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'assurance_level',
       'authentication_method',
       'operator',
-      'analytics',
       'assurance_verified_at',
       'inactivity_expires_at',
       'absolute_expires_at',
@@ -1661,9 +2555,6 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             maxLength: 100,
           },
         },
-      },
-      analytics: {
-        $ref: '#/components/schemas/AnalyticsIdentity',
       },
       assurance_verified_at: {
         type: 'string',
@@ -1784,6 +2675,263 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     ],
   },
+  BackofficeWaitlistChannel: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'source'],
+    description:
+      "Where a sign-up came from. `source` is what its link named, trimmed and in lower case, and is null for every other kind: `referral` joined with somebody's code, `direct` with neither, and `other` only appears in the totals, for the channels folded past the twenty largest.",
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['source', 'referral', 'direct', 'other'],
+      },
+      source: {
+        type: ['string', 'null'],
+        maxLength: 120,
+      },
+    },
+  },
+  BackofficeWaitlistFraudMark: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reason'],
+    properties: {
+      reason: {
+        type: 'string',
+        minLength: 4,
+        maxLength: 200,
+        pattern: '^[^\\u0000-\\u001F\\u007F]+$',
+        description:
+          'Why the sign-up is fraud, on one line. It stays in the record of the mark. Surrounding spaces are dropped.',
+      },
+    },
+  },
+  BackofficeWaitlistFraudWithdrawal: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reason'],
+    properties: {
+      reason: {
+        type: 'string',
+        minLength: 4,
+        maxLength: 200,
+        pattern: '^[^\\u0000-\\u001F\\u007F]+$',
+        description:
+          'Why the mark was a mistake, on one line. It stays in the record of the withdrawal. Surrounding spaces are dropped.',
+      },
+    },
+  },
+  BackofficeWaitlistSignup: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'name',
+      'email',
+      'language',
+      'referral_code',
+      'joined_at',
+      'confirmed_at',
+      'founding_number',
+      'channel',
+      'invited_by',
+      'discard_reason',
+      'fraud',
+      'fraud_withdrawal',
+      'has_space_account',
+      'referrals',
+      'referrals_sharing_connection',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      name: {
+        type: 'string',
+      },
+      email: {
+        type: 'string',
+        format: 'email',
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      referral_code: {
+        type: 'string',
+      },
+      joined_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      confirmed_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      founding_number: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 100,
+      },
+      channel: {
+        $ref: '#/components/schemas/BackofficeWaitlistChannel',
+      },
+      invited_by: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['name', 'referral_code'],
+        properties: {
+          name: {
+            type: 'string',
+          },
+          referral_code: {
+            type: 'string',
+          },
+        },
+      },
+      discard_reason: {
+        type: ['string', 'null'],
+        enum: ['self_referral', 'same_device', 'fraud', null],
+        description:
+          'Why the sign-up does not count for whoever invited it. The reason is all that is said: never the connection or the device it was judged by.',
+      },
+      fraud: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        description: 'The fraud mark that stands. Null once it is taken back.',
+        required: ['reason', 'marked_at', 'previous_discard_reason', 'withheld_founding_number'],
+        properties: {
+          reason: {
+            type: 'string',
+          },
+          marked_at: {
+            type: 'string',
+            format: 'date-time',
+          },
+          previous_discard_reason: {
+            type: ['string', 'null'],
+            enum: ['self_referral', 'same_device', null],
+            description:
+              'Why the sign-up did not count before the mark, and so what taking the mark back returns it to.',
+          },
+          withheld_founding_number: {
+            type: ['integer', 'null'],
+            minimum: 1,
+            maximum: 100,
+            description:
+              'The Founding Member number the mark took from a sign-up that had its account. Nobody inherits it, and taking the mark back returns it.',
+          },
+        },
+      },
+      fraud_withdrawal: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        description:
+          "The withdrawal of the sign-up's last fraud mark. Null while a mark stands, and for a sign-up that was never marked.",
+        required: ['reason', 'withdrawn_at'],
+        properties: {
+          reason: {
+            type: 'string',
+          },
+          withdrawn_at: {
+            type: 'string',
+            format: 'date-time',
+          },
+        },
+      },
+      referrals: {
+        type: 'integer',
+        minimum: 0,
+        description: "Sign-ups that joined with this one's code, confirmed and count.",
+      },
+      referrals_sharing_connection: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          "How many of its referrals joined from this sign-up's own connection, or from the same connection as another of them. A signal, not a discard.",
+      },
+      has_space_account: {
+        type: 'boolean',
+        description:
+          "Whether the sign-up is linked to an Allfit Space account: its person finished the onboarding with the sign-up's email (`OP-WL-006`).",
+      },
+    },
+  },
+  BackofficeWaitlistSignupPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/BackofficeWaitlistSignup',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  BackofficeWaitlistTotals: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'signups',
+      'confirmed',
+      'founding_members',
+      'marked_as_fraud',
+      'with_account',
+      'channels',
+    ],
+    properties: {
+      signups: {
+        type: 'integer',
+        minimum: 0,
+      },
+      confirmed: {
+        type: 'integer',
+        minimum: 0,
+      },
+      founding_members: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 100,
+      },
+      marked_as_fraud: {
+        type: 'integer',
+        minimum: 0,
+      },
+      with_account: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Sign-ups linked to an Allfit Space account (`OP-WL-006`).',
+      },
+      channels: {
+        type: 'array',
+        maxItems: 21,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['channel', 'signups', 'confirmed'],
+          properties: {
+            channel: {
+              $ref: '#/components/schemas/BackofficeWaitlistChannel',
+            },
+            signups: {
+              type: 'integer',
+              minimum: 0,
+            },
+            confirmed: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
+      },
+    },
+  },
   BillingPeriod: {
     type: 'string',
     enum: ['month', 'year'],
@@ -1813,7 +2961,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   BodyPhoto: {
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'taken_on', 'created_at', 'photo'],
+    required: ['id', 'taken_on', 'created_at', 'photo', 'shared_with'],
     properties: {
       id: {
         $ref: '#/components/schemas/UuidV7',
@@ -1828,6 +2976,13 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       photo: {
         $ref: '#/components/schemas/SignedMediaUrl',
+      },
+      shared_with: {
+        type: 'array',
+        description: 'The gyms she shows this photo to now; empty when it is hers alone.',
+        items: {
+          $ref: '#/components/schemas/BodyPhotoShareSummary',
+        },
       },
     },
   },
@@ -1858,10 +3013,84 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  BodyPhotoShare: {
+    description:
+      'One of her photos and one gym. `withdrawn` is no longer shown; `withdrawn_at` says since when.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'body_photo_id',
+      'relationship_id',
+      'organization',
+      'status',
+      'shared_at',
+      'withdrawn_at',
+    ],
+    properties: {
+      body_photo_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'display_name'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          display_name: {
+            type: 'string',
+          },
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['shared', 'withdrawn'],
+      },
+      shared_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      withdrawn_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  BodyPhotoShareCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['relationship_id'],
+    properties: {
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+    },
+  },
+  BodyPhotoShareSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['relationship_id', 'organization_name', 'shared_at'],
+    properties: {
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization_name: {
+        type: 'string',
+      },
+      shared_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
   BodyProgressDeletion: {
     type: 'object',
     additionalProperties: false,
-    required: ['body_progress_record_id', 'disposition_case_id', 'status'],
+    required: ['body_progress_record_id', 'disposition_case_id', 'status', 'hold'],
     properties: {
       body_progress_record_id: {
         $ref: '#/components/schemas/UuidV7',
@@ -1870,8 +3099,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         $ref: '#/components/schemas/UuidV7',
       },
       status: {
-        type: 'string',
-        enum: ['deleted'],
+        $ref: '#/components/schemas/DeletionState',
+      },
+      hold: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/DeletionHold',
+          },
+          {
+            type: 'null',
+          },
+        ],
       },
     },
   },
@@ -1968,6 +3206,35 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     description: 'Masses in `kg` or `lb`, lengths in `m`, `cm` or `in`, body fat in `percent`.',
     enum: ['kg', 'lb', 'm', 'cm', 'in', 'percent'],
   },
+  BreakGlassAgendaEntry: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scheduled_at', 'timezone', 'status', 'program_day', 'program_title', 'from_gym'],
+    properties: {
+      scheduled_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      status: {
+        type: 'string',
+        enum: ['scheduled', 'paused', 'cancelled', 'completed'],
+      },
+      program_day: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 7,
+      },
+      program_title: {
+        type: 'string',
+      },
+      from_gym: {
+        type: 'boolean',
+      },
+    },
+  },
   BreakGlassApproval: {
     type: 'object',
     additionalProperties: false,
@@ -2016,6 +3283,15 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           $ref: '#/components/schemas/BodyProgressRecord',
         },
       },
+      body_photo_days: {
+        type: 'array',
+        maxItems: 500,
+        description:
+          'HU-BO-009 criterion 3, returned with `body_progress`: the days the person has body photos and how many, newest first, a day with no measurement included. That a photo exists, never a reference to it or the photo itself.',
+        items: {
+          $ref: '#/components/schemas/BreakGlassPhotoDay',
+        },
+      },
       health_context: {
         type: 'array',
         maxItems: 500,
@@ -2037,20 +3313,35 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           $ref: '#/components/schemas/ExecutionDetail',
         },
       },
-    },
-  },
-  BreakGlassDecision: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['decision', 'reason_code'],
-    properties: {
-      decision: {
-        type: 'string',
-        enum: ['approved', 'rejected'],
+      relationship_training: {
+        type: 'array',
+        maxItems: 100,
+        description: 'Sessions trained under a gym, returned by a `relationship_training` read.',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetail',
+        },
       },
-      reason_code: {
-        type: 'string',
-        pattern: '^[A-Z][A-Z0-9_-]{2,63}$',
+      has_older_sessions: {
+        type: 'boolean',
+        description:
+          'HU-BO-008, returned with either training category: sessions older than this page remain. The next read sends the last session shown as `before`, and is a read of its own, logged before it answers.',
+      },
+      agenda: {
+        type: 'array',
+        maxItems: 100,
+        description:
+          "HU-BO-008 criterion 3, returned with either training category: what is planned from two weeks back onwards, each with its programme by name only. Her own programmes come with `prior_training_history`, a gym's with `relationship_training`. Never the programme's content or the gym.",
+        items: {
+          $ref: '#/components/schemas/BreakGlassAgendaEntry',
+        },
+      },
+      hidden_sessions: {
+        type: 'array',
+        description:
+          'HU-BO-008 criterion 4, returned with either training category: of the sessions the read returns, each one she hid from a gym and which gym, newest session first. A hiding she took back is not listed. It travels beside the sessions, never inside them, because the session shape is the one Studio reads too.',
+        items: {
+          $ref: '#/components/schemas/BreakGlassHiddenSession',
+        },
       },
     },
   },
@@ -2065,6 +3356,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       resource_type: {
         type: 'string',
         pattern: '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+      },
+      before: {
+        $ref: '#/components/schemas/BreakGlassSessionCursor',
       },
       resource_id: {
         type: ['string', 'null'],
@@ -2099,6 +3393,35 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       category: {
         $ref: '#/components/schemas/BreakGlassCategory',
+      },
+    },
+  },
+  BreakGlassHiddenSession: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'executed_session_id',
+      'relationship_id',
+      'organization_id',
+      'organization_name',
+      'hidden_at',
+    ],
+    properties: {
+      executed_session_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization_name: {
+        type: 'string',
+      },
+      hidden_at: {
+        type: 'string',
+        format: 'date-time',
       },
     },
   },
@@ -2154,6 +3477,21 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  BreakGlassPhotoDay: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['taken_on', 'photos'],
+    properties: {
+      taken_on: {
+        type: 'string',
+        format: 'date',
+      },
+      photos: {
+        type: 'integer',
+        minimum: 1,
+      },
+    },
+  },
   BreakGlassPurpose: {
     type: 'string',
     description:
@@ -2192,7 +3530,6 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'approvals',
       'exercise_count',
       'viewer_is_requester',
-      'viewer_can_decide',
       'viewer_can_exercise',
     ],
     properties: {
@@ -2224,13 +3561,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       required_approvals: {
         type: 'integer',
-        minimum: 1,
+        minimum: 0,
         maximum: 2,
+        description:
+          '0 for every window asked for since ADR-046, because asking opens it. 1 or 2 only on files asked for before, which keep their quorum.',
       },
       requested_duration_minutes: {
         type: 'integer',
         minimum: 1,
-        maximum: 30,
+        maximum: 60,
+        description:
+          '60 for every window asked for since ADR-046; 30 or 15 on files asked for before.',
       },
       requested_at: {
         type: 'string',
@@ -2265,6 +3606,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       approvals: {
         type: 'array',
+        description: 'Approvals recorded before ADR-046; empty on every window opened since.',
         items: {
           $ref: '#/components/schemas/BreakGlassApproval',
         },
@@ -2278,14 +3620,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           'Whether the caller opened this file. The Backoffice session carries no domain identifier, so the server answers this rather than the client re-deriving it from one.',
       },
-      viewer_can_decide: {
+      viewer_can_exercise: {
         type: 'boolean',
         description:
           'A hint for the screen, never authority: it saves offering a button that would always be refused. Every command revalidates on its own.',
-      },
-      viewer_can_exercise: {
-        type: 'boolean',
-        description: 'A hint for the screen, on the same terms as `viewer_can_decide`.',
       },
     },
   },
@@ -2440,6 +3778,22 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       '`incident_opened` is not a worse `unjustified`: it says somebody has to act, and it publishes a different domain event for that reason.',
     enum: ['justified', 'unjustified', 'incident_opened'],
   },
+  BreakGlassSessionCursor: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['started_at', 'id'],
+    description:
+      'HU-BO-008: the last session a training read already showed. The read answers the hundred sessions older than it. Only a training category pages; both halves or neither.',
+    properties: {
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+    },
+  },
   BreakGlassStatus: {
     type: 'string',
     enum: ['requested', 'approved', 'rejected', 'closed', 'expired'],
@@ -2452,7 +3806,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   CatalogActivityType: {
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'discipline_code', 'code', 'name'],
+    required: ['id', 'discipline_code', 'code', 'name', 'activity_family'],
     properties: {
       id: {
         $ref: '#/components/schemas/Uuid',
@@ -2469,6 +3823,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         minLength: 1,
         maxLength: 120,
+      },
+      activity_family: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ActivityFamily',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The family of target a step of this type takes, read from its effective default result contract, the same one the template validator reads. Null when no default contract is in force, and then every target is refused, so an editor offers none rather than guessing.',
       },
     },
   },
@@ -2593,6 +3959,70 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  CatalogueEquipmentPublication: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Global equipment. The code is chosen once and never means anything else.',
+    required: ['code', 'name'],
+    properties: {
+      code: {
+        type: 'string',
+        pattern: '^[a-z][a-z0-9_]{1,63}$',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+    },
+  },
+  CatalogueMovementEquipment: {
+    type: 'object',
+    additionalProperties: false,
+    description: "The movement's whole list; an empty one says it needs no equipment.",
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 30,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['code', 'requirement'],
+          properties: {
+            code: {
+              type: 'string',
+              pattern: '^[a-z][a-z0-9_]{1,63}$',
+            },
+            requirement: {
+              type: 'string',
+              enum: ['required', 'optional'],
+            },
+          },
+        },
+      },
+    },
+  },
+  CatalogueMovementEquipmentItem: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['code', 'name', 'requirement'],
+    properties: {
+      code: {
+        type: 'string',
+        pattern: '^[a-z][a-z0-9_]{1,63}$',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      requirement: {
+        type: 'string',
+        enum: ['required', 'optional'],
+      },
+    },
+  },
   CatalogueMovementPublication: {
     type: 'object',
     additionalProperties: false,
@@ -2637,6 +4067,157 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       name: {
         type: 'string',
+      },
+    },
+  },
+  ClientActiveNutritionGoal: {
+    description:
+      'The goal she follows now. Its version is named, and `from_this_relationship` is true, only when this relationship proposed it; otherwise nothing says who set it, why or which number it is.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['goal_version_id', 'from_this_relationship', 'activated_at', 'targets'],
+    properties: {
+      goal_version_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
+      },
+      from_this_relationship: {
+        type: 'boolean',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      targets: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/ClientNutritionGoalTarget',
+        },
+      },
+    },
+  },
+  ClientBiologicalSex: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['value', 'provenance'],
+    properties: {
+      value: {
+        $ref: '#/components/schemas/BiologicalSex',
+      },
+      provenance: {
+        $ref: '#/components/schemas/Provenance',
+      },
+    },
+  },
+  ClientBodyPhoto: {
+    description:
+      'A photo she shows this gym. Its image is read through `OP-IDN-060`; where it is kept never travels.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'taken_on', 'shared_at'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      taken_on: {
+        type: 'string',
+        format: 'date',
+      },
+      shared_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  ClientBodyPhotoPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientBodyPhoto',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  ClientBodyProgressPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientBodyProgressRecord',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  ClientBodyProgressRecord: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'metric_code',
+      'value',
+      'unit_code',
+      'original_value',
+      'original_unit_code',
+      'measured_on',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      metric_code: {
+        $ref: '#/components/schemas/BodyProgressMetricCode',
+      },
+      value: {
+        type: ['number', 'null'],
+        description: "In the canonical unit of the measurement's dimension.",
+      },
+      unit_code: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/BodyProgressUnitCode',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      original_value: {
+        type: ['number', 'null'],
+        description: 'What she typed, when it was not the canonical unit.',
+      },
+      original_unit_code: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/BodyProgressUnitCode',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      measured_on: {
+        type: 'string',
+        format: 'date',
       },
     },
   },
@@ -2692,7 +4273,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   ClientDirectoryPage: {
     type: 'object',
     additionalProperties: false,
-    required: ['data', 'page'],
+    required: ['data', 'page', 'guest_quota'],
     properties: {
       data: {
         type: 'array',
@@ -2703,6 +4284,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       page: {
         $ref: '#/components/schemas/Page',
+      },
+      guest_quota: {
+        $ref: '#/components/schemas/StudioGuestQuota',
       },
     },
   },
@@ -2750,6 +4334,78 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ClientHealthContextClaim: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'context_type',
+      'description',
+      'body_area',
+      'provenance',
+      'valid_from',
+      'valid_to',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      context_type: {
+        $ref: '#/components/schemas/HealthContextType',
+      },
+      description: {
+        type: ['string', 'null'],
+      },
+      body_area: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/HealthContextBodyArea',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null when she named no area, or when the version leaves it out.',
+      },
+      provenance: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Provenance',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      valid_from: {
+        type: 'string',
+        format: 'date-time',
+      },
+      valid_to: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  ClientHealthContextPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientHealthContextClaim',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   ClientInvitation: {
     type: 'object',
     additionalProperties: false,
@@ -2761,6 +4417,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'contact_hint',
       'expires_at',
       'scope_codes',
+      'program_proposal',
       'reused',
     ],
     properties: {
@@ -2791,6 +4448,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           $ref: '#/components/schemas/ScopeCode',
         },
       },
+      program_proposal: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientInvitationProgramProposal',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null when the invitation offers no program.',
+      },
       reused: {
         type: 'boolean',
         description: 'True when an equivalent pending invitation already existed.',
@@ -2819,6 +4487,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         items: {
           $ref: '#/components/schemas/ClientInvitationScopeRequest',
         },
+      },
+      program: {
+        $ref: '#/components/schemas/ClientInvitationProgramRequest',
       },
     },
   },
@@ -2862,6 +4533,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           'One answer per scope, keyed by scope code. A scope left out counts as rejected: silence is not consent.',
       },
+      program_decision: {
+        type: 'string',
+        enum: ['accepted', 'rejected'],
+        description:
+          'The answer to the program the invitation offers. Left out, it is declined. Only allowed when the invitation offers one.',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+        description:
+          "The zone of her device. The accepted program's calendar uses it, before the zone her device last set up and the one Studio proposed.",
+      },
     },
   },
   ClientInvitationDecisionResult: {
@@ -2875,6 +4557,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'intent_status',
       'relationship_id',
       'granted_scope_codes',
+      'program_proposal',
       'replayed',
     ],
     properties: {
@@ -2911,6 +4594,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         },
         description:
           'Possibly empty. An accepted relationship with no granted scope is a valid outcome, not a failure.',
+      },
+      program_proposal: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientInvitationProgramOutcome',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null when the invitation offered no program.',
       },
       replayed: {
         type: 'boolean',
@@ -2981,6 +4675,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'expires_at',
       'scope_options',
       'invited_by',
+      'program_proposal',
     ],
     properties: {
       id: {
@@ -3022,6 +4717,165 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         items: {
           $ref: '#/components/schemas/ClientInvitationScopeOption',
         },
+      },
+      program_proposal: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientInvitationProgramOffer',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null when the invitation offers no program.',
+      },
+    },
+  },
+  ClientInvitationProgramOffer: {
+    description:
+      'The first program the organization offers, as she is shown it before answering. It needs `required_scope` granted to be created.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'invitation_intent_id',
+      'program_version_id',
+      'title',
+      'version_number',
+      'weeks',
+      'repeats_forever',
+      'starts_on',
+      'required_scope',
+      'decision',
+    ],
+    properties: {
+      invitation_intent_id: {
+        $ref: '#/components/schemas/UuidV7',
+        description: 'The proposal she answers with `program_decision`.',
+      },
+      program_version_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      title: {
+        type: 'string',
+      },
+      version_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      weeks: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        description: 'Its length in weeks; null for one that repeats forever.',
+      },
+      repeats_forever: {
+        type: 'boolean',
+      },
+      starts_on: {
+        type: 'string',
+        format: 'date',
+        description: 'Tentative; the day she accepts if that is later.',
+      },
+      required_scope: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['scope_code', 'access_level'],
+        properties: {
+          scope_code: {
+            type: 'string',
+            enum: ['relationship_training'],
+          },
+          access_level: {
+            type: 'string',
+            enum: ['contribute'],
+          },
+        },
+      },
+      decision: {
+        type: ['string', 'null'],
+        enum: ['accepted', 'rejected', null],
+        description: 'Null until she answers.',
+      },
+    },
+  },
+  ClientInvitationProgramOutcome: {
+    description:
+      'What became of the program the invitation offered. Accepted and created carries `assignment_id`; accepted and not created carries `unmaterialized_reason`; declined carries neither.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['invitation_intent_id', 'intent_status', 'assignment_id', 'unmaterialized_reason'],
+    properties: {
+      invitation_intent_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      intent_status: {
+        $ref: '#/components/schemas/TeamInvitationIntentStatus',
+      },
+      assignment_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: "The gym's managed program, now in her Space.",
+      },
+      unmaterialized_reason: {
+        type: ['string', 'null'],
+        enum: ['training_not_granted', 'program_unavailable', null],
+        description:
+          '`training_not_granted`: she accepted it without granting `relationship_training` at `contribute`. `program_unavailable`: the version was retired before she answered, and none replaces it.',
+      },
+    },
+  },
+  ClientInvitationProgramProposal: {
+    description: 'The program the invitation offers, as Studio proposed it.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['invitation_intent_id', 'program_version_id', 'starts_on', 'timezone'],
+    properties: {
+      invitation_intent_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      program_version_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+    },
+  },
+  ClientInvitationProgramRequest: {
+    description:
+      'A first program for the person, answered by her on its own. Only a coach may propose one, and only beside a request for `relationship_training` at `contribute`.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['program_version_id', 'starts_on', 'timezone'],
+    example: {
+      program_version_id: '018f6f8d-2b00-7a00-8000-000000000201',
+      starts_on: '2026-11-09',
+      timezone: 'America/Bogota',
+    },
+    properties: {
+      program_version_id: {
+        $ref: '#/components/schemas/Uuid',
+        description: "A published version of one of this organization's programs.",
+      },
+      starts_on: {
+        type: 'string',
+        format: 'date',
+        description:
+          'Tentative. Today or later in `timezone`; if she accepts after it, the program starts the day she accepts.',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+        description:
+          'Only the last resort. The calendar uses the zone her device sends with the answer, else the one it last set up.',
       },
     },
   },
@@ -3099,6 +4953,632 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ClientNutritionDailySummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['local_date', 'meal_count', 'nutrient_totals'],
+    example: {
+      local_date: '2026-07-28',
+      meal_count: 3,
+      nutrient_totals: [
+        {
+          nutrient_code: 'energy',
+          value: 1840,
+          unit: 'kcal',
+        },
+      ],
+    },
+    properties: {
+      local_date: {
+        type: 'string',
+        format: 'date',
+      },
+      meal_count: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Null when her version does not share the day of a meal.',
+      },
+      nutrient_totals: {
+        description:
+          'What she recorded and the coach may see, added up; empty on a day with nothing, null when her version shares no nutrient values.',
+        type: ['array', 'null'],
+        maxItems: 32,
+        items: {
+          $ref: '#/components/schemas/NutrientValue',
+        },
+      },
+    },
+  },
+  ClientNutritionDailySummaryPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        maxItems: 31,
+        items: {
+          $ref: '#/components/schemas/ClientNutritionDailySummary',
+        },
+      },
+    },
+  },
+  ClientNutritionGoalAuthor: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'person_id'],
+    properties: {
+      kind: {
+        type: 'string',
+        const: 'professional',
+      },
+      person_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  ClientNutritionGoalDecision: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['decision', 'decided_at'],
+    properties: {
+      decision: {
+        type: 'string',
+        enum: ['accepted', 'rejected'],
+      },
+      decided_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  ClientNutritionGoalHistory: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page', 'active'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientNutritionGoalVersion',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+      active: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientActiveNutritionGoal',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  ClientNutritionGoalTarget: {
+    description: 'A target as her version shares it; a field it does not share is null.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['nutrient_code', 'mode', 'minimum', 'maximum', 'exact', 'unit'],
+    properties: {
+      nutrient_code: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/NutrientCode',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      mode: {
+        type: ['string', 'null'],
+        enum: ['minimum', 'maximum', 'range', 'exact', null],
+      },
+      minimum: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      maximum: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      exact: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      unit: {
+        type: ['string', 'null'],
+        enum: ['kcal', 'g', 'ml', null],
+      },
+    },
+  },
+  ClientNutritionGoalVersion: {
+    description:
+      'A version this relationship proposed. The author is named by id only, and the version number is never shown: it would count her own goals.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'status',
+      'rationale',
+      'author',
+      'targets',
+      'created_at',
+      'activated_at',
+      'cancelled_at',
+      'decision',
+    ],
+    example: {
+      id: '0190f2d6-68d2-71cf-8247-527651199d86',
+      status: 'proposed',
+      rationale: 'Para tu fase de definición',
+      author: {
+        kind: 'professional',
+        person_id: '018f6f8d-2b00-7a00-8000-000000000103',
+      },
+      targets: [
+        {
+          nutrient_code: 'protein',
+          mode: 'minimum',
+          minimum: 140,
+          maximum: null,
+          exact: null,
+          unit: 'g',
+        },
+      ],
+      created_at: '2026-07-28T17:30:00Z',
+      activated_at: null,
+      cancelled_at: null,
+      decision: null,
+    },
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        $ref: '#/components/schemas/NutritionGoalStatus',
+      },
+      rationale: {
+        type: ['string', 'null'],
+        maxLength: 2000,
+      },
+      author: {
+        $ref: '#/components/schemas/ClientNutritionGoalAuthor',
+      },
+      targets: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/ClientNutritionGoalTarget',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      cancelled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      decision: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientNutritionGoalDecision',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  ClientNutritionMeal: {
+    description:
+      'A meal as the coach who attends her sees it: the fields her `nutrition_intake` version shares, the rest null. Never its storage key nor its revision.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'occurred_at',
+      'local_date',
+      'timezone',
+      'meal_type',
+      'note',
+      'has_photo',
+      'items',
+    ],
+    example: {
+      id: '0190f2d6-68d0-7b4a-8d7f-d152223eed28',
+      occurred_at: '2026-07-28T12:30:00-05:00',
+      local_date: '2026-07-28',
+      timezone: 'America/Bogota',
+      meal_type: 'lunch',
+      note: 'Con prisa',
+      has_photo: true,
+      items: [
+        {
+          position: 1,
+          name: 'Pollo con arroz',
+          quantity: 320,
+          quantity_unit: 'g',
+          serving: null,
+          origin: 'typed',
+          nutrients: [
+            {
+              nutrient_code: 'protein',
+              value: 42,
+              unit: 'g',
+            },
+          ],
+        },
+      ],
+    },
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      local_date: {
+        type: 'string',
+        format: 'date',
+      },
+      timezone: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IanaTimeZone',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      meal_type: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/MealType',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      note: {
+        type: ['string', 'null'],
+        maxLength: 1000,
+      },
+      has_photo: {
+        type: ['boolean', 'null'],
+        description:
+          'Whether the meal has a photo, said only when she also shares `nutrition_media`; null otherwise. The photo has its own route.',
+      },
+      items: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/ClientNutritionMealItem',
+        },
+      },
+    },
+  },
+  ClientNutritionMealItem: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['position', 'name', 'quantity', 'quantity_unit', 'serving', 'origin', 'nutrients'],
+    properties: {
+      position: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 100,
+      },
+      name: {
+        type: ['string', 'null'],
+        maxLength: 160,
+      },
+      quantity: {
+        type: ['number', 'null'],
+        exclusiveMinimum: 0,
+      },
+      quantity_unit: {
+        type: ['string', 'null'],
+        maxLength: 16,
+      },
+      serving: {
+        type: ['string', 'null'],
+        maxLength: 40,
+      },
+      origin: {
+        type: ['string', 'null'],
+        enum: ['typed', 'catalog', 'photo', null],
+      },
+      nutrients: {
+        description: 'Null when her version shares no nutrient values.',
+        type: ['array', 'null'],
+        maxItems: 32,
+        items: {
+          $ref: '#/components/schemas/NutrientValue',
+        },
+      },
+    },
+  },
+  ClientNutritionMealPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'photo_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      photo_scope: {
+        description: 'The `nutrition_media` version that said which meals have a photo, or null.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/AppliedScope',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientNutritionMeal',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  ClientProfileClaim: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'attribute_code',
+      'value_text',
+      'value_numeric',
+      'unit_code',
+      'provenance',
+      'valid_from',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      attribute_code: {
+        type: 'string',
+        description:
+          'A training attribute, such as `primary_training_goal`, `training_experience`, `training_discipline` or `focus_areas`.',
+      },
+      value_text: {
+        type: ['string', 'null'],
+      },
+      value_numeric: {
+        type: ['number', 'null'],
+      },
+      unit_code: {
+        type: ['string', 'null'],
+      },
+      provenance: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Provenance',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      valid_from: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  ClientProgress: {
+    description:
+      'Her training as this coach may see it, oldest period first. Every figure is computed when it is read; nothing is stored that could outlive what she shares.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['period', 'sources', 'algorithm', 'periods', 'movements'],
+    properties: {
+      period: {
+        type: 'string',
+        enum: ['week', 'month'],
+      },
+      sources: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 2,
+        description: 'The categories the figures came from, with the version she accepted.',
+        items: {
+          $ref: '#/components/schemas/AppliedScope',
+        },
+      },
+      algorithm: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['e1rm', 'version'],
+        properties: {
+          e1rm: {
+            type: 'string',
+            const: 'epley',
+            description: 'The estimate from one to twelve repetitions, load × (1 + reps / 30).',
+          },
+          version: {
+            type: 'integer',
+            minimum: 1,
+          },
+        },
+      },
+      periods: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 12,
+        items: {
+          $ref: '#/components/schemas/ClientProgressPeriod',
+        },
+      },
+      movements: {
+        type: 'array',
+        maxItems: 50,
+        description: "Each movement's best in its latest period, best first.",
+        items: {
+          $ref: '#/components/schemas/ClientProgressMovement',
+        },
+      },
+    },
+  },
+  ClientProgressMovement: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'movement_id',
+      'name',
+      'best_kg',
+      'previous_best_kg',
+      'change_kg',
+      'best_e1rm_kg',
+      'bests',
+    ],
+    properties: {
+      movement_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      name: {
+        description: 'Null for a movement only she can name.',
+        type: ['string', 'null'],
+      },
+      best_kg: {
+        type: 'number',
+        minimum: 0,
+      },
+      previous_best_kg: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      change_kg: {
+        type: ['number', 'null'],
+      },
+      best_e1rm_kg: {
+        description:
+          'The best estimate in the window; null when no set had one to twelve repetitions.',
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      bests: {
+        type: 'array',
+        description:
+          "The movement's best in every period, oldest first; null where it was not trained.",
+        items: {
+          type: ['number', 'null'],
+          minimum: 0,
+        },
+      },
+    },
+  },
+  ClientProgressPeriod: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'starts_on',
+      'ends_before',
+      'sessions',
+      'trained_seconds',
+      'work_sets',
+      'volume_kg',
+      'muscles',
+    ],
+    properties: {
+      starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      ends_before: {
+        type: 'string',
+        format: 'date',
+      },
+      sessions: {
+        type: 'integer',
+        minimum: 0,
+      },
+      trained_seconds: {
+        type: 'integer',
+        minimum: 0,
+      },
+      work_sets: {
+        type: 'integer',
+        minimum: 0,
+      },
+      volume_kg: {
+        description: 'Null when nothing in the period was weighed.',
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      muscles: {
+        type: 'array',
+        description:
+          "How the period's work sets fall across the muscles, heaviest first. A set belongs to one muscle, the movement's primary.",
+        items: {
+          $ref: '#/components/schemas/SpacePeriodMuscle',
+        },
+      },
+    },
+  },
+  ClientTrainingProfile: {
+    description:
+      'Her training profile as the version she accepted shares it. A field the version leaves out is null, exactly like one never declared.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'biological_sex', 'attributes'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      biological_sex: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientBiologicalSex',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      attributes: {
+        type: 'array',
+        description: 'Every claim in force, by attribute and newest first.',
+        items: {
+          $ref: '#/components/schemas/ClientProfileClaim',
+        },
+      },
+    },
+  },
   CompletenessLevel: {
     type: 'string',
     enum: ['partial', 'summary', 'detailed', 'sensor_enriched'],
@@ -3145,6 +5625,198 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         minLength: 1,
         maxLength: 200,
+      },
+    },
+  },
+  CorrectionCancelReason: {
+    description:
+      'Why a proposal stopped waiting: she corrected the session herself (`target_changed`), annulled it, hid it from the organization, or the relationship ended.',
+    type: ['string', 'null'],
+    enum: ['target_changed', 'session_annulled', 'session_hidden', 'relationship_terminated', null],
+  },
+  CorrectionDecisionCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['decision'],
+    example: {
+      decision: 'accept',
+    },
+    properties: {
+      decision: {
+        type: 'string',
+        enum: ['accept', 'reject'],
+      },
+    },
+  },
+  CorrectionField: {
+    description: 'The field of a strength set a correction proposes a value for.',
+    type: 'string',
+    enum: ['achieved_reps', 'load', 'rpe'],
+  },
+  CorrectionProposal: {
+    description: 'A proposal as she sees it.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'execution_id',
+      'set_order',
+      'movement_id',
+      'movement_name',
+      'field',
+      'current',
+      'proposed',
+      'reason',
+      'status',
+      'cancel_reason',
+      'created_at',
+      'expires_at',
+      'settled_at',
+      'proposer_name',
+      'organization_name',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      execution_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      set_order: {
+        type: 'integer',
+        minimum: 1,
+      },
+      movement_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      movement_name: {
+        type: ['string', 'null'],
+      },
+      field: {
+        $ref: '#/components/schemas/CorrectionField',
+      },
+      current: {
+        description: 'What she had declared when it was proposed.',
+        allOf: [
+          {
+            $ref: '#/components/schemas/CorrectionValue',
+          },
+        ],
+      },
+      proposed: {
+        $ref: '#/components/schemas/CorrectionValue',
+      },
+      reason: {
+        type: 'string',
+      },
+      status: {
+        $ref: '#/components/schemas/CorrectionProposalStatus',
+      },
+      cancel_reason: {
+        $ref: '#/components/schemas/CorrectionCancelReason',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      proposer_name: {
+        type: 'string',
+      },
+      organization_name: {
+        type: 'string',
+      },
+    },
+  },
+  CorrectionProposalCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['execution_id', 'set_order', 'field', 'value', 'reason'],
+    example: {
+      execution_id: '0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b',
+      set_order: 2,
+      field: 'load',
+      value: 62.5,
+      unit: 'kg',
+      reason: 'La barra pesaba 2,5 kg más de lo anotado.',
+    },
+    properties: {
+      execution_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      set_order: {
+        description: "The set's order within the session, as the session shows it.",
+        type: 'integer',
+        minimum: 1,
+      },
+      field: {
+        $ref: '#/components/schemas/CorrectionField',
+      },
+      value: {
+        description:
+          'Repetitions are a whole number from 1 to 1000, an RPE is from 0 to 10, and a load is from 0 and below 10000 in its unit.',
+        type: 'number',
+        minimum: 0,
+      },
+      unit: {
+        description: 'A mass unit for a load; absent or null for the other fields.',
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 16,
+      },
+      reason: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 500,
+      },
+    },
+  },
+  CorrectionProposalPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/CorrectionProposal',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  CorrectionProposalStatus: {
+    description: '`expired` includes one past its thirty days that no sweep has marked yet.',
+    type: 'string',
+    enum: ['pending', 'accepted', 'rejected', 'expired', 'cancelled'],
+  },
+  CorrectionValue: {
+    description: 'A value for the field; `unit` is a mass unit for a load, and null otherwise.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['value', 'unit'],
+    properties: {
+      value: {
+        type: 'number',
+      },
+      unit: {
+        type: ['string', 'null'],
       },
     },
   },
@@ -3297,7 +5969,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       kind: {
         type: 'string',
-        enum: ['initial', 'renewal'],
+        enum: ['initial', 'renewal', 'name_change'],
       },
       status: {
         type: 'string',
@@ -3385,7 +6057,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       kind: {
         type: 'string',
-        enum: ['initial', 'renewal'],
+        enum: ['initial', 'renewal', 'name_change'],
+        description:
+          '`name_change` (HU-BO-021 criterion 7): the holder changed her name while the credential had a verification in force. That verification stays intact and in force; the reviewer decides whether the credential still matches her.',
       },
       requested_at: {
         type: 'string',
@@ -3445,7 +6119,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       viewer_can_decide: {
         type: 'boolean',
         description:
-          'A hint for the screen, never authority. False when the caller is the holder or shares an active organization with them.',
+          'A hint for the screen, never authority. False when the caller is the holder, shares an active organization with them, or is their assigned professional or has them as theirs (ADR-026).',
       },
     },
   },
@@ -3471,6 +6145,28 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   DataClassificationCode: {
     type: 'string',
     enum: ['operational', 'audit', 'identity_pii', 'training', 'body', 'nutrition', 'health'],
+  },
+  DeletionHold: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What the person is told about a hold keeping their data: the ground and the end. Never the case, its scope or who applied it.',
+    required: ['reason_code', 'valid_to'],
+    properties: {
+      reason_code: {
+        $ref: '#/components/schemas/LegalHoldReason',
+      },
+      valid_to: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  DeletionState: {
+    type: 'string',
+    description:
+      'Deleted; suspended under a legal hold; or pending, about to run because the hold that kept it ended.',
+    enum: ['deleted', 'suspended', 'pending'],
   },
   DispositionAction: {
     type: 'string',
@@ -3832,6 +6528,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'segments',
       'strength_sets',
       'endurance_laps',
+      'interval_results',
+      'round_results',
+      'mobility_results',
     ],
     properties: {
       id: {
@@ -3901,90 +6600,252 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       segments: {
         type: 'array',
         items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['position', 'activity_type_code'],
-          properties: {
-            position: {
-              type: 'integer',
-              minimum: 1,
-            },
-            activity_type_code: {
-              type: ['string', 'null'],
-            },
-          },
+          $ref: '#/components/schemas/ExecutionDetailSegment',
         },
       },
       strength_sets: {
         type: 'array',
         items: {
-          type: 'object',
-          additionalProperties: false,
-          required: [
-            'segment_position',
-            'order',
-            'movement_id',
-            'movement_name',
-            'achieved_reps',
-            'load',
-            'rpe',
-          ],
-          properties: {
-            segment_position: {
-              type: ['integer', 'null'],
-            },
-            order: {
-              type: 'integer',
-              minimum: 1,
-            },
-            movement_id: {
-              type: ['string', 'null'],
-              format: 'uuid',
-            },
-            movement_name: {
-              type: ['string', 'null'],
-            },
-            achieved_reps: {
-              type: ['integer', 'null'],
-            },
-            load: {
-              oneOf: [
-                {
-                  $ref: '#/components/schemas/Load',
-                },
-                {
-                  type: 'null',
-                },
-              ],
-            },
-            rpe: {
-              type: ['number', 'null'],
-            },
-          },
+          $ref: '#/components/schemas/ExecutionDetailStrengthSet',
         },
       },
       endurance_laps: {
         type: 'array',
         items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['segment_position', 'lap_number', 'distance', 'duration_seconds'],
-          properties: {
-            segment_position: {
-              type: ['integer', 'null'],
-            },
-            lap_number: {
-              type: 'integer',
-              minimum: 1,
-            },
-            distance: {
-              $ref: '#/components/schemas/Distance',
-            },
-            duration_seconds: {
-              type: 'number',
-            },
-          },
+          $ref: '#/components/schemas/ExecutionDetailEnduranceLap',
         },
+      },
+      interval_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailIntervalResult',
+        },
+      },
+      round_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailRoundResult',
+        },
+      },
+      mobility_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailMobilityResult',
+        },
+      },
+    },
+  },
+  ExecutionDetailEnduranceLap: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['segment_position', 'lap_number', 'distance', 'duration_seconds'],
+    properties: {
+      segment_position: {
+        type: ['integer', 'null'],
+      },
+      lap_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      distance: {
+        $ref: '#/components/schemas/Distance',
+      },
+      duration_seconds: {
+        type: 'number',
+      },
+    },
+  },
+  ExecutionDetailIntervalResult: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'segment_position',
+      'interval_number',
+      'work_duration_seconds',
+      'rest_duration_seconds',
+      'achieved_repetitions',
+      'distance',
+      'completed',
+    ],
+    properties: {
+      segment_position: {
+        type: ['integer', 'null'],
+      },
+      interval_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      work_duration_seconds: {
+        type: 'number',
+      },
+      rest_duration_seconds: {
+        type: ['number', 'null'],
+      },
+      achieved_repetitions: {
+        type: ['integer', 'null'],
+      },
+      distance: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Distance',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      completed: {
+        type: ['boolean', 'null'],
+      },
+    },
+  },
+  ExecutionDetailMobilityResult: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'segment_position',
+      'sequence_position',
+      'movement_id',
+      'movement_name',
+      'side',
+      'hold_duration_seconds',
+      'completed_repetitions',
+    ],
+    properties: {
+      segment_position: {
+        type: ['integer', 'null'],
+      },
+      sequence_position: {
+        type: 'integer',
+        minimum: 1,
+      },
+      movement_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
+      },
+      movement_name: {
+        type: ['string', 'null'],
+      },
+      side: {
+        type: ['string', 'null'],
+        enum: ['left', 'right', 'bilateral', 'not_applicable', null],
+      },
+      hold_duration_seconds: {
+        type: ['number', 'null'],
+      },
+      completed_repetitions: {
+        type: ['integer', 'null'],
+      },
+    },
+  },
+  ExecutionDetailRoundResult: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'segment_position',
+      'round_number',
+      'activity_family',
+      'completed_repetitions',
+      'duration_seconds',
+      'distance',
+      'load',
+    ],
+    properties: {
+      segment_position: {
+        type: ['integer', 'null'],
+      },
+      round_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      activity_family: {
+        type: 'string',
+        enum: ['strength', 'endurance', 'interval', 'mobility'],
+      },
+      completed_repetitions: {
+        type: ['integer', 'null'],
+      },
+      duration_seconds: {
+        type: ['number', 'null'],
+      },
+      distance: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Distance',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      load: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Load',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  ExecutionDetailSegment: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['position', 'activity_type_code'],
+    properties: {
+      position: {
+        type: 'integer',
+        minimum: 1,
+      },
+      activity_type_code: {
+        type: ['string', 'null'],
+      },
+    },
+  },
+  ExecutionDetailStrengthSet: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'segment_position',
+      'order',
+      'movement_id',
+      'movement_name',
+      'achieved_reps',
+      'load',
+      'rpe',
+    ],
+    properties: {
+      segment_position: {
+        type: ['integer', 'null'],
+      },
+      order: {
+        type: 'integer',
+        minimum: 1,
+      },
+      movement_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
+      },
+      movement_name: {
+        type: ['string', 'null'],
+      },
+      achieved_reps: {
+        type: ['integer', 'null'],
+      },
+      load: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Load',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      rpe: {
+        type: ['number', 'null'],
       },
     },
   },
@@ -4387,6 +7248,25 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  FrozenBodyProgressPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ClientBodyProgressRecord',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   FrozenContractRef: {
     type: 'object',
     additionalProperties: false,
@@ -4401,6 +7281,257 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  FrozenExecution: {
+    description:
+      'One frozen session as the list shows it, with what was recorded in it. No observations and no planned session: neither stayed readable after the end.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'started_at',
+      'ended_at',
+      'timezone',
+      'activity_type_code',
+      'activity_type_name',
+      'discipline_code',
+      'achieved_level',
+      'origin',
+      'applied_scope',
+      'segments',
+      'strength_sets',
+      'endurance_laps',
+      'interval_results',
+      'round_results',
+      'mobility_results',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      ended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      activity_type_code: {
+        type: 'string',
+      },
+      activity_type_name: {
+        type: 'string',
+      },
+      discipline_code: {
+        type: 'string',
+      },
+      achieved_level: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/CompletenessLevel',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      origin: {
+        $ref: '#/components/schemas/AuthorizedExecutionOrigin',
+      },
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      segments: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailSegment',
+        },
+      },
+      strength_sets: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailStrengthSet',
+        },
+      },
+      endurance_laps: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailEnduranceLap',
+        },
+      },
+      interval_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailIntervalResult',
+        },
+      },
+      round_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailRoundResult',
+        },
+      },
+      mobility_results: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ExecutionDetailMobilityResult',
+        },
+      },
+    },
+  },
+  FrozenExecutionPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/FrozenExecutionSummary',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  FrozenExecutionSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'started_at',
+      'ended_at',
+      'timezone',
+      'activity_type_code',
+      'activity_type_name',
+      'discipline_code',
+      'achieved_level',
+      'origin',
+      'applied_scope',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      ended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      activity_type_code: {
+        type: 'string',
+      },
+      activity_type_name: {
+        type: 'string',
+      },
+      discipline_code: {
+        type: 'string',
+      },
+      achieved_level: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/CompletenessLevel',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      origin: {
+        $ref: '#/components/schemas/AuthorizedExecutionOrigin',
+      },
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+    },
+  },
+  FrozenNutritionGoalVersion: {
+    description:
+      'A proposal of an ended relationship as it stood at the cut, in the fields the frozen version keeps readable; the rest null.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'status_at_cut',
+      'rationale',
+      'author',
+      'targets',
+      'created_at',
+      'activated_at',
+      'decision',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status_at_cut: {
+        description: 'Null when the frozen version does not keep her decisions readable.',
+        type: ['string', 'null'],
+        enum: ['proposed', 'accepted', 'rejected', 'superseded', 'cancelled', null],
+      },
+      rationale: {
+        type: ['string', 'null'],
+        maxLength: 2000,
+      },
+      author: {
+        $ref: '#/components/schemas/ClientNutritionGoalAuthor',
+      },
+      targets: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/ClientNutritionGoalTarget',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      decision: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ClientNutritionGoalDecision',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  FrozenNutritionGoalVersionPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['applied_scope', 'data', 'page'],
+    properties: {
+      applied_scope: {
+        $ref: '#/components/schemas/AppliedScope',
+      },
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/FrozenNutritionGoalVersion',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   GatewayProvider: {
     description:
       "The provider the organization collects through. The money goes to the organization's own account; Allfit never holds it.",
@@ -4411,7 +7542,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'object',
     additionalProperties: false,
     description:
-      'One entry of the global catalogue as its curator sees it. `in_use_count` is what already references it — templates, sessions and result contracts included — so archiving is never a blind decision. A movement has no code: it is identified by its normalised name.',
+      'One entry of the global catalogue as its curator sees it. `in_use_count` is what already references it — templates, sessions and result contracts included — so archiving is never a blind decision. A movement has no code: it is identified by its normalised name, and only a movement carries `equipment`.',
     required: [
       'kind',
       'id',
@@ -4435,6 +7566,47 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         pattern: '^[a-z][a-z0-9_]{1,63}$',
       },
       discipline_code: {
+        type: 'string',
+        pattern: '^[a-z][a-z0-9_]{1,63}$',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      status: {
+        type: 'string',
+        enum: ['draft', 'published', 'deprecated', 'archived'],
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      in_use_count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      equipment: {
+        type: 'array',
+        description: 'What a movement uses, required first. Absent for other kinds.',
+        maxItems: 30,
+        items: {
+          $ref: '#/components/schemas/CatalogueMovementEquipmentItem',
+        },
+      },
+    },
+  },
+  GlobalCatalogueEquipment: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Global equipment as its curator sees it. `in_use_count` is how many movements name it, so archiving is taken with the consequence in view.',
+    required: ['id', 'code', 'name', 'status', 'created_at', 'in_use_count'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      code: {
         type: 'string',
         pattern: '^[a-z][a-z0-9_]{1,63}$',
       },
@@ -4571,7 +7743,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   HealthContextDeletion: {
     type: 'object',
     additionalProperties: false,
-    required: ['health_context_claim_id', 'disposition_case_id', 'status'],
+    required: ['health_context_claim_id', 'disposition_case_id', 'status', 'hold'],
     properties: {
       health_context_claim_id: {
         $ref: '#/components/schemas/UuidV7',
@@ -4580,8 +7752,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         $ref: '#/components/schemas/UuidV7',
       },
       status: {
-        type: 'string',
-        enum: ['deleted'],
+        $ref: '#/components/schemas/DeletionState',
+      },
+      hold: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/DeletionHold',
+          },
+          {
+            type: 'null',
+          },
+        ],
       },
     },
   },
@@ -4604,6 +7785,250 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   HealthContextType: {
     type: 'string',
     enum: ['pain', 'limitation', 'recovery'],
+  },
+  HistoricalAccessCase: {
+    description:
+      'One case and where it stands. `expired` is an open case whose time ran out: it reads nothing, whether or not anyone has closed it yet.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'organization_id',
+      'relationship_id',
+      'person',
+      'cut_at',
+      'authorized',
+      'opened_by',
+      'purpose',
+      'case_reference',
+      'justification',
+      'status',
+      'opened_at',
+      'expires_at',
+      'closed_at',
+      'closed_reason',
+      'closed_by',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      person: {
+        $ref: '#/components/schemas/HistoricalCasePerson',
+      },
+      cut_at: {
+        description: 'When the relationship ended. Nothing after it is ever read.',
+        type: 'string',
+        format: 'date-time',
+      },
+      authorized: {
+        $ref: '#/components/schemas/HistoricalCaseMember',
+      },
+      opened_by: {
+        $ref: '#/components/schemas/HistoricalCaseMember',
+      },
+      purpose: {
+        $ref: '#/components/schemas/HistoricalAccessPurpose',
+      },
+      case_reference: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      justification: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+      },
+      status: {
+        type: 'string',
+        enum: ['open', 'closed', 'expired'],
+      },
+      opened_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      closed_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      closed_reason: {
+        type: ['string', 'null'],
+        enum: ['closed_by_manager', 'expired', 'grant_revoked', 'membership_ineligible', null],
+      },
+      closed_by: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/HistoricalCaseMember',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  HistoricalAccessCaseCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'relationship_id',
+      'authorized_membership_id',
+      'purpose',
+      'case_reference',
+      'justification',
+      'duration_hours',
+    ],
+    properties: {
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      authorized_membership_id: {
+        description:
+          "The opener's own membership, or the membership of the coach who held the relationship when it ended.",
+        allOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+        ],
+      },
+      purpose: {
+        $ref: '#/components/schemas/HistoricalAccessPurpose',
+      },
+      case_reference: {
+        description: 'The ticket, claim or file this case answers to.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      justification: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+      },
+      duration_hours: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 24,
+      },
+    },
+  },
+  HistoricalAccessCasePage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/HistoricalAccessCase',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  HistoricalAccessPurpose: {
+    type: 'string',
+    enum: [
+      'service_dispute',
+      'legal_or_regulatory_obligation',
+      'customer_support_request',
+      'security_investigation',
+      'authorized_quality_review',
+    ],
+  },
+  HistoricalCaseMember: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['membership_id', 'given_name', 'family_name'],
+    properties: {
+      membership_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      given_name: {
+        type: 'string',
+      },
+      family_name: {
+        type: 'string',
+      },
+    },
+  },
+  HistoricalCasePerson: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'given_name', 'family_name'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      given_name: {
+        type: 'string',
+      },
+      family_name: {
+        type: 'string',
+      },
+    },
+  },
+  HistoricalRelationship: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['relationship', 'case', 'scopes'],
+    properties: {
+      relationship: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'person', 'ended_at'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          person: {
+            $ref: '#/components/schemas/HistoricalCasePerson',
+          },
+          ended_at: {
+            type: 'string',
+            format: 'date-time',
+          },
+        },
+      },
+      case: {
+        $ref: '#/components/schemas/HistoricalAccessCase',
+      },
+      scopes: {
+        description: 'The frozen categories that stayed readable after the end.',
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['code', 'version', 'frozen_at'],
+          properties: {
+            code: {
+              $ref: '#/components/schemas/ScopeCode',
+            },
+            version: {
+              type: 'integer',
+              minimum: 1,
+            },
+            frozen_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+    },
   },
   HistoryImport: {
     type: 'object',
@@ -4883,14 +8308,1111 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     minLength: 3,
     maxLength: 100,
-    anyOf: [
+    pattern: '^(?:UTC|[A-Za-z_]+(?:/[A-Za-z0-9_+\\-]+)+)$',
+  },
+  IntelligenceChangeOutcome: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['result', 'measured_at', 'before', 'after'],
+    description:
+      "How a confirmed change went. Her best working set of that movement in the three weeks after the confirmation, against the best of the last week she trained it before. It is measured once and a set logged later changes nothing. For a professional's change, a session she hid from that relationship is not counted.",
+    properties: {
+      result: {
+        type: 'string',
+        enum: ['improved', 'flat', 'declined', 'unknown'],
+        description:
+          '`improved` and `declined` are past two in a hundred of the estimate; `flat` is within it. `unknown` when she did not train the movement since, or nothing of before is left to compare.',
+      },
+      measured_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      before: {
+        description:
+          'Null for `unknown`, once what the proposal said was emptied, and when one of the two sessions no longer counts for the reader: annulled since, or, for a professional, hidden from his relationship since.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceOutcomeSet',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      after: {
+        description: 'Null whenever `before` is.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceOutcomeSet',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceClientState: {
+    description: 'Whether the assistant watches a client for the professional who asks.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['state'],
+    properties: {
+      state: {
+        description:
+          "`active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).",
+        type: 'string',
+        enum: [
+          'active',
+          'not_available',
+          'off_for_organization',
+          'off_for_you',
+          'told_to_substitute',
+          'no_consent',
+          'not_in_plan',
+          'used_up',
+        ],
+      },
+    },
+  },
+  IntelligenceConfirmedChange: {
+    description: 'The value whoever confirms gives one change a proposal brings.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'value'],
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['target_load', 'target_sets', 'target_reps'],
+      },
+      value: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        description:
+          'Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries.',
+      },
+    },
+  },
+  IntelligenceConsent: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['current_version', 'accepted_version', 'accepted_at', 'withdrawn_at'],
+    properties: {
+      current_version: {
+        type: ['string', 'null'],
+        description:
+          'The text a person must hold before any capability of the assistant runs. Null while no text is in force.',
+      },
+      accepted_version: {
+        type: ['string', 'null'],
+        description: 'The text she holds now, or null when she holds none.',
+      },
+      accepted_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      withdrawn_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When she last withdrew it, while she holds none.',
+      },
+    },
+  },
+  IntelligenceConsentGive: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version'],
+    properties: {
+      version: {
+        type: 'string',
+        pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+      },
+    },
+  },
+  IntelligenceFigure: {
+    description: 'A figure a text cites, painted in the language and unit of its reader.',
+    oneOf: [
       {
-        const: 'UTC',
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'of'],
+        properties: {
+          kind: {
+            const: 'count',
+          },
+          value: {
+            type: 'number',
+          },
+          of: {
+            type: 'string',
+            enum: ['sessions', 'weeks', 'days', 'reps', 'sets', 'effort'],
+          },
+        },
       },
       {
-        pattern: '^[A-Za-z_]+(?:/[A-Za-z0-9_+\\-]+)+$',
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'unit'],
+        properties: {
+          kind: {
+            const: 'load',
+          },
+          value: {
+            type: 'number',
+          },
+          unit: {
+            type: 'string',
+            enum: ['kg', 'lb'],
+          },
+        },
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value', 'unit'],
+        properties: {
+          kind: {
+            const: 'nutrient',
+          },
+          value: {
+            type: 'number',
+          },
+          unit: {
+            type: 'string',
+            enum: ['g', 'kcal'],
+          },
+        },
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'value'],
+        properties: {
+          kind: {
+            const: 'date',
+          },
+          value: {
+            type: 'string',
+            format: 'date',
+          },
+        },
       },
     ],
+  },
+  IntelligenceLevel: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['level'],
+    properties: {
+      level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+    },
+  },
+  IntelligenceLevelName: {
+    description:
+      'How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.',
+    type: 'string',
+    enum: ['off', 'flags', 'proposes'],
+  },
+  IntelligenceMemory: {
+    description:
+      'Everything the assistant keeps or reads about a person. `declared` and `limitations` are read as the assistant reads them.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['declared', 'limitations', 'mutes', 'notes', 'proposals'],
+    properties: {
+      declared: {
+        type: 'array',
+        maxItems: 200,
+        description: 'What she declared about her training and still holds.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attribute_code', 'value', 'declared_at'],
+          properties: {
+            attribute_code: {
+              type: 'string',
+              maxLength: 64,
+              description: 'What it is about, such as `primary_training_goal`.',
+            },
+            value: {
+              type: 'string',
+              maxLength: 200,
+            },
+            declared_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      limitations: {
+        type: 'array',
+        maxItems: 200,
+        description:
+          'The discomforts she holds today, the latest first: their kind and area, never her words.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'type', 'area', 'since'],
+          properties: {
+            id: {
+              $ref: '#/components/schemas/UuidV7',
+            },
+            type: {
+              $ref: '#/components/schemas/HealthContextType',
+            },
+            area: {
+              oneOf: [
+                {
+                  $ref: '#/components/schemas/HealthContextBodyArea',
+                },
+                {
+                  type: 'null',
+                },
+              ],
+            },
+            since: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      mutes: {
+        type: 'array',
+        maxItems: 6,
+        description: 'The kinds of signal she muted. Never what a professional muted about her.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceMute',
+        },
+      },
+      notes: {
+        type: 'array',
+        maxItems: 20,
+        description: 'Her latest notes, the newest first.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceNote',
+        },
+      },
+      proposals: {
+        type: 'array',
+        maxItems: 20,
+        description:
+          'The latest proposals over her own routine, the newest first. Never one written for a professional.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceProposal',
+        },
+      },
+    },
+  },
+  IntelligenceMute: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['signal_kind', 'muted_at'],
+    properties: {
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      muted_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  IntelligenceMuteList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 6,
+        items: {
+          $ref: '#/components/schemas/IntelligenceMute',
+        },
+      },
+    },
+  },
+  IntelligenceNote: {
+    description: 'What the assistant wrote to the person about what she logged.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'signal_kind',
+      'movement',
+      'language',
+      'message',
+      'figures',
+      'created_at',
+      'reaction',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      movement: {
+        description:
+          'The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: 'string',
+        maxLength: 400,
+        description:
+          "What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's.",
+      },
+      figures: {
+        description: 'Each figure the words cite, by its reference.',
+        type: 'object',
+        additionalProperties: {
+          $ref: '#/components/schemas/IntelligenceFigure',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      reaction: {
+        description: 'What she answered to it; null until she does.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceNoteReactionName',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceNoteAnswer: {
+    description: 'What she answered to a note, and whether its kind is muted for her now.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'reaction', 'reacted_at', 'muted'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      reaction: {
+        $ref: '#/components/schemas/IntelligenceNoteReactionName',
+      },
+      reacted_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      muted: {
+        type: 'boolean',
+        description:
+          'Whether she mutes the kind of this note now: true from the third `not_useful` in a row to notes of that kind, and for as long as she keeps it muted.',
+      },
+    },
+  },
+  IntelligenceNotePage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 50,
+        items: {
+          $ref: '#/components/schemas/IntelligenceNote',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  IntelligenceNoteReaction: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reaction'],
+    properties: {
+      reaction: {
+        $ref: '#/components/schemas/IntelligenceNoteReactionName',
+      },
+    },
+  },
+  IntelligenceNoteReactionName: {
+    description: 'Whether a note served her. «Me sirve» is `useful`, «no me sirve» `not_useful`.',
+    type: 'string',
+    enum: ['useful', 'not_useful'],
+  },
+  IntelligenceNotice: {
+    description: 'What the assistant told a professional about one client.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'signal_kind',
+      'movement',
+      'language',
+      'message',
+      'figures',
+      'created_at',
+      'seen_at',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        $ref: '#/components/schemas/IntelligenceSignalKind',
+      },
+      movement: {
+        description:
+          'The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: 'string',
+        maxLength: 400,
+        description:
+          "What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's.",
+      },
+      figures: {
+        description: 'Each figure the words cite, by its reference.',
+        type: 'object',
+        additionalProperties: {
+          $ref: '#/components/schemas/IntelligenceFigure',
+        },
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      seen_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When he marked it seen; null until he does.',
+      },
+    },
+  },
+  IntelligenceNoticeAcknowledgement: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'seen_at'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      seen_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  IntelligenceNoticeList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceNotice',
+        },
+      },
+    },
+  },
+  IntelligenceOutcomeSet: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['e1rm_kg', 'load_kg', 'reps', 'trained_on'],
+    description: 'Her best working set of the movement on one side of the change.',
+    properties: {
+      e1rm_kg: {
+        type: 'number',
+        description: 'The estimate the rules compare, `load × (1 + reps / 30)`, in kg.',
+      },
+      load_kg: {
+        type: 'number',
+      },
+      reps: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 12,
+      },
+      trained_on: {
+        type: 'string',
+        format: 'date',
+      },
+    },
+  },
+  IntelligenceProfessionalChange: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'confirmed_at',
+      'relationship_id',
+      'signal_kind',
+      'change',
+      'movement',
+      'assignment_id',
+      'changes',
+      'explanation',
+      'observation',
+      'outcome',
+    ],
+    description:
+      'A change of her plan, or an observation, that the assistant proposed to her professional and he confirmed.',
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      confirmed_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      signal_kind: {
+        type: 'string',
+        enum: ['missed-sessions', 'stalled-progress', 'performance-drop'],
+        description: 'What the rules saw in what she logged.',
+      },
+      change: {
+        type: 'string',
+        enum: ['prescription', 'observation'],
+        description:
+          '`prescription` adjusted the plan the gym assigned her, and `observation` is a text her professional sent her.',
+      },
+      movement: {
+        description:
+          'The movement it is about. Null for an observation. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      assignment_id: {
+        description: 'The assignment of hers that changed. Null for an observation.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      changes: {
+        type: 'array',
+        maxItems: 3,
+        description:
+          "What her plan asked and what it asks since, in working sets, repetitions and the load's unit. Empty for an observation.",
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'planned_step_id', 'from', 'to', 'unit'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['target_load', 'target_sets', 'target_reps'],
+            },
+            planned_step_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            from: {
+              type: 'number',
+            },
+            to: {
+              type: 'number',
+              description: 'What entered her plan, which her professional may have adjusted.',
+            },
+            unit: {
+              type: ['string', 'null'],
+              enum: ['kg', 'lb', null],
+              description: 'The unit of the plan, for a load.',
+            },
+          },
+        },
+      },
+      explanation: {
+        description:
+          "Why, written for her. It cites figures by reference, such as `{q1}`, painted from `figures`; `{m1}` stands for the movement's name. Null for an observation, and when her professional adjusted the values.",
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['language', 'message', 'figures'],
+            properties: {
+              language: {
+                type: 'string',
+                enum: ['es', 'en'],
+              },
+              message: {
+                type: 'string',
+                maxLength: 300,
+              },
+              figures: {
+                type: 'object',
+                description: 'Each figure the text cites, by its reference.',
+                additionalProperties: {
+                  $ref: '#/components/schemas/IntelligenceFigure',
+                },
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      observation: {
+        description:
+          'What her professional wrote to her, on the session it is about. Null for a change of her plan.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'execution_id', 'content', 'written_at'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              execution_id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              content: {
+                type: 'string',
+              },
+              written_at: {
+                type: 'string',
+                format: 'date-time',
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      outcome: {
+        description:
+          'How the change went, three weeks after it was confirmed. Null until then and for an observation.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceChangeOutcome',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  IntelligenceProfessionalChangeList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceProfessionalChange',
+        },
+      },
+    },
+  },
+  IntelligenceProposal: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'status',
+      'created_at',
+      'expires_at',
+      'settled_at',
+      'reason',
+      'signal_kind',
+      'change',
+      'movement',
+      'language',
+      'message',
+      'for_person',
+      'figures',
+      'changes',
+      'outcome',
+      'sessions',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        $ref: '#/components/schemas/IntelligenceProposalStatus',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      reason: {
+        $ref: '#/components/schemas/IntelligenceProposalReason',
+      },
+      signal_kind: {
+        type: 'string',
+        enum: ['missed-sessions', 'stalled-progress', 'performance-drop'],
+        description: 'What the rules saw in what she logged.',
+      },
+      change: {
+        type: 'string',
+        enum: ['prescription', 'observation', 'routine'],
+        description:
+          '`prescription` adjusts the plan a gym assigned, `observation` is a text for the coach to send her, and `routine` adjusts the routine of whoever trains alone.',
+      },
+      movement: {
+        description:
+          'The movement it is about. Null when it is about her training as a whole, or once its words were emptied. `name` is null for one only she can name.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'name'],
+            properties: {
+              id: {
+                $ref: '#/components/schemas/Uuid',
+              },
+              name: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      message: {
+        type: ['string', 'null'],
+        maxLength: 400,
+        description:
+          "Why, for whoever decides. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. Null once emptied.",
+      },
+      for_person: {
+        type: ['string', 'null'],
+        maxLength: 300,
+        description:
+          'What the coach would send her: the reason of the change, or the observation. Null for whoever trains alone, and once emptied.',
+      },
+      figures: {
+        description: 'Each figure the texts cite, by its reference. Null once emptied.',
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: {
+              $ref: '#/components/schemas/IntelligenceFigure',
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      changes: {
+        type: 'array',
+        maxItems: 3,
+        description:
+          "What the plan asked when it was written and what it would ask, in working sets, repetitions and the load's unit. Empty for an observation.",
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'from', 'to', 'unit', 'confirmed'],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: ['target_load', 'target_sets', 'target_reps'],
+            },
+            from: {
+              type: 'number',
+            },
+            to: {
+              type: 'number',
+            },
+            unit: {
+              type: ['string', 'null'],
+              enum: ['kg', 'lb', null],
+              description: 'The unit of the plan, for a load.',
+            },
+            confirmed: {
+              type: ['number', 'null'],
+              description:
+                'What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed.',
+            },
+          },
+        },
+      },
+      outcome: {
+        description:
+          'How the change went, three weeks after it was confirmed. Null until then, for an observation, and for one that was never confirmed.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/IntelligenceChangeOutcome',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      sessions: {
+        type: 'array',
+        maxItems: 12,
+        description:
+          'Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'trained_on', 'sets', 'best_load_kg', 'best_reps'],
+          properties: {
+            id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            trained_on: {
+              type: 'string',
+              format: 'date',
+            },
+            sets: {
+              type: 'integer',
+              minimum: 1,
+              description: 'Working sets of that movement.',
+            },
+            best_load_kg: {
+              type: ['number', 'null'],
+            },
+            best_reps: {
+              type: ['integer', 'null'],
+            },
+          },
+        },
+      },
+    },
+  },
+  IntelligenceProposalConfirmation: {
+    description:
+      'Empty to confirm it as it was written. `changes` confirms an adjustment with other values, and `observation` an observation with other words; never both.',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      changes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 3,
+        description:
+          'The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceConfirmedChange',
+        },
+      },
+      observation: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+        description: 'What he sends her instead of the words proposed.',
+      },
+    },
+  },
+  IntelligenceProposalDismissal: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reason'],
+    properties: {
+      reason: {
+        type: 'string',
+        enum: ['not_now', 'disagree', 'already_handled', 'wrong_data', 'other'],
+      },
+    },
+  },
+  IntelligenceProposalList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          $ref: '#/components/schemas/IntelligenceProposal',
+        },
+      },
+    },
+  },
+  IntelligenceProposalReason: {
+    description:
+      'Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change.',
+    oneOf: [
+      {
+        type: 'string',
+        enum: [
+          'not_now',
+          'disagree',
+          'already_handled',
+          'wrong_data',
+          'other',
+          'consent_withdrawn',
+          'relationship_ended',
+          'sharing_revoked',
+          'assignment_ended',
+          'session_annulled',
+          'session_hidden',
+          'professional_assigned',
+          'plan_not_own',
+          'plan_changed',
+          'signal_closed',
+        ],
+      },
+      {
+        type: 'null',
+      },
+    ],
+  },
+  IntelligenceProposalState: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'status', 'created_at', 'expires_at', 'settled_at', 'reason'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        $ref: '#/components/schemas/IntelligenceProposalStatus',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Fourteen days after it was written.',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When it stopped waiting.',
+      },
+      reason: {
+        $ref: '#/components/schemas/IntelligenceProposalReason',
+      },
+    },
+  },
+  IntelligenceProposalStatus: {
+    type: 'string',
+    enum: ['pending', 'confirmed', 'dismissed', 'expired', 'superseded', 'cancelled'],
+    description:
+      "`pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.",
+  },
+  IntelligenceRoutineConfirmation: {
+    description: 'Empty to apply it as it was written. `changes` applies it with her own values.',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      changes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 3,
+        description:
+          'The value she applies for a change the proposal brings, at most one per kind. A change she does not name enters as proposed.',
+        items: {
+          $ref: '#/components/schemas/IntelligenceConfirmedChange',
+        },
+      },
+    },
+  },
+  IntelligenceSignalKind: {
+    description: 'The kinds of signal the assistant tells about.',
+    type: 'string',
+    enum: [
+      'missed-sessions',
+      'stalled-progress',
+      'performance-drop',
+      'progress',
+      'nutrition-gap',
+      'plan-ending',
+    ],
+  },
+  InterfaceTheme: {
+    type: 'string',
+    enum: ['dark', 'light'],
   },
   IntervalResultReplace: {
     type: 'object',
@@ -4952,6 +9474,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     additionalProperties: false,
     required: [
       'id',
+      'subject_person_id',
+      'data_classification_codes',
       'scope_description',
       'reason_code',
       'case_reference',
@@ -4961,12 +9485,32 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'applied_by_person_id',
       'released_at',
       'released_by_person_id',
+      'lapsed_at',
       'suspended_items',
       'items',
     ],
     properties: {
       id: {
         $ref: '#/components/schemas/Uuid',
+      },
+      subject_person_id: {
+        description:
+          'Whose data it keeps. Null only on a hold filed before holds named a person, which named dispositions instead.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      data_classification_codes: {
+        type: 'array',
+        description: "The kinds of that person's data it keeps.",
+        items: {
+          $ref: '#/components/schemas/DataClassificationCode',
+        },
       },
       scope_description: {
         type: 'string',
@@ -5005,15 +9549,20 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
         ],
       },
+      lapsed_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the worker recorded that it ended on its own date.',
+      },
       suspended_items: {
         type: 'integer',
         minimum: 0,
-        description: 'How many dispositions this hold is stopping right now.',
+        description: 'How many deletions this hold is stopping right now.',
       },
       items: {
         type: 'integer',
-        minimum: 1,
-        description: 'How many it named when it was applied.',
+        minimum: 0,
+        description: 'How many deletions it has stopped since it was applied.',
       },
     },
   },
@@ -5021,13 +9570,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'object',
     additionalProperties: false,
     description:
-      'Scope, reason, vigency and what it covers. Who applies it comes from the session and is never accepted here.',
+      'Scope, reason, vigency, and whose data of which kinds it keeps. Who applies it comes from the session and is never accepted here.',
     required: [
       'scope_description',
       'reason_code',
       'case_reference',
       'valid_to',
-      'disposition_item_ids',
+      'subject_person_id',
+      'data_classification_codes',
     ],
     properties: {
       scope_description: {
@@ -5050,13 +9600,35 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         format: 'date-time',
         description: 'When the hold ends. There are no indefinite holds.',
       },
-      disposition_item_ids: {
+      subject_person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      data_classification_codes: {
         type: 'array',
         minItems: 1,
-        maxItems: 500,
+        maxItems: 3,
+        uniqueItems: true,
+        description: 'Only the kinds the platform disposes of.',
         items: {
-          $ref: '#/components/schemas/Uuid',
+          type: 'string',
+          enum: ['body', 'health', 'nutrition'],
         },
+      },
+    },
+  },
+  LegalHoldPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items', 'has_more'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/LegalHold',
+        },
+      },
+      has_more: {
+        type: 'boolean',
       },
     },
   },
@@ -5071,9 +9643,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'tax_or_accounting_obligation',
     ],
   },
+  LegalHoldState: {
+    type: 'string',
+    enum: ['active', 'ended'],
+  },
   LegalHoldStatus: {
     type: 'string',
-    enum: ['active', 'released'],
+    description: 'Released by an officer, or lapsed on its own date.',
+    enum: ['active', 'released', 'lapsed'],
   },
   LengthUnit: {
     type: 'string',
@@ -5154,24 +9731,30 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     enum: ['kg', 'lb'],
     description: 'Kilograms are canonical; a pound is 0.45359237 of one.',
   },
+  MealDeletionHeld: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'hold'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['suspended', 'pending'],
+      },
+      hold: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/DeletionHold',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
   MealType: {
     type: 'string',
     enum: ['breakfast', 'lunch', 'dinner', 'snack', 'other'],
-  },
-  MeasuredValue: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['value', 'unit'],
-    properties: {
-      value: {
-        type: 'number',
-      },
-      unit: {
-        type: 'string',
-        minLength: 1,
-        maxLength: 16,
-      },
-    },
   },
   MobilityResultReplace: {
     type: 'object',
@@ -5426,6 +10009,54 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  MovementRelation: {
+    type: 'string',
+    enum: ['variant', 'regression', 'progression'],
+  },
+  MovementScope: {
+    type: 'string',
+    enum: ['global', 'organization'],
+  },
+  MovementVariantInput: {
+    type: 'object',
+    additionalProperties: false,
+    description: "Of a published global movement, never of another of the organization's own.",
+    required: ['movement_id', 'relation'],
+    properties: {
+      movement_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relation: {
+        $ref: '#/components/schemas/MovementRelation',
+      },
+      note: {
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 200,
+      },
+    },
+  },
+  MovementVariantOf: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The global movement this one is a variant, regression or progression of.',
+    required: ['id', 'name', 'relation', 'note'],
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      name: {
+        type: 'string',
+      },
+      relation: {
+        $ref: '#/components/schemas/MovementRelation',
+      },
+      note: {
+        type: ['string', 'null'],
+      },
+    },
+  },
   MuscleTerm: {
     type: 'object',
     additionalProperties: false,
@@ -5446,6 +10077,110 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: ['string', 'null'],
         description:
           "The part the body figure in Space's onboarding already draws, when there is one, so the filter and the figure speak one vocabulary. Null for what is not a drawable part.",
+      },
+    },
+  },
+  MyAccessEvent: {
+    description: 'One read of her data by somebody else.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'occurred_at',
+      'actor',
+      'organization',
+      'attendance',
+      'access_mode',
+      'scope_code',
+      'scope_version',
+      'resource',
+      'result',
+      'purpose',
+    ],
+    properties: {
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      actor: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'display_name'],
+        properties: {
+          kind: {
+            description:
+              'A professional of an organization, the Allfit One team, or the assistant, which reads as itself.',
+            type: 'string',
+            enum: ['professional', 'allfit_team', 'assistant'],
+          },
+          display_name: {
+            description: 'Null for the assistant, which is not a person.',
+            type: ['string', 'null'],
+          },
+        },
+      },
+      organization: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['id', 'display_name'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          display_name: {
+            type: 'string',
+          },
+        },
+      },
+      attendance: {
+        description: 'Whether the professional read as her holder or as a cover.',
+        type: ['string', 'null'],
+        enum: ['holder', 'substitute', null],
+      },
+      access_mode: {
+        type: 'string',
+        enum: ['live', 'frozen', 'break_glass', 'support_metadata'],
+      },
+      scope_code: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/ScopeCode',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      scope_version: {
+        type: ['integer', 'null'],
+      },
+      resource: {
+        type: 'string',
+      },
+      result: {
+        type: 'string',
+        enum: ['allowed', 'denied'],
+      },
+      purpose: {
+        description:
+          'What the assistant read it for: to help the person herself, or the professional who attends her in the organization. Null for a read by a person.',
+        type: ['string', 'null'],
+        enum: ['assistant_for_person', 'assistant_for_professional', null],
+      },
+    },
+  },
+  MyAccessEventPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/MyAccessEvent',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
       },
     },
   },
@@ -6255,26 +10990,6 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
-  NutritionGoalVersionPage: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['data', 'page', 'frozen_at'],
-    properties: {
-      data: {
-        type: 'array',
-        items: {
-          $ref: '#/components/schemas/NutritionGoalVersion',
-        },
-      },
-      page: {
-        $ref: '#/components/schemas/Page',
-      },
-      frozen_at: {
-        type: ['string', 'null'],
-        format: 'date-time',
-      },
-    },
-  },
   NutritionMeal: {
     type: 'object',
     additionalProperties: false,
@@ -6906,6 +11621,31 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  OrganizationActivation: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates.',
+    required: ['organization_id', 'awaiting_activation', 'requested_at', 'activated_at'],
+    properties: {
+      organization_id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      awaiting_activation: {
+        type: 'boolean',
+      },
+      requested_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When it was created in Studio and began to wait.',
+      },
+      activated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
   OrganizationCapability: {
     type: 'object',
     additionalProperties: false,
@@ -7066,7 +11806,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       reason: {
         type: ['string', 'null'],
-        enum: ['no_published_pro_version', 'organization_not_active', null],
+        enum: [
+          'no_published_pro_version',
+          'organization_not_active',
+          'organization_awaiting_activation',
+          null,
+        ],
       },
     },
   },
@@ -7078,12 +11823,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     required: [
       'organization_id',
       'seats',
+      'agreement_reference',
       'occupied',
       'relationships_active',
       'invitations_pending',
       'places_left',
       'over_quota',
       'last_change',
+      'history',
     ],
     properties: {
       organization_id: {
@@ -7093,6 +11840,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: ['integer', 'null'],
         minimum: 1,
         description: 'Null is no limit, which is not the same as a limit of zero.',
+      },
+      agreement_reference: {
+        type: ['string', 'null'],
+        maxLength: 120,
+        description:
+          'The commercial agreement the current number was sold under. Null when no quota has been set since references were required.',
       },
       occupied: {
         type: 'integer',
@@ -7126,7 +11879,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         additionalProperties: false,
         description:
           'Null when nobody has ever set a quota here, which is a different answer from somebody having set it to no limit.',
-        required: ['at', 'by_person_id', 'by_duty_assignment_id', 'previous_seats'],
+        required: [
+          'at',
+          'by_person_id',
+          'by_name',
+          'by_duty_assignment_id',
+          'previous_seats',
+          'agreement_reference',
+        ],
         properties: {
           at: {
             type: 'string',
@@ -7134,6 +11894,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
           by_person_id: {
             $ref: '#/components/schemas/Uuid',
+          },
+          by_name: {
+            type: ['string', 'null'],
+            description: "Who on Allfit's team set it.",
           },
           by_duty_assignment_id: {
             $ref: '#/components/schemas/Uuid',
@@ -7143,15 +11907,71 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             minimum: 1,
             description: 'What it was before. Null means it had no limit then.',
           },
+          agreement_reference: {
+            type: ['string', 'null'],
+            maxLength: 120,
+            description:
+              'The agreement it was made under. Null for a change recorded before references were required.',
+          },
         },
+      },
+      history: {
+        type: 'array',
+        description:
+          'Every change, newest first (criterion 3): who, when, the value it set, the one it replaced and the agreement it was made under. Empty when nobody has ever set a quota here.',
+        items: {
+          $ref: '#/components/schemas/OrganizationGuestQuotaChange',
+        },
+      },
+    },
+  },
+  OrganizationGuestQuotaChange: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['at', 'by_person_id', 'by_name', 'seats', 'previous_seats', 'agreement_reference'],
+    properties: {
+      at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      by_person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      by_name: {
+        type: ['string', 'null'],
+        description: "Who on Allfit's team set it.",
+      },
+      seats: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        description: 'What it was set to. Null is a deal with no cap.',
+      },
+      previous_seats: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        description: 'What it replaced. Null means it had no limit then.',
+      },
+      agreement_reference: {
+        type: ['string', 'null'],
+        maxLength: 120,
+        description:
+          'The agreement it was made under. A renewal keeps the number and changes this. Null for a change recorded before references were required.',
       },
     },
   },
   OrganizationGuestQuotaDecision: {
     type: 'object',
     additionalProperties: false,
-    required: ['seats'],
+    required: ['seats', 'agreement_reference'],
     properties: {
+      agreement_reference: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+        pattern: '^[^\\u0000-\\u001F\\u007F]+$',
+        description:
+          'The commercial agreement this number was sold under: a contract number or code, on one line. Required, because the charge is billed outside the platform. Surrounding spaces are dropped; a blank one is refused.',
+      },
       seats: {
         type: ['integer', 'null'],
         minimum: 1,
@@ -7175,6 +11995,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'created_at',
       'claimed_at',
       'cancelled_at',
+      'created_by',
+      'cancelled_by',
       'site',
       'invitation',
     ],
@@ -7212,10 +12034,33 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: ['string', 'null'],
         format: 'date-time',
       },
+      created_by: {
+        description:
+          "Who on Allfit's team created the gym (HU-BO-014 c7). Null for a gym its owner created in Studio, which nobody at Allfit created.",
+        oneOf: [
+          {
+            $ref: '#/components/schemas/PlatformStaffActor',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      cancelled_by: {
+        description: "Who on Allfit's team cancelled it (HU-BO-015 c3). Null until then.",
+        oneOf: [
+          {
+            $ref: '#/components/schemas/PlatformStaffActor',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
       site: {
         type: ['object', 'null'],
         additionalProperties: false,
-        required: ['site_id', 'name', 'address'],
+        required: ['site_id', 'name', 'address', 'address_withheld'],
         properties: {
           site_id: {
             $ref: '#/components/schemas/Uuid',
@@ -7225,6 +12070,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
           address: {
             type: ['string', 'null'],
+          },
+          address_withheld: {
+            type: 'boolean',
+            description:
+              "True once a natural person has claimed the gym: the address is theirs then and is withheld, as the gym's file withholds it. Before the claim it is the address Allfit typed and is shown.",
           },
         },
       },
@@ -7390,6 +12240,184 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       ended_at: {
         type: 'string',
         format: 'date-time',
+      },
+    },
+  },
+  OrganizationMovement: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'discipline_code',
+      'name',
+      'scope',
+      'archived',
+      'revision',
+      'aliases',
+      'equipment',
+      'muscles',
+      'variant_of',
+      'name_locked',
+      'demo_url',
+    ],
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      discipline_code: {
+        type: 'string',
+      },
+      name: {
+        type: 'string',
+      },
+      scope: {
+        $ref: '#/components/schemas/MovementScope',
+      },
+      archived: {
+        type: 'boolean',
+      },
+      revision: {
+        type: 'integer',
+        minimum: 1,
+        description: 'What an edit names in `expected_revision`.',
+      },
+      aliases: {
+        type: 'array',
+        description: 'Other names it goes by, in alphabetical order.',
+        items: {
+          type: 'string',
+        },
+      },
+      equipment: {
+        type: 'array',
+        description: "Equipment codes, in the catalogue's order.",
+        items: {
+          type: 'string',
+        },
+      },
+      muscles: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+      },
+      variant_of: {
+        oneOf: [
+          {
+            type: 'null',
+          },
+          {
+            $ref: '#/components/schemas/MovementVariantOf',
+          },
+        ],
+      },
+      name_locked: {
+        type: 'boolean',
+        description:
+          "Whether the name and the discipline are frozen: always for a global movement, and for the organization's own once a published version uses it.",
+      },
+      demo_url: {
+        type: ['string', 'null'],
+        format: 'uri',
+        maxLength: 2048,
+      },
+    },
+  },
+  OrganizationMovementCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['discipline_code', 'name'],
+    properties: {
+      discipline_code: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 64,
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      aliases: {
+        type: 'array',
+        maxItems: 10,
+        items: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+        },
+      },
+      equipment: {
+        type: 'array',
+        maxItems: 16,
+        items: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+        },
+      },
+      variant: {
+        oneOf: [
+          {
+            type: 'null',
+          },
+          {
+            $ref: '#/components/schemas/MovementVariantInput',
+          },
+        ],
+      },
+    },
+  },
+  OrganizationMovementUpdate: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      '`expected_revision` and at least one field to change. A list replaces the whole list; `variant: null` removes it.',
+    required: ['expected_revision'],
+    minProperties: 2,
+    properties: {
+      expected_revision: {
+        type: 'integer',
+        minimum: 1,
+      },
+      discipline_code: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 64,
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+      },
+      aliases: {
+        type: 'array',
+        maxItems: 10,
+        items: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+        },
+      },
+      equipment: {
+        type: 'array',
+        maxItems: 16,
+        items: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+        },
+      },
+      variant: {
+        oneOf: [
+          {
+            type: 'null',
+          },
+          {
+            $ref: '#/components/schemas/MovementVariantInput',
+          },
+        ],
       },
     },
   },
@@ -7776,6 +12804,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
               'reason_code',
               'started_at',
               'started_by_person_id',
+              'started_by_name',
               'people_blocked',
             ],
             properties: {
@@ -7793,6 +12822,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
               started_by_person_id: {
                 type: 'string',
                 format: 'uuid',
+              },
+              started_by_name: {
+                type: ['string', 'null'],
+                description: "Who on Allfit's team stopped the gym.",
               },
               people_blocked: {
                 type: 'integer',
@@ -7833,8 +12866,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'reason_code',
       'started_at',
       'started_by_person_id',
+      'started_by_name',
       'ended_at',
       'ended_by_person_id',
+      'ended_by_name',
     ],
     properties: {
       suspension_id: {
@@ -7852,6 +12887,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         format: 'uuid',
       },
+      started_by_name: {
+        type: ['string', 'null'],
+        description:
+          "The display name of that member of Allfit's team. Null only for somebody who never held a platform role or duty, which an actor of this command cannot be.",
+      },
       ended_at: {
         type: ['string', 'null'],
         format: 'date-time',
@@ -7859,6 +12899,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       ended_by_person_id: {
         type: ['string', 'null'],
         format: 'uuid',
+      },
+      ended_by_name: {
+        type: ['string', 'null'],
+        description: "Who on Allfit's team lifted it. Null while the period is open.",
       },
     },
   },
@@ -8050,6 +13094,32 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  PlanDeliveryMode: {
+    description:
+      'How the plan is followed. `in_person` is offered and paid in Space; `remote` is paid only through the link the organization sends, because the app may not sell a service followed at a distance (`ADR-048`).',
+    type: 'string',
+    enum: ['in_person', 'remote'],
+  },
+  PlannedSessionReschedule: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scheduled_on', 'expected_revision'],
+    example: {
+      scheduled_on: '2026-11-11',
+      expected_revision: 0,
+    },
+    properties: {
+      scheduled_on: {
+        type: 'string',
+        format: 'date',
+        description:
+          "The new day in the person's own zone: today or later, not before the program starts, and inside the session's calendar week.",
+      },
+      expected_revision: {
+        $ref: '#/components/schemas/ExpectedRevision',
+      },
+    },
+  },
   PlannedSetContent: {
     type: 'object',
     additionalProperties: false,
@@ -8152,6 +13222,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  PlatformAccessPersonName: {
+    type: ['string', 'null'],
+    description:
+      "HU-BO-029: the person's name as `identity.people` holds it, so the Team screen says who holds access and who granted it. Null only when the person has no name on file. Reading the inventory leaves an access event on every person it names (ADR-046).",
+  },
   PlatformAccessReasonCode: {
     type: 'string',
     minLength: 1,
@@ -8170,13 +13245,16 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     required: [
       'id',
       'person_id',
+      'person_name',
       'duty_code',
       'actor_mode',
       'status',
+      'basis',
       'valid_from',
       'valid_to',
       'required_aal',
       'granted_by_person_id',
+      'granted_by_name',
       'recertified_by_person_id',
       'recertified_at',
       'suspended_by_person_id',
@@ -8192,6 +13270,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       person_id: {
         $ref: '#/components/schemas/Uuid',
       },
+      person_name: {
+        $ref: '#/components/schemas/PlatformAccessPersonName',
+      },
       duty_code: {
         $ref: '#/components/schemas/PlatformDutyCode',
       },
@@ -8201,6 +13282,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       status: {
         type: 'string',
         enum: ['scheduled', 'active', 'suspended', 'expired', 'revoked'],
+      },
+      basis: {
+        type: 'string',
+        enum: ['granted', 'admin_role'],
+        description:
+          '`granted`: granted by another administrator for at most ninety days. `admin_role`: brought by the `allfit_admin` role (ADR-046); it has no end of its own, is never suspended, revoked or recertified alone, and ends when the role is withdrawn.',
       },
       valid_from: {
         type: 'string',
@@ -8216,6 +13303,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       granted_by_person_id: {
         $ref: '#/components/schemas/Uuid',
+      },
+      granted_by_name: {
+        $ref: '#/components/schemas/PlatformAccessPersonName',
       },
       recertified_by_person_id: {
         oneOf: [
@@ -8723,9 +13813,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     required: [
       'id',
       'person_id',
+      'person_name',
       'platform_role',
       'status',
       'granted_by_person_id',
+      'granted_by_name',
       'granted_at',
       'revoked_by_person_id',
       'revoked_at',
@@ -8737,6 +13829,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       person_id: {
         $ref: '#/components/schemas/Uuid',
       },
+      person_name: {
+        $ref: '#/components/schemas/PlatformAccessPersonName',
+      },
       platform_role: {
         type: 'string',
         enum: ['allfit_admin'],
@@ -8747,6 +13842,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       granted_by_person_id: {
         $ref: '#/components/schemas/Uuid',
+      },
+      granted_by_name: {
+        $ref: '#/components/schemas/PlatformAccessPersonName',
       },
       granted_at: {
         type: 'string',
@@ -8795,6 +13893,112 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       platform_role: {
         type: 'string',
         enum: ['allfit_admin'],
+      },
+    },
+  },
+  PlatformStaffActor: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      "Somebody on Allfit's team who acted on a record. The name is resolved only for people who hold or held a platform role or duty, so this can never name a client or a gym's owner.",
+    required: ['person_id', 'name'],
+    properties: {
+      person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      name: {
+        type: ['string', 'null'],
+        description:
+          "The display name of that member of Allfit's team. Null only for somebody who never held a platform role or duty, which an actor of this command cannot be.",
+      },
+    },
+  },
+  PrescriptionAdjustmentKind: {
+    type: 'string',
+    description:
+      'What one revision adjusts (DD 9.15). Sets, reps and load fit a strength step; distance, duration and pace an endurance one; rounds, work and rest an interval; hold, repetitions and side a mobility one; effort fits strength and intervals, and a note fits any step.',
+    enum: [
+      'target_sets',
+      'target_reps',
+      'target_load',
+      'target_rpe',
+      'target_distance',
+      'target_duration',
+      'target_pace',
+      'rounds',
+      'work_duration',
+      'rest_duration',
+      'hold_duration',
+      'target_repetitions',
+      'side',
+      'notes',
+    ],
+  },
+  PrescriptionRevision: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'assignment_id',
+      'planned_step_id',
+      'kind',
+      'value',
+      'unit_code',
+      'revised_at',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      assignment_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      planned_step_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      kind: {
+        $ref: '#/components/schemas/PrescriptionAdjustmentKind',
+      },
+      value: {
+        type: ['number', 'string'],
+      },
+      unit_code: {
+        type: ['string', 'null'],
+      },
+      revised_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  PrescriptionRevisionCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['planned_step_id', 'kind', 'value'],
+    example: {
+      planned_step_id: '018f6f8d-2b00-7a00-8000-000000000501',
+      kind: 'target_load',
+      value: 70,
+      unit_code: 'kg',
+    },
+    properties: {
+      planned_step_id: {
+        $ref: '#/components/schemas/Uuid',
+        description: 'A step of the assigned version, as `readAssignmentPrescription` names it.',
+      },
+      kind: {
+        $ref: '#/components/schemas/PrescriptionAdjustmentKind',
+      },
+      value: {
+        type: ['number', 'string'],
+        description:
+          'Typed by `kind`: an integer for counts, seconds for durations, a number for load, distance, pace and effort, and text for the side and a note.',
+      },
+      unit_code: {
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 64,
+        description: 'Required for load, distance and pace; absent for every other kind.',
       },
     },
   },
@@ -8859,6 +14063,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           "Only on `plan-limit-reached`: the function of the plan catalogue that the person's plan does not open or whose limit was reached (DT-018).",
       },
+      renews_at: {
+        type: 'string',
+        format: 'date-time',
+        description:
+          "Only on `rate-limited` from the assistant: when the person's ceiling of the week renews, the next Monday at midnight in her zone.",
+      },
       current_state: {
         description: 'Current server draft returned only for stale-draft conflicts.',
         oneOf: [
@@ -8867,6 +14077,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           },
           {
             $ref: '#/components/schemas/ProgramDraft',
+          },
+          {
+            $ref: '#/components/schemas/RelationshipAssignmentSession',
           },
         ],
       },
@@ -9046,6 +14259,36 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ProfessionalIntelligenceDailyEmail: {
+    description:
+      'Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled'],
+    properties: {
+      enabled: {
+        type: 'boolean',
+      },
+    },
+  },
+  ProfessionalIntelligenceLevel: {
+    description:
+      'What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['level', 'maximum_level', 'effective_level'],
+    properties: {
+      level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+      maximum_level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+      effective_level: {
+        $ref: '#/components/schemas/IntelligenceLevelName',
+      },
+    },
+  },
   ProfessionalNutritionGoalVersionCreate: {
     type: 'object',
     additionalProperties: false,
@@ -9077,6 +14320,124 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         items: {
           $ref: '#/components/schemas/NutritionGoalTarget',
         },
+      },
+    },
+  },
+  ProfessionalObservation: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'execution_id',
+      'category',
+      'provenance',
+      'content',
+      'revision_number',
+      'created_at',
+      'revised_at',
+      'author_name',
+      'authored_by_me',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      execution_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      category: {
+        $ref: '#/components/schemas/ProfessionalObservationCategory',
+      },
+      provenance: {
+        $ref: '#/components/schemas/ProfessionalObservationProvenance',
+      },
+      content: {
+        type: 'string',
+      },
+      revision_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      revised_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      author_name: {
+        type: 'string',
+      },
+      authored_by_me: {
+        description: 'Whether the reader wrote it, and so may correct it.',
+        type: 'boolean',
+      },
+    },
+  },
+  ProfessionalObservationCategory: {
+    description:
+      '`training` is read and written under `relationship_training`; `health`, pain or a limitation, under `health_context`.',
+    type: 'string',
+    enum: ['training', 'health'],
+  },
+  ProfessionalObservationCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['execution_id', 'category', 'provenance', 'content'],
+    example: {
+      execution_id: '0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b',
+      category: 'training',
+      provenance: 'professional_observation',
+      content: 'La técnica bajó en la última serie.',
+    },
+    properties: {
+      execution_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      category: {
+        $ref: '#/components/schemas/ProfessionalObservationCategory',
+      },
+      provenance: {
+        $ref: '#/components/schemas/ProfessionalObservationProvenance',
+      },
+      content: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+      },
+    },
+  },
+  ProfessionalObservationProvenance: {
+    description:
+      "`professional_observation` is the coach's own reading; `person_declared` a transcription of what she said, which stays hers.",
+    type: 'string',
+    enum: ['professional_observation', 'person_declared'],
+  },
+  ProfessionalObservationRevisionCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['expected_revision', 'content', 'reason'],
+    example: {
+      expected_revision: 1,
+      content: 'La técnica bajó en las dos últimas series.',
+      reason: 'Eran dos series, no una.',
+    },
+    properties: {
+      expected_revision: {
+        description: 'The revision the correction was made over.',
+        type: 'integer',
+        minimum: 1,
+      },
+      content: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 2000,
+      },
+      reason: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 500,
       },
     },
   },
@@ -9227,19 +14588,25 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'status',
       'origin_relationship_id',
       'program_version_id',
+      'starts_on',
+      'timezone',
       'management',
       'planned_sessions_created',
+      'schedule_overlaps',
     ],
     example: {
       id: '018f6f8d-2b00-7a00-8000-000000000401',
       status: 'active',
       origin_relationship_id: '018f6f8d-2b00-7a00-8000-000000000301',
       program_version_id: '018f6f8d-2b00-7a00-8000-000000000201',
+      starts_on: '2026-07-27',
+      timezone: 'America/Bogota',
       management: {
         relationship_id: '018f6f8d-2b00-7a00-8000-000000000301',
         since: '2026-07-27T09:14:00-05:00',
       },
       planned_sessions_created: 24,
+      schedule_overlaps: false,
     },
     properties: {
       id: {
@@ -9255,6 +14622,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       program_version_id: {
         $ref: '#/components/schemas/Uuid',
       },
+      starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+        description: 'The zone the calendar was planted in, which may not be the one sent.',
+      },
       management: {
         $ref: '#/components/schemas/AssignmentManagement',
       },
@@ -9262,12 +14637,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 1,
       },
+      schedule_overlaps: {
+        type: 'boolean',
+        description:
+          "Whether a session still waiting in another program she follows falls inside this one's span. A warning, never a refusal, and never with what.",
+      },
     },
   },
   ProgramAssignmentCreate: {
     type: 'object',
     additionalProperties: false,
-    required: ['program_version_id', 'starts_on', 'timezone'],
+    required: ['program_version_id', 'starts_on'],
     example: {
       program_version_id: '018f6f8d-2b00-7a00-8000-000000000201',
       starts_on: '2026-07-27',
@@ -9280,9 +14660,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       starts_on: {
         type: 'string',
         format: 'date',
+        description: "Today or later in the person's own day.",
       },
       timezone: {
         $ref: '#/components/schemas/IanaTimeZone',
+        description:
+          "Only a fallback. The calendar uses the zone the person's device last sent, and this one only when she never opened Space.",
       },
     },
   },
@@ -9387,6 +14770,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'version_number',
       'status',
       'title',
+      'repeats_forever',
       'sessions',
       'published_at',
       'session_count',
@@ -9398,6 +14782,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       version_number: 1,
       status: 'published',
       title: 'Bloque de fuerza',
+      repeats_forever: false,
       sessions: [
         {
           position: 1,
@@ -9431,6 +14816,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       notes: {
         type: ['string', 'null'],
         maxLength: 2000,
+      },
+      repeats_forever: {
+        description:
+          'True when the program has no end: its last week is followed by the first again (ADR-032). Fixed at publication like the rest of the version.',
+        type: 'boolean',
       },
       sessions: {
         type: 'array',
@@ -9483,6 +14873,107 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ProposedCorrection: {
+    description: 'A proposal as its proposer sees it. Never her value.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'client',
+      'target',
+      'field',
+      'proposed',
+      'reason',
+      'status',
+      'cancel_reason',
+      'created_at',
+      'expires_at',
+      'settled_at',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      client: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['person_id', 'name'],
+        properties: {
+          person_id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          name: {
+            type: 'string',
+          },
+        },
+      },
+      target: {
+        description:
+          'Where it pointed, only while the proposer still attends her and she shares her training; null otherwise.',
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['execution_id', 'set_order'],
+        properties: {
+          execution_id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          set_order: {
+            type: 'integer',
+            minimum: 1,
+          },
+        },
+      },
+      field: {
+        $ref: '#/components/schemas/CorrectionField',
+      },
+      proposed: {
+        $ref: '#/components/schemas/CorrectionValue',
+      },
+      reason: {
+        type: 'string',
+      },
+      status: {
+        $ref: '#/components/schemas/CorrectionProposalStatus',
+      },
+      cancel_reason: {
+        $ref: '#/components/schemas/ProposedCorrectionCancelReason',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      settled_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  ProposedCorrectionCancelReason: {
+    description:
+      'Why a proposal stopped waiting, as its proposer reads it: she corrected the session herself (`target_changed`), the session is no longer there for him (`session_unavailable`, whether she annulled it or hid it from the organization, which he is never told apart), or the relationship ended.',
+    type: ['string', 'null'],
+    enum: ['target_changed', 'session_unavailable', 'relationship_terminated', null],
+  },
+  ProposedCorrectionPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ProposedCorrection',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   Provenance: {
     type: 'string',
     description:
@@ -9523,6 +15014,162 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         minLength: 1,
         maxLength: 200,
+      },
+    },
+  },
+  RelationshipAssignment: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'status',
+      'program_version',
+      'starts_on',
+      'timezone',
+      'assigned_at',
+      'management',
+      'sessions',
+      'adjustments',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        type: 'string',
+        enum: ['active', 'detached_pending_choice', 'ended', 'cancelled'],
+        description:
+          '`cancelled` is an assignment the organization stopped (OP-PLN-014); `ended` one that ended otherwise.',
+      },
+      program_version: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'program_id', 'version_number', 'title', 'repeats_forever'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          program_id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          version_number: {
+            type: 'integer',
+            minimum: 1,
+          },
+          title: {
+            type: 'string',
+          },
+          repeats_forever: {
+            type: 'boolean',
+          },
+        },
+      },
+      starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      assigned_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      management: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/AssignmentManagement',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null once the organization no longer manages it.',
+      },
+      sessions: {
+        type: 'array',
+        description:
+          'Every session planted so far, in calendar order. An open-ended version grows one week at a time, as the person reaches it.',
+        items: {
+          $ref: '#/components/schemas/RelationshipAssignmentSession',
+        },
+      },
+      adjustments: {
+        type: 'array',
+        description:
+          'The prescription revisions in force, the latest of each kind on each step, by step and kind. Kept after the organization stops managing the program.',
+        items: {
+          $ref: '#/components/schemas/PrescriptionRevision',
+        },
+      },
+    },
+  },
+  RelationshipAssignmentPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/RelationshipAssignment',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  RelationshipAssignmentSession: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'template_version_id',
+      'title',
+      'week_starts_on',
+      'program_day',
+      'scheduled_on',
+      'status',
+      'started',
+      'revision_number',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      template_version_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      title: {
+        type: 'string',
+      },
+      week_starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      program_day: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 7,
+      },
+      scheduled_on: {
+        type: 'string',
+        format: 'date',
+        description: "The day in the person's own time zone.",
+      },
+      status: {
+        type: 'string',
+        enum: ['scheduled', 'paused', 'cancelled', 'completed'],
+      },
+      started: {
+        type: 'boolean',
+        description: 'Whether the person started it; a started session no longer moves.',
+      },
+      revision_number: {
+        type: 'integer',
+        minimum: 0,
+        description: 'What to send as `expected_revision` to move it.',
       },
     },
   },
@@ -10304,6 +15951,22 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ResultContractVersionList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['activity_type_id', 'items'],
+    properties: {
+      activity_type_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      items: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ResultContract',
+        },
+      },
+    },
+  },
   RoutineCover: {
     oneOf: [
       {
@@ -10547,6 +16210,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         },
       },
     },
+  },
+  SessionDuration: {
+    type: 'string',
+    enum: ['up_to_30_min', '30_to_45_min', '45_to_60_min', 'over_60_min'],
+    description:
+      'HU-SP-012 criterion 3, as ranges: what someone knows is how much fits, not an exact number. Nobody who programs training has validated the cuts yet.',
   },
   SessionExerciseReplace: {
     type: 'object',
@@ -10796,11 +16465,287 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SessionVisibilityDenial: {
+    description:
+      'One of her sessions and the relationship it is hidden from. `reverted` is shared again; `restored_at` says since when.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'executed_session_id',
+      'relationship_id',
+      'organization',
+      'status',
+      'denied_at',
+      'restored_at',
+      'session',
+    ],
+    properties: {
+      executed_session_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      organization: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'display_name'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          display_name: {
+            type: 'string',
+          },
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['active', 'reverted'],
+      },
+      denied_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      restored_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      session: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['started_at', 'activity_type_name'],
+        properties: {
+          started_at: {
+            type: 'string',
+            format: 'date-time',
+          },
+          activity_type_name: {
+            type: 'string',
+          },
+        },
+      },
+    },
+  },
+  SessionVisibilityDenialCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['relationship_id'],
+    properties: {
+      relationship_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+    },
+  },
+  SessionVisibilityDenialPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SessionVisibilityDenial',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   SetKind: {
     type: 'string',
     enum: ['normal', 'warmup', 'to_failure', 'drop'],
     description:
       'What a set is: `planning.set_kind`, shared by the plan and by what was done (ADR-030, ADR-033). A warmup is recorded but never counted as work.',
+  },
+  SignalCensus: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What the rules of the assistant would open, by day and by rule. Sums only. The averages and the verdicts read the days that count, and are null without one.',
+    required: [
+      'generated_at',
+      'minimum_aggregate',
+      'days_needed',
+      'signals_per_person_week_limit',
+      'people_share_limit',
+      'summary',
+      'rules',
+      'days',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      minimum_aggregate: {
+        type: 'integer',
+        minimum: 1,
+        description: 'The smallest group of people whose figures are published.',
+      },
+      days_needed: {
+        type: 'integer',
+        minimum: 1,
+      },
+      signals_per_person_week_limit: {
+        type: 'number',
+        minimum: 0,
+      },
+      people_share_limit: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of the people a rule may open for in one week.',
+      },
+      summary: {
+        $ref: '#/components/schemas/SignalCensusSummary',
+      },
+      rules: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SignalCensusRule',
+        },
+      },
+      days: {
+        type: 'array',
+        maxItems: 14,
+        items: {
+          $ref: '#/components/schemas/SignalCensusDay',
+        },
+      },
+    },
+  },
+  SignalCensusDay: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'census_on',
+      'availability',
+      'counts',
+      'people_evaluated',
+      'people_active',
+      'people_open',
+      'signals_opened',
+      'people_unread',
+    ],
+    properties: {
+      census_on: {
+        type: 'string',
+        format: 'date',
+      },
+      availability: {
+        type: 'string',
+        enum: ['available', 'below_threshold'],
+      },
+      counts: {
+        type: 'boolean',
+        description: 'Whether the day counts towards `days_needed`.',
+      },
+      people_evaluated: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'People with Allfit Pro that day.',
+      },
+      people_active: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'Of those, who trained or logged a meal in the four weeks before.',
+      },
+      people_open: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'For how many of them any rule held at the end of the day.',
+      },
+      signals_opened: {
+        type: ['integer', 'null'],
+        minimum: 0,
+      },
+      people_unread: {
+        type: 'integer',
+        minimum: 0,
+        description: 'People whose data could not be read. They are in no other figure.',
+      },
+    },
+  },
+  SignalCensusRule: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'kind',
+      'rule_version',
+      'thresholds',
+      'people_open',
+      'signals_per_person_week',
+      'people_share_most',
+      'verdict',
+    ],
+    properties: {
+      kind: {
+        type: 'string',
+        enum: [
+          'missed-sessions',
+          'stalled-progress',
+          'performance-drop',
+          'progress',
+          'nutrition-gap',
+          'plan-ending',
+        ],
+      },
+      rule_version: {
+        type: 'integer',
+        minimum: 1,
+      },
+      thresholds: {
+        type: 'object',
+        description: 'The numbers of the version in force, by parameter.',
+        additionalProperties: {
+          type: 'number',
+        },
+      },
+      people_open: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description: 'For how many people it held at the end of the newest day that counts.',
+      },
+      signals_per_person_week: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      people_share_most: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: 'The share of the people it opened for in its worst week.',
+      },
+      verdict: {
+        $ref: '#/components/schemas/SignalCensusVerdict',
+      },
+    },
+  },
+  SignalCensusSummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['days_counted', 'signals_per_person_week', 'verdict'],
+    properties: {
+      days_counted: {
+        type: 'integer',
+        minimum: 0,
+      },
+      signals_per_person_week: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      verdict: {
+        $ref: '#/components/schemas/SignalCensusVerdict',
+      },
+    },
+  },
+  SignalCensusVerdict: {
+    type: 'string',
+    description:
+      '`waiting` until enough days count; then `met` inside the limits and `exceeded` over one of them.',
+    enum: ['waiting', 'met', 'exceeded'],
   },
   SignedMediaUrl: {
     type: 'object',
@@ -10838,6 +16783,36 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
     description: 'The Fitness ID, the same one on every retry.',
+  },
+  SpaceAvailableEquipment: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['equipment'],
+    properties: {
+      equipment: {
+        $ref: '#/components/schemas/AvailableEquipmentSet',
+      },
+    },
+    description:
+      'The equipment in force after the command, which on a replay is simply the set in force.',
+  },
+  SpaceAvailableEquipmentDeclaration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['equipment'],
+    properties: {
+      equipment: {
+        allOf: [
+          {
+            $ref: '#/components/schemas/AvailableEquipmentSet',
+          },
+          {
+            minItems: 1,
+          },
+        ],
+        description: 'The whole set; what is absent here is withdrawn. At least one piece.',
+      },
+    },
   },
   SpaceBestSet: {
     type: 'object',
@@ -11257,6 +17232,63 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceContactCorrection: {
+    type: 'object',
+    additionalProperties: false,
+    minProperties: 1,
+    maxProperties: 1,
+    description: 'Exactly one of `phone` or `email`.',
+    properties: {
+      phone: {
+        type: ['string', 'null'],
+        maxLength: 32,
+        description: 'E.164 once spaces, dashes and parentheses are dropped; null removes it.',
+      },
+      email: {
+        type: 'string',
+        maxLength: 254,
+        description:
+          'The new address. Trimmed and lower-cased; nothing changes until its code comes back.',
+      },
+    },
+  },
+  SpaceContactPhone: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['number', 'verified'],
+    description:
+      'The contact phone, as she gave it; only she reads it unmasked. In V1 it is never verified (ADR-050).',
+    properties: {
+      number: {
+        type: ['string', 'null'],
+      },
+      verified: {
+        type: 'boolean',
+      },
+    },
+  },
+  SpaceContactVerification: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['code'],
+    properties: {
+      code: {
+        type: 'string',
+        pattern: '^[0-9]{6}$',
+      },
+    },
+  },
+  SpaceContactVerificationResult: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['outcome'],
+    properties: {
+      outcome: {
+        type: 'string',
+        enum: ['applying'],
+      },
+    },
+  },
   SpaceCurrentOnboardingAttempt: {
     type: 'object',
     additionalProperties: false,
@@ -11280,6 +17312,25 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     },
     description:
       'Enough to resume the onboarding and nothing more. Absent answers are null rather than omitted, so the app never has to guess whether a step was skipped or the field simply did not travel.',
+  },
+  SpaceEmailChange: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['address', 'status', 'expires_at'],
+    properties: {
+      address: {
+        type: 'string',
+      },
+      status: {
+        type: 'string',
+        enum: ['awaiting_code', 'applying'],
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+        description: 'When the code stops working; meaningless once applying.',
+      },
+    },
   },
   SpaceExecution: {
     type: 'object',
@@ -11729,6 +17780,31 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceFitnessProfile: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['biological_sex', 'attributes'],
+    properties: {
+      biological_sex: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/BiologicalSex',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      attributes: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SpaceProfileAttribute',
+        },
+        description:
+          'One entry per attribute with a live claim, ordered by code. An unanswered attribute is absent.',
+      },
+    },
+  },
   SpaceFocusAreas: {
     type: 'object',
     additionalProperties: false,
@@ -12034,6 +18110,88 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceIdentity: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'given_name',
+      'family_name',
+      'username',
+      'active_since',
+      'founding_member_number',
+      'email',
+      'phone',
+      'accounts',
+    ],
+    properties: {
+      given_name: {
+        type: 'string',
+      },
+      family_name: {
+        type: 'string',
+      },
+      username: {
+        type: ['string', 'null'],
+      },
+      active_since: {
+        type: 'string',
+        format: 'date-time',
+      },
+      founding_member_number: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 100,
+        description:
+          "The person's Founding Member number, or null when she holds none. It is hers from the moment her waitlist sign-up is linked to this account (`OP-WL-006`, HU-SP-119) and it never changes afterwards.",
+      },
+      email: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['address', 'verified', 'pending'],
+        properties: {
+          address: {
+            type: ['string', 'null'],
+          },
+          verified: {
+            type: 'boolean',
+          },
+          pending: {
+            description: 'The change under way, or null when there is none.',
+            oneOf: [
+              {
+                $ref: '#/components/schemas/SpaceEmailChange',
+              },
+              {
+                type: 'null',
+              },
+            ],
+          },
+        },
+      },
+      phone: {
+        $ref: '#/components/schemas/SpaceContactPhone',
+      },
+      accounts: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['provider', 'linked_at'],
+          properties: {
+            provider: {
+              type: 'string',
+            },
+            linked_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+        description:
+          "How the person signs in, by provider and link date; never the provider's subject.",
+      },
+    },
+  },
   SpaceInvalidationPreview: {
     type: 'object',
     additionalProperties: false,
@@ -12072,6 +18230,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'sessions_planned',
       'cover_url',
       'routine_cover',
+      'managed_by',
     ],
     properties: {
       assignment_id: {
@@ -12146,6 +18305,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       sessions_planned: {
         type: 'integer',
         minimum: 0,
+      },
+      managed_by: {
+        oneOf: [
+          {
+            type: 'string',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The organization that gave it and manages it, by its display name. Null for a programme she took herself. A managed programme is never editable here.',
       },
     },
   },
@@ -12276,6 +18447,267 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       has_unpublished_changes: {
         type: 'boolean',
+      },
+    },
+  },
+  SpaceNotice: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'kind',
+      'category',
+      'subject',
+      'organization_id',
+      'occurred_at',
+      'read_at',
+      'awaiting',
+      'expires_at',
+      'names',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      kind: {
+        $ref: '#/components/schemas/SpaceNoticeKind',
+      },
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      subject: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['type', 'id'],
+        description: 'What the notice points to, so the app can open where it is resolved.',
+        properties: {
+          type: {
+            $ref: '#/components/schemas/SpaceNoticeSubjectType',
+          },
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+        },
+      },
+      organization_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      read_at: {
+        oneOf: [
+          {
+            type: 'string',
+            format: 'date-time',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      awaiting: {
+        type: 'boolean',
+        description: 'Whether its subject still waits on her decision, read from the subject.',
+      },
+      expires_at: {
+        description:
+          "The subject's own expiry while it awaits; null otherwise or when it has none.",
+        oneOf: [
+          {
+            type: 'string',
+            format: 'date-time',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      names: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['organization', 'professional', 'program'],
+        description: 'The names the sentence needs, and nothing about her.',
+        properties: {
+          organization: {
+            type: ['string', 'null'],
+          },
+          professional: {
+            type: ['string', 'null'],
+          },
+          program: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+    },
+  },
+  SpaceNoticeKind: {
+    type: 'string',
+    enum: [
+      'client_invitation',
+      'cover_proposed',
+      'professional_changed',
+      'relationship_ended',
+      'plan_paused',
+      'plan_resumed',
+      'plan_ended',
+      'program_assigned',
+      'correction_proposed',
+      'goal_proposed',
+      'password_changed',
+      'email_changed',
+      'assistant_proposal',
+      'assistant_alert',
+      'assistant_note',
+    ],
+  },
+  SpaceNoticePage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items', 'next_cursor', 'awaiting_count', 'unread_count'],
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 30,
+        items: {
+          $ref: '#/components/schemas/SpaceNotice',
+        },
+      },
+      next_cursor: {
+        description: 'Null on the last page.',
+        oneOf: [
+          {
+            type: 'string',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      awaiting_count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      unread_count: {
+        type: 'integer',
+        minimum: 0,
+      },
+    },
+  },
+  SpaceNoticeSubjectType: {
+    type: 'string',
+    enum: [
+      'invitation',
+      'relationship_professional_assignment',
+      'service_relationship',
+      'plan_subscription',
+      'program_assignment',
+      'correction_proposal',
+      'nutrition_goal_version',
+      'password_change',
+      'identity_action_request',
+      'assistant_proposal',
+      'assistant_notice',
+    ],
+  },
+  SpaceNotificationCategory: {
+    type: 'string',
+    enum: [
+      'relationship',
+      'assignment',
+      'consent',
+      'correction',
+      'nutrition',
+      'assistant',
+      'security',
+    ],
+  },
+  SpaceNotificationChannel: {
+    type: 'string',
+    description: 'V1 sends no SMS (ADR-050).',
+    enum: ['email', 'push'],
+  },
+  SpaceNotificationPreference: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['category', 'channel', 'enabled', 'locked', 'available'],
+    properties: {
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      channel: {
+        $ref: '#/components/schemas/SpaceNotificationChannel',
+      },
+      enabled: {
+        type: 'boolean',
+        description: 'A pair she never chose is enabled.',
+      },
+      locked: {
+        type: 'boolean',
+        description: 'True for security, which cannot be turned off.',
+      },
+      available: {
+        type: 'boolean',
+        description:
+          'Whether the channel can deliver: email needs a verified contact email, push a registered phone. An unavailable channel cannot be turned on.',
+      },
+    },
+  },
+  SpaceNotificationPreferenceChoice: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['category', 'channel', 'enabled'],
+    properties: {
+      category: {
+        $ref: '#/components/schemas/SpaceNotificationCategory',
+      },
+      channel: {
+        $ref: '#/components/schemas/SpaceNotificationChannel',
+      },
+      enabled: {
+        type: 'boolean',
+      },
+    },
+  },
+  SpaceNotificationPreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['preferences'],
+    properties: {
+      preferences: {
+        type: 'array',
+        description: 'Every category by every channel, in the order the screen draws them.',
+        minItems: 12,
+        maxItems: 14,
+        items: {
+          $ref: '#/components/schemas/SpaceNotificationPreference',
+        },
+      },
+    },
+  },
+  SpaceNotificationPreferencesPut: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['preferences'],
+    properties: {
+      preferences: {
+        type: 'array',
+        description:
+          'Every category and channel she was given, exactly once: the set is sent back whole, as it was read.',
+        minItems: 12,
+        maxItems: 14,
+        items: {
+          $ref: '#/components/schemas/SpaceNotificationPreferenceChoice',
+        },
       },
     },
   },
@@ -12486,9 +18918,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'boolean',
         const: true,
       },
+      store: {
+        $ref: '#/components/schemas/SpaceProStore',
+      },
     },
     description:
-      'The acceptances are `true` and nothing else: a `false` is not a way to decline here, it is an attempt to activate without accepting, and the database refuses it. Declining happens at the terms step, by not going on.',
+      'The acceptances are `true` and nothing else: a `false` is not a way to decline here, it is an attempt to activate without accepting, and the database refuses it. Declining happens at the terms step, by not going on.\n\n`store` is the store of the phone the app runs on, and the app sends it whenever it knows it. It is kept with the attempt and, when the person was on the Allfit Space waitlist, copied to her sign-up (`OP-WL-006`): a referral reward is an offer code of that store. Left out, nothing is recorded.',
   },
   SpaceOnboardingSkip: {
     type: 'object',
@@ -12500,6 +18935,86 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         enum: ['body_measures'],
         description:
           'Closed on purpose, and it grows as screens become skippable. `HU-SP-015` never allows skipping the age, the name or the terms: those are the condition for a person to exist at all, so they can never join this list.',
+      },
+    },
+  },
+  SpaceOpenSession: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['executed_session_id', 'title', 'started_at'],
+    properties: {
+      executed_session_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      title: {
+        type: ['string', 'null'],
+        description: 'The routine it came from; null for a free session, which has none.',
+      },
+      started_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SpaceOwnBiologicalSex: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['biological_sex'],
+    properties: {
+      biological_sex: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/BiologicalSex',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Null is declining, a valid answer that clears the value.',
+      },
+    },
+  },
+  SpaceOwnName: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['given_name', 'family_name', 'username'],
+    properties: {
+      given_name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      family_name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      username: {
+        type: 'string',
+        minLength: 3,
+        maxLength: 30,
+        description:
+          'Lower-cased by the server; a letter first, then letters, digits or underscores.',
+      },
+    },
+  },
+  SpacePasswordChange: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'The new password follows the sign-up policy and differs from the current one. Neither is ever stored by Allfit.',
+    required: ['current_password', 'new_password'],
+    properties: {
+      current_password: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 256,
+      },
+      new_password: {
+        type: 'string',
+        minLength: 8,
+        maxLength: 256,
+        pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,256}$',
       },
     },
   },
@@ -12758,6 +19273,50 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpacePreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['mass_unit', 'distance_unit', 'locale'],
+    properties: {
+      mass_unit: {
+        description: 'Null until she chooses; the app then follows the phone.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['kg', 'lb'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      distance_unit: {
+        description: 'Null until she chooses; the app then follows the phone.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['km', 'mi'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      locale: {
+        description:
+          'Null until she chooses; the app then follows the phone, and email and push go out in Spanish.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['es', 'en'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
   SpaceProFeature: {
     type: 'object',
     additionalProperties: false,
@@ -12783,6 +19342,51 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceProfileAttribute: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'attribute_code',
+      'values',
+      'provenance',
+      'selected_because',
+      'valid_from',
+      'alternatives',
+    ],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        description:
+          'A code of the attribute catalogue, as a string so a new member does not break an older client, which should leave a code it does not know out.',
+      },
+      values: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+      },
+      provenance: {
+        $ref: '#/components/schemas/Provenance',
+      },
+      selected_because: {
+        type: 'string',
+        enum: ['declared_by_you', 'most_recent'],
+        description:
+          'Selection rule v1. What the person declared wins; without it, the most recent version of any provenance.',
+      },
+      valid_from: {
+        type: 'string',
+        format: 'date-time',
+      },
+      alternatives: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SpaceProfileVersion',
+        },
+        description: 'Every other live version, newest first. Never hidden, never deleted.',
+      },
+    },
+  },
   SpaceProfileClaim: {
     oneOf: [
       {
@@ -12794,6 +19398,15 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       {
         $ref: '#/components/schemas/SpaceTrainingDisciplineClaim',
       },
+      {
+        $ref: '#/components/schemas/SpaceTrainingDaysClaim',
+      },
+      {
+        $ref: '#/components/schemas/SpaceSessionDurationClaim',
+      },
+      {
+        $ref: '#/components/schemas/SpaceTrainingPlaceClaim',
+      },
     ],
     discriminator: {
       propertyName: 'attribute_code',
@@ -12801,6 +19414,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         primary_training_goal: '#/components/schemas/SpaceTrainingGoalClaim',
         training_experience: '#/components/schemas/SpaceTrainingExperienceClaim',
         training_discipline: '#/components/schemas/SpaceTrainingDisciplineClaim',
+        training_days_per_week: '#/components/schemas/SpaceTrainingDaysClaim',
+        session_duration: '#/components/schemas/SpaceSessionDurationClaim',
+        training_place: '#/components/schemas/SpaceTrainingPlaceClaim',
       },
     },
     description: 'The claim as recorded, in the variant matching what was declared.',
@@ -12816,6 +19432,15 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       {
         $ref: '#/components/schemas/SpaceTrainingDisciplineDeclaration',
       },
+      {
+        $ref: '#/components/schemas/SpaceTrainingDaysDeclaration',
+      },
+      {
+        $ref: '#/components/schemas/SpaceSessionDurationDeclaration',
+      },
+      {
+        $ref: '#/components/schemas/SpaceTrainingPlaceDeclaration',
+      },
     ],
     discriminator: {
       propertyName: 'attribute_code',
@@ -12823,10 +19448,34 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         primary_training_goal: '#/components/schemas/SpaceTrainingGoalDeclaration',
         training_experience: '#/components/schemas/SpaceTrainingExperienceDeclaration',
         training_discipline: '#/components/schemas/SpaceTrainingDisciplineDeclaration',
+        training_days_per_week: '#/components/schemas/SpaceTrainingDaysDeclaration',
+        session_duration: '#/components/schemas/SpaceSessionDurationDeclaration',
+        training_place: '#/components/schemas/SpaceTrainingPlaceDeclaration',
       },
     },
     description:
       'One member of the attribute catalogue per variant. This was a single object while only the goal existed; the second member is what earns the union, and it is what keeps a goal code from being sent with an experience value.',
+  },
+  SpaceProfileVersion: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['values', 'provenance', 'valid_from'],
+    properties: {
+      values: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+        description: 'One member for a single-valued attribute; the whole set for a set.',
+      },
+      provenance: {
+        $ref: '#/components/schemas/Provenance',
+      },
+      valid_from: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
   },
   SpaceProgramAssignment: {
     type: 'object',
@@ -13010,6 +19659,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'days',
       'cover_url',
       'nutrition',
+      'in_force',
     ],
     properties: {
       program_version_id: {
@@ -13017,6 +19667,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       title: {
         type: 'string',
+      },
+      in_force: {
+        type: 'boolean',
+        description:
+          "Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409.",
       },
       nutrition: {
         oneOf: [
@@ -13202,6 +19857,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           properties: {
             load_value: {
               type: ['number', 'null'],
+            },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
             },
             achieved_reps: {
               type: ['integer', 'null'],
@@ -13682,6 +20342,47 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpacePushDevice: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'platform', 'registered_at', 'last_seen_at'],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      platform: {
+        $ref: '#/components/schemas/SpacePushPlatform',
+      },
+      registered_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      last_seen_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SpacePushDeviceRegistration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['token', 'platform'],
+    properties: {
+      token: {
+        type: 'string',
+        description: 'The Expo push token of this installation.',
+        minLength: 1,
+        maxLength: 512,
+      },
+      platform: {
+        $ref: '#/components/schemas/SpacePushPlatform',
+      },
+    },
+  },
+  SpacePushPlatform: {
+    type: 'string',
+    enum: ['ios', 'android'],
+  },
   SpaceRegistrationAccepted: {
     type: 'object',
     additionalProperties: false,
@@ -13862,6 +20563,37 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceSessionDurationClaim: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text', 'superseded_claim_id'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'session_duration',
+      },
+      value_text: {
+        $ref: '#/components/schemas/SessionDuration',
+      },
+      superseded_claim_id: {
+        $ref: '#/components/schemas/SupersededClaimId',
+      },
+    },
+  },
+  SpaceSessionDurationDeclaration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'session_duration',
+      },
+      value_text: {
+        $ref: '#/components/schemas/SessionDuration',
+      },
+    },
+  },
   SpaceSessionExercise: {
     type: 'object',
     additionalProperties: false,
@@ -13923,6 +20655,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             load_value: {
               type: ['number', 'null'],
             },
+            load_unit_code: {
+              type: ['string', 'null'],
+              description:
+                'The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change.',
+            },
             achieved_reps: {
               type: ['integer', 'null'],
             },
@@ -13960,6 +20697,27 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             },
           },
         },
+      },
+    },
+  },
+  SpaceSessionHold: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['state', 'cause'],
+    description:
+      'What holds a session of a programme a gym assigned, and why. Nothing of the programme starts while it is held, repeats included; an attempt already open is finished. What she trained before is unaffected, and her own programmes are never held.',
+    properties: {
+      state: {
+        type: 'string',
+        enum: ['paused', 'missed'],
+        description:
+          "`paused`: the cause is in force now, and the session waits for it to be lifted. `missed`: the session's day passed while it was; it stays not done and does not start later. A day missed outranks a pause, whatever the causes.",
+      },
+      cause: {
+        type: 'string',
+        enum: ['organization_suspension', 'subscription_suspension'],
+        description:
+          "`organization_suspension`: the gym is suspended (HU-BO-016). `subscription_suspension`: the gym paused her plan for a pending payment (HU-SP-083). When both hold it, the gym's suspension is the one given, since paying does not lift it.",
       },
     },
   },
@@ -14076,10 +20834,29 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   SpaceToday: {
     type: 'object',
     additionalProperties: false,
-    required: ['profile', 'current_assignment', 'session', 'week', 'open_free_session_id'],
+    required: [
+      'profile',
+      'current_assignment',
+      'session',
+      'week',
+      'open_session',
+      'open_free_session_id',
+    ],
     properties: {
       profile: {
         $ref: '#/components/schemas/SpaceTrainingProfile',
+      },
+      open_session: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/SpaceOpenSession',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The session the person left open, whatever its week or its programme: the last one started when there are several (`HU-SP-053`).',
       },
       open_free_session_id: {
         oneOf: [
@@ -14131,6 +20908,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'status',
       'exercise_count',
       'executed_session_id',
+      'hold',
     ],
     properties: {
       planned_session_id: {
@@ -14165,6 +20943,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           'The attempt already open on today\'s session, if there is one. It is what turns "Empezar" into "Continuar" and what stops a second attempt being started by accident.',
       },
+      hold: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/SpaceSessionHold',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'Whether the session is held, and why. Never `missed`: a day missed that way does not start, so it is not offered.',
+      },
     },
   },
   SpaceTrainedSession: {
@@ -14192,6 +20982,37 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       sets_recorded: {
         type: 'integer',
         minimum: 0,
+      },
+    },
+  },
+  SpaceTrainingDaysClaim: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text', 'superseded_claim_id'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'training_days_per_week',
+      },
+      value_text: {
+        $ref: '#/components/schemas/TrainingDaysPerWeek',
+      },
+      superseded_claim_id: {
+        $ref: '#/components/schemas/SupersededClaimId',
+      },
+    },
+  },
+  SpaceTrainingDaysDeclaration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'training_days_per_week',
+      },
+      value_text: {
+        $ref: '#/components/schemas/TrainingDaysPerWeek',
       },
     },
   },
@@ -14293,6 +21114,37 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     },
     description:
       'Only one goal is principal, so declaring a second time replaces which one that is rather than adding to a set.',
+  },
+  SpaceTrainingPlaceClaim: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text', 'superseded_claim_id'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'training_place',
+      },
+      value_text: {
+        $ref: '#/components/schemas/TrainingPlace',
+      },
+      superseded_claim_id: {
+        $ref: '#/components/schemas/SupersededClaimId',
+      },
+    },
+  },
+  SpaceTrainingPlaceDeclaration: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['attribute_code', 'value_text'],
+    properties: {
+      attribute_code: {
+        type: 'string',
+        const: 'training_place',
+      },
+      value_text: {
+        $ref: '#/components/schemas/TrainingPlace',
+      },
+    },
   },
   SpaceTrainingProfile: {
     type: 'object',
@@ -14403,6 +21255,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'done',
       'open_execution_id',
       'last_time',
+      'hold',
     ],
     properties: {
       planned_session_id: {
@@ -14459,6 +21312,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         ],
         description:
           'An attempt already open on this routine, which is what turns "empezar" into "continuar".',
+      },
+      hold: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/SpaceSessionHold',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'Whether the session is held, and why. Null for her own programmes and for every session the gym is free to give her.',
       },
       last_time: {
         oneOf: [
@@ -14659,6 +21524,163 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioAttendedClientCard: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'kind',
+      'person_id',
+      'display_name',
+      'relationship',
+      'attendance',
+      'sections',
+      'withdrawn',
+    ],
+    properties: {
+      kind: {
+        type: 'string',
+        const: 'attending',
+      },
+      person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      display_name: {
+        type: 'string',
+      },
+      relationship: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'started_at'],
+        properties: {
+          id: {
+            $ref: '#/components/schemas/Uuid',
+          },
+          started_at: {
+            type: 'string',
+            format: 'date-time',
+          },
+        },
+      },
+      attendance: {
+        description:
+          "How the caller attends her. A cover ends on a day of the organization's calendar; a holder has no end.",
+        type: 'object',
+        additionalProperties: false,
+        required: ['role', 'ends_on'],
+        properties: {
+          role: {
+            type: 'string',
+            enum: ['holder', 'substitute'],
+          },
+          ends_on: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+        },
+      },
+      sections: {
+        description:
+          'Each category she shares now, in the order of `ScopeCode`. Meal photos only appear while she also shares her meals.',
+        type: 'array',
+        maxItems: 7,
+        items: {
+          $ref: '#/components/schemas/StudioClientCardSection',
+        },
+      },
+      withdrawn: {
+        description: 'Categories she withdrew and has not shared again.',
+        type: 'array',
+        maxItems: 7,
+        items: {
+          $ref: '#/components/schemas/StudioClientCardWithdrawal',
+        },
+      },
+    },
+  },
+  StudioClientCard: {
+    description:
+      'The card of a client the caller attends (`attending`), or, for thirty days, why a coach who attended her no longer does (`former`).',
+    oneOf: [
+      {
+        $ref: '#/components/schemas/StudioAttendedClientCard',
+      },
+      {
+        $ref: '#/components/schemas/StudioFormerClientCard',
+      },
+    ],
+    discriminator: {
+      propertyName: 'kind',
+      mapping: {
+        attending: '#/components/schemas/StudioAttendedClientCard',
+        former: '#/components/schemas/StudioFormerClientCard',
+      },
+    },
+  },
+  StudioClientCardRead: {
+    type: 'string',
+    enum: [
+      'getAuthorizedClientTrainingProfile',
+      'listAuthorizedClientExecutions',
+      'getAuthorizedClientProgress',
+      'listRelationshipAssignments',
+      'listAuthorizedClientBodyProgress',
+      'listAuthorizedClientBodyPhotos',
+      'listAuthorizedClientHealthContext',
+      'listAuthorizedClientNutritionMeals',
+      'listAuthorizedClientNutritionDailySummaries',
+      'listAuthorizedClientNutritionGoalVersions',
+      'getAuthorizedClientNutritionMealPhoto',
+    ],
+  },
+  StudioClientCardSection: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scope_code', 'scope_version', 'access_level', 'granted_at', 'reads'],
+    properties: {
+      scope_code: {
+        $ref: '#/components/schemas/ScopeCode',
+      },
+      scope_version: {
+        type: 'integer',
+        minimum: 1,
+      },
+      access_level: {
+        $ref: '#/components/schemas/AccessLevel',
+      },
+      granted_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      reads: {
+        description: 'The operations that read this category, each audited on its own.',
+        type: 'array',
+        minItems: 1,
+        items: {
+          $ref: '#/components/schemas/StudioClientCardRead',
+        },
+      },
+    },
+  },
+  StudioClientCardWithdrawal: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scope_code', 'withdrawn_at'],
+    properties: {
+      scope_code: {
+        $ref: '#/components/schemas/ScopeCode',
+      },
+      withdrawn_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  StudioClientLossReason: {
+    description:
+      "She left the organization (`relationship_ended`), the caller's attendance ended while the link went on (`assignment_ended`), or his cover ran out (`substitution_ended`).",
+    type: 'string',
+    enum: ['relationship_ended', 'assignment_ended', 'substitution_ended'],
+  },
   StudioEligibilityStatus: {
     type: 'string',
     enum: ['pending', 'pass', 'fail'],
@@ -14701,6 +21723,77 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       analytics: {
         $ref: '#/components/schemas/AnalyticsIdentity',
+      },
+    },
+  },
+  StudioFormerClientCard: {
+    description: 'Why the caller stopped attending her. Nothing of hers but the id he asked for.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind', 'person_id', 'reason', 'lost_at'],
+    properties: {
+      kind: {
+        type: 'string',
+        const: 'former',
+      },
+      person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      reason: {
+        $ref: '#/components/schemas/StudioClientLossReason',
+      },
+      lost_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  StudioGatewayConnectionStatus: {
+    description:
+      "Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'connected_at'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['none', 'connected', 'revoked'],
+      },
+      connected_at: {
+        description: 'When the live connection was made; null unless connected.',
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  StudioGuestQuota: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'How full the gym is against the quota Allfit sold it. It carries nothing about who set that number or when.',
+    required: ['seats', 'occupied', 'places_left', 'over_quota'],
+    properties: {
+      seats: {
+        type: ['integer', 'null'],
+        minimum: 1,
+        description: 'Null is no limit, which is not the same as a limit of zero.',
+      },
+      occupied: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'Live relationships plus client invitations still awaiting an answer. An invitation that was rejected, revoked or has run out of time has freed its place, and so has a terminated relationship.',
+      },
+      places_left: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        description:
+          'Null when there is no limit. Zero when the quota is full or already exceeded, because there is no such thing as a negative place.',
+      },
+      over_quota: {
+        type: 'boolean',
+        description:
+          'The gym has more taken than it was sold, because Allfit lowered the number. Nobody is removed; new invitations, and acceptances that would add to it, are refused.',
       },
     },
   },
@@ -14794,6 +21887,74 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  StudioMovement: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      "A movement as the template editor's picker shows it. `scope` says whose it is: the global library's or the organization's own.",
+    required: [
+      'id',
+      'discipline_code',
+      'name',
+      'scope',
+      'archived',
+      'muscles',
+      'equipment',
+      'demo_url',
+    ],
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      discipline_code: {
+        type: 'string',
+      },
+      name: {
+        type: 'string',
+      },
+      scope: {
+        $ref: '#/components/schemas/MovementScope',
+      },
+      archived: {
+        type: 'boolean',
+      },
+      muscles: {
+        type: 'array',
+        description: "Muscle codes, the primary one first. Empty for the organization's own.",
+        items: {
+          type: 'string',
+        },
+      },
+      equipment: {
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+      },
+      demo_url: {
+        type: ['string', 'null'],
+        format: 'uri',
+        maxLength: 2048,
+      },
+    },
+  },
+  StudioMovementPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/StudioMovement',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   StudioOnboardingAttempt: {
     type: 'object',
     additionalProperties: false,
@@ -14882,6 +22043,187 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['open', 'activated', 'ineligible', 'expired'],
   },
+  StudioOrganizationPlan: {
+    description:
+      'A plan as the team sees it. `status` is `draft` until a first version is published; `on_sale` says whether a version is on sale now, which is `current_version`. `versions` holds every price, newest first.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['plan_id', 'name', 'status', 'on_sale', 'created_at', 'current_version', 'versions'],
+    properties: {
+      plan_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      status: {
+        type: 'string',
+        enum: ['draft', 'published'],
+      },
+      on_sale: {
+        type: 'boolean',
+      },
+      created_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      current_version: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/StudioPlanVersion',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      versions: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/StudioPlanVersion',
+        },
+      },
+    },
+  },
+  StudioOrganizationPlanPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/StudioOrganizationPlan',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  StudioPlanName: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name'],
+    properties: {
+      name: {
+        description: 'Unique in the organization without regard to case; kept trimmed.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+    },
+  },
+  StudioPlanVersion: {
+    description: 'One price of a plan. Never edited once published.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'plan_version_id',
+      'version_number',
+      'amount_minor',
+      'currency_code',
+      'billing_period',
+      'delivery_mode',
+      'status',
+      'published_at',
+      'deprecated_at',
+    ],
+    properties: {
+      plan_version_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      version_number: {
+        type: 'integer',
+        minimum: 1,
+      },
+      amount_minor: {
+        description: "In the currency's minor unit, so 120000 COP is 12000000.",
+        type: 'integer',
+        minimum: 1,
+      },
+      currency_code: {
+        type: 'string',
+        pattern: '^[A-Z]{3}$',
+      },
+      billing_period: {
+        $ref: '#/components/schemas/BillingPeriod',
+      },
+      delivery_mode: {
+        $ref: '#/components/schemas/PlanDeliveryMode',
+      },
+      status: {
+        description: '`published` is on sale; `deprecated` is kept for whoever pays it.',
+        type: 'string',
+        enum: ['published', 'deprecated'],
+      },
+      published_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      deprecated_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  StudioPlanVersionPublish: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['amount_minor', 'currency_code', 'billing_period', 'delivery_mode'],
+    properties: {
+      amount_minor: {
+        description: 'Whole pesos in the minor unit, so a multiple of 100.',
+        type: 'integer',
+        minimum: 100,
+        maximum: 100000000000,
+        multipleOf: 100,
+      },
+      currency_code: {
+        description: 'Mercado Pago Colombia charges in pesos, so COP is the only value.',
+        type: 'string',
+        enum: ['COP'],
+      },
+      billing_period: {
+        $ref: '#/components/schemas/BillingPeriod',
+      },
+      delivery_mode: {
+        $ref: '#/components/schemas/PlanDeliveryMode',
+      },
+    },
+  },
+  StudioPreferences: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['theme'],
+    properties: {
+      theme: {
+        description:
+          'Null until the person chooses. The server invents no default: Studio shows its own.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/InterfaceTheme',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  StudioPreferencesPut: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['theme'],
+    properties: {
+      theme: {
+        $ref: '#/components/schemas/InterfaceTheme',
+      },
+    },
+  },
   StudioRegistrationStatus: {
     type: 'string',
     enum: ['complete', 'registration_incomplete'],
@@ -14889,7 +22231,13 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   StudioSession: {
     type: 'object',
     additionalProperties: false,
-    required: ['authenticated', 'registration_status', 'identity', 'analytics'],
+    required: [
+      'authenticated',
+      'registration_status',
+      'identity',
+      'recent_authentication_expires_at',
+      'analytics',
+    ],
     properties: {
       authenticated: {
         type: 'boolean',
@@ -14901,8 +22249,539 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       identity: {
         $ref: '#/components/schemas/StudioAccountIdentity',
       },
+      recent_authentication_expires_at: {
+        description:
+          "Until when this session's sign-in counts as recent, for operations that ask for one. Null when the identity provider did not say when the person authenticated.",
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
       analytics: {
         $ref: '#/components/schemas/AnalyticsIdentity',
+      },
+    },
+  },
+  StudioToday: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['organization_id', 'generated_at', 'empty', 'notices'],
+    properties: {
+      organization_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      empty: {
+        description: 'Nothing waits. `team` is a state and never makes it false.',
+        type: 'boolean',
+      },
+      notices: {
+        description: "Only the notices the caller's roles let her resolve.",
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          client_invitations: {
+            $ref: '#/components/schemas/StudioTodayInvitations',
+          },
+          unassigned_relationships: {
+            $ref: '#/components/schemas/StudioTodayRelationships',
+          },
+          termination_requests: {
+            $ref: '#/components/schemas/StudioTodayTerminationRequests',
+          },
+          team_invitations: {
+            $ref: '#/components/schemas/StudioTodayInvitations',
+          },
+          team: {
+            $ref: '#/components/schemas/StudioTodayTeam',
+          },
+          new_relationships: {
+            $ref: '#/components/schemas/StudioTodayRelationships',
+          },
+          training: {
+            $ref: '#/components/schemas/StudioTodayTraining',
+          },
+          assistant: {
+            $ref: '#/components/schemas/StudioTodayAssistant',
+          },
+        },
+      },
+      indicators: {
+        description:
+          "How the organization is doing: only the indicators the caller's roles open. States, never work waiting.",
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          training_adherence: {
+            $ref: '#/components/schemas/StudioTodayTrainingAdherence',
+          },
+          relationship_changes: {
+            $ref: '#/components/schemas/StudioTodayRelationshipChanges',
+          },
+          professional_load: {
+            $ref: '#/components/schemas/StudioTodayProfessionalLoad',
+          },
+        },
+      },
+    },
+  },
+  StudioTodayAssistant: {
+    description:
+      'HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        description: 'Whoever has something to decide first, then the newest.',
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'person_id',
+            'display_name',
+            'relationship_id',
+            'proposals',
+            'notices',
+            'latest_at',
+          ],
+          properties: {
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            proposals: {
+              description: "Proposals that wait for the caller's decision.",
+              type: 'integer',
+              minimum: 0,
+            },
+            notices: {
+              description: 'Notices the caller has not marked seen.',
+              type: 'integer',
+              minimum: 0,
+            },
+            latest_at: {
+              description: 'When the newest of them was written.',
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayInvitations: {
+    description:
+      'Invitations still unanswered (`awaiting`) or lapsed in the last seven days (`lapsed`), newest first, with the contact masked.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'awaiting', 'lapsed', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      awaiting: {
+        type: 'integer',
+        minimum: 0,
+      },
+      lapsed: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['invitation_id', 'contact', 'state', 'created_at', 'expires_at'],
+          properties: {
+            invitation_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            contact: {
+              type: 'string',
+            },
+            state: {
+              type: 'string',
+              enum: ['awaiting', 'lapsed'],
+            },
+            created_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+            expires_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+            proposed_role_code: {
+              description: 'Team invitations only.',
+              type: 'string',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayLink: {
+    description: 'The operation that resolves a notice, with the query it opens with.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['operation_id', 'query'],
+    properties: {
+      operation_id: {
+        type: 'string',
+        enum: [
+          'listStudioOrganizationClients',
+          'assignRelationshipHolder',
+          'terminateRelationship',
+          'listStudioTeamInvitations',
+          'listStudioOrganizationMemberships',
+          'getStudioClientCard',
+        ],
+      },
+      query: {
+        type: 'object',
+        additionalProperties: {
+          type: 'string',
+        },
+      },
+    },
+  },
+  StudioTodayProfessionalLoad: {
+    description:
+      'The live relationships each coach holds today. Every member with the coach role in force is counted, the ones who hold nobody included; covering somebody is not holding. Most clients first.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'unassigned', 'items'],
+    properties: {
+      count: {
+        description: 'Every coach, listed or not.',
+        type: 'integer',
+        minimum: 0,
+      },
+      unassigned: {
+        description: 'Live relationships with no holder in effect.',
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        type: 'array',
+        maxItems: 12,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['membership_id', 'display_name', 'clients'],
+          properties: {
+            membership_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            clients: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
+      },
+    },
+  },
+  StudioTodayRelationshipChanges: {
+    description:
+      "Relationships begun and ended in each of the last six months of the viewer's timezone, this month last. Counts only.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['months'],
+    properties: {
+      months: {
+        type: 'array',
+        minItems: 6,
+        maxItems: 6,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['month', 'started', 'ended'],
+          properties: {
+            month: {
+              type: 'string',
+              pattern: '^\\d{4}-(?:0[1-9]|1[0-2])$',
+            },
+            started: {
+              type: 'integer',
+              minimum: 0,
+            },
+            ended: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
+      },
+    },
+  },
+  StudioTodayRelationships: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['relationship_id', 'person_id', 'display_name', 'started_at'],
+          properties: {
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            started_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayTeam: {
+    description: 'Members with a role in force, by role.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'by_role', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      by_role: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['role_code', 'count'],
+          properties: {
+            role_code: {
+              type: 'string',
+            },
+            count: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayTerminationRequests: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['request_id', 'relationship_id', 'person_id', 'display_name', 'requested_at'],
+          properties: {
+            request_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            requested_at: {
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayTraining: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        description: 'The most unlogged first.',
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'person_id',
+            'display_name',
+            'relationship_id',
+            'closed_week',
+            'recent_results',
+          ],
+          properties: {
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            closed_week: {
+              description: 'Her last closed week, when anything was due in it.',
+              type: ['object', 'null'],
+              additionalProperties: false,
+              required: ['week_starts_on', 'planned', 'not_logged'],
+              properties: {
+                week_starts_on: {
+                  type: 'string',
+                  format: 'date',
+                },
+                planned: {
+                  type: 'integer',
+                  minimum: 1,
+                },
+                not_logged: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+              },
+            },
+            recent_results: {
+              description:
+                'What she finished inside the relationship in the last forty-eight hours.',
+              type: 'object',
+              additionalProperties: false,
+              required: ['count', 'last_ended_at'],
+              properties: {
+                count: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+                last_ended_at: {
+                  type: ['string', 'null'],
+                  format: 'date-time',
+                },
+              },
+            },
+            assistant: {
+              description:
+                'What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice.',
+              type: 'object',
+              additionalProperties: false,
+              required: ['proposals', 'notices'],
+              properties: {
+                proposals: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+                notices: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+              },
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
+      },
+    },
+  },
+  StudioTodayTrainingAdherence: {
+    description:
+      "What the clients the caller attends who share `relationship_training` had due and logged, summed over eight closed weeks, oldest first. A week closes in the program's timezone and the eight end at the latest one closed for every client summed. Cancelled and paused sessions were never due; an annulled session is not logged, and neither is one the client hid from this relationship. A week with nothing due says 0 and 0, which is not a rate of zero. Only sums: no name and no figure of one person.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['clients', 'weeks'],
+    properties: {
+      clients: {
+        description: 'How many clients the sums cover.',
+        type: 'integer',
+        minimum: 0,
+      },
+      weeks: {
+        type: 'array',
+        minItems: 8,
+        maxItems: 8,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['week_starts_on', 'planned', 'logged'],
+          properties: {
+            week_starts_on: {
+              description: 'The Monday the week begins on.',
+              type: 'string',
+              format: 'date',
+            },
+            planned: {
+              type: 'integer',
+              minimum: 0,
+            },
+            logged: {
+              type: 'integer',
+              minimum: 0,
+            },
+          },
+        },
       },
     },
   },
@@ -14994,6 +22873,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'currency_code',
       'billing_period',
       'provider',
+      'status',
+      'checkout_url',
     ],
     properties: {
       subscription_id: {
@@ -15023,6 +22904,32 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       provider: {
         $ref: '#/components/schemas/GatewayProvider',
+      },
+      status: {
+        $ref: '#/components/schemas/SubscriptionStatus',
+      },
+      checkout_url: {
+        description:
+          "The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.",
+        type: ['string', 'null'],
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
+      },
+    },
+  },
+  SubscriptionCheckoutLink: {
+    description:
+      "The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['checkout_url'],
+    properties: {
+      checkout_url: {
+        type: 'string',
+        format: 'uri',
+        pattern: '^https://',
+        maxLength: 2048,
       },
     },
   },
@@ -15054,11 +22961,73 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SubscriptionPayment: {
+    description:
+      "One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through.",
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'payment_id',
+      'subscription_id',
+      'amount_minor',
+      'currency_code',
+      'result',
+      'failure_code',
+      'occurred_at',
+    ],
+    properties: {
+      payment_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      subscription_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      amount_minor: {
+        type: 'integer',
+        minimum: 0,
+      },
+      currency_code: {
+        type: 'string',
+        pattern: '^[A-Z]{3}$',
+      },
+      result: {
+        type: 'string',
+        enum: ['succeeded', 'failed'],
+      },
+      failure_code: {
+        description: "The gateway's reason, only when the charge failed.",
+        type: ['string', 'null'],
+        minLength: 1,
+        maxLength: 200,
+      },
+      occurred_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  SubscriptionPaymentPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/SubscriptionPayment',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
   SubscriptionStatus: {
     description:
-      '`active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.',
+      '`pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).',
     type: 'string',
-    enum: ['active', 'suspended', 'ended'],
+    enum: ['pending', 'active', 'suspended', 'expired', 'ended'],
   },
   SubscriptionTransition: {
     description:
@@ -15108,6 +23077,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'billing',
       'credential_verifications',
       'unclaimed_organizations',
+      'awaiting_activation',
       'repeated_failures',
     ],
     properties: {
@@ -15124,8 +23094,110 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       unclaimed_organizations: {
         $ref: '#/components/schemas/AttentionUnclaimedOrganizationNotice',
       },
+      awaiting_activation: {
+        $ref: '#/components/schemas/AttentionAwaitingActivationNotice',
+      },
       repeated_failures: {
         $ref: '#/components/schemas/AttentionFailureNotice',
+      },
+    },
+  },
+  SupportBillingFollowUp: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['generated_at', 'window_days', 'items', 'has_more'],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      window_days: {
+        type: 'integer',
+        description: 'How far back a failed charge still needs following up.',
+        minimum: 1,
+      },
+      items: {
+        type: 'array',
+        maxItems: 200,
+        items: {
+          $ref: '#/components/schemas/SupportBillingFollowUpItem',
+        },
+      },
+      has_more: {
+        type: 'boolean',
+      },
+    },
+  },
+  SupportBillingFollowUpItem: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'One person to follow up. The state of their latest Allfit subscription, since when, and the last charge that failed in the window — never a store reference.',
+    required: [
+      'person_id',
+      'subscription_status',
+      'plan_name',
+      'store',
+      'grace_until',
+      'suspended_at',
+      'failed_charges',
+      'last_failed_charge',
+    ],
+    properties: {
+      person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      subscription_status: {
+        type: ['string', 'null'],
+        enum: ['active', 'grace', 'suspended', 'ended', null],
+        description: 'Null when the failed charge has no subscription left behind it.',
+      },
+      plan_name: {
+        type: ['string', 'null'],
+      },
+      store: {
+        type: ['string', 'null'],
+        enum: ['app_store', 'google_play', null],
+      },
+      grace_until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      suspended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      failed_charges: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Charges that failed within the window.',
+      },
+      last_failed_charge: {
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['occurred_at', 'failure_code', 'amount_minor', 'currency_code'],
+            properties: {
+              occurred_at: {
+                type: 'string',
+                format: 'date-time',
+              },
+              failure_code: {
+                type: ['string', 'null'],
+              },
+              amount_minor: {
+                type: ['integer', 'null'],
+              },
+              currency_code: {
+                type: ['string', 'null'],
+              },
+            },
+          },
+          {
+            type: 'null',
+          },
+        ],
       },
     },
   },
@@ -15345,6 +23417,61 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SupportJobHealth: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['generated_at', 'items'],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      items: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SupportJobHealthItem',
+        },
+      },
+    },
+  },
+  SupportJobHealthItem: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'job_name',
+      'last_run_at',
+      'last_outcome',
+      'last_failure_at',
+      'last_error_code',
+      'failures_24h',
+    ],
+    properties: {
+      job_name: {
+        type: 'string',
+        pattern: '^[a-z][a-z0-9_]{2,63}$',
+      },
+      last_run_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      last_outcome: {
+        type: 'string',
+        enum: ['succeeded', 'failed'],
+      },
+      last_failure_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      last_error_code: {
+        type: ['string', 'null'],
+        maxLength: 120,
+      },
+      failures_24h: {
+        type: 'integer',
+        minimum: 0,
+      },
+    },
+  },
   SupportOperation: {
     type: 'object',
     additionalProperties: false,
@@ -15420,12 +23547,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   },
   SupportOperationSourceKind: {
     type: 'string',
-    enum: ['notification', 'command'],
+    description:
+      '`job` is a scheduled job run that failed; `store_notification` counts the notices a store sent that were refused, per store, reason and hour, with nothing from the notice itself.',
+    enum: ['notification', 'command', 'job', 'store_notification'],
   },
   SupportOperationState: {
     type: 'string',
     description:
-      '`pending` is a notification not sent yet and `retrying` one that already failed, kept apart so a healthy queue does not read as a pile of failures. `stalled` is a command still processing long after it started.',
+      '`pending` is a notification not sent yet and `retrying` one that already failed, kept apart so a healthy queue does not read as a pile of failures. `stalled` is a command still processing long after it started, or a notification a worker consumes still unsent a quarter of an hour after it was due. `failed` is a job run that failed or a refused store notice.',
     enum: [
       'pending',
       'retrying',
@@ -15435,6 +23564,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'stalled',
       'succeeded',
       'rejected_final',
+      'failed',
     ],
   },
   SupportPeopleSearch: {
@@ -15442,7 +23572,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     additionalProperties: false,
     description:
       'The outcome travels beside the items so a client cannot render an unexplained empty list. `HU-BO-006` criterion 3 is a contract obligation here, not a copy decision in one screen.',
-    required: ['outcome', 'items'],
+    required: ['outcome', 'items', 'has_more'],
     properties: {
       outcome: {
         type: 'string',
@@ -15450,10 +23580,14 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
       items: {
         type: 'array',
-        maxItems: 1,
+        maxItems: 25,
         items: {
-          $ref: '#/components/schemas/SupportPersonMetadata',
+          $ref: '#/components/schemas/SupportPersonMatch',
         },
+      },
+      has_more: {
+        type: 'boolean',
+        description: 'More people match than this page answers; a narrower search finds them.',
       },
     },
   },
@@ -15488,13 +23622,150 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SupportPersonFilePermissions: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The permissions the person granted, by state; never what or to whom.',
+    required: ['active', 'frozen', 'revoked', 'last_granted_at', 'last_revoked_at'],
+    properties: {
+      active: {
+        type: 'integer',
+        minimum: 0,
+      },
+      frozen: {
+        type: 'integer',
+        minimum: 0,
+      },
+      revoked: {
+        type: 'integer',
+        minimum: 0,
+      },
+      last_granted_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      last_revoked_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  SupportPersonFilePlan: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      "The person's latest platform subscription. A null status is the free plan with no subscription ever; no amount is carried.",
+    required: ['status', 'started_at', 'current_period_end'],
+    properties: {
+      status: {
+        type: ['string', 'null'],
+        enum: ['active', 'grace', 'suspended', 'ended', null],
+      },
+      started_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      current_period_end: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  SupportPersonFilePro: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Pro as the platform resolves it now. `until` is set only for a subscription; Pro given by a gym lasts while that relationship stays active.',
+    required: ['source', 'until'],
+    properties: {
+      source: {
+        type: 'string',
+        enum: ['subscription', 'organization', 'none'],
+      },
+      until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  SupportPersonFileProfile: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['exists', 'created_at'],
+    properties: {
+      exists: {
+        type: 'boolean',
+      },
+      created_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  SupportPersonFileRelationships: {
+    type: 'object',
+    additionalProperties: false,
+    description: 'The gyms the person trains at and has left, counted; never which.',
+    required: ['active', 'ended', 'last_started_at', 'last_ended_at'],
+    properties: {
+      active: {
+        type: 'integer',
+        minimum: 0,
+      },
+      ended: {
+        type: 'integer',
+        minimum: 0,
+      },
+      last_started_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      last_ended_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+    },
+  },
+  SupportPersonMatch: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'Who she is, how to reach her and the state of her account: what an administrator needs to tell two people apart (ADR-046 decision 4).',
+    required: ['person_id', 'display_name', 'contact_email', 'contact_phone', 'account_status'],
+    properties: {
+      person_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      display_name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 255,
+      },
+      contact_email: {
+        type: ['string', 'null'],
+        maxLength: 254,
+      },
+      contact_phone: {
+        type: ['string', 'null'],
+        maxLength: 32,
+      },
+      account_status: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 32,
+      },
+    },
+  },
   SupportPersonMetadata: {
     type: 'object',
     additionalProperties: false,
     description:
-      'The minimised operational state. No name, no full contact and no identity provider subject appear here, by construction rather than by filtering.',
+      'The operational state, with her name and full contact for an administrator (ADR-046 decision 4). No identity provider subject appears here, by construction rather than by filtering.',
     required: [
       'person_id',
+      'display_name',
+      'contact_email',
+      'contact_phone',
       'account_status',
       'created_at',
       'activated_at',
@@ -15506,17 +23777,30 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'access_account_linked_at',
       'active_session_count',
       'last_seen_at',
-      'has_professional_profile',
+      'professional_profile',
       'membership_count',
       'active_membership_count',
-      'relationships_availability',
-      'plan_availability',
-      'premium_availability',
-      'permissions_availability',
+      'relationships',
+      'permissions',
+      'plan',
+      'pro',
     ],
     properties: {
       person_id: {
         $ref: '#/components/schemas/Uuid',
+      },
+      display_name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 255,
+      },
+      contact_email: {
+        type: ['string', 'null'],
+        maxLength: 254,
+      },
+      contact_phone: {
+        type: ['string', 'null'],
+        maxLength: 32,
       },
       account_status: {
         type: 'string',
@@ -15562,8 +23846,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: ['string', 'null'],
         format: 'date-time',
       },
-      has_professional_profile: {
-        type: 'boolean',
+      professional_profile: {
+        $ref: '#/components/schemas/SupportPersonFileProfile',
       },
       membership_count: {
         type: 'integer',
@@ -15573,17 +23857,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'integer',
         minimum: 0,
       },
-      relationships_availability: {
-        $ref: '#/components/schemas/SupportBlockAvailability',
+      relationships: {
+        $ref: '#/components/schemas/SupportPersonFileRelationships',
       },
-      plan_availability: {
-        $ref: '#/components/schemas/SupportBlockAvailability',
+      permissions: {
+        $ref: '#/components/schemas/SupportPersonFilePermissions',
       },
-      premium_availability: {
-        $ref: '#/components/schemas/SupportBlockAvailability',
+      plan: {
+        $ref: '#/components/schemas/SupportPersonFilePlan',
       },
-      permissions_availability: {
-        $ref: '#/components/schemas/SupportBlockAvailability',
+      pro: {
+        $ref: '#/components/schemas/SupportPersonFilePro',
       },
     },
   },
@@ -16149,6 +24433,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  TrainingDaysPerWeek: {
+    type: 'string',
+    enum: ['1', '2', '3', '4', '5', '6', '7'],
+    description:
+      'HU-SP-012 criterion 3. A string and not a number because the attribute is an enum in the catalogue: a numeric attribute has no range there, and nine days must be refused by the database, not only by a client.',
+  },
   TrainingDiscipline: {
     type: 'string',
     enum: ['strength'],
@@ -16160,6 +24450,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     enum: ['starting', 'some_practice', 'experienced'],
     description:
       'The three simple terms of HU-SP-012 criterion 2, least to most.\n\nDeliberately not `beginner`, `intermediate`, `advanced`. The story asks for simple terms and the reason is behavioural rather than stylistic: "advanced" makes people underrate themselves and pick below their real level, and then the plan bores them. Rank is communicated by the screen, which draws one, two or three bars; the vocabulary carries none.\n\nOne global level, not one per discipline. Criterion 2 read "in each one" and was amended on 24 August 2026: the discipline catalogue is not readable by the runtime role and holds no production rows, so there is nothing to hang a per-discipline level on. Were that to change, a per-discipline level would be a new attribute — a member carrying its own value — not a widening of this one.',
+  },
+  TrainingPlace: {
+    type: 'string',
+    enum: ['gym', 'home', 'outdoors', 'multiple'],
+    description:
+      'HU-SP-013 criterion 1. `multiple` is "several places", an answer and not the absence of one.',
   },
   Username: {
     type: 'string',
@@ -16200,6 +24496,298 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       message: {
         type: 'string',
         maxLength: 500,
+      },
+    },
+  },
+  WaitlistConfirmation: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['status'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['confirmed', 'already_confirmed'],
+      },
+      founding_number: {
+        $ref: '#/components/schemas/WaitlistFoundingNumber',
+      },
+    },
+  },
+  WaitlistConfirmationRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['token'],
+    properties: {
+      token: {
+        type: 'string',
+        maxLength: 256,
+      },
+    },
+  },
+  WaitlistEmailRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['email'],
+    properties: {
+      email: {
+        type: 'string',
+        format: 'email',
+        maxLength: 254,
+      },
+    },
+  },
+  WaitlistFoundingNumber: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    description:
+      'The Founding Member number of the sign-up, given to the first hundred to confirm. Absent for a sign-up that holds none.',
+  },
+  WaitlistLink: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['referral_code', 'referrals', 'active_referrals', 'language', 'confirmed'],
+    properties: {
+      referral_code: {
+        type: 'string',
+      },
+      referrals: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Sign-ups that joined with the code, confirmed and count.',
+      },
+      active_referrals: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch.',
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      confirmed: {
+        type: 'boolean',
+        description: 'Whether this sign-up confirmed its own email.',
+      },
+      founding_number: {
+        $ref: '#/components/schemas/WaitlistFoundingNumber',
+      },
+    },
+  },
+  WaitlistPrivateLinkRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['token'],
+    properties: {
+      token: {
+        type: 'string',
+        maxLength: 256,
+      },
+    },
+  },
+  WaitlistSignupAlreadyListed: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['status'],
+    properties: {
+      status: {
+        type: 'string',
+        const: 'already_listed',
+      },
+    },
+  },
+  WaitlistSignupJoined: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'referral_code', 'referrals', 'active_referrals'],
+    properties: {
+      status: {
+        type: 'string',
+        const: 'joined',
+      },
+      referral_code: {
+        type: 'string',
+        pattern: '^[A-HJKMNP-Z2-9]{4,16}$',
+      },
+      referrals: {
+        type: 'integer',
+        minimum: 0,
+      },
+      active_referrals: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch.',
+      },
+    },
+  },
+  WaitlistSignupRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name', 'email', 'language', 'consent', 'policy_version'],
+    properties: {
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      email: {
+        type: 'string',
+        format: 'email',
+        maxLength: 254,
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+      },
+      consent: {
+        type: 'boolean',
+        const: true,
+        description:
+          "The person's authorization to process their data. Without it nothing is stored.",
+      },
+      policy_version: {
+        type: 'string',
+        pattern: '^[A-Za-z0-9._-]{1,32}$',
+        description: 'The version of the privacy policy the person authorized.',
+      },
+      referral_code: {
+        type: 'string',
+        pattern: '^[A-Za-z0-9]{4,16}$',
+        description: 'The code of whoever invited them. An unknown code is ignored.',
+      },
+      utm_source: {
+        type: 'string',
+        maxLength: 64,
+      },
+      utm_medium: {
+        type: 'string',
+        maxLength: 64,
+      },
+      utm_campaign: {
+        type: 'string',
+        maxLength: 64,
+      },
+    },
+  },
+  WeeklySummary: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'week_starts_on',
+      'overview',
+      'training',
+      'nutrition',
+      'changes',
+      'sources',
+      'model',
+      'generated_at',
+    ],
+    properties: {
+      week_starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      overview: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 400,
+      },
+      training: {
+        type: ['string', 'null'],
+        maxLength: 900,
+        description: 'Null when she logged no session that week.',
+      },
+      nutrition: {
+        type: ['string', 'null'],
+        maxLength: 900,
+        description: 'Null when she logged no meal that week.',
+      },
+      changes: {
+        type: ['string', 'null'],
+        maxLength: 900,
+        description: 'Against the week before; null when that week has nothing to compare.',
+      },
+      sources: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 3,
+        uniqueItems: true,
+        description: 'Which of her data the summary was written from.',
+        items: {
+          type: 'string',
+          enum: ['training', 'nutrition', 'nutrition_goal'],
+        },
+      },
+      model: {
+        type: 'string',
+        minLength: 3,
+        maxLength: 200,
+        description: 'The exact model that wrote it, with its route (ADR-018).',
+      },
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  WeeklySummaryAnswer: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['outcome', 'summary'],
+    properties: {
+      outcome: {
+        type: 'string',
+        enum: ['summarized', 'nothing-logged'],
+      },
+      summary: {
+        description: 'Null exactly when the week has nothing logged.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/WeeklySummary',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  WeeklySummaryPage: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'page'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 50,
+        items: {
+          $ref: '#/components/schemas/WeeklySummary',
+        },
+      },
+      page: {
+        $ref: '#/components/schemas/Page',
+      },
+    },
+  },
+  WeeklySummaryRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['week_starts_on', 'timezone', 'language'],
+    properties: {
+      week_starts_on: {
+        type: 'string',
+        format: 'date',
+        description: 'The Monday of the week, in `timezone`: the current week or the one before.',
+      },
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+        description: 'The language the summary is written in.',
       },
     },
   },

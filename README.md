@@ -19,6 +19,7 @@ Be aware of the actual state before you start:
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api`               | The four surfaces mounted — `/space/v1`, `/studio/v1`, `/backoffice/v1`, `/catalog/v1` — plus a readiness `GET /health`             |
 | `apps/worker`            | Cron-invoked outbox jobs: invitation delivery, Backoffice authentication cleanup and account recovery                               |
+| `apps/assistant`         | The assistant's service: it measures signals and writes about them                                                                  |
 | `apps/studio-web`        | Hosted login, profile, organizations and invitations                                                                                |
 | `apps/backoffice-web`    | Password and TOTP sign-in; the home panel, people, gyms, catalogue, plans, permissions, team, access log, break glass and diagnosis |
 | `apps/space`             | Headless client of `/space/v1`: registration, sign-in and password recovery                                                         |
@@ -36,7 +37,7 @@ rather than showing an empty number.
 | Tool                                                 | Version    | Needed for                                  |
 | ---------------------------------------------------- | ---------- | ------------------------------------------- |
 | [Bun](https://bun.sh)                                | 1.2+       | Install, tests, running TS in development   |
-| Node                                                 | 22+        | Production runtime, and what Vercel runs    |
+| Node                                                 | 22+        | Production runtime, what the containers run |
 | Docker                                               | any recent | Local PostgreSQL stack and database tests   |
 | [Supabase CLI](https://supabase.com/docs/guides/cli) | 2.110.0    | Migrations, lint, pgTAP and generated types |
 
@@ -156,36 +157,12 @@ bun run dev --filter=@allfitone/api
 bun run test --filter=@allfitone/auth-provider
 ```
 
-## Web deployments on Vercel
+## Deployment
 
-Create one Vercel project per web app from this same repository. Keep the build
-and install commands on their detected defaults; the root `bun.lock` and
-`packageManager` field make Vercel use Bun.
-
-| Vercel project         | Root Directory        | Production domain       |
-| ---------------------- | --------------------- | ----------------------- |
-| `allfitone-studio`     | `apps/studio-web`     | `studio.allfit.one`     |
-| `allfitone-backoffice` | `apps/backoffice-web` | `backoffice.allfit.one` |
-
-For both projects:
-
-- Set the production branch to `main`.
-- Set `NEXT_PUBLIC_API_URL=https://api.allfit.one` for Production.
-- Enable **Include source files outside of the Root Directory** so workspace
-  packages remain available.
-- Keep Vercel's **Skip deployments when there are no changes** optimization
-  enabled; Turbo determines whether the selected workspace is affected.
-
-Reserve `allfit.one` for the public product or marketing site. Point the two app
-subdomains to their Vercel projects after adding them under **Settings →
-Domains**. The API project must use `API_PUBLIC_URL=https://api.allfit.one`,
-`STUDIO_WEB_URL=https://studio.allfit.one`, and
-`BACKOFFICE_WEB_URL=https://backoffice.allfit.one` in Production.
-
-The API runtime also requires a Supavisor transaction-pooler `DATABASE_URL` for
-the `allfit_api` role and a 32-byte base64 `SESSION_ENCRYPTION_KEY`. Keep staging
-and production values separate. Database migrations are deployed only through
-the protected GitHub workflow documented in
+Production runs on AWS: ECS for the API, the worker and the web apps, RDS for
+PostgreSQL. Merging to `main` builds the images and rolls them out; database
+migrations are applied by hand with the **Deploy database (AWS)** workflow. See
+[`infra/README.md`](infra/README.md) and
 [`allfitone-docs/platform/database/OPERATIONS.md`](https://github.com/allfitone/allfitone-docs/blob/main/platform/database/OPERATIONS.md).
 
 ## Git hooks
@@ -215,10 +192,18 @@ apps/
   backoffice-web/ Client of /backoffice/v1
   space/          Expo · client of /space/v1
 packages/
-  auth-provider/  Port and adapter for the identity provider
-  queue/          Port and adapter for the job queue
-  contracts/      OpenAPI specification and generated DTOs
-  db/             Migrations, schema and types
+  ai-provider/      Port and adapters for the model vendors (AI Gateway, Bedrock)
+  auth-provider/    Port and adapter for the identity provider
+  coaching-proposals/ What the assistant may propose to change in a plan
+  contracts/        OpenAPI specification and generated DTOs
+  db/               Migrations, schema and types
+  food-recognition/ Meal-photo recognition, a task over the model port
+  notifications/    Notification ports and provider adapters
+  object-store/     Port and adapter for private objects
+  queue/            Port and adapter for the job queue
+  store-billing/    Port and adapters for App Store and Google Play
+  telemetry/        Closed telemetry contracts and provider-neutral ports
+  weekly-summary/   The weekly summary of Space, a task over the model port
 ```
 
 `apps/` are things that **run**. `packages/` are things that get **used**.
@@ -233,7 +218,8 @@ are four views of the same domain, not four backends. Business rules live in
 PostgreSQL — RLS, constraint triggers, functions — because the last line of
 defence over health data must not depend on the application being correctly
 written. The mandatory counterpart is one door to the database: `allfit_api` is
-the only runtime role.
+the only role that acts for people. `allfit_assistant` executes the `intelligence`
+functions granted to it by name and nothing else.
 
 Ports and adapters apply to the identity provider and the queue, not to the
 database.
@@ -247,6 +233,8 @@ Enforced in `eslint.config.js`; they fail CI, not code review:
 3. `packages/` never depends on the hosting provider.
 4. An app never imports from another app.
 5. A handler never executes SQL.
+6. Only `packages/ai-provider` imports a model SDK: the AI SDK, Bedrock or any
+   vendor's own (ADR-045).
 
 `AGENTS.md` section 5 documents what these do **not** cover yet.
 

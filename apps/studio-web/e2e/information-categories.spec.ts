@@ -8,8 +8,7 @@ import {
   installStudioApiMock,
 } from './studio-api-mock'
 
-const PATH = (organizationId: string) =>
-  `/organizations/${organizationId}/clients/information-categories`
+const PATH = (organizationId: string) => `/organizations/${organizationId}/clients?tab=categories`
 
 /*
  * `HU-STUDIO-034`. The screen exists so a member can read what each category
@@ -97,7 +96,7 @@ test('a temporary failure offers a retry', async ({ page }) => {
     createStudioApiFixture({
       memberships: [activeMembership],
       intercept: (request) =>
-        request.path === '/catalog/v1/information-categories'
+        request.path === '/studio/v1/catalog/information-categories'
           ? { status: 503, body: { error: 'upstream-unavailable' } }
           : undefined,
     }),

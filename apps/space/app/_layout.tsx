@@ -50,6 +50,9 @@ import { StatusBar } from 'expo-status-bar'
 import { useColorScheme } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import { ErasedAccountWatcher } from '../src/components/erased-account-watcher'
+import { SessionEndedFrame } from '../src/components/session-ended-frame'
+
 export default function RootLayout() {
   const { loaded, error } = useAllfitFonts()
   const scheme = useColorScheme()
@@ -69,42 +72,48 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider theme={theme}>
           <StatusBar style={theme === 'light' ? 'dark' : 'light'} />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              // Reduced motion keeps the change and drops the travel, which for a screen
-              // transition is a cross-fade rather than nothing: something has to say the
-              // screen changed.
-              animation: reduceMotion ? 'fade' : 'slide_from_right',
-            }}
-          >
-            <Stack.Screen name="welcome" options={{ animation: 'fade', animationDuration: 260 }} />
-            {/* The group carries its own navigator, so this stack pushes it once and
+          <SessionEndedFrame>
+            <ErasedAccountWatcher />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                // Reduced motion keeps the change and drops the travel, which for a screen
+                // transition is a cross-fade rather than nothing: something has to say the
+                // screen changed.
+                animation: reduceMotion ? 'fade' : 'slide_from_right',
+              }}
+            >
+              <Stack.Screen
+                name="welcome"
+                options={{ animation: 'fade', animationDuration: 260 }}
+              />
+              {/* The group carries its own navigator, so this stack pushes it once and
                 never animates between what is inside it. */}
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade', animationDuration: 160 }} />
-            <Stack.Screen
-              name="session/[executionId]"
-              options={{
-                animation: reduceMotion ? 'fade' : 'slide_from_bottom',
-                gestureEnabled: false,
-              }}
-            />
-            {/* The close of a session: it replaces it, so there is nothing to swipe back to. */}
-            <Stack.Screen
-              name="session/share/[executionId]"
-              options={{ animation: 'fade', gestureEnabled: false }}
-            />
-            {/* The platform's own sheet: the session it explains stays in view beneath. */}
-            <Stack.Screen
-              name="how-to/[movementId]"
-              options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.92],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 24,
-              }}
-            />
-          </Stack>
+              <Stack.Screen name="(tabs)" options={{ animation: 'fade', animationDuration: 160 }} />
+              <Stack.Screen
+                name="session/[executionId]"
+                options={{
+                  animation: reduceMotion ? 'fade' : 'slide_from_bottom',
+                  gestureEnabled: false,
+                }}
+              />
+              {/* The close of a session: it replaces it, so there is nothing to swipe back to. */}
+              <Stack.Screen
+                name="session/share/[executionId]"
+                options={{ animation: 'fade', gestureEnabled: false }}
+              />
+              {/* The platform's own sheet: the session it explains stays in view beneath. */}
+              <Stack.Screen
+                name="how-to/[movementId]"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.92],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                }}
+              />
+            </Stack>
+          </SessionEndedFrame>
           {/* Withheld until onboarding completes: asking on the welcome screen,
             before the person knows what Allfit is, is not informed consent. */}
         </ThemeProvider>

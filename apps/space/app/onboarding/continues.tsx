@@ -38,20 +38,24 @@ import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { transparent, withAlpha } from '@allfitone/react-native/tokens'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Image, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { OnboardingBack } from '../../src/components/onboarding-header'
 import { ApiError } from '../../src/client'
+import { useText } from '../../src/i18n/use-text'
 import { createSpaceInvitationFlow } from '../../src/client/gym-affiliation-transport'
 import { createSpaceOnboardingFlow } from '../../src/client/onboarding-transport'
 import { lastRevisitableStep, TODAY } from '../../src/client/onboarding-steps'
 import {
   canActivate,
+  closingAction,
   completionFor,
+  storeOf,
   welcomeVariant,
   type DeclaredIdentity,
 } from '../../src/client/welcome-form'
@@ -71,10 +75,7 @@ const VEIL_SHARE = 0.66
  */
 const VEIL_CLOSE = PHOTO_SHARE / VEIL_SHARE
 
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para terminar.'
-const READ_FAILED = 'No pudimos leer tus respuestas. Inténtalo otra vez.'
-const ACTIVATE_FAILED = 'No pudimos activar tu Fitness ID. Inténtalo otra vez.'
-const ACTIVATED = 'Tu Fitness ID está activo. Tu primer día de historial empieza hoy.'
+type Failure = 'expired' | 'readFailed' | 'activateFailed'
 
 export default function OnboardingContinues() {
   const router = useRouter()
@@ -84,6 +85,8 @@ export default function OnboardingContinues() {
   // copy rather than an edge on the screen.
   const insets = useSafeAreaInsets()
   const flow = useMemo(() => createSpaceOnboardingFlow(), [])
+  const text = useText()
+  const words = text.onboarding
   const invitations = useMemo(() => createSpaceInvitationFlow(), [])
   const back = lastRevisitableStep()
 
@@ -93,7 +96,9 @@ export default function OnboardingContinues() {
   const [activating, setActivating] = useState(false)
   const [activated, setActivated] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<Failure | undefined>(undefined)
+  const [attempt, setAttempt] = useState(0)
+  const [retrying, setRetrying] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -102,6 +107,7 @@ export default function OnboardingContinues() {
       .resume()
       .then((current) => {
         if (!active) return
+        setFailure(undefined)
         const declared = current.answers.identity.value
         if (declared) {
           setUsername(declared.username)
@@ -116,23 +122,27 @@ export default function OnboardingContinues() {
         if (!active) return
         if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
           setSessionExpired(true)
-          setFailure(EXPIRED)
+          setFailure('expired')
           return
         }
-        setFailure(READ_FAILED)
+        setFailure('readFailed')
+      })
+      .finally(() => {
+        if (active) setRetrying(false)
       })
 
     return () => {
       active = false
     }
-  }, [flow])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, attempt])
 
   const start = async () => {
     if (!identity) return
     setActivating(true)
     setFailure(undefined)
     try {
-      await flow.activate(completionFor(identity))
+      await flow.activate(completionFor(identity, storeOf(Platform.OS)))
       setActivated(true)
       // An invitation waiting on her address is shown once, before Hoy (INV-3).
       const pending = await invitations.listMine().catch(() => [])
@@ -142,20 +152,41 @@ export default function OnboardingContinues() {
     } catch (cause: unknown) {
       if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
         setSessionExpired(true)
-        setFailure(EXPIRED)
+        setFailure('expired')
       } else {
-        setFailure(ACTIVATE_FAILED)
+        setFailure('activateFailed')
       }
     } finally {
       setActivating(false)
     }
   }
 
-  const week = useMemo(() => weekFromToday(new Date()), [])
+  const retry = () => {
+    setRetrying(true)
+    setAttempt((current) => current + 1)
+  }
+
+  const action = closingAction({ sessionExpired, readFailed: failure === 'readFailed' })
+  const button = {
+    'sign-in': { label: words.signIn, onPress: () => router.replace('/sign-in') },
+    retry: { label: text.common.retry, onPress: retry },
+    start: { label: words.continues.start, onPress: () => void start() },
+  }[action]
+
+  const today = useMemo(() => new Date(), [])
+  const week = useMemo(() => weekFromToday(today), [today])
   const canvas = theme.color.background.canvas
 
+  const failures: Record<Failure, string> = {
+    expired: words.continues.expired,
+    readFailed: words.readFailed,
+    activateFailed: words.continues.activateFailed,
+  }
+
+  // No grid and no ambient wash, as on the welcome: the veil closes in solid canvas, so
+  // a grid starting below it drew a seam under the photograph (TECH-376).
   return (
-    <Screen edges={['bottom']} dots padded={false}>
+    <Screen edges={['bottom']} ambient={false} padded={false}>
       <Image
         source={welcomeVariant(sex) === 'female' ? welcomeFemale : welcomeMale}
         style={[styles.photo, { height: height * PHOTO_SHARE }]}
@@ -166,7 +197,14 @@ export default function OnboardingContinues() {
       {/* What lets the copy sit on the photograph: it lifts off the top so the status
           bar stays legible, stays clear through the figure, and closes to the canvas. */}
       <LinearGradient
-        colors={[`${canvas}73`, `${canvas}00`, `${canvas}00`, `${canvas}E6`, canvas, canvas]}
+        colors={[
+          withAlpha(canvas, 0.45),
+          transparent(canvas),
+          transparent(canvas),
+          withAlpha(canvas, 0.9),
+          canvas,
+          canvas,
+        ]}
         locations={[0, 0.2, 0.42, 0.82, VEIL_CLOSE, 1]}
         style={[styles.veil, { height: height * VEIL_SHARE }]}
         pointerEvents="none"
@@ -177,23 +215,23 @@ export default function OnboardingContinues() {
 
         <View style={styles.content}>
           <Text role="eyebrow" size="xs" color="accent">
-            {username ? `PERFIL LISTO · @${username.toUpperCase()}` : 'PERFIL LISTO'}
+            {username ? words.continues.readyAs(username.toUpperCase()) : words.continues.ready}
           </Text>
 
           <Text role="display" size="5xl" uppercase accessibilityRole="header">
-            Aquí empieza{'\n'}tu historial
+            {words.continues.title}
           </Text>
 
           <View style={styles.week}>
             <Text role="eyebrow" size="xs" color="muted">
-              TU PRIMERA SEMANA
+              {words.continues.firstWeek}
             </Text>
             <View
               style={styles.days}
               accessibilityRole="text"
-              accessibilityLabel="Tu primera semana empieza hoy. Todavía no hay sesiones programadas."
+              accessibilityLabel={words.continues.firstWeekLabel}
             >
-              {week.map((day) => (
+              {week.map((day, offset) => (
                 <View
                   key={day.key}
                   style={[
@@ -211,25 +249,30 @@ export default function OnboardingContinues() {
                     color="muted"
                     style={day.today ? { color: theme.color.action.onPrimary } : null}
                   >
-                    {day.today ? 'HOY' : day.letter}
+                    {day.today
+                      ? words.continues.today
+                      : words.continues.weekLetters.charAt((today.getDay() + offset) % 7)}
                   </Text>
                 </View>
               ))}
             </View>
           </View>
 
-          {failure ? <InlineAlert message={failure} /> : null}
+          {failure ? <InlineAlert message={failures[failure]} /> : null}
           {activated ? (
             <Text role="body" size="sm" color="secondary">
-              {ACTIVATED}
+              {words.continues.activated}
             </Text>
           ) : null}
 
           <Button
-            label={sessionExpired ? 'Iniciar sesión' : 'Empezar hoy'}
-            loading={activating}
-            disabled={!canActivate({ identity, activating, activated, sessionExpired })}
-            onPress={sessionExpired ? () => router.replace('/sign-in') : start}
+            label={button.label}
+            loading={activating || retrying}
+            disabled={
+              action === 'start' &&
+              !canActivate({ identity, activating, activated, sessionExpired })
+            }
+            onPress={button.onPress}
           />
         </View>
       </View>

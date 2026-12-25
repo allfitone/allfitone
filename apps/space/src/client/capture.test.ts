@@ -1,15 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 
+import type { Locale } from '../i18n'
 import { unitChoices } from './amount'
 import {
+  canRestore,
   captureTotals,
+  consentToAsk,
   creditsOpenFoodFacts,
   fromFood,
+  fromMealItem,
   fromRecognition,
   mealFromCapture,
+  mealItem,
   mealTypeForHour,
   placeLabels,
   portionText,
+  replacedBy,
   isEstimated,
   restoreCalculated,
   shownValues,
@@ -17,10 +23,12 @@ import {
   withAmount,
   withFood,
   withGrams,
+  withKnownFood,
   type CaptureItem,
   type Food,
   type Recognition,
 } from './capture'
+import type { MealItem } from './nutrition'
 
 const avocado: Food = {
   id: '019f1300-0000-7000-8000-000000000301',
@@ -108,6 +116,7 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
     const doubled = withGrams(edited, 100)
     expect(shownValues(doubled)).toEqual({ energy: 150, protein: 2, fat: 14.7 })
     expect(doubled.edited).toEqual({ energy: 150 })
+    expect(canRestore(doubled)).toBe(true)
     expect(shownValues(restoreCalculated(doubled))).toEqual({ energy: 160, protein: 2, fat: 14.7 })
   })
 
@@ -118,9 +127,9 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
   })
 
   test('T-SPC-UNIT-226 an amount reads as the person would say it: in its measure, else in grams', () => {
-    expect(portionText(fromFood(avocado, 50))).toBe('¼ unidad')
-    expect(portionText(fromFood(avocado, 400))).toBe('2 unidades')
-    expect(portionText(fromFood(avocado, 75))).toBe('75 g')
+    expect(portionText(fromFood(avocado, 50), 'es')).toBe('¼ unidad')
+    expect(portionText(fromFood(avocado, 400), 'es')).toBe('2 unidades')
+    expect(portionText(fromFood(avocado, 75), 'es')).toBe('75 g')
   })
 
   test('T-SPC-UNIT-240 an amount typed in a unit sets the grams, and a new food keeps them', () => {
@@ -128,13 +137,32 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
     if (!cup) throw new Error('an avocado comes by the unit')
     const item = withAmount(fromFood(avocado), 1.5, cup, 'fraction')
     expect(item).toMatchObject({ grams: 300, amount: 1.5 })
-    expect(portionText(item)).toBe('1 ½ unidades')
-    expect(portionText(withAmount(item, 1.5, cup, 'number'))).toBe('1,5 unidades')
-    expect(withFood(item, { ...avocado, id: 'otro', portions: [] })).toMatchObject({
+    expect(portionText(item, 'es')).toBe('1 ½ unidades')
+    expect(portionText(withAmount(item, 1.5, cup, 'number'), 'es')).toBe('1,5 unidades')
+    expect(portionText(withAmount(item, 1.5, cup, 'number'), 'en')).toBe('1.5 unidades')
+    expect(withFood(item, { ...avocado, id: 'other', portions: [] })).toMatchObject({
       grams: 300,
       amount: 300,
       unit: { label: 'g' },
     })
+  })
+
+  test('T-SPC-UNIT-673 the serving sent is the same in every language; only the screen reads it', () => {
+    const cup = unitChoices(avocado).find((one) => one.label === 'unidad')
+    if (!cup) throw new Error('an avocado comes by the unit')
+    const item = withAmount(fromFood(avocado), 1.5, cup, 'number')
+    const sent = (locale: Locale) => {
+      expect(portionText(item, locale)).toBe(locale === 'es' ? '1,5 unidades' : '1.5 unidades')
+      return mealFromCapture({
+        items: [item],
+        mealType: 'lunch',
+        occurredAt: '2026-10-04T12:30:00-05:00',
+        timezone: 'America/Bogota',
+        recognizedBy: null,
+      }).items[0]?.serving
+    }
+    expect(sent('es')).toBe('1,5 unidades')
+    expect(sent('en')).toBe(sent('es'))
   })
 
   test('T-SPC-UNIT-227 the meal sent says where each item came from, its grams and what it shows', () => {
@@ -195,7 +223,7 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
     expect(shownValues(withGrams(estimated, 60))).toEqual({ energy: 234, carbohydrates: 51 })
     const chosen = withFood(estimated, avocado)
     expect(isEstimated(chosen)).toBe(false)
-    expect(chosen).toMatchObject({ icon: 'fruit', estimate: null })
+    expect(chosen).toMatchObject({ icon: 'fruit', per100g: null })
   })
 
   test('T-SPC-UNIT-230 each item wears its food icon, else the one seen, else the generic one', () => {
@@ -263,6 +291,112 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
       { left: 0, top: 114 },
       { left: 230, top: 328 },
     ])
+  })
+
+  test('T-SPC-UNIT-340 the consent asked is the text of the current version, and none is asked without its text', () => {
+    const texts = { '2026-10-04': 'la primera', '2026-11-15': 'la segunda' }
+    const state = (accepted: string | null, current: string) => ({
+      current_version: current,
+      accepted_version: accepted,
+      accepted_at: accepted ? '2026-11-15T12:00:00Z' : null,
+    })
+
+    expect(consentToAsk(state('2026-11-15', '2026-11-15'), texts)).toBe('accepted')
+    expect(consentToAsk(state(null, '2026-10-04'), texts)).toEqual({
+      version: '2026-10-04',
+      text: 'la primera',
+    })
+    // Accepted under the text that named another vendor: asked again, with the new text.
+    expect(consentToAsk(state('2026-10-04', '2026-11-15'), texts)).toEqual({
+      version: '2026-11-15',
+      text: 'la segunda',
+    })
+    // A build older than the text cannot show it, so it cannot ask for it either.
+    expect(consentToAsk(state('2026-11-15', '2027-01-01'), texts)).toBe('unknown')
+    expect(consentToAsk(state(null, 'toString'), texts)).toBe('unknown')
+  })
+
+  // What a photo recorded of an avocado, with more nutrients than the four on screen.
+  const recorded: MealItem = {
+    position: 2,
+    name: 'Aguacate',
+    quantity: 50,
+    quantity_unit: 'g',
+    serving: '¼ unidad',
+    origin: 'photo',
+    food_id: avocado.id,
+    product_id: null,
+    nutrients: [
+      { nutrient_code: 'energy', value: 80, unit: 'kcal' },
+      { nutrient_code: 'fat', value: 7.3, unit: 'g' },
+      { nutrient_code: 'potassium', value: 242.5, unit: 'mg' },
+      { nutrient_code: 'protein', value: 1, unit: 'g' },
+    ],
+  }
+
+  test('T-SPC-UNIT-851 an item of a saved meal goes back word for word until it changes (TECH-425)', () => {
+    const item = fromMealItem(recorded)
+    expect(mealItem(item, 2)).toEqual(recorded)
+    expect(mealItem(withKnownFood(item, [avocado]), 2)).toEqual(recorded)
+    expect(portionText(item, 'es')).toBe('¼ unidad')
+    expect(shownValues(item)).toEqual({ energy: 80, fat: 7.3, potassium: 242.5, protein: 1 })
+  })
+
+  test('T-SPC-UNIT-852 twice the grams doubles every nutrient, and the item keeps its food', () => {
+    const doubled = mealItem(withGrams(fromMealItem(recorded), 100), 1)
+    expect(doubled).toMatchObject({ quantity: 100, food_id: avocado.id, origin: 'photo' })
+    expect(doubled.nutrients.map((one) => one.value)).toEqual([160, 14.6, 485, 2])
+    // With its food read, a value the meal had rounded is as exact as when it was recorded.
+    const known = withGrams(withKnownFood(fromMealItem(recorded), [avocado]), 100)
+    expect(shownValues(known)).toEqual({ energy: 160, fat: 14.7, potassium: 485, protein: 2 })
+  })
+
+  test('T-SPC-UNIT-853 its food brings the measures and the portion reads as it was said', () => {
+    const third = { ...recorded, quantity: 66.7, serving: '⅓ unidad' }
+    const item = withKnownFood(fromMealItem(third), [avocado])
+    expect(item).toMatchObject({ grams: 66.7, unit: { label: 'unidad' }, mode: 'fraction' })
+    expect(item.icon).toBe('fruit')
+    expect(withKnownFood(fromMealItem(third), [{ ...avocado, id: 'other' }]).food).toBeNull()
+  })
+
+  test('T-SPC-UNIT-854 an item saved with no weight keeps its values, and invents no portion', () => {
+    const typed: MealItem = {
+      ...recorded,
+      name: 'Tinto',
+      quantity: null,
+      quantity_unit: null,
+      serving: null,
+      origin: 'typed',
+      food_id: null,
+    }
+    const item = fromMealItem(typed)
+    expect(portionText(item, 'es')).toBe('')
+    expect(isEstimated(item)).toBe(false)
+    expect(isEstimated(fromMealItem({ ...recorded, origin: 'typed', food_id: null }))).toBe(false)
+    const edited = mealItem(withEdit(item, 'energy', 5), 1)
+    expect(edited).toMatchObject({ quantity: null, quantity_unit: null, serving: null })
+    expect(edited.nutrients.map((one) => one.value)).toEqual([5, 7.3, 242.5, 1])
+    expect(shownValues(withGrams(item, 200))).toEqual(shownValues(item))
+    // Nothing was calculated, so «Volver a lo calculado» would only erase what was written.
+    expect(canRestore(item)).toBe(false)
+    // Knowing its food does not fill in what nobody wrote.
+    const alone = { ...typed, food_id: avocado.id, nutrients: recorded.nutrients.slice(0, 1) }
+    const known = withKnownFood(fromMealItem(alone), [avocado])
+    expect(shownValues(withEdit(known, 'energy', 90))).toEqual({ energy: 90 })
+  })
+
+  test('T-SPC-UNIT-855 a food chosen for another takes its place, its amount and its source', () => {
+    const milk: Food = { ...avocado, id: 'milk', name: 'Leche', kind: 'product', icon: 'dairy' }
+    const [seen] = fromRecognition(recognition)
+    if (!seen) throw new Error('an avocado was recognised')
+    const chosen = replacedBy(seen, fromFood(milk, 100))
+    expect(chosen).toMatchObject({ key: seen.key, at: seen.at, name: 'Leche', grams: 100 })
+    // A photo is never matched to a packaged product, so the API refuses the two together.
+    expect(mealItem(chosen, 1)).toMatchObject({ origin: 'catalog', product_id: 'milk' })
+    expect(mealItem(replacedBy(seen, fromFood(avocado, 200)), 1)).toMatchObject({
+      origin: 'photo',
+      food_id: avocado.id,
+    })
   })
 
   test('T-SPC-UNIT-228 the meal is guessed by the hour, as the pill says', () => {

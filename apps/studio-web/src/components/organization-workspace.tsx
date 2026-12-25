@@ -1,300 +1,828 @@
 'use client'
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
+import { AssistantMark } from '@allfitone/react/components/assistant-mark'
 import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
-import { Badge } from '@allfitone/react/components/badge'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@allfitone/react/components/card'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@allfitone/react/components/empty'
+import { Card, CardContent } from '@allfitone/react/components/card'
 import { Skeleton } from '@allfitone/react/components/skeleton'
-import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
-import { FoundationIcon } from '@allfitone/react/icons'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { FoundationIcon, type IconName } from '@allfitone/react/icons'
+import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 import { useOrganizationContext } from './organization-context'
+import { clientInitials } from '@/lib/client-directory'
+import { organizationRoleName } from '@/lib/team-directory'
+import type {
+  StudioToday,
+  TodayAssistant,
+  TodayInvitations,
+  TodayRelationships,
+  TodayTerminationRequests,
+  TodayTraining,
+} from '@/lib/studio-api'
+import { isStudioForbidden, todayQueryOptions } from '@/lib/studio-query'
 import {
-  countLabel,
-  countPage,
-  formatTotal,
-  invitationsExpiringWithin,
-  recentMembers,
-} from '@/lib/organization-overview'
-import { canViewTeamDirectory, memberInitials, organizationRoleLabel } from '@/lib/team-directory'
-import { canInviteTeam } from '@/lib/team-invitations'
-import type { Membership } from '@/lib/studio-api'
-import {
-  isStudioForbidden,
-  organizationInvitationsQueryOptions,
-  organizationMembershipsQueryOptions,
-} from '@/lib/studio-query'
+  activeClients,
+  adherenceWeeks,
+  assistantRowHref,
+  assistantWaitingWords,
+  hiddenCount,
+  invitationExpiryPhrase,
+  invitationStateLabel,
+  latestAdherence,
+  monthChange,
+  noticeGroups,
+  noticeHref,
+  noticeRowHref,
+  trainingRowSentence,
+  type TodayNotice,
+} from '@/lib/studio-today'
 
-const INVITATIONS_ENABLED = process.env.NEXT_PUBLIC_STAFF_INVITATIONS_ENABLED === 'true'
-const OVERVIEW_PAGE_SIZE = 50
-const RECENT_MEMBER_LIMIT = 5
-const EXPIRY_WINDOW_DAYS = 7
 const DATE_FORMATTER = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' })
+const DAY_FORMATTER = new Intl.DateTimeFormat('es-CO', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
 
+/** How a notice that arrived empty is named on the clear line. */
+const CLEAR_WORDS: Readonly<Record<TodayNotice, string>> = {
+  unassigned_relationships: 'personas sin profesional',
+  termination_requests: 'solicitudes para terminar un vínculo',
+  client_invitations: 'invitaciones a clientes',
+  // Never read: with nothing left the assistant is not named. Kept for the type.
+  assistant: 'propuestas o avisos de Spot',
+  training: 'clientes por revisar',
+  team_invitations: 'invitaciones al equipo',
+  new_relationships: 'clientes nuevos',
+}
+
+export function dashboardPath(organizationId: string): string {
+  return `/organizations/${organizationId}/dashboard`
+}
+
+/**
+ * The landing of an organization (`HU-STUDIO-081`): two figures, a way to the
+ * dashboard, and what needs this caller's attention as an inbox.
+ *
+ * It renders the notices the server sent and asks no role of its own. That is
+ * the whole of the story's fourth criterion — what you see depends on your
+ * role — and the server is the only place that can answer it.
+ *
+ * **Grouped by who waits.** A person waiting on a decision comes first, in the
+ * one urgent tone; what keeps the work going follows; a notice that arrived
+ * with nothing in it is not a card but a word on one closing line. An absent
+ * notice is in none of the three: it was never the caller's to resolve.
+ *
+ * **The charts live on the dashboard.** The home keeps two figures read from
+ * the same indicators, so the page says how things are in one glance and what
+ * to do in the next. See `TodayMetrics`.
+ *
+ * **It reads once, on arrival.** Working the panel out records a line in the
+ * access log of every client evaluated. See `todayQueryOptions`.
+ */
 export function OrganizationWorkspace() {
   const { current } = useOrganizationContext()
-  const canSeeDirectory = canViewTeamDirectory(current.roles)
-  const canSeeInvitations = INVITATIONS_ENABLED && canInviteTeam(current.roles)
-  const readsSomething = canSeeDirectory || canSeeInvitations
-  const teamPath = `/organizations/${current.organization_id}/team`
+  const organizationId = current.organization_id
+  const query = useQuery(todayQueryOptions(organizationId))
 
-  const membersQuery = useInfiniteQuery({
-    ...organizationMembershipsQueryOptions(current.organization_id, 'active', OVERVIEW_PAGE_SIZE),
-    enabled: canSeeDirectory,
-  })
-  const invitationsQuery = useInfiniteQuery({
-    ...organizationInvitationsQueryOptions(current.organization_id, 'pending', OVERVIEW_PAGE_SIZE),
-    enabled: canSeeInvitations,
-  })
-  const membersForbidden = isStudioForbidden(membersQuery.error)
-  const invitationsForbidden = isStudioForbidden(invitationsQuery.error)
-  const memberPage = canSeeDirectory && !membersForbidden ? membersQuery.data?.pages[0] : undefined
-  const invitationPage =
-    canSeeInvitations && !invitationsForbidden ? invitationsQuery.data?.pages[0] : undefined
-  const loading =
-    (canSeeDirectory && membersQuery.isPending) || (canSeeInvitations && invitationsQuery.isPending)
-  const error = !loading && !memberPage && !invitationPage
-  const refreshing =
-    Boolean(memberPage || invitationPage) &&
-    (membersQuery.isFetching || invitationsQuery.isFetching)
-  const members = memberPage
-    ? {
-        total: countPage(memberPage),
-        recent: recentMembers(memberPage.data, RECENT_MEMBER_LIMIT),
-      }
-    : null
-  const invitations = invitationPage
-    ? {
-        total: countPage(invitationPage),
-        attention: invitationsExpiringWithin(invitationPage.data, EXPIRY_WINDOW_DAYS, new Date()),
-      }
-    : null
+  if (query.isPending) return <LoadingPanel />
+  if (isStudioForbidden(query.error)) return <DeniedPanel />
+  if (!query.data) return <FailurePanel onRetry={() => void query.refetch()} />
 
-  function retry(): void {
-    if (canSeeDirectory) void membersQuery.refetch()
-    if (canSeeInvitations) void invitationsQuery.refetch()
-  }
-
-  if (!readsSomething) {
-    return <OrientationPanel roles={current.roles} teamPath={teamPath} />
-  }
+  const today = query.data
+  const groups = noticeGroups(today.notices)
+  const pending = [...groups.waiting, ...groups.next].reduce(
+    (sum, kind) => sum + (today.notices[kind]?.count ?? 0),
+    0,
+  )
+  // `empty` is the server's word; the count only guards a contradictory answer.
+  const calm = today.empty || pending === 0
 
   return (
-    <div data-organization-overview>
-      {/* Studio knows how many figures it is about to render, so it says so here
-          rather than making the stylesheet count Design System children. The cap
-          on the strip is lifted only when a second figure shares the row. */}
-      <section
-        data-overview-signals
-        {...(members && invitations ? { 'data-signals-multiple': '' } : {})}
-        aria-label={`Estado de ${current.display_name}`}
-      >
-        {loading ? (
-          <Skeleton data-overview-signals-placeholder />
-        ) : error ? (
-          <Alert variant="danger" live="polite">
-            <AlertTitle>No pudimos cargar el estado de tu organización</AlertTitle>
-            <AlertDescription>
-              La conexión falló de forma temporal. Los datos siguen intactos.
-            </AlertDescription>
-            <AlertAction>
-              <Button size="sm" variant="outline" onClick={retry}>
-                Reintentar
-              </Button>
-            </AlertAction>
-          </Alert>
+    <div data-today-panel="home">
+      <header data-today-top>
+        <div data-today-lead>
+          <p data-today-day>
+            <time dateTime={today.generated_at}>{dayName(today.generated_at)}</time>
+          </p>
+          <h2 id="today-heading" data-today-hello>
+            {calm
+              ? 'Todo al día'
+              : `Hoy tienes ${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`}
+          </h2>
+        </div>
+        <Link
+          href={dashboardPath(organizationId)}
+          data-slot="button"
+          data-variant="outline"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          <FoundationIcon name="progress" size="sm" decorative />
+          Ver dashboard
+        </Link>
+      </header>
+
+      <TodayMetrics today={today} />
+
+      <section data-today-inbox aria-labelledby="today-inbox-heading">
+        <div data-today-inbox-head>
+          <h2 id="today-inbox-heading" data-today-inbox-title>
+            Pendientes
+          </h2>
+          <p data-today-inbox-note>Solo lo que tu rol te permite resolver</p>
+        </div>
+
+        {calm ? (
+          <div data-today-calm>
+            <span data-today-calm-icon aria-hidden="true">
+              <FoundationIcon name="check" decorative />
+            </span>
+            <div data-today-calm-text>
+              <strong>Nada espera por ti ahora</strong>
+              <span>
+                Cuando una invitación, un vínculo o una sesión necesite tu atención aparecerá acá.
+              </span>
+            </div>
+          </div>
         ) : (
-          <StatStrip>
-            {members ? (
-              <StatStripItem
-                value={formatTotal(members.total)}
-                label={countLabel(members.total, 'Integrante activo', 'Integrantes activos')}
-              />
+          <>
+            <NoticeGroup
+              group="waiting"
+              label="Alguien espera una decisión"
+              kinds={groups.waiting}
+              notices={today.notices}
+              organizationId={organizationId}
+            />
+            <NoticeGroup
+              group="next"
+              label="Para seguir"
+              kinds={groups.next}
+              notices={today.notices}
+              organizationId={organizationId}
+            />
+            {groups.clear.length > 0 ? (
+              <p data-today-clear>
+                <FoundationIcon name="check" size="sm" decorative />
+                Sin {joinSpanish(groups.clear.map((kind) => CLEAR_WORDS[kind]))}.
+              </p>
             ) : null}
-            {invitations ? (
-              <StatStripItem
-                value={formatTotal(invitations.total)}
-                label={countLabel(
-                  invitations.total,
-                  'Invitación pendiente',
-                  'Invitaciones pendientes',
-                )}
-              />
-            ) : null}
-          </StatStrip>
+          </>
         )}
       </section>
-
-      {refreshing ? (
-        <p data-query-refreshing role="status" aria-live="polite">
-          Actualizando el estado de la organización…
-        </p>
-      ) : null}
-
-      {!loading && invitations && invitations.attention.length > 0 ? (
-        <Card data-overview-attention>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Requiere atención
-            </CardTitle>
-            <CardDescription>
-              {invitations.attention.length === 1
-                ? 'Una invitación vence en los próximos días.'
-                : `${invitations.attention.length} invitaciones vencen en los próximos días.`}
-            </CardDescription>
-            <CardAction>
-              <Link
-                href={`${teamPath}/invitations`}
-                data-slot="button"
-                data-variant="outline"
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                Ver invitaciones
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <ul data-overview-attention-list>
-              {invitations.attention.map((invitation) => (
-                <li key={invitation.id}>
-                  {/* The subject of the row, the way the member's name is in
-                      the team list below. Stacked on a phone the two lines had
-                      the same weight, so neither read as the one being named. */}
-                  <strong data-overview-attention-contact>{invitation.contact}</strong>
-                  <span data-overview-attention-expiry>
-                    Vence el {formatDate(invitation.expires_at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {members || loading ? (
-        <Card data-overview-team>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Equipo reciente
-            </CardTitle>
-            <CardDescription>
-              Las últimas personas que se sumaron a la organización.
-            </CardDescription>
-            <CardAction>
-              <Link
-                href={teamPath}
-                data-slot="button"
-                data-variant="outline"
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                Ver equipo
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div data-overview-team-placeholder>
-                <Skeleton />
-                <Skeleton />
-                <Skeleton />
-              </div>
-            ) : members && members.recent.length > 0 ? (
-              <ul data-overview-team-list>
-                {members.recent.map((member) => (
-                  <li key={member.membership_id}>
-                    <Avatar decorative>
-                      <AvatarFallback>{memberInitials(member.display_name)}</AvatarFallback>
-                    </Avatar>
-                    <div data-overview-team-identity>
-                      <strong>{member.display_name}</strong>
-                      <span>Desde el {formatDate(member.joined_at)}</span>
-                    </div>
-                    <div data-overview-team-roles>
-                      {member.roles.map((role) => (
-                        <Badge key={role} variant="secondary">
-                          {organizationRoleLabel(role)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <FoundationIcon name="people" decorative />
-                  </EmptyMedia>
-                  <EmptyTitle>Trabajas en solitario por ahora</EmptyTitle>
-                  <EmptyDescription>
-                    Cuando alguien acepte una invitación aparecerá aquí.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
     </div>
   )
 }
 
-// A coach reads neither the directory nor the invitation register, so the
-// overview has nothing to count. Orientation is the honest content for them.
-function OrientationPanel({ roles, teamPath }: { roles: Membership['roles']; teamPath: string }) {
+/**
+ * The two figures at the head of the home and the dashboard, each read from an
+ * indicator the answer carried.
+ *
+ * A figure whose indicator did not arrive is not drawn: a «0 clientes» for a
+ * coach would answer a question the server refused. The clients figure is also
+ * left out when the load did not list every coach — see `activeClients`.
+ */
+export function TodayMetrics({ today }: { today: StudioToday }) {
+  const indicators = today.indicators
+  const clients = activeClients(indicators?.professional_load)
+  const month = monthChange(indicators?.relationship_changes)
+  const adherence = latestAdherence(indicators?.training_adherence)
+
+  if (clients === null && adherence === null) return null
+
+  const started = indicators?.relationship_changes?.months.map((item) => item.started) ?? []
+  const mostStarted = Math.max(0, ...started)
+  const weeks = indicators?.training_adherence ? adherenceWeeks(indicators.training_adherence) : []
+
   return (
-    <div data-organization-overview>
-      <Card data-overview-orientation>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Tu participación en esta organización
-          </CardTitle>
-          <CardDescription>
-            Tu rol define qué puedes hacer aquí. El acceso a datos fitness siempre exige además
-            relación, asignación y consentimiento vigentes.
-          </CardDescription>
-          <CardAction>
-            <Link
-              href={`${teamPath}/roles`}
-              data-slot="button"
-              data-variant="outline"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Ver roles y permisos
-            </Link>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <div data-overview-orientation-roles>
-            {roles.map((role) => (
-              <Badge key={role} variant="secondary">
-                {organizationRoleLabel(role)}
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+    <section data-today-metrics aria-label="Métricas">
+      {clients !== null ? (
+        <Metric
+          slot="clients"
+          hero
+          label="Clientes activos"
+          value={String(clients)}
+          muted={clients === 0}
+          bars={started.map((value) => (mostStarted > 0 ? (value / mostStarted) * 100 : 0))}
+          detail={
+            clients === 0 && (!month || month.started + month.ended === 0) ? (
+              'Aparecen cuando alguien acepte una invitación.'
+            ) : month ? (
+              <>
+                <Delta value={month.net}>
+                  {month.net === 0 ? 'Sin cambios este mes' : `${signed(month.net)} este mes`}
+                </Delta>
+                {`${month.started} ${month.started === 1 ? 'alta' : 'altas'} · ${month.ended} ${
+                  month.ended === 1 ? 'baja' : 'bajas'
+                }`}
+              </>
+            ) : (
+              'Con un profesional asignado o esperando uno.'
+            )
+          }
+        />
+      ) : null}
+      {adherence ? (
+        <Metric
+          slot="adherence"
+          label="Adherencia de la última semana"
+          value={adherence.rate === null ? '—' : `${adherence.rate} %`}
+          muted={adherence.rate === null}
+          bars={weeks.map((week) => week.rate)}
+          detail={
+            adherence.rate === null ? (
+              'Sin sesiones planeadas en la última semana.'
+            ) : (
+              <>
+                {adherence.change !== null ? (
+                  <Delta value={adherence.change}>{`${signed(adherence.change)} pts`}</Delta>
+                ) : null}
+                sesiones registradas de las planeadas
+              </>
+            )
+          }
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function Metric({
+  slot,
+  label,
+  value,
+  muted,
+  bars,
+  detail,
+  hero = false,
+}: {
+  slot: string
+  label: string
+  value: string
+  muted: boolean
+  bars: readonly (number | null)[]
+  detail: ReactNode
+  hero?: boolean
+}) {
+  return (
+    <article
+      data-today-metric={slot}
+      data-today-metric-hero={hero ? '' : undefined}
+      // The hero carries the sidebar's ink, so its tokens resolve to dark values.
+      data-afo-theme={hero ? 'dark' : undefined}
+    >
+      <p data-today-metric-label>{label}</p>
+      <strong data-today-metric-value data-today-metric-muted={muted ? '' : undefined}>
+        {value}
+      </strong>
+      <MiniBars values={bars} />
+      <p data-today-metric-detail>{detail}</p>
+    </article>
+  )
+}
+
+/** Up is the only movement given a colour; the words say the rest. */
+function Delta({ value, children }: { value: number; children: string }) {
+  return (
+    <span data-today-metric-delta data-today-metric-delta-up={value > 0 ? '' : undefined}>
+      {children}
+    </span>
+  )
+}
+
+/**
+ * The recent shape of a figure, one bar per month or week, as a percentage of
+ * its own height. Hidden from assistive technology: the figure says the number.
+ */
+function MiniBars({ values }: { values: readonly (number | null)[] }) {
+  if (values.length === 0) return <span aria-hidden="true" />
+  return (
+    <span data-today-metric-bars aria-hidden="true">
+      {values.map((value, index) => (
+        // Position is identity here: the bars are a series, never reordered.
+        <span
+          key={index}
+          data-today-metric-bar={value === null ? 'none' : ''}
+          data-today-metric-bar-level={barLevel(value)}
+        />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * A bar's height in tenths, from 1 to 10. Studio styles no element inline, so
+ * the stylesheet holds one height per level; an empty bar keeps the lowest.
+ */
+function barLevel(value: number | null): number {
+  return Math.min(10, Math.max(1, Math.round((value ?? 0) / 10)))
+}
+
+function NoticeGroup({
+  group,
+  label,
+  kinds,
+  notices,
+  organizationId,
+}: {
+  group: 'waiting' | 'next'
+  label: string
+  kinds: readonly TodayNotice[]
+  notices: StudioToday['notices']
+  organizationId: string
+}) {
+  if (kinds.length === 0) return null
+  const heading = `today-group-${group}`
+
+  return (
+    <div data-today-group={group} role="group" aria-labelledby={heading}>
+      <p id={heading} data-today-group-label>
+        {label}
+      </p>
+      {kinds.map((kind) => (
+        <Notice key={kind} kind={kind} notices={notices} organizationId={organizationId} />
+      ))}
     </div>
   )
+}
+
+/** One notice, by the key the contract filed it under. */
+function Notice({
+  kind,
+  notices,
+  organizationId,
+}: {
+  kind: TodayNotice
+  notices: StudioToday['notices']
+  organizationId: string
+}) {
+  switch (kind) {
+    case 'unassigned_relationships': {
+      const notice = notices.unassigned_relationships
+      return notice ? <UnassignedNotice notice={notice} organizationId={organizationId} /> : null
+    }
+    case 'termination_requests': {
+      const notice = notices.termination_requests
+      return notice ? <TerminationNotice notice={notice} organizationId={organizationId} /> : null
+    }
+    case 'client_invitations': {
+      const notice = notices.client_invitations
+      return notice ? (
+        <InvitationsNotice
+          notice={notice}
+          organizationId={organizationId}
+          slot="client-invitations"
+          icon="mail"
+          one="invitación a cliente sin respuesta"
+          many="invitaciones a clientes sin respuesta"
+          action="Ver invitados"
+        />
+      ) : null
+    }
+    case 'assistant': {
+      const notice = notices.assistant
+      return notice ? <AssistantNotice notice={notice} organizationId={organizationId} /> : null
+    }
+    case 'training': {
+      const notice = notices.training
+      return notice ? <TrainingNotice notice={notice} organizationId={organizationId} /> : null
+    }
+    case 'team_invitations': {
+      const notice = notices.team_invitations
+      return notice ? (
+        <InvitationsNotice
+          notice={notice}
+          organizationId={organizationId}
+          slot="team-invitations"
+          icon="team"
+          one="invitación al equipo sin respuesta"
+          many="invitaciones al equipo sin respuesta"
+          action="Ver invitaciones"
+        />
+      ) : null
+    }
+    case 'new_relationships': {
+      const notice = notices.new_relationships
+      return notice ? <NewClientsNotice notice={notice} organizationId={organizationId} /> : null
+    }
+  }
+}
+
+/**
+ * A person accepted and has nobody assigned to her, so she is already waiting.
+ * Each chip leads to the link itself, which is where a professional is assigned;
+ * no screen lists the links nobody attends, so the remainder is a count.
+ */
+function UnassignedNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayRelationships
+  organizationId: string
+}) {
+  return (
+    <NoticeCard
+      slot="unassigned"
+      icon="person"
+      waiting
+      count={notice.count}
+      one="persona sin profesional asignado"
+      many="personas sin profesional asignado"
+      note="Aceptaron la invitación y nadie las acompaña todavía."
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.relationship_id}
+          href={noticeRowHref(notice.link, organizationId, item)}
+          name={item.display_name}
+          detail={`desde el ${formatDate(item.started_at)}`}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={noticeHref(notice.link, organizationId)} />
+    </NoticeCard>
+  )
+}
+
+/** Somebody asked to end a link. It is resolved on the link's own screen. */
+function TerminationNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayTerminationRequests
+  organizationId: string
+}) {
+  return (
+    <NoticeCard
+      slot="terminations"
+      icon="remove"
+      waiting
+      count={notice.count}
+      one="solicitud para terminar un vínculo"
+      many="solicitudes para terminar un vínculo"
+      note="Esperan una decisión de la organización."
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.request_id}
+          href={noticeRowHref(notice.link, organizationId, item)}
+          name={item.display_name}
+          detail={`pedida el ${formatDate(item.requested_at)}`}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={noticeHref(notice.link, organizationId)} />
+    </NoticeCard>
+  )
+}
+
+/**
+ * Invitations waiting for an answer, to a client or to the team: one shape, one
+ * rule for what they hold, a different register to open. The contact arrives
+ * masked and is shown as it arrived.
+ */
+function InvitationsNotice({
+  notice,
+  organizationId,
+  slot,
+  icon,
+  one,
+  many,
+  action,
+}: {
+  notice: TodayInvitations
+  organizationId: string
+  slot: string
+  icon: IconName
+  one: string
+  many: string
+  action: string
+}) {
+  const href = noticeHref(notice.link, organizationId)
+
+  return (
+    <NoticeCard
+      slot={slot}
+      icon={icon}
+      count={notice.count}
+      one={one}
+      many={many}
+      note="Pendientes, o vencidas en los últimos siete días."
+      action={href ? <NoticeAction href={href}>{action}</NoticeAction> : null}
+    >
+      {notice.items.map((item) => (
+        <li key={item.invitation_id}>
+          <span data-today-chip>
+            <ChipText
+              name={item.contact}
+              detail={[
+                item.proposed_role_code ? organizationRoleName(item.proposed_role_code) : null,
+                invitationStateLabel(item.state),
+                `${invitationExpiryPhrase(item.state).toLowerCase()} ${formatDate(item.expires_at)}`,
+              ]
+                .filter((part) => part !== null)
+                .join(' · ')}
+            />
+          </span>
+        </li>
+      ))}
+      <Remainder count={hiddenCount(notice)} href={href} />
+    </NoticeCard>
+  )
+}
+
+/**
+ * The caller's own clients: sessions of their last closed week left unlogged,
+ * and results finished in the last forty-eight hours. The note is not
+ * decoration: building this notice writes a line in each client's access log.
+ */
+/**
+ * `HU-STUDIO-089` criterion 1. Who the assistant left something about, and how
+ * much of it waits. The entry carries counts and no words of hers: the client's
+ * own screen reads them, where the read is recorded.
+ */
+function AssistantNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayAssistant
+  organizationId: string
+}) {
+  return (
+    <NoticeCard
+      slot="assistant"
+      mark={<AssistantMark size={32} state="proposing" />}
+      count={notice.count}
+      one="cliente con algo de Spot por decidir"
+      many="clientes con algo de Spot por decidir"
+      note="Cambios listos para confirmar y avisos que no has visto. Nada cambia hasta que decidas."
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.person_id}
+          href={assistantRowHref(organizationId, item)}
+          name={item.display_name}
+          detail={assistantWaitingWords(item)}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={noticeHref(notice.link, organizationId)} />
+    </NoticeCard>
+  )
+}
+
+function TrainingNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayTraining
+  organizationId: string
+}) {
+  return (
+    <NoticeCard
+      slot="training"
+      icon="training"
+      count={notice.count}
+      one="cliente tuyo por revisar esta semana"
+      many="clientes tuyos por revisar esta semana"
+      note="Revisar esta lista queda en el registro de accesos de cada cliente."
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.person_id}
+          // With something of the assistant waiting, the row opens where he decides it.
+          href={
+            item.assistant && assistantWaitingWords(item.assistant)
+              ? assistantRowHref(organizationId, item)
+              : noticeRowHref(notice.link, organizationId, item)
+          }
+          name={item.display_name}
+          detail={trainingRowSentence(item)}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={noticeHref(notice.link, organizationId)} />
+    </NoticeCard>
+  )
+}
+
+/** Who joined in the last seven days. Nothing waits on the caller here. */
+function NewClientsNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayRelationships
+  organizationId: string
+}) {
+  const href = noticeHref(notice.link, organizationId)
+
+  return (
+    <NoticeCard
+      slot="new-clients"
+      icon="people"
+      count={notice.count}
+      one="cliente nuevo esta semana"
+      many="clientes nuevos esta semana"
+      note="Se sumaron en los últimos siete días."
+      action={href ? <NoticeAction href={href}>Ver clientes</NoticeAction> : null}
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.relationship_id}
+          href={null}
+          name={item.display_name}
+          detail={`desde el ${formatDate(item.started_at)}`}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={href} />
+    </NoticeCard>
+  )
+}
+
+/**
+ * One notice as one card of its own: an icon, the count inside the sentence,
+ * why it is here, the one way into its register, and the people it is about.
+ *
+ * `waiting` marks the two notices where a person waits on the organization, and
+ * only those take the urgent tone.
+ */
+function NoticeCard({
+  slot,
+  icon,
+  mark,
+  waiting = false,
+  count,
+  one,
+  many,
+  note,
+  action = null,
+  children,
+}: {
+  slot: string
+  icon?: IconName
+  /** Drawn in place of the icon: the assistant is known by its own mark. */
+  mark?: ReactNode
+  waiting?: boolean
+  count: number
+  one: string
+  many: string
+  note: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Card
+      data-today-notice
+      data-today-notice-slot={slot}
+      data-today-notice-waiting={waiting ? '' : undefined}
+    >
+      <CardContent data-today-notice-body>
+        <span data-today-notice-icon aria-hidden="true">
+          {mark ?? (icon ? <FoundationIcon name={icon} decorative /> : null)}
+        </span>
+        <div data-today-notice-text>
+          <h3 data-today-notice-title>
+            <strong data-today-notice-count>{count}</strong> {count === 1 ? one : many}
+          </h3>
+          <p data-today-notice-note>{note}</p>
+        </div>
+        {action}
+        <ul data-today-chips>{children}</ul>
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * A person on a notice. A link when the notice's operation acts on one thing;
+ * a `null` destination means this app has no screen for it, so the chip stays
+ * readable rather than becoming a dead link.
+ */
+function PersonChip({ href, name, detail }: { href: string | null; name: string; detail: string }) {
+  const body = (
+    <>
+      <Avatar decorative size="sm">
+        <AvatarFallback>{clientInitials(name)}</AvatarFallback>
+      </Avatar>
+      <ChipText name={name} detail={detail} />
+    </>
+  )
+
+  return (
+    <li>
+      {href ? (
+        <Link href={href} data-today-chip data-today-chip-link>
+          {body}
+        </Link>
+      ) : (
+        <span data-today-chip>{body}</span>
+      )}
+    </li>
+  )
+}
+
+function ChipText({ name, detail }: { name: string; detail: string }) {
+  return (
+    <span data-today-chip-text>
+      <strong data-today-chip-name>{name}</strong>
+      <span data-today-chip-detail>{detail}</span>
+    </span>
+  )
+}
+
+/**
+ * What the notice covers beyond the five it listed. A link when a screen lists
+ * the rest, plain text when none does: «y 7 más» leading nowhere is honest.
+ */
+function Remainder({ count, href }: { count: number; href: string | null }) {
+  if (count === 0) return null
+
+  const words = `y ${count} más`
+  return (
+    <li data-today-chip-remainder>
+      {href ? (
+        <Link href={href} data-today-chip data-today-chip-link>
+          {words}
+        </Link>
+      ) : (
+        <span data-today-chip>{words}</span>
+      )}
+    </li>
+  )
+}
+
+/** The one way into a notice's register, as a text link with its arrow. */
+function NoticeAction({ href, children }: { href: string; children: string }) {
+  return (
+    <Link href={href} data-today-notice-action>
+      {children}
+      <FoundationIcon name="forward" size="sm" decorative />
+    </Link>
+  )
+}
+
+/** The shape the home will take: the figures, then two notices. */
+export function LoadingPanel() {
+  return (
+    <div data-today-panel="home">
+      <Skeleton data-today-metrics-placeholder />
+      <Skeleton data-today-notice-placeholder />
+      <Skeleton data-today-notice-placeholder />
+    </div>
+  )
+}
+
+/**
+ * Not this caller's to read. The copy says what it means for them rather than
+ * naming a policy, and offers no way to ask again: this screen grants nothing.
+ */
+export function DeniedPanel() {
+  return (
+    <div data-today-panel>
+      <Alert variant="danger" live="polite" data-today-denied>
+        <AlertTitle>No puedes ver el estado de esta organización</AlertTitle>
+        <AlertDescription>
+          Tu membresía ya no lo permite. Puedes seguir trabajando en las demás secciones.
+        </AlertDescription>
+      </Alert>
+    </div>
+  )
+}
+
+export function FailurePanel({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div data-today-panel>
+      <Alert variant="danger" live="polite" data-today-failure>
+        <AlertTitle>No pudimos cargar lo que necesita tu atención</AlertTitle>
+        <AlertDescription>
+          La conexión falló de forma temporal. Nada de lo pendiente cambió.
+        </AlertDescription>
+        <AlertAction>
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            Reintentar
+          </Button>
+        </AlertAction>
+      </Alert>
+    </div>
+  )
+}
+
+export function dayName(value: string): string {
+  const day = DAY_FORMATTER.format(new Date(value))
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}`
 }
 
 function formatDate(value: string): string {
   return DATE_FORMATTER.format(new Date(value))
+}
+
+/** A change with its sign: a real minus, never a hyphen. */
+function signed(value: number): string {
+  if (value > 0) return `+${value}`
+  if (value < 0) return `−${Math.abs(value)}`
+  return '0'
+}
+
+/** «a», «a ni b», «a, b ni c»: what the clear line says it has none of. */
+function joinSpanish(words: readonly string[]): string {
+  if (words.length < 2) return words.join('')
+  return `${words.slice(0, -1).join(', ')} ni ${words.at(-1) ?? ''}`
 }

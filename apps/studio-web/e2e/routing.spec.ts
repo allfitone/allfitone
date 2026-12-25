@@ -6,6 +6,7 @@ import {
   error,
   installStudioApiMock,
   secondActiveMembership,
+  studioTodayEmpty,
   terminatedMembership,
 } from './studio-api-mock'
 
@@ -68,6 +69,7 @@ test('finishes a new organization in a dedicated ready step before entering the 
 }) => {
   const createdOrganizationId = '01991600-5000-7000-8000-000000000001'
   const fixture = createStudioApiFixture({
+    today: { ...studioTodayEmpty, organization_id: createdOrganizationId },
     intercept: (request, currentFixture) => {
       if (request.method !== 'POST' || request.path !== '/studio/v1/organizations') {
         return undefined
@@ -109,12 +111,12 @@ test('finishes a new organization in a dedicated ready step before entering the 
   await page.getByRole('button', { name: 'Entrar al workspace' }).click()
   await expect(page).toHaveURL(`/organizations/${createdOrganizationId}`)
   // The workspace opens on the organization's own state, not on a second copy
-  // of the "your space is ready" message the person just dismissed.
-  await expect(page.getByRole('heading', { name: 'Equipo reciente' })).toBeVisible()
+  // of the "your space is ready" message the person just dismissed. Nothing
+  // waits in an organization created a moment ago, and the panel says so.
+  await expect(page.getByText('Nada espera por ti ahora')).toBeVisible()
   await expect(page.getByText('Studio está listo para operar')).toHaveCount(0)
-  // A new organization has exactly one member, so the singular is the first
-  // count its owner ever reads. The plural cases are unit-tested.
-  await expect(page.getByText('Integrante activo', { exact: true })).toBeVisible()
+  // A new organization has no clients yet, so its one figure explains when it fills.
+  await expect(page.getByText('Aparecen cuando alguien acepte una invitación.')).toBeVisible()
 
   await page.goto(`/organizations/${createdOrganizationId}/ready`)
   await expect(page.getByRole('heading', { name: 'Tu espacio está listo.' })).toHaveCount(0)
@@ -328,7 +330,7 @@ test('returns an expired waiting session to the access landing', async ({ page }
   await page.getByRole('button', { name: 'Comprobar de nuevo' }).click()
 
   await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Entrar a Studio' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
 })
 
 test('recovers when checking memberships fails temporarily', async ({ page }) => {
@@ -365,7 +367,9 @@ test('routes one active membership directly and ignores terminated history', asy
   await page.goto('/app')
 
   await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}`)
-  await expect(page.getByRole('heading', { name: 'Equipo reciente' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: /personas? sin profesional asignado/ }),
+  ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible()
   await expect(
     page.locator('[data-sidebar-organization]').getByText(activeMembership.display_name, {
@@ -440,7 +444,9 @@ test('revalidates memberships after the in-memory entry snapshot expires', async
     .toBe(1)
 })
 
-test('keeps the active organization and its roles visible in the workspace', async ({ page }) => {
+test('names the active organization in the workspace, and says nothing else of it', async ({
+  page,
+}) => {
   const fixture = createStudioApiFixture({
     memberships: [activeMembership, terminatedMembership, secondActiveMembership],
   })
@@ -453,8 +459,9 @@ test('keeps the active organization and its roles visible in the workspace', asy
   await expect(
     organizationContext.getByText(activeMembership.display_name, { exact: true }),
   ).toBeVisible()
-  await expect(organizationContext.getByText('Gimnasio', { exact: true })).toBeVisible()
-  await expect(organizationContext.getByText('Propietario', { exact: true })).toBeVisible()
+  // Its type and her role were two tags under the name; the menu no longer carries them.
+  await expect(organizationContext.getByText('Gimnasio', { exact: true })).toHaveCount(0)
+  await expect(organizationContext.getByText('Propietario', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Cambiar de organización')).toBeVisible()
   await expect(page.getByText(terminatedMembership.display_name)).toHaveCount(0)
 })
@@ -489,8 +496,6 @@ test('replaces the organization context without retaining the previous workspace
   await expect(
     organizationContext.getByText(activeMembership.display_name, { exact: true }),
   ).toHaveCount(0)
-  await expect(organizationContext.getByText('Coach', { exact: true })).toBeVisible()
-  await expect(organizationContext.getByText('Propietario', { exact: true })).toHaveCount(0)
 
   const storage = await page.evaluate(() => ({
     local: Object.entries(localStorage),
@@ -613,7 +618,7 @@ test('returns an expired organization session to the access landing', async ({ p
   await page.goto(`/organizations/${activeMembership.organization_id}`)
 
   await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Entrar a Studio' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
   await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
 })
 
@@ -681,7 +686,7 @@ test('returns unauthenticated sessions to the access landing', async ({ page }) 
   await page.goto('/app')
 
   await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Entrar a Studio' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
 })
 
 test.describe('invitation wait on mobile', () => {

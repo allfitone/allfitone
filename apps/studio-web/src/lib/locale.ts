@@ -4,10 +4,10 @@
  * Only the landing is bilingual. The workspace behind it is Spanish and keeps
  * its unprefixed routes, so `/app` or `/organizations/…` never negotiate.
  *
- * Spanish is the default: Studio launches in Colombia. The negotiation mirrors
- * the one in `apps/space-web` on purpose rather than through a shared package:
- * it is a few lines, and each site owns which languages it offers and where it
- * negotiates — Space prefixes every page, Studio only its landing.
+ * Spanish is the default for everyone: Studio launches in Colombia, and `/`
+ * opens the Spanish landing whatever the browser prefers, as on www.allfit.one.
+ * This mirrors `apps/space-web` on purpose rather than through a shared package:
+ * each site owns its languages — Space prefixes every page, Studio only its landing.
  */
 
 export const LOCALES = ['es', 'en'] as const
@@ -18,26 +18,38 @@ export function isLocale(value: string): value is Locale {
   return LOCALES.some((locale) => locale === value)
 }
 
-/** The supported language an `Accept-Language` header prefers, by weight. */
-export function preferredLocale(header: string | null): Locale {
-  if (!header) return DEFAULT_LOCALE
-  const ranked = header
-    .split(',')
-    .map((part, position) => {
-      const [tag = '', ...params] = part.trim().split(';')
-      const weight = params.map((param) => param.trim()).find((param) => param.startsWith('q='))
-      const quality = weight ? Number(weight.slice(2)) : 1
-      return { language: tag.toLowerCase().split('-')[0] ?? '', quality, position }
-    })
-    .filter(({ quality }) => Number.isFinite(quality) && quality > 0)
-    .sort((left, right) => right.quality - left.quality || left.position - right.position)
-  for (const { language } of ranked) {
-    if (isLocale(language)) return language
-  }
-  return DEFAULT_LOCALE
-}
-
 /** Whether a path is the landing in one of its languages, such as `/en`. */
 export function isLandingPath(pathname: string): boolean {
   return LOCALES.some((locale) => pathname === `/${locale}`)
+}
+
+/** The sign-in screen in one language. Its segment is named in English, like every route. */
+export function signInPath(locale: Locale): string {
+  return `/${locale}/sign-in`
+}
+
+/** Creating a Studio account in one language (ADR-055). */
+export function signUpPath(locale: Locale): string {
+  return `/${locale}/sign-up`
+}
+
+/** Asking for a password-recovery link in one language (ADR-055). */
+export function passwordResetPath(locale: Locale): string {
+  return `/${locale}/password-reset`
+}
+
+/**
+ * Whether a path is public and paints before the session guard decides: the landing
+ * or one of the way-in screens.
+ */
+export function isPublicEntryPath(pathname: string): boolean {
+  return (
+    isLandingPath(pathname) ||
+    LOCALES.some(
+      (locale) =>
+        pathname === signInPath(locale) ||
+        pathname === signUpPath(locale) ||
+        pathname === passwordResetPath(locale),
+    )
+  )
 }

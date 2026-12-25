@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-  '/backoffice/v1/telemetry-config': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Read the public Backoffice telemetry gate */
-    get: operations['getBackofficeTelemetryConfig']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/backoffice/v1/auth/password': {
     parameters: {
       query?: never
@@ -182,7 +165,7 @@ export interface paths {
     put?: never
     /**
      * Grant a closed-catalogue platform duty for at most ninety days
-     * @description The actor mode is derived from the duty code and never accepted from the client. The target must already hold an active base role.
+     * @description The actor mode is derived from the duty code and never accepted from the client. The target must already hold an active base role. Since ADR-046 that role brings every duty, so granting one an administrator already holds answers with the assignment in force (`basis: admin_role`) and adds no row.
      */
     post: operations['grantBackofficePlatformDuty']
     delete?: never
@@ -205,6 +188,26 @@ export interface paths {
      * @description Suspension cuts the duty's operations from the next transaction onwards. The assignment row stays, so the history remains readable.
      */
     post: operations['suspendBackofficePlatformDuty']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/platform/duty-assignments/{assignmentId}/recertification': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Recertify a platform duty in force
+     * @description HU-BO-028 criterion 4 and ADR-028: security and privacy attest, every quarter, that a duty in force is still needed. Records who and when; it never extends the window, because longer authority is a new assignment. Needs `manage_platform_access` and AAL2, and is never done by the duty's holder. A duty that is not in force answers `409`.
+     */
+    post: operations['recertifyBackofficePlatformDuty']
     delete?: never
     options?: never
     head?: never
@@ -238,7 +241,11 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    /**
+     * Read every version of an activity type's result contracts
+     * @description `HU-BO-023`. Published and deprecated alike, newest first, each as its publication answered it — unlike `/backoffice/v1/catalog`, which answers only what is in force. It is what lets a curator deprecate an older version. A type outside the global catalogue answers 404. Requires `curate_global_catalog`.
+     */
+    get: operations['listResultContractVersions']
     put?: never
     /**
      * Publish the validation rules an activity must satisfy to count as complete
@@ -271,7 +278,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/catalog/v1/information-categories': {
+  '/studio/v1/catalog/information-categories': {
     parameters: {
       query?: never
       header?: never
@@ -280,11 +287,11 @@ export interface paths {
     }
     /**
      * List the categories of information a gym can ask a client for
-     * @description The words for each of the seven categories: what it covers, where it stops, and the purpose a professional may state for asking. A gym member reads it to know what they can ask for; the person being asked reads the same wording to decide, which is why it is served from the tenant-less catalogue rather than copied into Studio and Space.
+     * @description The words for each of the seven categories: what it covers, where it stops, and the purpose a professional may state for asking. A gym member reads it to know what they can ask for; the person being asked reads the same wording to decide. It is read on the Studio surface because the Studio session cookie travels nowhere else.
      *
      *     This is not `OP-PRV-012`. That one answers which resources and fields a published scope version reaches, and says nothing until the catalogue has been curated. This one is the vocabulary: fixed, unversioned, and available from the first day. Refuses a caller that is not an active person rather than answering an empty list.
      */
-    get: operations['listCatalogInformationCategories']
+    get: operations['listStudioCatalogInformationCategories']
     put?: never
     post?: never
     delete?: never
@@ -293,7 +300,49 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/catalog/v1/disciplines': {
+  '/studio/v1/catalog/disciplines': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the published disciplines a gym can author content for
+     * @description The same global catalogue Backoffice publishes, read on the Studio surface because the Studio session cookie travels nowhere else. A session template names one of these codes, so a member picks it from this list rather than typing it. Any active person may read it, as on every surface: the catalogue is global published content, not a gym's data, and it carries no organisation to check a capability against.
+     *
+     *     An empty list is a real answer, not a fault: no discipline exists until Backoffice publishes one, and until then no template can be created. Refuses a caller that is not an active person rather than answering an empty list.
+     */
+    get: operations['listStudioCatalogDisciplines']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/catalog/activity-types': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the published global activity types a gym can author content for
+     * @description The global activity types, each under its discipline, read on the Studio surface for the same reason as the disciplines. A template draft and each of its steps may name one by id. Only global published content: a gym's own activity types are not listed here. Any active person may read it, and an empty list means Backoffice has published none yet.
+     */
+    get: operations['listStudioCatalogActivityTypes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/catalog/disciplines': {
     parameters: {
       query?: never
       header?: never
@@ -302,9 +351,9 @@ export interface paths {
     }
     /**
      * List the published disciplines of the global catalogue
-     * @description The catalogue has no subject and no tenant: it is global published content shared by every surface. It still requires an authenticated active person, so it is not public. There is no pagination in V1 — the catalogue is small and closed. It is served uncached and never answers 304: both callers today are browsers reading across origins, and a 304 reached them without `Access-Control-Allow-Origin`, which the browser blocks.
+     * @description The catalogue has no subject and no tenant: it is global published content. It is read on the Backoffice surface because the Backoffice session cookie travels nowhere else, and it still requires an authenticated active person, so it is not public. There is no pagination in V1 — the catalogue is small and closed. It is served uncached and never answers 304: the caller is a browser reading across origins, and a 304 reached it without `Access-Control-Allow-Origin`, which the browser blocks.
      */
-    get: operations['listCatalogDisciplines']
+    get: operations['listBackofficeCatalogDisciplines']
     put?: never
     post?: never
     delete?: never
@@ -313,7 +362,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/catalog/v1/activity-types': {
+  '/backoffice/v1/catalog/activity-types': {
     parameters: {
       query?: never
       header?: never
@@ -324,7 +373,7 @@ export interface paths {
      * List the published global activity types
      * @description Only global published content. An organisation's own activity types belong to its Studio surface and never appear here. The code is stable and never reused, so a client may cache against it.
      */
-    get: operations['listCatalogActivityTypes']
+    get: operations['listBackofficeCatalogActivityTypes']
     put?: never
     post?: never
     delete?: never
@@ -333,7 +382,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/catalog/v1/activity-types/{activityTypeId}/result-contracts': {
+  '/backoffice/v1/catalog/activity-types/{activityTypeId}/result-contracts': {
     parameters: {
       query?: never
       header?: never
@@ -342,9 +391,9 @@ export interface paths {
     }
     /**
      * List the effective result contracts of an activity type
-     * @description Returns the contracts currently associated with the activity type, their versions, which one is the default, and the minimums a session must carry. This exists so a client can explain a rejection before it syncs; the authoritative validation stays on the server.
+     * @description Returns the contracts currently associated with the activity type, their versions, which one is the default, and the minimums a session must carry. Backoffice reads it to show what a new version would supersede; the authoritative validation stays on the server.
      */
-    get: operations['listCatalogActivityTypeResultContracts']
+    get: operations['listBackofficeCatalogActivityTypeResultContracts']
     put?: never
     post?: never
     delete?: never
@@ -361,8 +410,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Find a person by something they handed over in their own case
-     * @description Exact match on exactly one of an identifier, an email or a phone. There is no exploratory search by name, so no parameter offers one. The search is recorded whether or not it matched: a fruitless search is the one most worth being able to review later.
+     * Find a person by part of a name, an email or a phone
+     * @description Part of a name, an email or a phone number, or a person's identifier, matched as text and regardless of case (ADR-046 decision 4). Answers up to `limit` people in name order, with their name and contact, and whether more match. The search is recorded whether or not it matched: a fruitless search is the one most worth being able to review later. Every person it answers is recorded in her own access log before the answer travels.
      */
     get: operations['searchBackofficeSupportPeople']
     put?: never
@@ -382,7 +431,7 @@ export interface paths {
     }
     /**
      * Open the minimised operational state of a person
-     * @description Identifiers, account and verification states, timestamps and counters. To resolve a training case use the break-glass operations; no screen widens the approved category silently. The read is recorded against the person before its content is returned.
+     * @description Identifiers, account and verification states, timestamps and counters, and whether a professional profile, relationships, a plan, Pro and permissions exist, with their states and dates (HU-BO-007 criterion 2). Never what was shared, paid, or who receives it. To resolve a training case use the break-glass operations; no screen widens the approved category silently. The read is recorded against the person before its content is returned.
      */
     get: operations['readBackofficeSupportPersonMetadata']
     put?: never
@@ -407,6 +456,47 @@ export interface paths {
      *     Requires `view_billing_metadata` — the duty that opens a person's card does not open her money — and a traceable case reference. Payments are not a break-glass category. The read is recorded against the person before its content is returned.
      */
     get: operations['readBackofficeSupportPersonPayments']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/billing-follow-up': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the charges to follow up
+     * @description `HU-BO-005` c1 and c5, `HU-BO-020` c3. People whose Allfit subscription is suspended or in its grace period, or who had a charge fail in the last thirty days: suspended first, then in grace, then the failures, most recent first. It is what the attention panel's billing count stands for.
+     *     It names payers, so it requires `view_billing_metadata` and a traceable case reference (`HU-BO-020` c4), and one access record is written per person listed before the list is returned. No subscription reference or transaction id travels; each row leads to the person's payments under the same case.
+     */
+    get: operations['readBackofficeBillingFollowUp']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/job-health': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read when each scheduled job last ran
+     * @description `HU-BO-031` c2. One row per job the worker has recorded: its last run and how it went, its last failure with the error code, and how many failed in a day. A job whose last run is old is a worker that stopped. No subject and no case reference: nothing here belongs to a person. Requires `diagnose_support_metadata`.
+     */
+    get: operations['readBackofficeJobHealth']
     put?: never
     post?: never
     delete?: never
@@ -513,7 +603,7 @@ export interface paths {
     /**
      * Read a gym's file
      * @description `HU-BO-013`: its data, its owner, its sites and its team. Ordinary support reads identifiers, states, dates and counters, so the owner and the team are person identifiers with their roles, never names or contacts, and the responsible party of an independent professional is never named.
-     *     Every active member the file returns is recorded in the access log before the file is returned. A natural person's site address is withheld, because it can be their home. People served, plans, the payment method and Premium have no tables yet and say `not_modelled` instead of an answer.
+     *     Every active member the file returns is recorded in the access log before the file is returned. A natural person's site address is withheld, because it can be their home. People served, its plans and their subscribers, whether its payment method is connected (never a credential), its guest quota and whether it gives Pro to the people it serves are answered from relationships, payments and the quota, each as the platform holds it today.
      */
     get: operations['readBackofficeOrganizationFile']
     put?: never
@@ -576,6 +666,8 @@ export interface paths {
     /**
      * Set how many people a gym may have
      * @description `HU-BO-034`. The number Allfit sold the gym: how many people may have a live relationship or an invitation still awaiting an answer at the same time. It is `manage_platform_commercial`, which is not the duty that creates a gym. A `null` is a deal with no cap, and it is told apart from a gym nobody has sold a number to only by its history. Lowering it below the occupancy ends no relationship and revokes no invitation: the gym is over its quota and says so, and `HU-STUDIO-087` is what refuses the next invitation. A gym that no longer operates is not sold a quota: 409.
+     *
+     *     Every decision names the commercial agreement it stands on (`HU-BO-027` c2 and c5): what Allfit charges a gym is billed outside the platform, so the reference is the only thread back to the deal. The same number under a new agreement is a renewal and is recorded; the same number under the same agreement changes nothing.
      */
     post: operations['setBackofficeOrganizationGuestQuota']
     delete?: never
@@ -628,6 +720,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/organizations/{organizationId}/activation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Let an organization created in Studio take clients
+     * @description TECH-403. An organization created in Studio builds its catalogue, programs, sites and team, but takes no clients — and so gives no Pro and asks nobody for data — until an Allfit admin activates it here, under the duty that suspends and reactivates.
+     *
+     *     The command carries no body. Activating an organization that is not waiting, because it was activated already or never waited, changes nothing and answers the same.
+     */
+    post: operations['activateBackofficeOrganization']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/organizations/{organizationId}/cancellation': {
     parameters: {
       query?: never
@@ -648,6 +762,87 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/waitlist/signups': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the Allfit Space waitlist
+     * @description `HU-BO-035`. Every sign-up, newest first: its name, its email, when it joined and confirmed, its Founding Member number, the channel it arrived through, who invited it and how many of its own referrals count. It is `manage_platform_commercial`.
+     *     A sign-up that does not count says why, and nothing else about it: the hash of its connection and of its device never leave the database. What is returned in their place is `referrals_sharing_connection`, how many of a sign-up's referrals joined from its own connection or from one another's. It is a signal for a person to look at, not a discard.
+     */
+    get: operations['listBackofficeWaitlistSignups']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/waitlist/totals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the totals of the waitlist
+     * @description `HU-BO-035`, criterion 4. How many signed up, how many confirmed, how many hold a Founding Member number and how many were marked as fraud, over the whole list, and the same count for each channel, largest first. Past the twenty largest channels the rest are one row of kind `other`.
+     */
+    get: operations['readBackofficeWaitlistTotals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/waitlist/signups/{signupId}/fraud': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark a sign-up as fraud
+     * @description `HU-BO-035`, criteria 3 and 6. The sign-up stops counting for whoever invited it and gives up its Founding Member number, which goes to the earliest-confirmed sign-up that waits for one. A sign-up that already has its account loses the number too, and so does its person, but nobody inherits it (`HU-SP-118`, criterion 6): the mark keeps it as `withheld_founding_number`. The mark is recorded with its reason and the duty assignment it was made under, and it is taken back with `OP-WL-016`. A sign-up already marked is a 409.
+     */
+    post: operations['markBackofficeWaitlistSignupAsFraud']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/waitlist/signups/{signupId}/fraud/withdrawal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Take a fraud mark back
+     * @description `HU-BO-035`. A mark can be a mistake. The sign-up returns to what it was before the mark, with two limits: the Founding Member number it gave up is not given back, so it waits in line where its confirmation puts it and takes the next one free; and if its device came to count for the same inviter in the meantime, it returns as `same_device` rather than counting twice. A number the mark withheld went to nobody, so that one is returned. The withdrawal is recorded with its reason and the duty assignment it was made under. A sign-up that is not marked is a 409.
+     */
+    post: operations['withdrawBackofficeWaitlistFraudMark']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/verification-requests': {
     parameters: {
       query?: never
@@ -658,7 +853,7 @@ export interface paths {
     /**
      * Read the queue of credentials waiting to be verified
      * @description Every pending request for one exact credential version: who asked, what they claim, and which registry or issuer to consult. Declaring or revising a credential puts it here and retiring it takes it out, so nobody has to remember to ask.
-     *     Reading this reaches the holder's data, so each row is recorded against the holder before it is returned. `viewer_can_decide` is false when the caller is the holder or shares an active organization with them. It is a hint for the screen, never authority: the decision revalidates on its own.
+     *     Reading this reaches the holder's data, so each row is recorded against the holder before it is returned. `viewer_can_decide` is false when the caller is the holder, shares an active organization with them, or is their assigned professional or has them as theirs. It is a hint for the screen, never authority: the decision revalidates on its own.
      */
     get: operations['listBackofficeVerificationRequests']
     put?: never
@@ -725,6 +920,8 @@ export interface paths {
      * Read the access log as an independent auditor
      * @description Who from the team looked at whose data, and when. It carries the record of the access and never what was read.
      *     Separation of duties is **per case, not global**: an access that belongs to a break-glass window this auditor requested or approved is absent, and every other window stays auditable. `withheld_from_you` counts what was removed for that reason, so an empty list is never mistaken for "nobody touched this person's data" — the auditor is told to hand those cases to someone else.
+     *
+     *     HU-BO-030: the log is read a page at a time, newest first. `page.has_more` says whether older records match the same filters, and `page.next_cursor` reads them; a page is never the whole answer unless `has_more` is false.
      */
     get: operations['listBackofficeAccessEvents']
     put?: never
@@ -768,35 +965,15 @@ export interface paths {
     }
     /**
      * Read the break-glass tray
-     * @description Requests to decide, or your own. Reading the tray is never a permission: every operation revalidates its duty, its quorum and its window in its own transaction.
+     * @description Every file, or your own. Reading the tray is never a permission: every operation revalidates its role and its window in its own transaction.
      */
     get: operations['listBackofficeBreakGlassRequests']
     put?: never
     /**
      * Ask for a break-glass window
-     * @description The body names the subject, the categories, one of five closed purposes and a traceable case. It does **not** name the tier, the number of approvals or the duration: the server derives all three from the categories, so a caller cannot ask for the cheap ones. A forbidden category is refused rather than priced higher.
+     * @description The body names the subject, the categories, one of five closed purposes and a traceable case. It does **not** name the tier, the number of approvals or the duration: the server derives all three from the categories. Asking opens the window at once, for sixty minutes whatever the tier, because nobody else has to approve it (ADR-046); somebody other than the requester reviews it afterwards. A forbidden category is refused, and a window is never opened over your own data.
      */
     post: operations['requestBackofficeBreakGlass']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/backoffice/v1/break-glass/requests/{requestId}/decisions': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Approve or reject a break-glass request
-     * @description A rejection is terminal. An approval that completes the quorum opens the window in the same transaction; one that does not leaves the request exactly where it was. The approver is never the requester or the subject, and never counts twice.
-     */
-    post: operations['decideBackofficeBreakGlass']
     delete?: never
     options?: never
     head?: never
@@ -815,7 +992,7 @@ export interface paths {
     /**
      * Exercise an approved break-glass window
      * @description Only the exact requester exercises. Every attempt, allowed or denied, writes evidence before anything is returned — a denial is an answer with a recorded reason, not an error, because the record of a refused attempt is the point.
-     *     The content projection is not available in this version: `execution` and `nutrition` do not exist yet, so an authorised exercise answers `content_unavailable` rather than inventing data.
+     *     An authorised exercise answers the content of its category: measurements and the days with body photos (never a photo), health context, meals, or training with its agenda and the sessions she hid from a gym. A category whose data the platform does not store answers `content_unavailable` rather than inventing data.
      */
     post: operations['exerciseBackofficeBreakGlass']
     delete?: never
@@ -1207,6 +1384,280 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/me': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read my identity and how I sign in
+     * @description HU-SP-009. The name, the username, since when the Fitness ID is active, the contact email with whether it is verified, and each linked access account by provider and link date. Never the provider's subject, and never the grants or the relationships: those have their own place. Only a token that resolves to an active person reads it (403).
+     */
+    get: operations['readSpaceIdentity']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/name': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Correct my name and username
+     * @description HU-SP-098 criterion 6, from the profile. `OP-IDN-043` belongs to an open onboarding attempt and refuses an activated one; this belongs to an active person. Names are trimmed and the username is lower-cased. A username somebody else holds answers 409 without saying who. The contact email is not touched: changing it is `OP-IDN-021`, with its own verification.
+     */
+    post: operations['correctSpaceName']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/contact': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Correct my contact phone, or ask to change my email
+     * @description HU-SP-076. Exactly one of `phone` or `email`.
+     *     **Phone** (ADR-050): V1 sends no SMS, so the phone is a contact value. It is saved in E.164 at once and unverified, and `null` removes it. Spaces, dashes and parentheses are dropped before checking. Only a verified number is unique, so a number somebody else holds unverified is accepted. Answers 200.
+     *     **Email** (TECH-44): nothing changes yet. A code goes to the new address, valid for 30 minutes, and the change waits for `POST /space/v1/me/contact/verification`. Answers 202 with the pending change. A malformed address, her own and one somebody else holds are the same 422, so nothing says who has an account. Asking again replaces the open request with a new code; more than five in an hour, or one while a change is being applied, is 409.
+     */
+    patch: operations['correctSpaceContact']
+    trace?: never
+  }
+  '/space/v1/me/contact/verification': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Confirm my new email with its code
+     * @description HU-SP-077 (TECH-44). The six-digit code sent to the new address. The right one answers 200 `applying`: the worker updates the sign-in address in WorkOS, warns the previous address, closes every other session (this one stays) and then promotes the new address, verified. A wrong or expired code is 422; the fifth wrong one ends the request, which is 409, and a new code has to be asked for.
+     */
+    post: operations['verifySpaceContact']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/password': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Change my password
+     * @description HU-SP-005 (TECH-325, ADR-051). The current password is checked and the new one set in WorkOS inside the request; nothing derived from either is stored, logged or hashed into the idempotency receipt. Answers 204 once WorkOS took it: the worker then closes every other session, keeping this one, and emails a notice to the sign-in address. A wrong current password is 422 `wrong-password` and is counted; a new password WorkOS refuses is 422 `weak-password`; five wrong ones in an hour make the next attempt 429 `rate-limited` without asking WorkOS. A replay with the same key answers 204 without asking WorkOS again.
+     */
+    post: operations['changeSpacePassword']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/notification-preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how each kind of notice reaches me
+     * @description HU-SP-078 (TECH-44, ADR-054). Six categories by two channels, email and push, always all twelve. A pair she never chose reads as enabled, so nothing that is sent today stops silently. Security is `locked`: it cannot be turned off. `available` says whether the channel can deliver: email needs a verified contact email, push a phone registered through `PUT /space/v1/me/push-devices/{deviceId}`. Turning a channel off never removes a notice from `GET /space/v1/notices`.
+     */
+    get: operations['getMySpaceNotificationPreferences']
+    /**
+     * Choose how each kind of notice reaches me
+     * @description HU-SP-078 (TECH-44, ADR-054). Replaces the whole set: every category and channel exactly once. Turning security off, or turning on a channel that is not `available`, answers 422 and changes nothing. Keeping a value she already has is never turning it on, so the set read back from the GET is always accepted. The same body converges.
+     */
+    put: operations['putMySpaceNotificationPreferences']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read my units and language
+     * @description HU-SP-094 (TECH-44, ADR-054). Each value is null until she chooses; the app then follows the phone. The server invents no default.
+     */
+    get: operations['getMySpacePreferences']
+    /**
+     * Choose my units and language
+     * @description HU-SP-094 (TECH-44, ADR-054). All three keys travel; null hands the choice back to the phone. Choosing a unit rewrites no record: values keep their canonical and original units and are converted when shown. `locale` also decides the language of her email and push. A value outside its list is 422.
+     */
+    put: operations['putMySpacePreferences']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/me/push-devices/{deviceId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Register this phone for push
+     * @description TECH-44, ADR-054. `deviceId` is a UUID the app generates once per installation. Registered again on every sign-in and app start while the phone's permission holds: the token and when the phone was last seen are refreshed. A token another phone held moves to this one, and an installation somebody else used becomes hers. The token is never answered back. An unknown platform or an empty token is 422.
+     */
+    put: operations['registerMySpacePushDevice']
+    post?: never
+    /**
+     * Retire this phone from push
+     * @description TECH-44, ADR-054. Sign-out retires the phone. Retiring twice, or a phone that is not hers, answers the same 204 and changes nothing, so the answer never says whose phone it was.
+     */
+    delete: operations['retireMySpacePushDevice']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/notices': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List my notices
+     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422. What the assistant left for her (the kinds `assistant_proposal`, `assistant_alert` and `assistant_note`) is listed and counted only with `include=assistant`, so a build with no words for those kinds never receives one (ADR-057). Its proposal awaits fourteen days, for whoever trains alone.
+     */
+    get: operations['listMySpaceNotices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/notices/{noticeId}/read': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark a notice as read
+     * @description HU-SP-091 (TECH-44, ADR-054). The first call records when she read it; later calls change nothing and answer the same, so it needs no idempotency key. Reading decides nothing: an invitation read but not answered still awaits. Somebody else's notice and one that does not exist both answer 404.
+     */
+    post: operations['markMySpaceNoticeRead']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/profile': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read my fitness profile
+     * @description HU-SP-023. Every live claim of every attribute, whatever its classification, one entry per attribute, with the version shown and why. Selection rule v1: the most recent version the person declared wins (`declared_by_you`); without one, the most recent of any provenance (`most_recent`). Every other live version is an alternative, never hidden. An attribute nobody answered is absent. Weight and height are a series, not claims, and stay in `GET /space/v1/body-progress`.
+     */
+    get: operations['readSpaceFitnessProfile']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/profile/biological-sex': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Correct my biological sex
+     * @description HU-SP-096 criteria 3 and 4, from the profile. `null` is declining and it is valid: it clears the value. Changing it rewrites nothing already recorded.
+     */
+    post: operations['correctSpaceBiologicalSex']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/profile/equipment': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Declare the equipment I have
+     * @description HU-SP-013 criterion 2. The whole set, like `OP-IDN-046`: pieces that left are sealed, pieces that arrived are inserted, pieces that stayed keep the moment they were first declared. At least one piece and none exclusive. It is what the person has, not what exists: the codes are those of the equipment catalogue, but the list does not depend on it being published.
+     */
+    post: operations['declareSpaceAvailableEquipment']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/onboarding-attempts/{attemptId}/completion': {
     parameters: {
       query?: never
@@ -1312,7 +1763,11 @@ export interface paths {
      *
      *     Rejecting the relationship ends the invitation and no scope is granted, whatever the scope answers say.
      *
+     *     Criteria 6 and 7, HU-SP-016 and HU-SP-017: when the invitation offers a first program, `program_decision` answers it separately. Left out, it is declined, so a client that does not know about programs never accepts one. Rejecting the relationship declines it too. Accepted, it is created only if she also accepted the relationship and granted `relationship_training` at `contribute`; otherwise it is recorded as accepted but not created, and `program_proposal.unmaterialized_reason` says why. A version retired since the invitation was sent is never replaced by another. It starts on the proposed day or today, whichever is later, in the `timezone` her device sends, else the zone it last set up, else the one Studio proposed. A `program_decision` on an invitation that offers no program, or a `timezone` that does not exist, answers `422` naming the field in `error.detail`.
+     *
      *     HU-STUDIO-087: accepting converts the guest place the invitation already held. If the organization is over its quota by another way, acceptance answers `409` with `guest-quota-exhausted` and nothing is decided.
+     *
+     *     HU-BO-016: while the organization is suspended, acceptance answers `409` with `organization-not-operating`. The invitation stays open until it expires and can be accepted once the organization operates again; declining is always allowed.
      */
     post: operations['decideSpaceClientInvitation']
     delete?: never
@@ -1489,6 +1944,86 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/auth/sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Sign in to Studio with email and password on Studio's own screen
+     * @description ADR-055. Authenticates against the Studio Application and opens the opaque session exactly as the callback does. A wrong password, an unknown address and an address not yet verified answer the same 401. Any Origin other than Studio's is refused before the provider is called.
+     */
+    post: operations['signInStudioWithPassword']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create a Studio account and send an email verification code
+     * @description ADR-055. Creates the credential for the person submitting her own address and password, and nothing else: no person, no access account. The answer never reveals whether the address already had an account; an unverified address gets its code again. Only a weak password is reported precisely. The password needs at least 8 characters with a lower-case letter, an upper-case letter and a digit.
+     */
+    post: operations['startStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/registrations/verification': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Verify the email code and open the first Studio session
+     * @description ADR-055. Marks the address verified, signs in and opens the opaque session, so the person is not asked again for the password she just typed. A wrong code, password or address answers one 401. Attempts are limited at the edge.
+     */
+    post: operations['verifyStudioRegistration']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/auth/password-resets': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask WorkOS to send its password-recovery email from Studio's own screen
+     * @description ADR-055. WorkOS sends the link and hosts the page where the new password is set. The answer is the same whether or not the address exists and whatever the provider does.
+     */
+    post: operations['requestStudioPasswordReset']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/auth/callback': {
     parameters: {
       query?: never
@@ -1550,6 +2085,27 @@ export interface paths {
     /** Get the current person's consolidated professional profile */
     get: operations['getMyStudioProfessionalProfile']
     put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/me/preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get what the current person chose for how Studio looks
+     * @description The preferences belong to the person, not to the browser, so they follow her to another device. They are Studio's alone: another product keeps its own.
+     */
+    get: operations['getMyStudioPreferences']
+    /** Keep what the current person chose for how Studio looks */
+    put: operations['putMyStudioPreferences']
     post?: never
     delete?: never
     options?: never
@@ -1881,6 +2437,10 @@ export interface paths {
      *     An entry is either a **relationship** — somebody who accepted — or an **invitation** nobody has answered yet. An invitation entry has no person and no name, because until somebody accepts, neither exists; it carries the masked contact instead.
      *
      *     What comes back depends on the caller. A role holding `view_directory` reads the whole directory and every unanswered invitation. A coach reads only the relationships they hold or stand in for, and only the invitations they themselves sent.
+     *
+     *     HU-STUDIO-087. `guest_quota` is how full the gym is, counted over the whole organization whatever the caller may list: a coach is held to the same quota as everyone else and has to be told how much of it is left before inviting. Allfit fixes the number; Studio never changes it, and who set it is not part of the answer.
+     *
+     *     HU-STUDIO-082. `q` finds people by name inside the same directory: it narrows what the caller already reads and never widens it, so a coach finds only the people assigned to them. It ignores accents and case, and `%` and `_` are characters, never wildcards. It matches names only, so a search never returns an unanswered invitation, and `q` with `status=invited` is refused with `422`. No match is an empty `data` with `has_more: false`. A cursor resumes only the search it was issued under.
      */
     get: operations['listStudioOrganizationClients']
     put?: never
@@ -1909,6 +2469,152 @@ export interface paths {
      *     This is a report, never the source that decides an access. A reader about to open somebody's data resolves the policy at that moment, inside the transaction that writes the access record; what this returns is already the past by the time it is on screen.
      */
     get: operations['listStudioAuthorizedScopes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-access-cases': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the historical access cases the caller may see
+     * @description Members with `manage_historical_access` see every case of the organization; anyone else sees only the cases that authorize them. Newest first. A case whose time ran out reads as `expired` even before anyone closes it, and can no longer be used.
+     */
+    get: operations['listHistoricalAccessCases']
+    put?: never
+    /**
+     * Open a time-boxed case to read a relationship the organization ended
+     * @description HU-STUDIO-061. An owner or administrator with `manage_historical_access` opens a case over one ended relationship of the organization, for a stated purpose, with a case reference and a justification, for one to twenty-four hours. It authorizes either the opener or the coach who held the relationship when it ended, while that member keeps an active owner, administrator or coach role. Never staff.
+     *
+     *     It needs a sign-in at most ten minutes old; otherwise 403 `reauthentication-required`, and the client signs in again through `/studio/v1/auth/start?reauthenticate=true`. A relationship that kept no frozen permission cannot be opened (409), and neither can a second open case for the same relationship, member and purpose; one whose time ran out is closed as expired first. The justification stays in the case: the events carry identifiers only.
+     */
+    post: operations['openHistoricalAccessCase']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-access-cases/{caseId}/closure': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Close a historical access case before its time runs out
+     * @description HU-STUDIO-063. A member with `manage_historical_access` closes the case; from then on it reads nothing. Closing a case that is already closed answers it as it stands, and one whose time ran out closes as expired. It needs no recent sign-in: ending access is never harder than granting it.
+     */
+    post: operations['closeHistoricalAccessCase']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read an ended relationship through a historical access case
+     * @description HU-STUDIO-062. Whose relationship it was, when it ended, the case, and the frozen categories that stayed readable after the end. Only the member the case authorizes, while it is open and that member still qualifies, with a sign-in at most ten minutes old. Any other case, relationship or caller reads as 404, and the attempt is recorded against the person. Every read is recorded before it answers, with the case it went through.
+     */
+    get: operations['getHistoricalRelationship']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/executions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the sessions an ended relationship froze, through a case
+     * @description HU-STUDIO-062. Her completed, valid sessions that ended by the cut, newest first: those of this relationship under `relationship_training`, and those she trained on her own under `prior_training_history`, while the frozen version keeps them readable. A session corrected after the cut is left out, and so is one she had hidden then or has hidden since. With no training category frozen the page is empty, and the attempt is recorded as refused.
+     */
+    get: operations['listFrozenExecutions']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/executions/{executionId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read one session an ended relationship froze, through a case
+     * @description HU-STUDIO-062. The session as the list shows it, with its results. Never the coach's observations or the plan it fulfilled: neither stayed readable. 403 `scope-required` only when no training category was frozen; any session the list would not show reads as 404.
+     */
+    get: operations['getFrozenExecution']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/body-progress': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the body measurements an ended relationship froze, through a case
+     * @description HU-STUDIO-062. Her measurements recorded by the cut, newest first, with the fields the frozen version of `body_progress` keeps readable; a field it does not keep comes back null. A measurement recorded after the cut never shows, whatever day it claims. 403 `scope-required` when `body_progress` was not frozen readable.
+     */
+    get: operations['listFrozenBodyProgress']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/historical-relationships/{relationshipId}/nutrition/goal-versions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the goals an ended relationship proposed, through a case
+     * @description HU-STUDIO-070. What this relationship proposed by the cut, newest first, each with how it stood at the cut and what she had decided by then, in the fields the frozen version of `nutrition_guidance` keeps readable; a field it does not keep comes back null. Her own goals, another organization's and anything after the cut do not exist for the case. Needs a sign-in at most ten minutes old, as every read through a case. 403 `scope-required` when `nutrition_guidance` was not frozen readable.
+     */
+    get: operations['listFrozenNutritionGoalVersions']
     put?: never
     post?: never
     delete?: never
@@ -2176,9 +2882,15 @@ export interface paths {
      * Invite a person to become a client of the organization
      * @description HU-STUDIO-023. Creates an invitation and, separately, one option per scope the organization is asking for. It creates nothing else: no account, no person, no relationship, no grant. Those only exist once the person answers, and each scope is answered on its own.
      *
+     *     TECH-403: an organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`), so inviting one answers `409` with `organization-not-operating` and creates nothing.
+     *
      *     Reissuing the same offer to the same contact reuses the pending invitation so the person does not receive two. Asking for a different set of scopes is a different proposal and issues a new one, because the person would be answering a different question.
      *
-     *     The initial-program proposal in criteria 2, 6 and 7 of the story is not implemented: an organization has no way to publish a program yet.
+     *     Criteria 2, 6 and 7: the invitation may also offer a first `program`, which the person answers on its own beside the relationship. Only a member who may assign programs (a coach) proposes one, else `403`. It must be a published version of one of this organization's own programs (`422`, `/program/program_version_id`), start today or later in `timezone` (`/program/starts_on`, `/program/timezone`), and travel with a request for `relationship_training` at `contribute`, without which it could never be created (`/scopes`). A partial proposal answers `/program`. Every refusal refuses the whole invitation; the `422` names the field in `error.detail`. Nothing is assigned until she accepts.
+     *
+     *     HU-BO-024: a scope asked at `contribute` needs a published version whose rules admit contributing, else `422` naming `/scopes`. In V1 only `relationship_training` does. Asking to `read` is offerable on every published version, as before.
+     *
+     *     The program is part of the proposal: the same scopes with another program, or none, or another start, are a different question and a new invitation.
      *
      *     HU-STUDIO-087: a new invitation takes a guest place. When the organization has none left the answer is `409` with `guest-quota-exhausted`; reusing a pending invitation takes no second place. An organization without a quota has no limit.
      */
@@ -2200,6 +2912,76 @@ export interface paths {
     put?: never
     /** Revoke a pending Studio team invitation */
     post: operations['revokeStudioTeamInvitation']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/movements': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Search the global library and the organization's own movements
+     * @description HU-STUDIO-067. What the template editor calls while somebody types: the published global library and the organization's own movements together, each saying whose it is in `scope`. Another organization's movements never appear, not even one that gym planned for whoever is searching (T-MOV-1). Names and other names are matched anywhere, case-insensitively; accents are not folded. Archived movements of the organization appear only with `include_archived`, and then say so. Owners, admins and coaches search; anybody else in the organization answers 403, and somebody outside it 404.
+     */
+    get: operations['searchOrganizationMovements']
+    put?: never
+    /**
+     * Create a movement of the organization's own
+     * @description HU-STUDIO-064. Owners, admins and coaches name a movement the global library does not have. It is published at once and only this organization sees it. The name is unique within the organization regardless of case and spacing — a repeated one answers 409 `conflict` with `errors[0].code` `name-taken` — and may equal a global one. A variant is always of a published global movement. Muscles, instructions and media remain Allfit One's to curate, so a new movement has none.
+     */
+    post: operations['createOrganizationMovement']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/movements/{movementId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read one movement the organization can use
+     * @description A published global movement, or one of the organization's own in any state. Another organization's answers the same as one that does not exist. `name_locked` says whether the name and the discipline are frozen: always for a global movement, and for one of the organization's own once a published version uses it.
+     */
+    get: operations['readOrganizationMovement']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Edit a movement of the organization's own
+     * @description HU-STUDIO-065. The fields present replace what was there; a list replaces the whole list, and `variant: null` removes the variant. The caller names the `revision` she read in `expected_revision`; when the movement moved on meanwhile the answer is 409 `stale-draft`.
+     *
+     *     **Editing never reinterprets history.** Published versions and sessions keep only the movement's identifier, so once a published version uses it the discipline is fixed and the name accepts only changes of case and spacing; any other rename answers 409 `conflict` with `errors[0].code` `movement-in-use`. To call it something else, create another and archive this one. Other names, equipment and variant stay editable. An archived movement answers 409 `conflict` with `movement-archived`, a repeated name `name-taken`. A global movement or another organization's answers 404. Every change is kept as a revision with who made it.
+     */
+    patch: operations['updateOrganizationMovement']
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/movements/{movementId}/archival': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Archive a movement of the organization's own
+     * @description HU-STUDIO-066. Owners and admins retire a movement: new content no longer accepts it, and every version and session that used it keeps showing its name. A movement history references is never deleted. Archiving converges, so archiving it again answers the archived movement, and there is no way back. Coaches answer 403. This command carries no request body; supplying a payload is rejected with 415.
+     */
+    post: operations['archiveOrganizationMovement']
     delete?: never
     options?: never
     head?: never
@@ -2374,6 +3156,26 @@ export interface paths {
      * @description This command carries no request body. Supplying a payload is rejected with 415; the media type header itself is neither required nor used.
      */
     post: operations['publishProgramVersion']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/programs/{programId}/versions/{versionNumber}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read one complete published program version
+     * @description The version publishing a program names in `Location`: its exact routine version for every day and whether it repeats forever. Only the organization's content managers read it, and the read is audited. The composition is immutable, but deprecation moves the status and the list of retired routine versions this projection carries, so the response is revalidated against its ETag rather than cached as immutable.
+     */
+    get: operations['getOrganizationProgramVersion']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -2777,10 +3579,109 @@ export interface paths {
       path?: never
       cookie?: never
     }
+    /**
+     * Read the programs this relationship gave the person, with their calendar
+     * @description HU-STUDIO-047. Only what this relationship originated: never what the person took on her own, nor what another organization gave her. Each read is logged with the grant and scope version it relied on before anything is returned, and the person can see it.
+     *
+     *     The caller must hold or cover the relationship and the person must share `relationship_training` at least at `read`; without the grant the answer is 403 `scope-required` naming it. Once the relationship ends there is neither, so the detached assignment and its sessions stop being visible. Ordered newest first.
+     */
+    get: operations['listRelationshipAssignments']
+    put?: never
+    /**
+     * Assign an immutable program version through an active relationship
+     * @description HU-STUDIO-046. A coach holding the relationship, or a cover the person accepted, gives her a published version of an organization program. The person must share `relationship_training` at `contribute`; without it the answer is 403 `scope-required` naming the scope and level. Staff and administrators who do not coach answer 403 `forbidden`. While her service with the organization is paused the answer is 409 `service-paused`.
+     *
+     *     The assignment, its management period and its calendar are created in one transaction (ADR-032): a finite version is planted whole, an open-ended one only its first week. The calendar uses the time zone the person's device last sent; `timezone` is used only for a person who never opened Space. A start before today in that zone is refused. Overlapping a program she already follows is reported in `schedule_overlaps`, never blocked, and never says with what. A retired version, one of another organization or the person's own answer 422 `program-version`.
+     */
+    post: operations['assignProgramVersion']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/planned-sessions/{plannedSessionId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
     get?: never
     put?: never
-    /** Assign an immutable program version through an active relationship */
-    post: operations['assignProgramVersion']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Move a managed session to another day of its week
+     * @description HU-STUDIO-048. The coach who holds the relationship, or a cover the person accepted, moves a session of a program the organization still manages. Only the day changes: the routine, its targets and the week it belongs to stay, and the move is kept with who made it. The new day is today or later in the person's own zone, never before the program starts, and inside the session's own calendar week, which is what Space offers (ADR-032).
+     *
+     *     The caller names the `revision_number` she read in `expected_revision`; when the session moved on meanwhile the answer is 409 `stale-draft` with the current session in `current_state`. A session the person started, one that is not scheduled, and one of a program the organization no longer manages answer 409 `conflict`. The person must share `relationship_training` at `contribute`; without it the answer is 403 `scope-required`, and while her service with the organization is paused it is 409 `service-paused`. A session of the person's own program, of another organization, or of a relationship the caller does not attend answers 404. Moving a session to the day it is on changes nothing.
+     */
+    patch: operations['reschedulePlannedSession']
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/prescription': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assigned version asks for, step by step
+     * @description HU-STUDIO-049. What the coach adjusts: each routine the assigned version composes, once, with its steps as they were published and, on each step, the adjustments in force for this person. `planned_step_id` is what `revisePrescription` takes, and it is here before any adjustment exists. The version is the one the person was given, never a newer one. A step is not rewritten by what was adjusted: `step` is the routine as published and `adjustments` the latest revision of each kind, which is what Space trains on top of it.
+     *
+     *     The assignment is one `listRelationshipAssignments` listed, and the rule is the same: the caller must hold or cover the relationship it came from and the person must share `relationship_training` at least at `read`; without the grant the answer is 403 `scope-required` naming it. Each read is logged with the grant and scope version it relied on before anything is returned, and the person can see it. A program the organization stopped managing, or cancelled, is still read while the relationship lasts. The person's own program, another organization's, and one of a relationship the caller does not attend — an administrator or owner included — answer 404.
+     */
+    get: operations['readAssignmentPrescription']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/prescription-revisions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Adjust a step's prescription for this one person
+     * @description HU-STUDIO-049. The coach who holds the relationship, or a cover the person accepted, adjusts one target of one step of the version she was given: the published routine and program stay as they are (T-ASG-7). Each revision is typed, kept with the professional assignment that made it, and never rewritten; the latest of each kind is the one in force, and Space trains it wherever it read the program's target. Adjustments outlive the management period, so a detached program keeps them.
+     *
+     *     `value` takes the type its `kind` needs: a positive integer for sets, reps, rounds and repetitions; a number of seconds for durations; a number with a `unit_code` for load, distance and pace; an effort between 0 and 10; one of `left`, `right`, `bilateral`, `not_applicable` for the side; and text for a note. A step outside the assigned version answers 422 `planned-step`, a kind its target family does not take 422 `kind`. Only while the organization manages the program, else 409 `conflict`; the grant, pause and visibility rules are those of moving a session.
+     */
+    post: operations['revisePrescription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/assignments/{assignmentId}/cancellation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Stop a program the organization manages
+     * @description HU-STUDIO-050. The coach who holds the relationship, or a cover the person accepted, stops a program the organization still manages. The assignment ends and its management period closes as cancelled; the sessions from today on that nobody started are cancelled. Past sessions, what the person trained and the assignment itself stay (T-ASG-5). Cancelling again answers the same cancellation.
+     *
+     *     The person must share `relationship_training` at `contribute`; without it the answer is 403 `scope-required`. Stopping a program is for who attends the person: an administrator, an owner or staff who do not coach answer 403 `forbidden`, and an organization whose coach left reassigns the relationship first. While her service with the organization is paused the answer is 409 `service-paused`: a paused service is stopped by reactivating it or by ending the relationship, not program by program. A program the organization no longer manages answers 409 `conflict`; the person's own program, another organization's, or one of a relationship the caller does not attend answers 404.
+     */
+    post: operations['cancelProgramAssignment']
     delete?: never
     options?: never
     head?: never
@@ -2899,6 +3800,8 @@ export interface paths {
      *     **Only the timezone travels, never the start date.** It is always today in the person's own zone, and taking the date from a client would let a plan be backdated into a history that never happened.
      *
      *     A personal assignment has no manager. `OP-PLN-011` says so in as many words — no origin relationship, no management period — and no organization sees it unless a grant names it explicitly.
+     *
+     *     **A programme already in force is refused with 409**, rather than given a second copy and a second calendar of the same sessions. The detail says so beforehand with `in_force`.
      */
     post: operations['selfAssignSpaceProgram']
     delete?: never
@@ -3503,6 +4406,48 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/correction-proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the corrections proposed to me
+     * @description HU-SP-062. Every correction a professional proposed to a set of hers, soonest to expire first: what she had declared, what they propose, why, who and from which organization, and its state. One past its thirty days reads as expired before any sweep marks it; cancelled ones stay, with why.
+     */
+    get: operations['listMyCorrectionProposals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/correction-proposals/{proposalId}/decision': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Accept or reject a correction proposed to me
+     * @description HU-SP-063. Accepting writes the proposed value into the same set and moves the session to its next revision, as her own correction does: the original, the change, the reason and the proposal are kept. She is who made the change and the value stays declared by her; the professional is recorded only as who proposed it. Rejecting changes nothing.
+     *
+     *     It is decided once. One already decided, cancelled or past its thirty days is 409 `conflict`, even before any sweep marks it; so is one whose set no longer holds what was proposed against. A retry of the same command answers the same.
+     */
+    post: operations['decideMyCorrectionProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/executions/{executionId}/invalidation': {
     parameters: {
       query?: never
@@ -3702,6 +4647,78 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Open the card of a client the caller attends
+     * @description HU-STUDIO-083. An index, not a copy of her data: who she is, since when the link exists, whether the caller holds her or covers for her, each category she shares with this relationship and the operations that read it, and the categories she withdrew. A category she never shared, or refused, appears nowhere: not as empty and not as locked. It carries no counts, so it never says whether there is anything behind a category. Opening it reads none of her data and writes no access event; each operation it points to records its own.
+     *
+     *     HU-STUDIO-084. A coach who attended her through his current membership and no longer does gets `kind: former` instead, for thirty days after he lost her: whether she left the organization (`relationship_ended`), his attendance ended while the link went on (`assignment_ended`), or his cover ran out (`substitution_ended`), and when. It never says who ended it or why, carries no name, and does not change if she later comes back with another coach.
+     *
+     *     Everybody else, including an owner or administrator who does not attend her, gets the same `404` as for somebody who does not exist.
+     */
+    get: operations['getStudioClientCard']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/today': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What needs the caller's attention today
+     * @description HU-STUDIO-081. One notice per thing the caller's roles let her resolve, and none for what they do not: a notice she cannot act on is absent, not empty. Each counts everything it covers, lists at most five, and says which operation resolves it.
+     *
+     *     `client_invitations` needs `invite_clients` and, without `view_directory`, covers only the invitations she sent. `unassigned_relationships` needs `assign_professionals`, `termination_requests` needs `terminate_relationships`, `team_invitations` needs `invite`, `team` needs `manage_memberships`, `new_relationships` (the last seven days) needs `view_directory`, and `training` needs `observe_training`. Failed charges join when organization billing exists.
+     *
+     *     `training` lists the clients she attends who share `relationship_training` with this relationship and have sessions of their last closed week (Monday to Sunday in their program's timezone) left unlogged, or results finished in the last forty-eight hours. Each client evaluated is recorded in her access log, shown or not; a client who withdrew her training is neither evaluated nor mentioned. `empty` is true when nothing waits; `team` is a state and never makes it false.
+     *
+     *     `indicators` says how the organization is doing, by the same rule: one the caller's roles do not open is absent. They are states, never work waiting, so none of them changes `empty`. `training_adherence` needs `observe_training` and comes out of the look `training` already takes, so it adds nothing to an access log. `relationship_changes` needs `view_directory` and a `timezone`. `professional_load` needs `assign_professionals`.
+     */
+    get: operations['getStudioToday']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/executions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what a client trained that she shares with this coach
+     * @description HU-STUDIO-054. Her completed, valid sessions, newest first, that the coach who holds her relationship, or a cover she accepted, may see: what was trained inside this relationship under `relationship_training`, and what she trained on her own under `prior_training_history`. A session produced inside another relationship is never shown, and one she hid from this relationship does not exist for it: not in a page, not in a page boundary.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. With nothing shared the page is empty, and the attempt is recorded as refused. Every read is recorded, before anything is returned, under each category it used.
+     */
+    get: operations['listAuthorizedClientExecutions']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/clients/{personId}/executions/{executionId}': {
     parameters: {
       query?: never
@@ -3709,8 +4726,229 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Read one execution through the authorized live projection */
+    /**
+     * Read one session a client shares with this coach, with its results
+     * @description HU-STUDIO-055. The session as the list shows it, with its sets, laps, intervals, rounds and holds. Never heart rate, pain, body weight or the device that captured it: the coach reads pain and weight through their own categories.
+     *
+     *     403 `scope-required` only when she shares neither category; otherwise a session this coach may not see reads as 404, whatever the reason: hidden, unfinished, annulled, another relationship's, another person's or none at all. Both are recorded as refused, and a read as allowed under the grant that showed it.
+     */
     get: operations['getAuthorizedClientExecution']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/progress': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how a client's training is going, from what she shares with this coach
+     * @description HU-STUDIO-056. Her training week by week or month by month, oldest period first: each period's sessions, time, work sets, volume and the muscles its work sets fall on, and each movement's best load in its latest period against the last period before it, with the best estimated one-repetition maximum of the window. Computed when it is read, only from the sessions this coach may see: what was trained inside this relationship under `relationship_training`, and what she trained on her own under `prior_training_history`, never one she hid. Hiding a session withdraws it from every figure; taking the hiding back returns it.
+     *
+     *     Nothing is approximated: warm-up sets never count, a set nobody weighed is not zero lifted, and a movement only she can name is counted without its name. No adherence, programme or body weight travels here. `sources` names each category the figures came from, with the version she accepted, and `algorithm` the formula of the estimate.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she shares neither category, recorded as refused; a read is recorded under each category it used before it answers.
+     */
+    get: operations['getAuthorizedClientProgress']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/observations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Leave an observation on a session the client trained with this gym
+     * @description HU-STUDIO-057. The coach who holds her relationship, or a cover she accepted, with `observe_training`, writes his reading of one finished, valid session this relationship produced. It sits beside what she declared and never replaces it. A session she trained on her own is read, never written on: 422 `execution`.
+     *
+     *     `training` needs `relationship_training` at `contribute`; pain or a limitation is `health` and needs `health_context` at `contribute`, and is shown only while she shares that category. Without it, 403 `scope-required` names the category and level missing; while her service with this organization is paused, 409 `service-paused`. `person_declared` marks a transcription of what she said: it stays hers, and the coach is recorded only as who captured it. The Command-Id is the observation's id.
+     */
+    post: operations['recordClientObservation']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/observations/{observationId}/revisions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Correct an observation of one's own
+     * @description HU-STUDIO-058. Only its author corrects an observation, while he still attends her and she still shares its category at `contribute`; anyone else's, or one he no longer reaches, is 404. The correction is made over the revision he last saw: if it moved on, 409 `stale-draft` carries the observation as it stands in `current_state`. The text it replaced, the new one and the reason are kept, and nobody rewrites them. Who wrote it, on which session and as what never change.
+     */
+    post: operations['reviseClientObservation']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/correction-proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Propose a correction to a strength set the client declared
+     * @description HU-STUDIO-059. The coach who holds her relationship, or a cover she accepted, with `propose_corrections`, proposes a new value for one field of one set she declared: the repetitions, the load or the RPE. Proposing changes nothing she declared; the value changes only if she accepts it, within thirty days, and she is told by email at once.
+     *
+     *     It needs her training shared at `contribute` (403 `scope-required` otherwise), and lands on any set the coach may see: inside this relationship, or one she trained on her own and shares under `prior_training_history`. What a device captured or anybody observed is not hers to change: 422 `execution`. A session she annulled or hid is 404. One field of one set waits on her for one proposal at a time: a second is 409 `conflict`, as is one she cannot be told about because she has no address. While her service is paused, 409 `service-paused`. The Command-Id is the proposal's id; the answer never carries her value.
+     */
+    post: operations['proposeClientCorrection']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/correction-proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the corrections one proposed in this organization
+     * @description HU-STUDIO-060. What the caller proposed here, soonest to expire first, with its state: waiting, accepted, rejected, expired or cancelled. A proposal past its thirty days reads as expired before any sweep marks it. Cancelled ones stay, with why: her own correction of the session, an annulment, a hiding, or the end of the relationship.
+     *
+     *     Never her value. `target` says where it pointed only while the caller still attends her and she shares her training; otherwise it is null. Each professional sees only their own.
+     */
+    get: operations['listProposedCorrections']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/profile': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the training profile a client shares with this coach
+     * @description HU-STUDIO-051. Her goal, experience, discipline and areas of emphasis as they hold now, each claim with where it came from, and her biological sex, under `relationship_training`. Coexisting claims are all shown, and nothing body or health travels here: those have categories of their own.
+     *
+     *     The fields are the ones the version she accepted names: a field it leaves out is null, so two gyms on two versions may read two shapes of the same person. Being administrator or owner is not attending her: anyone who does not attend her gets 404. With nothing shared the answer is 403 `scope-required`, and the attempt is recorded as refused; a read is recorded before anything is returned.
+     */
+    get: operations['getAuthorizedClientTrainingProfile']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/body-progress': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the body measurements a client shares with this coach
+     * @description HU-STUDIO-052. Her measurements, newest day first, under `body_progress`: each in its canonical unit and, when the version shares it, as she typed it. A version that hides the day shares no measurement, because the page boundary would give it away. Photos are a list of their own.
+     *
+     *     Who may read and what is recorded are as in the training profile: 404 for anyone who does not attend her, 403 `scope-required` with nothing shared.
+     */
+    get: operations['listAuthorizedClientBodyProgress']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/body-photos': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the body photos a client shows this coach's gym
+     * @description HU-STUDIO-052 criteria 2-4. Only the photos she chose to show this relationship, newest first, and only while her `body_progress` version includes photos: never her gallery, never what she showed another gym, never one she took back. Each is a day and when she showed it; the image itself is read one by one through `OP-IDN-060`, and where it is kept never leaves the API.
+     */
+    get: operations['listAuthorizedClientBodyPhotos']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/body-photos/{photoId}/content': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Stream one body photo a client shows this coach's gym
+     * @description HU-STUDIO-052. Rechecks on every request that the coach attends her, that her body grant is live and its version includes photos, and that she still shows this photo to this relationship; records every attempt, allowed or not; and streams the sanitised image through the authenticated API. Never a redirect and never a signed storage URL (`x-allfit-media-url-policy.studio_professional`). Anything short of a shown photo is 404, including a missing grant.
+     */
+    get: operations['getAuthorizedClientBodyPhotoContent']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/health-context': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the health context a client shares with this coach
+     * @description HU-STUDIO-053. The pains, limitations and recovery she declared, newest first, including what no longer holds, under `health_context`. No clinical history, tests, medication or diagnosis exists to be shared. A version that hides since when shares nothing.
+     *
+     *     Who may read and what is recorded are as in the training profile: 404 for anyone who does not attend her, 403 `scope-required` with nothing shared.
+     */
+    get: operations['listAuthorizedClientHealthContext']
     put?: never
     post?: never
     delete?: never
@@ -3759,6 +4997,86 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/executions/{executionId}/visibility': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Hide one of her sessions from one relationship
+     * @description HU-SP-032. Her own session, from one of her relationships that is active, or that ended with a frozen grant still to see. The gym never learns it: the session leaves its lists, pages and details as if it had never been there. A session produced inside that same relationship cannot be hidden from it (422). Hiding what is already hidden answers the same denial.
+     */
+    put: operations['hideMyExecution']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/executions/{executionId}/visibility/{relationshipId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Share a hidden session with that relationship again
+     * @description HU-SP-033. From now on only: nothing the gym could not see is shown to it as if it had been. Once the relationship has ended, a session hidden at the end stays out of the frozen history. Restoring what is already shared answers the same.
+     */
+    delete: operations['restoreMyExecution']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/access-events': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Who read her data, and when
+     * @description HU-STUDIO-083 c3. Every read of her data by somebody else in the last twenty-four months, newest first: the person who read and the organization they read for, whether a coach read as holder or as cover, the category and the version she accepted, and whether the read was allowed or refused. The Allfit One team's break-glass and support accesses are listed too, by name. The reads of the assistant are listed with what it read them for. Her own reads are not listed. Only her own log; nobody else's is ever listed, and reading it is not itself recorded.
+     */
+    get: operations['listMyAccessEvents']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/visibility-denials': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the sessions she hides, and from whom
+     * @description HU-SP-034. What she still hides, newest first. Only she reads it: no gym can see a denial, nor tell one from a count.
+     */
+    get: operations['listMyVisibilityDenials']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/nutrition/meals': {
     parameters: {
       query?: never
@@ -3791,7 +5109,10 @@ export interface paths {
     get: operations['getMyNutritionMeal']
     put?: never
     post?: never
-    /** Delete one personal meal through governed disposition */
+    /**
+     * Delete one personal meal through governed disposition
+     * @description Under a legal hold over the person's nutrition data the meal and its photo stay and the answer is 202, saying on what ground and until when; the deletion runs once the hold ends.
+     */
     delete: operations['deleteNutritionMeal']
     options?: never
     head?: never
@@ -3844,7 +5165,7 @@ export interface paths {
     put?: never
     /**
      * Recognise the foods in a meal photo; nothing is stored
-     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041).
+     * @description Requires the person's recognition consent. The photo is sanitised (no EXIF, 1024 px) before it leaves Allfit, sent to one pinned model with zero data retention, and the answer is crossed with the catalogue for its nutrients (ADR-041). At most thirty recognitions per account in any 24 hours: past that, `429` with `Retry-After`, the seconds until the oldest leaves the window, and the photo is not sent (TECH-405).
      */
     post: operations['recognizeNutritionPhoto']
     delete?: never
@@ -3865,6 +5186,612 @@ export interface paths {
     /** Accept a version of the photo recognition consent */
     put: operations['acceptNutritionRecognitionConsent']
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/consent': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the person's consent to the assistant using her data
+     * @description HU-SP-124. One consent covers everything the assistant does (ADR-053, decision 4). `current_version` is the text a person must hold for any capability to run; it is null while no text is in force, and then nothing can be given and nothing runs. `withdrawn_at` is set only while she holds none and took the last one back herself.
+     */
+    get: operations['getIntelligenceConsent']
+    /**
+     * Give the consent, by the version of the text the person read
+     * @description HU-SP-124. Only the text in force can be given: any other version is 422, so a build that shows an older text cannot replace the one she holds. Giving the text she already holds answers the same and writes nothing. A later text ends the earlier one, which is kept.
+     */
+    put: operations['giveIntelligenceConsent']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/consent/withdrawal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Withdraw the consent
+     * @description HU-SP-125. Ends the consent in force, for every capability and in both products at once. Nothing is deleted: what she accepted and when stays on record. Withdrawing when none is in force answers the same. It has no body.
+     */
+    post: operations['withdrawIntelligenceConsent']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/weekly-summaries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the person's weekly summaries, the latest week first
+     * @description HU-SP-127. One summary is kept for each week she asked about (ADR-053, decision 8). They stay hers without Pro and without the consent: neither is asked for here. No organisation and no professional reads them.
+     */
+    get: operations['listWeeklySummaries']
+    put?: never
+    /**
+     * Ask for the summary of a week of training and nutrition
+     * @description HU-SP-126. The week runs from Monday to Sunday in the zone the device names, and is the current one or the one before; any other date is 422. Asking again replaces the summary of that week.
+     *
+     *     Everything that can refuse does so before anything of hers is read, and nothing is sent to a model. Without Pro: 403 `plan-limit-reached` with `feature` `weekly_summary`. Without the consent in force: 403 `consent-required`. Over the ceiling of her week: 429 `rate-limited` with `renews_at`.
+     *
+     *     A week with nothing logged answers 200 with `outcome` `nothing-logged` and no summary, and no model is asked. When the model does not answer, or its answer is not one a person may be shown, the answer is 503 and nothing is kept: no text is made up in its place, and the try does not count toward the ceiling.
+     *
+     *     A model answers in seconds, not milliseconds. The same request sent again while it is asked is 409 `idempotency-in-progress`; sent again afterwards it answers what it answered, and 410 if she deleted that summary since. Trying again after a failure is a new command, with a new `Idempotency-Key` and `Command-Id`.
+     */
+    post: operations['requestWeeklySummary']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/weekly-summaries/{weekStartsOn}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete the summary of one week
+     * @description HU-SP-127. Only the summary goes: no session and no meal is touched, and the record that a model was asked stays. Deleting is never limited by a plan or by the consent.
+     */
+    delete: operations['deleteWeeklySummary']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/changes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the changes a professional confirmed for the person
+     * @description HU-SP-131. For whoever trains with a professional: the changes to her plan the assistant proposed to him and he confirmed, and the observations he confirmed, the newest first and twenty at most. Each brings what entered her plan, a short explanation, and three weeks later how it went.
+     *
+     *     What still waits for him, what he dismissed and what expired is never here. The explanation was written for the values that were proposed: when he adjusted them before confirming, the change comes with what entered and no explanation. A change he made by hand is not here either: it reads as it always did. One whose words were emptied, because she withdrew the consent, is not listed.
+     */
+    get: operations['listIntelligenceProfessionalChanges']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant proposed for the person's own routine
+     * @description HU-SP-130. For whoever trains without a professional: the changes the assistant left ready over her own routine, the newest first and twenty at most, each with what would change, why, the sessions it rests on and how it stands. One that waits changes nothing by itself and expires fourteen days after it was written; past that it reads `expired` at once.
+     *
+     *     What was written for a professional to decide is never here: she learns of it when he confirms it. One whose words were emptied, because she withdrew the consent, keeps how it ended and nothing it said.
+     */
+    get: operations['listIntelligenceProposals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/proposals/{proposalId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Forget a proposal over the person's own routine that was already decided
+     * @description HU-SP-133. «Olvidar esto»: what a decided proposal said is deleted and the assistant is no longer shown it when it writes the next one. One she applied keeps how it ended, because her routine points to it, and none of its words or values; the change it made to her routine stays. One that ended any other way is deleted whole. It has no body.
+     *
+     *     One that still waits is 409: she says yes or no to it first. One written for a professional, or of somebody else, is 404.
+     */
+    delete: operations['forgetIntelligenceProposal']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/proposals/{proposalId}/dismissal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Say no to a proposal over the person's own routine
+     * @description HU-SP-130. Ends a proposal that waits for her, with one reason of the list; «ahora no» is `not_now`. Her routine does not change and nobody is told. One that already ended, or that waited more than fourteen days, is 409; one written for a professional, or of somebody else, is 404. The answer says how it ended and none of its words.
+     */
+    post: operations['dismissIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/proposals/{proposalId}/confirmation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Apply a proposal to the person's own routine
+     * @description HU-SP-130. Whoever trains without a professional applies a proposal that waits for her, and only then does anything of hers change. It enters as an edit of her own would: that exercise changes, her routine gains a version, every programme of hers that held it gains one too, and the sessions she has left ask the change. What she already trained stays as it was. She may send other values for the changes it brings, in the routine's unit and counted in working sets; a warm-up is never touched.
+     *
+     *     If she published her routine again after the proposal was written, or the programme she follows no longer holds it, nothing is overwritten: the proposal ends as `superseded` and the answer is 409. So is one that already ended or waited more than fourteen days, and one over a plan a gym left her, which is not hers to change and can only be dismissed; the list says how each stands. A routine with changes she has not published is 409 `unpublished-changes`: nothing was applied and the proposal still waits. One written for a professional, of somebody else, or in shadow, is 404. Values that exercise does not take, and values that leave her routine as it is, are 422. The answer says how it ended and none of its words.
+     */
+    post: operations['confirmIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how much the assistant tells the person
+     * @description HU-SP-132. One of three: `off`, `flags` (it tells her) and `proposes` (it tells her and leaves changes ready to apply). Whoever never chose has `proposes`.
+     */
+    get: operations['getIntelligenceLevel']
+    /**
+     * Choose how much the assistant tells the person
+     * @description HU-SP-132. Sets her level. With `flags`, what would have been a proposal reaches her as a notice; with `off` she is told nothing. Turning it off does not take her consent back and deletes nothing: what waited for her still waits, and she can turn it on again. Her professional never learns her level. The same level again changes nothing.
+     */
+    put: operations['putIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/mutes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the kinds of signal the person asked not to be told about
+     * @description HU-SP-132. What she muted, the oldest first, each with since when. Only what she muted herself: what a professional muted about her is not hers to read.
+     */
+    get: operations['listIntelligenceMutes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/mutes/{signalKind}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Ask not to be told about one kind of signal
+     * @description HU-SP-132. «No me avises de esto»: the assistant stops telling her about that kind, and about no other. It has no body. Muting what is muted changes nothing. Her professional never learns what she muted, and what they are told about her does not change.
+     */
+    put: operations['muteIntelligenceSignalKind']
+    post?: never
+    /**
+     * Be told about one kind of signal again
+     * @description HU-SP-132. Lifts a mute of hers. Lifting what is not muted changes nothing. The answer is what she still mutes.
+     */
+    delete: operations['unmuteIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the notes the assistant wrote to the person
+     * @description HU-SP-129. What the assistant told her about what she logged, the newest first: its kind, the movement it is about, its words with the figures they cite, and whether she said it served her. Only what was written to her: what whoever attends her was told is never here.
+     *
+     *     A note she deleted is gone, and so are all of them when she withdraws the consent. They are kept twelve months.
+     */
+    get: operations['listIntelligenceNotes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes/{noteId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete a note the assistant wrote to the person
+     * @description HU-SP-129, HU-SP-133. The note is deleted now, with what was read to write it, and the assistant is no longer shown that it told her. It has no body. A note of somebody else, one written to whoever attends her and one that does not exist all answer 404.
+     */
+    delete: operations['deleteIntelligenceNote']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/notes/{noteId}/reaction': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Say whether a note served the person
+     * @description HU-SP-129. «Me sirve» is `useful` and «no me sirve» `not_useful`. She may change her mind; saying the same again changes nothing. Nobody who attends her learns what she answered.
+     *
+     *     Three `not_useful` in a row to notes of one kind mute that kind for her, and the answer says so in `muted`. The mute is hers like any other: she lifts it where she mutes, and it then takes three new ones. Saying afterwards that a note served her does not lift it.
+     */
+    put: operations['reactToIntelligenceNote']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/memory': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant knows about the person
+     * @description HU-SP-133. Everything the assistant keeps or reads about her, in one place: what she declared about her training, the discomforts she holds today, the kinds of signal she muted, her latest notes and the proposals over her own routine. There is nothing else: the assistant keeps no profile of her beyond this.
+     *
+     *     What she declared and her discomforts are read exactly as the assistant reads them, so a discomfort shows its kind and area and never her words. She corrects each where she declared it, and the next note already counts the correction. Nothing that belongs to whoever attends her is here.
+     *
+     *     It asks for neither the consent nor a plan: what she declared and what she muted stay hers after she withdraws.
+     */
+    get: operations['readIntelligenceMemory']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant proposed to this coach about a client
+     * @description HU-STUDIO-093, HU-STUDIO-094. The changes and observations the assistant left ready for this coach about one client, the newest first and twenty at most: what would change, from which value to which, why, what he would send her and the sessions it rests on. Only what was written for him: another coach of the same gym reads none of it, and neither does the client. One that waits changes nothing by itself and expires fourteen days after it was written; past that it reads `expired` at once. One that ended says how, and why.
+     *
+     *     The sessions are read when the list is, from what this coach may see today: one she hid since is not shown. Loads are in kilograms; `changes` carry the unit of the plan.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['listClientIntelligenceProposals']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/dismissal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Dismiss a proposal the assistant left for this coach
+     * @description HU-STUDIO-093, HU-STUDIO-094. The coach it was written for ends a proposal that waits, with one reason of the list. The plan does not change, and neither his client nor anybody else of the team is told. One that already ended, or that waited more than fourteen days, is 409; one written for another coach, of another client, or in shadow, is 404. 403 `scope-required` when she no longer shares her training. The answer says how it ended and none of its words.
+     */
+    post: operations['dismissClientIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/proposals/{proposalId}/confirmation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Confirm a proposal the assistant left for this coach
+     * @description HU-STUDIO-093, HU-STUDIO-094. The coach a proposal was written for confirms one that waits, and only then does anything of hers change. An adjustment enters her plan as adjustments of his, one per change and all or none, under the rules of adjusting a step by hand (`OP-PLN-013`): the same capability, her training shared to be contributed to, a program his gym still manages. He may send other values for the changes it brings, in the plan's unit and counted in working sets. An observation is written as his on the last session she finished with this gym, with the words proposed or with his own, under the rules of observing a session (`OP-EXE-010`).
+     *
+     *     If the plan no longer asks what the proposal was written over, nothing is overwritten: the proposal ends as `superseded` and the answer is 409. So is one that already ended or waited more than fourteen days, and an observation when she finished no session with this gym, which can only be dismissed; the list says how each ended. One written for another coach, of another client, or in shadow, is 404. 403 `scope-required` names what she would have to share; a coach without the capability is 403 too. Values a step does not take, values for an observation and words for an adjustment are 422. The answer says how it ended and none of its words.
+     */
+    post: operations['confirmClientIntelligenceProposal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/intelligence/level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how much the assistant does for this professional in a gym
+     * @description HU-STUDIO-091. What they chose in this gym, the most the gym allows, and the lower of the two, which is what counts. Whoever never chose has `proposes`, and so has a gym that set no maximum. Anyone with a live membership in an open gym has a level in it; anybody else is 403.
+     */
+    get: operations['getProfessionalIntelligenceLevel']
+    /**
+     * Choose how much the assistant does for this professional in a gym
+     * @description HU-STUDIO-091. Sets their level in this gym, and in no other. With `flags`, what would have been a proposal reaches them as a notice; with `off` they are told nothing, and their clients are told as before. A level above the maximum of the gym is 409 and changes nothing. Nobody else of the team learns what they chose. The same level again changes nothing.
+     */
+    put: operations['putProfessionalIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/intelligence/daily-email': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant emails this professional about a gym
+     * @description HU-STUDIO-091, criterion 5. Whether they are emailed, at most once every 24 hours, that the assistant left something for them in this gym. Whoever never chose has it on. Anyone with a live membership in an open gym has an answer; anybody else is 403.
+     */
+    get: operations['getProfessionalIntelligenceDailyEmail']
+    /**
+     * Turn the assistant's email about a gym on or off for this professional
+     * @description HU-STUDIO-091, criterion 5. Sets it in this gym, and in no other. Off, they are sent no email about what the assistant left; what waits keeps waiting in Studio. Their level is not changed, and nobody else of the team learns what they chose. The same answer again changes nothing.
+     */
+    put: operations['putProfessionalIntelligenceDailyEmail']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/intelligence/maximum-level': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the most the assistant may do for the team of a gym
+     * @description HU-STUDIO-091. The maximum its owner set, `proposes` when none was. Only the owner reads it here (`set_assistant_maximum`); each professional reads it beside their own level.
+     */
+    get: operations['getOrganizationIntelligenceLevel']
+    /**
+     * Set the most the assistant may do for the team of a gym
+     * @description HU-STUDIO-091. Only the owner (`set_assistant_maximum`). Each professional keeps the level they chose and gets the lower of it and this maximum, so raising it again gives each one back what they had. `off` silences the assistant for the whole team, and never for the people who train there. The same level again changes nothing.
+     */
+    put: operations['putOrganizationIntelligenceLevel']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the kinds of signal this coach muted about a client
+     * @description HU-STUDIO-091. What this coach asked not to be told about one client, the oldest first. Only their own: a colleague covering for them, the owner and the client read none of it. Anyone who does not attend her gets 404.
+     */
+    get: operations['listClientIntelligenceMutes']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/mutes/{signalKind}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Ask not to be told about one kind of signal of a client
+     * @description HU-STUDIO-091. «No me avises de esto», for this client and this kind: the assistant stops telling this coach, and nobody else. She is told as before. It has no body. Muting what is muted changes nothing. Anyone who does not attend her gets 404.
+     */
+    put: operations['muteClientIntelligenceSignalKind']
+    post?: never
+    /**
+     * Be told about one kind of signal of a client again
+     * @description HU-STUDIO-091. Lifts a mute of this coach about her. Lifting what is not muted changes nothing. The answer is what they still mute about her.
+     */
+    delete: operations['unmuteClientIntelligenceSignalKind']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/state': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant watches a client for this coach
+     * @description HU-STUDIO-090. One word about a client the caller attends: `active`, or the first reason nothing of the assistant reaches him, asked from the widest to the one about her. That she has not agreed to the use of AI is told only when it is the reason, is the same answer whether she never agreed or took it back, and carries no date and nothing of what she has. It reads only: there is nothing here to ask her for it.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused and with nothing of her choice or her plan; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['getClientIntelligenceState']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant told this coach about a client
+     * @description HU-STUDIO-089. What the assistant told this coach about one client, the newest first and twenty at most: its kind, the movement it is about, its words with the figures they cite, and when he marked it seen. Only what was written to him: another coach of the same gym reads none of it, and neither the notes written to the client nor what she answered to them are here.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['listClientIntelligenceNotices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices/{noticeId}/acknowledgement': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark as seen what the assistant told this coach about a client
+     * @description HU-STUDIO-089. «Visto»: the notice stops asking for his attention and nothing of hers changes. It has no body. Seen stays as it was first seen: marking it again changes nothing. The client is never told.
+     *
+     *     A notice written to another coach, a note written to her and one that does not exist all answer 404, as does anyone who does not attend her. 403 `scope-required` when she does not share her training.
+     */
+    post: operations['acknowledgeClientIntelligenceNotice']
     delete?: never
     options?: never
     head?: never
@@ -3946,7 +5873,12 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** List live authorized client meals with field-level media redaction */
+    /**
+     * List the meals a client shares with the coach who attends her
+     * @description HU-STUDIO-068. Her meals between `from` and `to`, her local days, at most thirty-one of them, newest first, under `nutrition_intake`: only the fields its version shares, the rest null. `has_photo` says whether a meal has a photo only when she also shares `nutrition_media`; otherwise it is null, and the photo is fetched from its own route. The storage key never leaves the API. Her Space plan's window does not apply here.
+     *
+     *     The holder of her relationship or a cover she accepted reads it; anyone else, the owner and admins included, gets 404. With nothing shared, 403 `scope-required`. Every read is recorded before it answers.
+     */
     get: operations['listAuthorizedClientNutritionMeals']
     put?: never
     post?: never
@@ -3964,8 +5896,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Stream one sanitized meal photo after rechecking live authorization
-     * @description Revalidates the complete professional context plus nutrition_intake/read and nutrition_media/read on every request, records ACCESS_EVENT, and streams the sanitized object without exposing media_ref or a signed storage URL.
+     * Stream one meal photo after rechecking what she shares
+     * @description HU-STUDIO-072. Rechecks the coach's assignment and both `nutrition_intake` and `nutrition_media` on every request, records the access, and streams the image through the API (`x-allfit-media-url-policy.studio_professional`): no redirect, no signed address. Every photo was sanitised to JPEG when she kept it. Anything short of a photo she shares, a missing permission included, is 404.
      */
     get: operations['getAuthorizedClientNutritionMealPhoto']
     put?: never
@@ -3983,7 +5915,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Aggregate nutrition only after applying live authorization */
+    /**
+     * Add up each day of a client's meals from what she shares
+     * @description HU-STUDIO-069. Every day between `from` and `to`, at most thirty-one, with how many meals she recorded and the total of each nutrient, added up only from what `nutrition_intake` shares. A day with nothing has no totals, not zeros; a version that shares no nutrients gives `nutrient_totals: null`, so a total never reveals what it hides. No streak and no hidden days: those are hers, in Space.
+     */
     get: operations['listAuthorizedClientNutritionDailySummaries']
     put?: never
     post?: never
@@ -4000,10 +5935,20 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** List authorized live or explicitly selected frozen guidance */
+    /**
+     * List the goals this relationship proposed, and her active goal
+     * @description HU-STUDIO-070. Under `nutrition_guidance`: what this relationship proposed, newest first, in any state and with what she decided; never her own goals nor another organization's. `active` is the goal she follows now, with its targets; it names its version and says `from_this_relationship` only when this relationship proposed it, and otherwise says nothing of who set it or why.
+     *
+     *     What an ended relationship proposed is read through a historical access case, under `/historical-relationships/{relationshipId}/nutrition/goal-versions`.
+     */
     get: operations['listAuthorizedClientNutritionGoalVersions']
     put?: never
-    /** Propose a nutrition goal version without activating it */
+    /**
+     * Propose a version of a client's nutrition goals for her to decide
+     * @description HU-STUDIO-071. The coach who attends her proposes daily targets, one to six nutrients the catalogue publishes, with a justification. Nothing changes until she accepts it in Space; her active goal stays as it is. A new proposal replaces the one this relationship still has waiting, which then reads `superseded`; ending the relationship cancels it.
+     *
+     *     It needs three things at once: `guide_nutrition` (403 `forbidden`), a verified nutrition credential in force (403 `credential-required`), and her guidance shared at `contribute` (403 `scope-required`). A target is a nutrient, never a food, a menu or a clinical indication. While her service is paused, 409 `service-paused`. The Command-Id is the proposal's id.
+     */
     post: operations['proposeClientNutritionGoalVersion']
     delete?: never
     options?: never
@@ -4020,7 +5965,7 @@ export interface paths {
     }
     /**
      * Read the global catalogue as its curator sees it
-     * @description `HU-BO-022`. Every global discipline, activity type and movement, published and archived alike — unlike `/catalog/v1`, which answers only what is published. Each entry says how much already depends on it, so archiving is a decision taken with the consequence in view. A gym's private content never appears here. Equipment has no table in V1 and is declared absent rather than answered as an empty list. Requires `curate_global_catalog`.
+     * @description `HU-BO-022`. Every global discipline, activity type and movement, published and archived alike — unlike `/backoffice/v1/catalog`, which answers only what is published. Each entry says how much already depends on it, so archiving is a decision taken with the consequence in view. A gym's private content never appears here. Global equipment is listed with how many movements use it, and each movement says the equipment it uses. Requires `curate_global_catalog`.
      */
     get: operations['readBackofficeGlobalCatalogue']
     put?: never
@@ -4125,6 +6070,66 @@ export interface paths {
      * @description A movement is identified by its name, normalised: the same name written with other spacing or capitalisation is the same movement and answers 409. It belongs to a published discipline and has no owner.
      */
     post: operations['publishCatalogueMovement']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/catalogue/equipment': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Publish global equipment
+     * @description `HU-BO-022`. Equipment is what a movement is compatible with, never inventory. A code that is already published answers 409, and an archived code is published again only under the name it had.
+     */
+    post: operations['publishCatalogueEquipment']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/catalogue/equipment/{code}/archival': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Withdraw global equipment from the catalogue without deleting it
+     * @description The equipment leaves every search and every movement's list as read by the products; the links stay, so publishing it again under the same name brings them back. The command carries no body.
+     */
+    post: operations['archiveCatalogueEquipment']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/catalogue/movements/{movementId}/equipment': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Say which equipment a global movement uses
+     * @description Replaces the published movement's whole list, so what the curator sees is what is stored. Only published global equipment is named; an unknown or archived code answers 422, and a movement that is not global answers 404.
+     */
+    post: operations['setCatalogueMovementEquipment']
     delete?: never
     options?: never
     head?: never
@@ -4240,11 +6245,78 @@ export interface paths {
     }
     /**
      * Read how the business is going
-     * @description Counts of people, gyms and money, each one carrying the period it was measured over. A figure the platform cannot compute is `not_modelled` with no value and a reason, never zero: payments have no tables yet, and Space keeps no session, so "people active this week" has no signal at all.
+     * @description Counts of people, gyms and money, each one carrying the period it was measured over. A figure the platform cannot compute is `not_modelled` with no value and a reason, never zero. Every figure is computed today: people active this week are the people who trained this week, and the money is what the stores reported as collected.
      *     A count of people below `minimum_aggregate` is `below_threshold` with no value, so no figure narrows the platform down to somebody. A true zero is published, because it singles nobody out. Nothing here names a person, so reading it records no access, and no figure leads to one.
      *     Requires `view_platform_metrics`.
      */
     get: operations['readBackofficeSupportBusiness']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/signal-census': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant's rules would open
+     * @description The last fourteen days of the daily census: how many signals each rule would open among the people with Allfit Pro, and whether that stays inside the two limits that let the assistant move on. Nobody receives anything from it.
+     *     A day with one to four people behind it is `below_threshold` with no figure; a day with nobody reads zero. Only a day with at least `minimum_aggregate` people, measured with the thresholds in force, counts towards the `days_needed`. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeSignalCensus']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/assistant-runs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant did and wrote in shadow
+     * @description The last fourteen days of the runs of the assistant: how each ended, what its requests to a model cost, and whether that stays inside the limits that let the assistant move on. With them, the last texts kept in shadow, as their recipient would read them.
+     *     A text travels without its person: neither who it is about nor who would receive it is here, and a movement somebody named is not named. Reading them is still reading about somebody, so each person behind the page gets a line in the access log.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantRuns']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/backoffice/v1/support/assistant-figures': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read how the assistant is doing
+     * @description The five figures the assistant is measured with, over the last `window_days`: confirmed over decided, confirmed without adjusting, the median time to a decision, confirmed that improved and notes that were useful. For everybody, for each side and for each kind of signal.
+     *     Only the first has a goal, `confirmed_share_goal`. What expired is counted apart and is no decision; what waits, is in shadow, was overtaken by the plan or was cancelled is not counted at all.
+     *     A line with one to four people behind it is `below_threshold` with no figure, and so is a line that would give a small one away by subtraction: both sides are told or neither, and the kinds of a side only when the small ones are `minimum_aggregate` people together. With nobody a count reads zero. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantFigures']
     put?: never
     post?: never
     delete?: never
@@ -4411,6 +6483,8 @@ export interface paths {
     /**
      * Send a client invitation again
      * @description A live invitation is sent again as it is. An expired one is replaced by a new identical invitation that Allfit signs, asking for exactly the same scopes at exactly the same levels, and the expired one never works again. An accepted, declined or revoked invitation, one already reissued, or one with an equal invitation pending answers 409. Resending never changes the gym, the contact or what was asked for, and the destination limit Studio enforces applies: 429. The command carries no body.
+     *
+     *     HU-STUDIO-087. A reissue is a new invitation and takes a place in the gym's guest quota; when the gym has none left the answer is `409` with `guest-quota-exhausted` and nothing is reissued. Sending a live invitation again takes no place and is never refused for the quota.
      */
     post: operations['resendBackofficeClientInvitation']
     delete?: never
@@ -4448,13 +6522,18 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    get?: never
+    /**
+     * The legal holds in force, or the ones that ended
+     * @description In force, the one ending soonest first, because it is the one to act on. Ended — released by an officer or lapsed on its own date — the latest first. A hold past its date reads as lapsed even before the worker records it: it already keeps nothing new.
+     *     Each hold names a person by identifier, so reading the list records one access per person it names before anything is returned.
+     */
+    get: operations['listBackofficeLegalHolds']
     put?: never
     /**
-     * Suspend the disposition of specific data
-     * @description Stops named dispositions from running, because an obligation says the data has to be kept for now.
+     * Keep a person's data from being deleted while an obligation lasts
+     * @description Names a person and kinds of their data. What of it already waits to be deleted stops now, and what the person asks to delete while the hold is in force stays, with the person told why and until when. Only kinds the platform disposes of can be held.
      *     A hold suspends; it does not reveal. The answer carries the hold and no field of the data it protects, and holding changes nothing about who may read that person's file.
-     *     There are no indefinite holds: `valid_to` is required and has to be in the future. And whoever requested or approved an exceptional read of that person is refused here — deciding to look and deciding to keep do not belong in the same pair of hands.
+     *     There are no indefinite holds: `valid_to` is required and has to be in the future, and on that date the hold lapses by itself. A second hold over the same data is how an order is renewed without a gap. And whoever requested or approved an exceptional read of that person is refused here — deciding to look and deciding to keep do not belong in the same pair of hands.
      */
     post: operations['applyBackofficeLegalHold']
     delete?: never
@@ -4474,7 +6553,7 @@ export interface paths {
     put?: never
     /**
      * Release a legal hold
-     * @description Puts the suspended dispositions back where they were — waiting their turn — and nowhere else. Releasing never executes what the hold was holding.
+     * @description What the hold kept passes to another hold in force over the same data, or goes back to waiting its turn, and the privacy worker then deletes it as the person asked. Releasing never executes anything by itself. A hold that already lapsed cannot be released.
      */
     post: operations['releaseBackofficeLegalHold']
     delete?: never
@@ -4496,6 +6575,7 @@ export interface paths {
     /**
      * Delete one of my body measurements
      * @description The measurement is deleted physically, now, and a disposition case records that body data was deleted at the person's request and under which policy, without keeping the value. Deleting data is not revoking a permission: grants are untouched. Someone else's measurement and one that does not exist both answer 404.
+     *     Under a legal hold over the person's body data the measurement stays and the answer is 202: the request is recorded, the hold says on what ground and until when, and the deletion runs once the hold ends.
      */
     delete: operations['deleteSpaceBodyProgress']
     options?: never
@@ -4512,7 +6592,7 @@ export interface paths {
     }
     /**
      * My body photos, newest first
-     * @description HU-SP-026. A body photo is the person's alone: no consent scope covers it, so no gym or professional ever reads it. Each comes with a URL signed for five minutes; the storage key never leaves the API. Reading one's own photos is never limited by a plan.
+     * @description HU-SP-026. A body photo is the person's alone: a gym sees only the ones she shows it (`OP-IDN-061`), and `shared_with` says which those are. Each comes with a URL signed for five minutes; the storage key never leaves the API. Reading one's own photos is never limited by a plan.
      */
     get: operations['listMyBodyPhotos']
     put?: never
@@ -4542,6 +6622,68 @@ export interface paths {
      * @description HU-SP-027. The record goes in the same transaction that queues its object; the API removes the object after the commit. Deleting one's own photos is never limited by a plan.
      */
     delete: operations['deleteMyBodyPhoto']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/erasure-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Erase my whole account
+     * @description TECH-398, whole-account scope, immediate. Each category follows its retention policy: health, body, nutrition and training are deleted; the person's identity is anonymized and nothing can sign in as her; payments and what they rest on, and the evidence of what she authorized, are kept, restricted and without her identity, for ten years. A category under a legal hold is suspended with its data. The answer is the resolution by category, which the app shows before signing out.
+     *
+     *     The owner of an organization answers `409 account-owns-organization`, and a person with a platform role `409 account-has-platform-role`; nothing is erased. An account already erased answers `403`.
+     */
+    post: operations['eraseMyAccount']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/body-photos/{photoId}/shares': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Show one of my body photos to one of my gyms
+     * @description HU-SP-025 criterion 4. Her photo, to one of her active relationships: the coach who attends her there sees it while her `body_progress` version includes photos. Only that gym, only that photo; her gallery stays hers. Showing what is already shown answers the same. Choosing is not limited by a plan, because she decides about a photo she already has. A relationship that is not active is 409.
+     */
+    put: operations['shareMyBodyPhoto']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/body-photos/{photoId}/shares/{relationshipId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Stop showing one of my body photos to a gym
+     * @description HU-SP-025 criterion 4. From now on, even when the relationship has already ended: the gym's next request for it is 404. A coach who saw it keeps the record that he did, never the photo. Taking back what is already taken back answers the same; a photo never shown to that gym is 404.
+     */
+    delete: operations['withdrawMyBodyPhotoShare']
     options?: never
     head?: never
     patch?: never
@@ -4580,11 +6722,16 @@ export interface paths {
       cookie?: never
     }
     get?: never
-    put?: never
+    /**
+     * Correct one of my health context claims
+     * @description TECH-326, ADR-052. The claim is corrected in place: type, description, area and dates are replaced and the earlier wording is not kept; something new is a new claim. Its id, provenance and recorded instant never change. Same validations as declaring. Someone else's claim and one that does not exist both answer 404. Under a legal hold over the person's health data, or while the claim's deletion waits, the answer is 409 and nothing changes.
+     */
+    put: operations['correctSpaceHealthContext']
     post?: never
     /**
      * Delete one of my health context claims
      * @description The claim is deleted physically, now, and a disposition case records that health data was deleted at the person's request and under which policy, without keeping what it said. Grants are untouched. Someone else's claim and one that does not exist both answer 404.
+     *     Under a legal hold over the person's health data the claim stays and the answer is 202, saying on what ground and until when.
      */
     delete: operations['deleteSpaceHealthContext']
     options?: never
@@ -4643,11 +6790,57 @@ export interface paths {
      *
      *     **Subscribing grants no access to data.** Permissions are decided only when accepting a relationship, and it does not create the relationship either. The two are separate bonds on purpose.
      *
-     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The response carries the price and the provider so the app can open the right checkout; `current_period_end` stays null until the provider reports a charge.
+     *     The subscription is created `pending` (ADR-056). Nothing is created at the gateway inside this request: the worker creates the agreement with the gym's own account afterwards, and `checkout_url` stays null until it has. The Space web polls this subscription until the page is ready and sends the person there; the app never opens a checkout.
+     *
+     *     The card is handed **directly to the organization's gateway**. Allfit never sees it and never stores it. The subscription becomes `active` only when the gateway authorizes the agreement, and expires unpaid after 24 hours; `current_period_end` stays null until then.
      *
      *     Never confirmed from cache.
      */
     post: operations['createSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The charges of one of my subscriptions
+     * @description What the gym's gateway reported it charged, newest first. Rejected charges are listed too, with the gateway's reason, so a suspension can be understood. Allfit holds no card data and returns none; not even the gateway's payment reference travels.
+     *
+     *     Only the holder reads it. Somebody else's subscription answers `404`, exactly as one that does not exist.
+     */
+    get: operations['listSpaceSubscriptionPayments']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/subscriptions/{subscriptionId}/checkout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The payment page of my own pending subscription
+     * @description Lets the Space web resume a checkout from any browser. Replaying `OP-PAY-012` needs the idempotency key of the first request, which only one browser remembers; with a new key the live subscription answers `409`. This read needs no key.
+     *
+     *     It reads the page the worker stored (ADR-056) and never calls the gateway. Only the holder reads it: somebody else's subscription answers `404`, exactly as one that does not exist. Her own subscription that is no longer `pending` answers `409 conflict`, because there is nothing left to pay. While the worker has not prepared the page yet the answer is `503 upstream-unavailable` with `Retry-After`, the same wait the gateway's own preparation takes; asking again shortly finds it.
+     */
+    get: operations['getSpaceSubscriptionCheckout']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -4672,6 +6865,150 @@ export interface paths {
      *     Converges: cancelling an already ended subscription answers `200` with no further effect. Subscribing again later creates a new subscription rather than reviving this one, so the record of what was charged stays intact.
      */
     post: operations['cancelSpaceSubscription']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/payment-gateway': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Whether the gym's own Mercado Pago account is connected
+     * @description Read by whoever manages billing (`manage_billing`: owner and admin), so Cobros can show the connected state and warn before an in-person price is published that nobody could pay. Only the fact: `none`, `connected` or `revoked`, with `connected_at` while connected. Never the gateway account and never a token. Anybody else is forbidden.
+     */
+    get: operations['readStudioGatewayConnection']
+    put?: never
+    /**
+     * Send the owner to Mercado Pago to connect the gym's own account
+     * @description A form POST from the Studio billing page. Only the owner of the gym (`connect_billing_account`) is sent on; anybody else is forbidden before any state is created. The state and the PKCE verifier stay in an HttpOnly cookie that lasts ten minutes and travels only to the callback; only the S256 challenge reaches Mercado Pago. An environment with no Mercado Pago application answers `503`.
+     */
+    post: operations['startStudioGatewayConnection']
+    /**
+     * Disconnect the gym's own Mercado Pago account
+     * @description Only the owner of the gym (`connect_billing_account`, the capability that connects). The live connection becomes `revoked`; nothing is written at Mercado Pago. It converges: with nothing connected, or repeated, it answers the same `204` and changes nothing. The connection and its sealed tokens stay as history, and the worker reads tokens only of a live connection, so they are never used again. No request body.
+     */
+    delete: operations['disconnectStudioGatewayConnection']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/payment-gateway/callback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Complete the connection when the owner comes back from Mercado Pago
+     * @description Reached by navigation, so every outcome is a 303 back to Studio. The code is never used without the flow's state cookie, and the cookie is spent on the first answer. The API exchanges the code, which only reads at Mercado Pago, seals the tokens for the connection (ADR-056) and records it. The billing page receives `gateway` as `connected`, `cancelled`, `forbidden`, `conflict`, `failed` or `unavailable`; a missing or expired cookie lands on the Studio landing with `gateway=expired`.
+     */
+    get: operations['completeStudioGatewayConnection']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/plans': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The plans this organization sells
+     * @description Every plan of the organization, drafts included, each with the price on sale and every price it ever had. What is on sale comes first, then by name.
+     *
+     *     **The whole team reads it.** A price is nobody's personal data, so a coach and staff read the plans too; only `manage_billing` changes them. A person with no membership is forbidden. A client sees what is offered in Space (`OP-PAY-011`), never the drafts.
+     */
+    get: operations['listStudioOrganizationPlans']
+    put?: never
+    /**
+     * Create a plan, with a name and no price
+     * @description A plan is a draft until its first version is published: the price lives on the version, and a draft cannot be sold to anybody. Two plans of one organization cannot share a name, compared without case: `409`.
+     *
+     *     Needs `manage_billing`, which the owner and the admin hold.
+     */
+    post: operations['createStudioOrganizationPlan']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/plans/{planId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Rename a plan, on sale or not
+     * @description A draft and a plan on sale are renamed alike, and the people subscribed to it read the new name. Renaming to the name it already has changes nothing. A name another plan of the organization has: `409`.
+     *
+     *     There is no `If-Match`: the name is the only field, so the last write wins and nothing else can be lost.
+     */
+    patch: operations['renameStudioOrganizationPlan']
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/plans/{planId}/versions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Put a price on sale
+     * @description Publishes a version with its amount, period and delivery, and **retires the version on sale in the same command**: a plan has one price on sale. Whoever subscribed to an earlier version keeps it — a published version never changes, and no subscription moves to another one.
+     *
+     *     Amounts are whole Colombian pesos in the minor unit (`120000 COP` is `12000000`), because Mercado Pago Colombia charges in COP. `in_person` plans are offered in Space; `remote` ones are paid through the link the organization sends, never in the app (`ADR-048`).
+     *
+     *     Publishing exactly the price already on sale changes nothing and answers `200`; a new version answers `201`. A replay answers what the first call answered.
+     */
+    post: operations['publishStudioPlanVersion']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/plans/{planId}/versions/{planVersionId}/deprecation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Take a price off sale
+     * @description Stops new subscriptions to this version. It **does not cancel, suspend or move** anybody already subscribed to it. Retiring the price on sale takes the plan off sale until another version is published.
+     *
+     *     Names a version rather than the plan: if somebody published a new price a moment earlier, retiring the old one changes nothing and the new one stays on sale. Retiring a version already retired converges. No body.
+     */
+    post: operations['deprecateStudioPlanVersion']
     delete?: never
     options?: never
     head?: never
@@ -4808,10 +7145,250 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/waitlist/signups': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Join the Allfit Space waitlist
+     * @description Called by space-web from its server, never by a browser. A new address answers 201 with its code. An address already on the list answers 202 with nothing about the sign-up behind it: its code and counter go to its inbox.
+     */
+    post: operations['joinSpaceWaitlist']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/waitlist/confirmations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Confirm the email of a waitlist sign-up
+     * @description The page behind the confirmation link posts its token when the person presses the button. Opening the link changes nothing. A token that is unknown, voided or expired answers 404.
+     */
+    post: operations['confirmSpaceWaitlistEmail']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/waitlist/email-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask for the waitlist email again
+     * @description Sends the confirmation email again to an unconfirmed address, or its link to a confirmed one. The answer is the same whether the address is on the list or not.
+     */
+    post: operations['requestSpaceWaitlistEmail']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/waitlist/link-reads': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Read my waitlist link and counter
+     * @description Reads the code and the counter of the sign-up a private link belongs to. The token travels in the body because it is a bearer credential. The answer never names the people who joined with the code.
+     */
+    post: operations['readSpaceWaitlistLink']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/waitlist/departures': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Leave the waitlist
+     * @description Deletes the sign-up a private link belongs to, with every link it ever received. The people it invited stay on the list. A link whose sign-up already left answers like one that never existed.
+     */
+    post: operations['leaveSpaceWaitlist']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    WaitlistSignupRequest: {
+      name: string
+      /** Format: email */
+      email: string
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /**
+       * @description The person's authorization to process their data. Without it nothing is stored.
+       * @constant
+       */
+      consent: true
+      /** @description The version of the privacy policy the person authorized. */
+      policy_version: string
+      /** @description The code of whoever invited them. An unknown code is ignored. */
+      referral_code?: string
+      utm_source?: string
+      utm_medium?: string
+      utm_campaign?: string
+    }
+    WaitlistSignupJoined: {
+      /** @constant */
+      status: 'joined'
+      referral_code: string
+      referrals: number
+      /** @description The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch. */
+      active_referrals: number
+    }
+    WaitlistSignupAlreadyListed: {
+      /** @constant */
+      status: 'already_listed'
+    }
+    WaitlistConfirmationRequest: {
+      token: string
+    }
+    WaitlistConfirmation: {
+      /** @enum {string} */
+      status: 'confirmed' | 'already_confirmed'
+      founding_number?: components['schemas']['WaitlistFoundingNumber']
+    }
+    /** @description The Founding Member number of the sign-up, given to the first hundred to confirm. Absent for a sign-up that holds none. */
+    WaitlistFoundingNumber: number
+    WaitlistEmailRequest: {
+      /** Format: email */
+      email: string
+    }
+    WaitlistPrivateLinkRequest: {
+      token: string
+    }
+    WaitlistLink: {
+      referral_code: string
+      /** @description Sign-ups that joined with the code, confirmed and count. */
+      referrals: number
+      /** @description The referrals among them that the rewards count: an account created after the launch and workouts or meals logged on five different days of its first 14 days. Zero for everybody before the launch. */
+      active_referrals: number
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description Whether this sign-up confirmed its own email. */
+      confirmed: boolean
+      founding_number?: components['schemas']['WaitlistFoundingNumber']
+    }
+    /** @description Where a sign-up came from. `source` is what its link named, trimmed and in lower case, and is null for every other kind: `referral` joined with somebody's code, `direct` with neither, and `other` only appears in the totals, for the channels folded past the twenty largest. */
+    BackofficeWaitlistChannel: {
+      /** @enum {string} */
+      kind: 'source' | 'referral' | 'direct' | 'other'
+      source: string | null
+    }
+    BackofficeWaitlistSignup: {
+      id: components['schemas']['Uuid']
+      name: string
+      /** Format: email */
+      email: string
+      /** @enum {string} */
+      language: 'es' | 'en'
+      referral_code: string
+      /** Format: date-time */
+      joined_at: string
+      /** Format: date-time */
+      confirmed_at: string | null
+      founding_number: number | null
+      channel: components['schemas']['BackofficeWaitlistChannel']
+      invited_by: {
+        name: string
+        referral_code: string
+      } | null
+      /**
+       * @description Why the sign-up does not count for whoever invited it. The reason is all that is said: never the connection or the device it was judged by.
+       * @enum {string|null}
+       */
+      discard_reason: 'self_referral' | 'same_device' | 'fraud' | null
+      /** @description The fraud mark that stands. Null once it is taken back. */
+      fraud: {
+        reason: string
+        /** Format: date-time */
+        marked_at: string
+        /**
+         * @description Why the sign-up did not count before the mark, and so what taking the mark back returns it to.
+         * @enum {string|null}
+         */
+        previous_discard_reason: 'self_referral' | 'same_device' | null
+        /** @description The Founding Member number the mark took from a sign-up that had its account. Nobody inherits it, and taking the mark back returns it. */
+        withheld_founding_number: number | null
+      } | null
+      /** @description The withdrawal of the sign-up's last fraud mark. Null while a mark stands, and for a sign-up that was never marked. */
+      fraud_withdrawal: {
+        reason: string
+        /** Format: date-time */
+        withdrawn_at: string
+      } | null
+      /** @description Sign-ups that joined with this one's code, confirmed and count. */
+      referrals: number
+      /** @description How many of its referrals joined from this sign-up's own connection, or from the same connection as another of them. A signal, not a discard. */
+      referrals_sharing_connection: number
+      /** @description Whether the sign-up is linked to an Allfit Space account: its person finished the onboarding with the sign-up's email (`OP-WL-006`). */
+      has_space_account: boolean
+    }
+    BackofficeWaitlistSignupPage: {
+      data: components['schemas']['BackofficeWaitlistSignup'][]
+      page: components['schemas']['Page']
+    }
+    BackofficeWaitlistTotals: {
+      signups: number
+      confirmed: number
+      founding_members: number
+      marked_as_fraud: number
+      /** @description Sign-ups linked to an Allfit Space account (`OP-WL-006`). */
+      with_account: number
+      channels: {
+        channel: components['schemas']['BackofficeWaitlistChannel']
+        signups: number
+        confirmed: number
+      }[]
+    }
+    BackofficeWaitlistFraudMark: {
+      /** @description Why the sign-up is fraud, on one line. It stays in the record of the mark. Surrounding spaces are dropped. */
+      reason: string
+    }
+    BackofficeWaitlistFraudWithdrawal: {
+      /** @description Why the mark was a mistake, on one line. It stays in the record of the withdrawal. Surrounding spaces are dropped. */
+      reason: string
+    }
     /** @description One resource and field the version speaks about. An exclusion is stated rather than left out, because criterion 1 asks what a permission excludes and an absence cannot answer that. */
     ScopeResourceRule: {
       resource: string
@@ -4894,6 +7471,8 @@ export interface components {
       site_count: number
       /** @description How many people the gym serves now. The file carries the states. */
       people_served: number
+      /** @description Created in Studio and not yet activated by Allfit (TECH-403). */
+      awaiting_activation: boolean
     }
     BackofficeOrganizationPage: {
       data: components['schemas']['BackofficeOrganizationSummary'][]
@@ -4957,6 +7536,7 @@ export interface components {
       premium: components['schemas']['OrganizationFilePremium']
       guest_quota: components['schemas']['OrganizationGuestQuota']
       suspension: components['schemas']['OrganizationSuspension']
+      activation?: components['schemas']['OrganizationActivation']
     }
     OrganizationFilePlan: {
       plan_id: components['schemas']['Uuid']
@@ -4972,6 +7552,8 @@ export interface components {
       subscribers: number
     }
     OrganizationGuestQuotaDecision: {
+      /** @description The commercial agreement this number was sold under: a contract number or code, on one line. Required, because the charge is billed outside the platform. Surrounding spaces are dropped; a blank one is refused. */
+      agreement_reference: string
       /** @description How many people the gym may have at once. `null` is no limit: a deal with no cap. Zero is not a quota and is refused — it would be a gym sold the right to invite nobody. */
       seats: number | null
     }
@@ -4992,10 +7574,47 @@ export interface components {
       started_at: string
       /** Format: uuid */
       started_by_person_id: string
+      /** @description The display name of that member of Allfit's team. Null only for somebody who never held a platform role or duty, which an actor of this command cannot be. */
+      started_by_name: string | null
       /** Format: date-time */
       ended_at: string | null
       /** Format: uuid */
       ended_by_person_id: string | null
+      /** @description Who on Allfit's team lifted it. Null while the period is open. */
+      ended_by_name: string | null
+    }
+    /** @description The whole account; erasing single categories is not offered yet. */
+    AccountErasureCreate: {
+      /** @enum {string} */
+      scope: 'account'
+    }
+    AccountErasure: {
+      categories: components['schemas']['AccountErasureCategory'][]
+    }
+    /** @description What one kind of data became. `retained_until` is set only for what is kept, and `suspended` means a legal hold keeps it for now. */
+    AccountErasureCategory: {
+      /** @enum {string} */
+      category:
+        'audit' | 'body' | 'health' | 'identity_pii' | 'nutrition' | 'operational' | 'training'
+      /** @enum {string} */
+      action: 'delete' | 'anonymize' | 'retain_restricted'
+      /** @enum {string} */
+      status: 'pending' | 'executed' | 'suspended'
+      /** Format: date-time */
+      retained_until: string | null
+    }
+    /** @description Whether an organization created in Studio still waits for Allfit before it takes clients (TECH-403). One created any other way never waited, and carries no dates. */
+    OrganizationActivation: {
+      /** Format: uuid */
+      organization_id: string
+      awaiting_activation: boolean
+      /**
+       * Format: date-time
+       * @description When it was created in Studio and began to wait.
+       */
+      requested_at: string | null
+      /** Format: date-time */
+      activated_at: string | null
     }
     /** @description Whether a gym is stopped, why, and what it cost. `history` outlives the state: a gym back on its feet still says it was stopped, which a status column alone cannot do. */
     OrganizationSuspension: {
@@ -5014,6 +7633,8 @@ export interface components {
         started_at: string
         /** Format: uuid */
         started_by_person_id: string
+        /** @description Who on Allfit's team stopped the gym. */
+        started_by_name: string | null
         /** @description Counted from the causes the decision opened, not from the relationships it did not touch. */
         people_blocked: number
       } | null
@@ -5024,6 +7645,8 @@ export interface components {
       organization_id: components['schemas']['Uuid']
       /** @description Null is no limit, which is not the same as a limit of zero. */
       seats: number | null
+      /** @description The commercial agreement the current number was sold under. Null when no quota has been set since references were required. */
+      agreement_reference: string | null
       /** @description Live relationships plus invitations still awaiting an answer. It is not a count of people: an unanswered invitation names an address, not somebody who can be told apart from whoever may already be there. */
       occupied: number
       relationships_active: number
@@ -5038,10 +7661,29 @@ export interface components {
         /** Format: date-time */
         at: string
         by_person_id: components['schemas']['Uuid']
+        /** @description Who on Allfit's team set it. */
+        by_name: string | null
         by_duty_assignment_id: components['schemas']['Uuid']
         /** @description What it was before. Null means it had no limit then. */
         previous_seats: number | null
+        /** @description The agreement it was made under. Null for a change recorded before references were required. */
+        agreement_reference: string | null
       } | null
+      /** @description Every change, newest first (criterion 3): who, when, the value it set, the one it replaced and the agreement it was made under. Empty when nobody has ever set a quota here. */
+      history: components['schemas']['OrganizationGuestQuotaChange'][]
+    }
+    OrganizationGuestQuotaChange: {
+      /** Format: date-time */
+      at: string
+      by_person_id: components['schemas']['Uuid']
+      /** @description Who on Allfit's team set it. */
+      by_name: string | null
+      /** @description What it was set to. Null is a deal with no cap. */
+      seats: number | null
+      /** @description What it replaced. Null means it had no limit then. */
+      previous_seats: number | null
+      /** @description The agreement it was made under. A renewal keeps the number and changes this. Null for a change recorded before references were required. */
+      agreement_reference: string | null
     }
     /** @description Whether the gym can be paid, and nothing more. The account reference and the vault key live in another table that this reader has no policy for at all, so no credential can travel here even by mistake. */
     OrganizationFilePaymentMethod: {
@@ -5054,7 +7696,11 @@ export interface components {
     OrganizationFilePremium: {
       gives_pro: boolean
       /** @enum {string|null} */
-      reason: 'no_published_pro_version' | 'organization_not_active' | null
+      reason:
+        | 'no_published_pro_version'
+        | 'organization_not_active'
+        | 'organization_awaiting_activation'
+        | null
     }
     /**
      * @description Whether the organization answers as a company or as a natural person. A natural person's name is never written by Allfit.
@@ -5074,6 +7720,12 @@ export interface components {
       /** Format: email */
       owner_email: string
     }
+    /** @description Somebody on Allfit's team who acted on a record. The name is resolved only for people who hold or held a platform role or duty, so this can never name a client or a gym's owner. */
+    PlatformStaffActor: {
+      person_id: components['schemas']['Uuid']
+      /** @description The display name of that member of Allfit's team. Null only for somebody who never held a platform role or duty, which an actor of this command cannot be. */
+      name: string | null
+    }
     OrganizationHandover: {
       organization_id: components['schemas']['Uuid']
       display_name: string
@@ -5088,10 +7740,16 @@ export interface components {
       claimed_at: string | null
       /** Format: date-time */
       cancelled_at: string | null
+      /** @description Who on Allfit's team created the gym (HU-BO-014 c7). Null for a gym its owner created in Studio, which nobody at Allfit created. */
+      created_by: components['schemas']['PlatformStaffActor'] | null
+      /** @description Who on Allfit's team cancelled it (HU-BO-015 c3). Null until then. */
+      cancelled_by: components['schemas']['PlatformStaffActor'] | null
       site: {
         site_id: components['schemas']['Uuid']
         name: string
         address: string | null
+        /** @description True once a natural person has claimed the gym: the address is theirs then and is withheld, as the gym's file withholds it. Before the claim it is the address Allfit typed and is shown. */
+        address_withheld: boolean
       } | null
       /** @description The latest ownership invitation. The address is a hint, never the address. */
       invitation: {
@@ -5115,8 +7773,11 @@ export interface components {
     CredentialVerificationResult: 'verified' | 'rejected' | 'unverifiable'
     CredentialVerificationRequest: {
       request_id: components['schemas']['Uuid']
-      /** @enum {string} */
-      kind: 'initial' | 'renewal'
+      /**
+       * @description `name_change` (HU-BO-021 criterion 7): the holder changed her name while the credential had a verification in force. That verification stays intact and in force; the reviewer decides whether the credential still matches her.
+       * @enum {string}
+       */
+      kind: 'initial' | 'renewal' | 'name_change'
       /** Format: date-time */
       requested_at: string
       credential_id: components['schemas']['Uuid']
@@ -5139,7 +7800,7 @@ export interface components {
       previous_result: string | null
       /** Format: date-time */
       previous_valid_to: string | null
-      /** @description A hint for the screen, never authority. False when the caller is the holder or shares an active organization with them. */
+      /** @description A hint for the screen, never authority. False when the caller is the holder, shares an active organization with them, or is their assigned professional or has them as theirs (ADR-026). */
       viewer_can_decide: boolean
     }
     CredentialVerificationRequestList: {
@@ -5176,7 +7837,7 @@ export interface components {
     CredentialVerificationOutcome: {
       request_id: components['schemas']['Uuid']
       /** @enum {string} */
-      kind: 'initial' | 'renewal'
+      kind: 'initial' | 'renewal' | 'name_change'
       /** @enum {string} */
       status: 'pending' | 'resolved' | 'cancelled'
       credential_id: components['schemas']['Uuid']
@@ -5211,7 +7872,11 @@ export interface components {
     AccessMode: 'live' | 'frozen' | 'break_glass' | 'organization_operational' | 'support_metadata'
     /** @description The record of one access. It never carries what was read: the table it comes from has no content columns, and the closed query returns this exact shape. */
     AccessEvent: {
-      actor_person_id: components['schemas']['Uuid']
+      /**
+       * Format: uuid
+       * @description Who read. Null when the assistant did: it reads as itself, and no person is its author (ADR-057).
+       */
+      actor_person_id: string | null
       /** Format: uuid */
       subject_person_id: string | null
       /** @description The kind of data that was read, such as `nutrition.intake_entries`. */
@@ -5229,6 +7894,7 @@ export interface components {
     }
     AccessEventPage: {
       items: components['schemas']['AccessEvent'][]
+      page: components['schemas']['Page']
       /** @description How many records matching these filters were removed because this auditor requested or approved the break-glass window they belong to. Reported separately from the list so that it survives an empty one. */
       withheld_from_you: number
     }
@@ -5288,7 +7954,9 @@ export interface components {
       purpose: components['schemas']['BreakGlassPurpose']
       case_reference: string
       sensitivity_tier: components['schemas']['BreakGlassTier']
+      /** @description 0 for every window asked for since ADR-046, because asking opens it. 1 or 2 only on files asked for before, which keep their quorum. */
       required_approvals: number
+      /** @description 60 for every window asked for since ADR-046; 30 or 15 on files asked for before. */
       requested_duration_minutes: number
       /** Format: date-time */
       requested_at: string
@@ -5305,13 +7973,12 @@ export interface components {
       reviewed_at: string | null
       /** @enum {string|null} */
       review_outcome: 'justified' | 'unjustified' | 'incident_opened' | null
+      /** @description Approvals recorded before ADR-046; empty on every window opened since. */
       approvals: components['schemas']['BreakGlassApproval'][]
       exercise_count: number
       /** @description Whether the caller opened this file. The Backoffice session carries no domain identifier, so the server answers this rather than the client re-deriving it from one. */
       viewer_is_requester: boolean
       /** @description A hint for the screen, never authority: it saves offering a button that would always be refused. Every command revalidates on its own. */
-      viewer_can_decide: boolean
-      /** @description A hint for the screen, on the same terms as `viewer_can_decide`. */
       viewer_can_exercise: boolean
     }
     BreakGlassRequestList: {
@@ -5324,16 +7991,18 @@ export interface components {
       purpose: components['schemas']['BreakGlassPurpose']
       case_reference: string
     }
-    BreakGlassDecision: {
-      /** @enum {string} */
-      decision: 'approved' | 'rejected'
-      reason_code: string
-    }
     BreakGlassExercise: {
       category: components['schemas']['BreakGlassCategory']
       resource_type: string
+      before?: components['schemas']['BreakGlassSessionCursor']
       /** Format: uuid */
       resource_id?: string | null
+    }
+    /** @description HU-BO-008: the last session a training read already showed. The read answers the hundred sessions older than it. Only a training category pages; both halves or neither. */
+    BreakGlassSessionCursor: {
+      /** Format: date-time */
+      started_at: string
+      id: components['schemas']['Uuid']
     }
     /** @description Every attempt is recorded before this answers, so `break_glass_event_id` is the evidence of this exact attempt. Only `allowed` carries content, and only for a category whose data the platform stores; the others answer `content_unavailable`. A category that returns content reads only its own kind of data, so pointing it at another is `denied` with `resource_out_of_scope`. */
     BreakGlassExerciseOutcome: {
@@ -5346,10 +8015,13 @@ export interface components {
       occurred_at: string
       category?: components['schemas']['BreakGlassCategory']
     }
-    /** @enum {string} */
-    SupportOperationSourceKind: 'notification' | 'command'
     /**
-     * @description `pending` is a notification not sent yet and `retrying` one that already failed, kept apart so a healthy queue does not read as a pile of failures. `stalled` is a command still processing long after it started.
+     * @description `job` is a scheduled job run that failed; `store_notification` counts the notices a store sent that were refused, per store, reason and hour, with nothing from the notice itself.
+     * @enum {string}
+     */
+    SupportOperationSourceKind: 'notification' | 'command' | 'job' | 'store_notification'
+    /**
+     * @description `pending` is a notification not sent yet and `retrying` one that already failed, kept apart so a healthy queue does not read as a pile of failures. `stalled` is a command still processing long after it started, or a notification a worker consumes still unsent a quarter of an hour after it was due. `failed` is a job run that failed or a refused store notice.
      * @enum {string}
      */
     SupportOperationState:
@@ -5361,6 +8033,23 @@ export interface components {
       | 'stalled'
       | 'succeeded'
       | 'rejected_final'
+      | 'failed'
+    SupportJobHealth: {
+      /** Format: date-time */
+      generated_at: string
+      items: components['schemas']['SupportJobHealthItem'][]
+    }
+    SupportJobHealthItem: {
+      job_name: string
+      /** Format: date-time */
+      last_run_at: string
+      /** @enum {string} */
+      last_outcome: 'succeeded' | 'failed'
+      /** Format: date-time */
+      last_failure_at: string | null
+      last_error_code: string | null
+      failures_24h: number
+    }
     /** @description Identifiers, states, timestamps, error codes and retries. No payload, no stored response, no principal fingerprint and no request hash: this read exists to diagnose without opening anyone's data. */
     SupportOperation: {
       source: components['schemas']['SupportOperationSourceKind']
@@ -5430,6 +8119,14 @@ export interface components {
       oldest_created_at: string | null
       needs_follow_up_count: number | null
     }
+    /** @description Organizations created in Studio waiting for Allfit to activate them before they take clients (TECH-403). `withheld` without a duty that reads the organization directory. */
+    AttentionAwaitingActivationNotice: {
+      /** @enum {string} */
+      availability: 'available' | 'withheld'
+      count: number | null
+      /** Format: date-time */
+      oldest_requested_at: string | null
+    }
     /** @description One notification type or command operation that failed at least twice. `failures` counts failed delivery attempts or stranded commands; `affected` counts the notifications or commands involved. */
     AttentionFailureGroup: {
       source: components['schemas']['SupportOperationSourceKind']
@@ -5465,7 +8162,41 @@ export interface components {
       billing: components['schemas']['AttentionBillingNotice']
       credential_verifications: components['schemas']['AttentionVerificationNotice']
       unclaimed_organizations: components['schemas']['AttentionUnclaimedOrganizationNotice']
+      awaiting_activation: components['schemas']['AttentionAwaitingActivationNotice']
       repeated_failures: components['schemas']['AttentionFailureNotice']
+    }
+    SupportBillingFollowUp: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description How far back a failed charge still needs following up. */
+      window_days: number
+      items: components['schemas']['SupportBillingFollowUpItem'][]
+      has_more: boolean
+    }
+    /** @description One person to follow up. The state of their latest Allfit subscription, since when, and the last charge that failed in the window — never a store reference. */
+    SupportBillingFollowUpItem: {
+      person_id: components['schemas']['Uuid']
+      /**
+       * @description Null when the failed charge has no subscription left behind it.
+       * @enum {string|null}
+       */
+      subscription_status: 'active' | 'grace' | 'suspended' | 'ended' | null
+      plan_name: string | null
+      /** @enum {string|null} */
+      store: 'app_store' | 'google_play' | null
+      /** Format: date-time */
+      grace_until: string | null
+      /** Format: date-time */
+      suspended_at: string | null
+      /** @description Charges that failed within the window. */
+      failed_charges: number
+      last_failed_charge: {
+        /** Format: date-time */
+        occurred_at: string
+        failure_code: string | null
+        amount_minor: number | null
+        currency_code: string | null
+      } | null
     }
     /** @description What a person pays. Closed by enumeration: no means of payment exists in the schema behind it, so there is nothing to filter out of a row. */
     SupportPersonPayments: {
@@ -5553,9 +8284,12 @@ export interface components {
      * @enum {string}
      */
     SupportBlockAvailability: 'available' | 'unknown' | 'not_modelled'
-    /** @description The minimised operational state. No name, no full contact and no identity provider subject appear here, by construction rather than by filtering. */
+    /** @description The operational state, with her name and full contact for an administrator (ADR-046 decision 4). No identity provider subject appears here, by construction rather than by filtering. */
     SupportPersonMetadata: {
       person_id: components['schemas']['Uuid']
+      display_name: string
+      contact_email: string | null
+      contact_phone: string | null
       account_status: string
       /** Format: date-time */
       created_at: string
@@ -5573,19 +8307,69 @@ export interface components {
       active_session_count: number
       /** Format: date-time */
       last_seen_at: string | null
-      has_professional_profile: boolean
+      professional_profile: components['schemas']['SupportPersonFileProfile']
       membership_count: number
       active_membership_count: number
-      relationships_availability: components['schemas']['SupportBlockAvailability']
-      plan_availability: components['schemas']['SupportBlockAvailability']
-      premium_availability: components['schemas']['SupportBlockAvailability']
-      permissions_availability: components['schemas']['SupportBlockAvailability']
+      relationships: components['schemas']['SupportPersonFileRelationships']
+      permissions: components['schemas']['SupportPersonFilePermissions']
+      plan: components['schemas']['SupportPersonFilePlan']
+      pro: components['schemas']['SupportPersonFilePro']
+    }
+    SupportPersonFileProfile: {
+      exists: boolean
+      /** Format: date-time */
+      created_at: string | null
+    }
+    /** @description The gyms the person trains at and has left, counted; never which. */
+    SupportPersonFileRelationships: {
+      active: number
+      ended: number
+      /** Format: date-time */
+      last_started_at: string | null
+      /** Format: date-time */
+      last_ended_at: string | null
+    }
+    /** @description The permissions the person granted, by state; never what or to whom. */
+    SupportPersonFilePermissions: {
+      active: number
+      frozen: number
+      revoked: number
+      /** Format: date-time */
+      last_granted_at: string | null
+      /** Format: date-time */
+      last_revoked_at: string | null
+    }
+    /** @description The person's latest platform subscription. A null status is the free plan with no subscription ever; no amount is carried. */
+    SupportPersonFilePlan: {
+      /** @enum {string|null} */
+      status: 'active' | 'grace' | 'suspended' | 'ended' | null
+      /** Format: date-time */
+      started_at: string | null
+      /** Format: date-time */
+      current_period_end: string | null
+    }
+    /** @description Pro as the platform resolves it now. `until` is set only for a subscription; Pro given by a gym lasts while that relationship stays active. */
+    SupportPersonFilePro: {
+      /** @enum {string} */
+      source: 'subscription' | 'organization' | 'none'
+      /** Format: date-time */
+      until: string | null
+    }
+    /** @description Who she is, how to reach her and the state of her account: what an administrator needs to tell two people apart (ADR-046 decision 4). */
+    SupportPersonMatch: {
+      person_id: components['schemas']['Uuid']
+      display_name: string
+      contact_email: string | null
+      contact_phone: string | null
+      account_status: string
     }
     /** @description The outcome travels beside the items so a client cannot render an unexplained empty list. `HU-BO-006` criterion 3 is a contract obligation here, not a copy decision in one screen. */
     SupportPeopleSearch: {
       /** @enum {string} */
       outcome: 'found' | 'not_found'
-      items: components['schemas']['SupportPersonMetadata'][]
+      items: components['schemas']['SupportPersonMatch'][]
+      /** @description More people match than this page answers; a narrower search finds them. */
+      has_more: boolean
     }
     PlatformRoleAssignmentPage: {
       data: components['schemas']['PlatformRoleAssignment'][]
@@ -5629,6 +8413,8 @@ export interface components {
       discipline_code: string
       code: string
       name: string
+      /** @description The family of target a step of this type takes, read from its effective default result contract, the same one the template validator reads. Null when no default contract is in force, and then every target is refused, so an editor offers none rather than guessing. */
+      activity_family: components['schemas']['ActivityFamily'] | null
     }
     CatalogActivityTypeList: {
       items: components['schemas']['CatalogActivityType'][]
@@ -5699,6 +8485,10 @@ export interface components {
       /** @description Defaults to true on the server. Publishing a new default closes the previous one with a window instead of overwriting it. */
       is_default?: boolean
     }
+    ResultContractVersionList: {
+      activity_type_id: components['schemas']['Uuid']
+      items: components['schemas']['ResultContract'][]
+    }
     ResultContract: {
       id: components['schemas']['UuidV7']
       contract_code: string
@@ -5752,17 +8542,21 @@ export interface components {
     PlatformRoleAssignment: {
       id: components['schemas']['UuidV7']
       person_id: components['schemas']['Uuid']
+      person_name: components['schemas']['PlatformAccessPersonName']
       /** @enum {string} */
       platform_role: 'allfit_admin'
       /** @enum {string} */
       status: 'active' | 'revoked'
       granted_by_person_id: components['schemas']['Uuid']
+      granted_by_name: components['schemas']['PlatformAccessPersonName']
       /** Format: date-time */
       granted_at: string
       revoked_by_person_id: components['schemas']['Uuid'] | null
       /** Format: date-time */
       revoked_at: string | null
     }
+    /** @description HU-BO-029: the person's name as `identity.people` holds it, so the Team screen says who holds access and who granted it. Null only when the person has no name on file. Reading the inventory leaves an access event on every person it names (ADR-046). */
+    PlatformAccessPersonName: string | null
     PlatformDutyGrant: {
       person_id: components['schemas']['Uuid']
       duty_code: components['schemas']['PlatformDutyCode']
@@ -5781,10 +8575,16 @@ export interface components {
     PlatformDutyAssignment: {
       id: components['schemas']['UuidV7']
       person_id: components['schemas']['Uuid']
+      person_name: components['schemas']['PlatformAccessPersonName']
       duty_code: components['schemas']['PlatformDutyCode']
       actor_mode: components['schemas']['PlatformActorMode']
       /** @enum {string} */
       status: 'scheduled' | 'active' | 'suspended' | 'expired' | 'revoked'
+      /**
+       * @description `granted`: granted by another administrator for at most ninety days. `admin_role`: brought by the `allfit_admin` role (ADR-046); it has no end of its own, is never suspended, revoked or recertified alone, and ends when the role is withdrawn.
+       * @enum {string}
+       */
+      basis: 'granted' | 'admin_role'
       /** Format: date-time */
       valid_from: string
       /** Format: date-time */
@@ -5792,6 +8592,7 @@ export interface components {
       /** @constant */
       required_aal: 2
       granted_by_person_id: components['schemas']['Uuid']
+      granted_by_name: components['schemas']['PlatformAccessPersonName']
       recertified_by_person_id: components['schemas']['Uuid'] | null
       /** Format: date-time */
       recertified_at: string | null
@@ -5830,7 +8631,6 @@ export interface components {
         given_name: string
         family_name: string
       }
-      analytics: components['schemas']['AnalyticsIdentity']
       /** Format: date-time */
       assurance_verified_at: string
       /** Format: date-time */
@@ -5907,6 +8707,11 @@ export interface components {
       authenticated: true
       registration_status: components['schemas']['StudioRegistrationStatus']
       identity: components['schemas']['StudioAccountIdentity']
+      /**
+       * Format: date-time
+       * @description Until when this session's sign-in counts as recent, for operations that ask for one. Null when the identity provider did not say when the person authenticated.
+       */
+      recent_authentication_expires_at: string | null
       analytics: components['schemas']['AnalyticsIdentity']
     }
     StudioEntryContext: {
@@ -6060,7 +8865,11 @@ export interface components {
     SpaceFocusAreas: {
       areas: components['schemas']['FocusAreaSet']
     }
-    /** @description The acceptances are `true` and nothing else: a `false` is not a way to decline here, it is an attempt to activate without accepting, and the database refuses it. Declining happens at the terms step, by not going on. */
+    /**
+     * @description The acceptances are `true` and nothing else: a `false` is not a way to decline here, it is an attempt to activate without accepting, and the database refuses it. Declining happens at the terms step, by not going on.
+     *
+     *     `store` is the store of the phone the app runs on, and the app sends it whenever it knows it. It is kept with the attempt and, when the person was on the Allfit Space waitlist, copied to her sign-up (`OP-WL-006`): a referral reward is an offer code of that store. Left out, nothing is recorded.
+     */
     SpaceOnboardingCompletion: {
       given_name: string
       family_name: string
@@ -6068,6 +8877,7 @@ export interface components {
       terms_accepted: true
       /** @constant */
       privacy_notice_accepted: true
+      store?: components['schemas']['SpaceProStore']
     }
     /** @description The Fitness ID, the same one on every retry. */
     SpaceActivatedPerson: {
@@ -6205,12 +9015,21 @@ export interface components {
     }
     SpaceToday: {
       profile: components['schemas']['SpaceTrainingProfile']
+      /** @description The session the person left open, whatever its week or its programme: the last one started when there are several (`HU-SP-053`). */
+      open_session: components['schemas']['SpaceOpenSession'] | null
       /** @description The free session still open, if there is one: what «Entrenamiento libre» resumes instead of starting another (OP-EXE-004). */
       open_free_session_id: components['schemas']['UuidV7'] | null
       current_assignment: components['schemas']['SpaceProgramAssignment'] | null
       /** @description Null on a day the program does not ask for anything. A rest day is an answer, not an absence. */
       session: components['schemas']['SpaceTodaySession'] | null
       week: components['schemas']['SpaceWeekSummary']
+    }
+    SpaceOpenSession: {
+      executed_session_id: components['schemas']['UuidV7']
+      /** @description The routine it came from; null for a free session, which has none. */
+      title: string | null
+      /** Format: date-time */
+      started_at: string
     }
     SpaceTodaySession: {
       planned_session_id: components['schemas']['UuidV7']
@@ -6222,6 +9041,21 @@ export interface components {
       status: string
       /** @description The attempt already open on today's session, if there is one. It is what turns "Empezar" into "Continuar" and what stops a second attempt being started by accident. */
       executed_session_id: components['schemas']['UuidV7'] | null
+      /** @description Whether the session is held, and why. Never `missed`: a day missed that way does not start, so it is not offered. */
+      hold: components['schemas']['SpaceSessionHold'] | null
+    }
+    /** @description What holds a session of a programme a gym assigned, and why. Nothing of the programme starts while it is held, repeats included; an attempt already open is finished. What she trained before is unaffected, and her own programmes are never held. */
+    SpaceSessionHold: {
+      /**
+       * @description `paused`: the cause is in force now, and the session waits for it to be lifted. `missed`: the session's day passed while it was; it stays not done and does not start later. A day missed outranks a pause, whatever the causes.
+       * @enum {string}
+       */
+      state: 'paused' | 'missed'
+      /**
+       * @description `organization_suspension`: the gym is suspended (HU-BO-016). `subscription_suspension`: the gym paused her plan for a pending payment (HU-SP-083). When both hold it, the gym's suspension is the one given, since paying does not lift it.
+       * @enum {string}
+       */
+      cause: 'organization_suspension' | 'subscription_suspension'
     }
     /** @description A finished session as «Compártelo» tells it. Work sets only: a warmup is neither a set here nor kilos lifted, and never a record. */
     SpaceExecutionSummary: {
@@ -6437,6 +9271,8 @@ export interface components {
       done: boolean
       /** @description An attempt already open on this routine, which is what turns "empezar" into "continuar". */
       open_execution_id: components['schemas']['UuidV7'] | null
+      /** @description Whether the session is held, and why. Null for her own programmes and for every session the gym is free to give her. */
+      hold: components['schemas']['SpaceSessionHold'] | null
       /** @description How the last time went. Null when this routine was never trained: the card's reverse then shows the muscles and says nothing else, because a zero would claim a session in which no work was done. */
       last_time: components['schemas']['SpaceRoutineLastTime'] | null
     }
@@ -6520,6 +9356,78 @@ export interface components {
        */
       demo_url: string | null
     }
+    /** @description A movement as the template editor's picker shows it. `scope` says whose it is: the global library's or the organization's own. */
+    StudioMovement: {
+      /** Format: uuid */
+      id: string
+      discipline_code: string
+      name: string
+      scope: components['schemas']['MovementScope']
+      archived: boolean
+      /** @description Muscle codes, the primary one first. Empty for the organization's own. */
+      muscles: string[]
+      equipment: string[]
+      /** Format: uri */
+      demo_url: string | null
+    }
+    StudioMovementPage: {
+      data: components['schemas']['StudioMovement'][]
+      page: components['schemas']['Page']
+    }
+    /** @enum {string} */
+    MovementScope: 'global' | 'organization'
+    /** @enum {string} */
+    MovementRelation: 'variant' | 'regression' | 'progression'
+    OrganizationMovement: {
+      /** Format: uuid */
+      id: string
+      discipline_code: string
+      name: string
+      scope: components['schemas']['MovementScope']
+      archived: boolean
+      /** @description What an edit names in `expected_revision`. */
+      revision: number
+      /** @description Other names it goes by, in alphabetical order. */
+      aliases: string[]
+      /** @description Equipment codes, in the catalogue's order. */
+      equipment: string[]
+      muscles: string[]
+      variant_of: null | components['schemas']['MovementVariantOf']
+      /** @description Whether the name and the discipline are frozen: always for a global movement, and for the organization's own once a published version uses it. */
+      name_locked: boolean
+      /** Format: uri */
+      demo_url: string | null
+    }
+    /** @description The global movement this one is a variant, regression or progression of. */
+    MovementVariantOf: {
+      /** Format: uuid */
+      id: string
+      name: string
+      relation: components['schemas']['MovementRelation']
+      note: string | null
+    }
+    /** @description Of a published global movement, never of another of the organization's own. */
+    MovementVariantInput: {
+      movement_id: components['schemas']['Uuid']
+      relation: components['schemas']['MovementRelation']
+      note?: string | null
+    }
+    OrganizationMovementCreate: {
+      discipline_code: string
+      name: string
+      aliases?: string[]
+      equipment?: string[]
+      variant?: null | components['schemas']['MovementVariantInput']
+    }
+    /** @description `expected_revision` and at least one field to change. A list replaces the whole list; `variant: null` removes it. */
+    OrganizationMovementUpdate: {
+      expected_revision: number
+      discipline_code?: string
+      name?: string
+      aliases?: string[]
+      equipment?: string[]
+      variant?: null | components['schemas']['MovementVariantInput']
+    }
     CatalogueTerm: {
       code: string
       name: string
@@ -6600,6 +9508,8 @@ export interface components {
       routine_cover: components['schemas']['RoutineCover'] | null
       sessions_done: number
       sessions_planned: number
+      /** @description The organization that gave it and manages it, by its display name. Null for a programme she took herself. A managed programme is never editable here. */
+      managed_by: string | null
     }
     SpaceExecution: {
       executed_session_id: components['schemas']['UuidV7']
@@ -6623,6 +9533,8 @@ export interface components {
     SpaceProgramDetail: {
       program_version_id: components['schemas']['UuidV7']
       title: string
+      /** @description Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409. */
+      in_force: boolean
       /** @description The nutrition goal an Allfit programme brings, sized to the person's latest weight. Null for a programme the person owns, with no weight recorded, or with no reference for its goal. */
       nutrition: components['schemas']['SpaceProgramNutrition'] | null
       /** @description What the program is, in the words somebody deciding needs. */
@@ -6659,6 +9571,8 @@ export interface components {
       /** @description What this movement weighed last time, set by set, from the most recent session that finished. Absent when there is nothing to look back at — and on the program detail, where there is no session to look back from. */
       previous?: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       /** @description The sets the routine asked for, in order, with their kind. The session opens each row with it and the person can change it (ADR-033). Empty for a step published before sets existed, where `target` is all there is; absent on the program detail. */
@@ -6754,6 +9668,9 @@ export interface components {
       | components['schemas']['SpaceTrainingGoalDeclaration']
       | components['schemas']['SpaceTrainingExperienceDeclaration']
       | components['schemas']['SpaceTrainingDisciplineDeclaration']
+      | components['schemas']['SpaceTrainingDaysDeclaration']
+      | components['schemas']['SpaceSessionDurationDeclaration']
+      | components['schemas']['SpaceTrainingPlaceDeclaration']
     /** @description Only one goal is principal, so declaring a second time replaces which one that is rather than adding to a set. */
     SpaceTrainingGoalDeclaration: {
       /**
@@ -6786,6 +9703,9 @@ export interface components {
       | components['schemas']['SpaceTrainingGoalClaim']
       | components['schemas']['SpaceTrainingExperienceClaim']
       | components['schemas']['SpaceTrainingDisciplineClaim']
+      | components['schemas']['SpaceTrainingDaysClaim']
+      | components['schemas']['SpaceSessionDurationClaim']
+      | components['schemas']['SpaceTrainingPlaceClaim']
     SpaceTrainingGoalClaim: {
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -6812,6 +9732,189 @@ export interface components {
       attribute_code: 'training_discipline'
       value_text: components['schemas']['TrainingDiscipline']
       superseded_claim_id: components['schemas']['SupersededClaimId']
+    }
+    /**
+     * @description HU-SP-012 criterion 3. A string and not a number because the attribute is an enum in the catalogue: a numeric attribute has no range there, and nine days must be refused by the database, not only by a client.
+     * @enum {string}
+     */
+    TrainingDaysPerWeek: '1' | '2' | '3' | '4' | '5' | '6' | '7'
+    /**
+     * @description HU-SP-012 criterion 3, as ranges: what someone knows is how much fits, not an exact number. Nobody who programs training has validated the cuts yet.
+     * @enum {string}
+     */
+    SessionDuration: 'up_to_30_min' | '30_to_45_min' | '45_to_60_min' | 'over_60_min'
+    /**
+     * @description HU-SP-013 criterion 1. `multiple` is "several places", an answer and not the absence of one.
+     * @enum {string}
+     */
+    TrainingPlace: 'gym' | 'home' | 'outdoors' | 'multiple'
+    /**
+     * @description HU-SP-013 criterion 2. The codes of the equipment catalogue, listed here because the question cannot wait for that catalogue to be published.
+     * @enum {string}
+     */
+    AvailableEquipmentPiece:
+      | 'bodyweight'
+      | 'dumbbell'
+      | 'kettlebell'
+      | 'barbell'
+      | 'bench'
+      | 'pull_up_bar'
+      | 'cable'
+      | 'machine'
+      | 'cardio_machine'
+    /** @description Always ordered by code. */
+    AvailableEquipmentSet: components['schemas']['AvailableEquipmentPiece'][]
+    SpaceAvailableEquipmentDeclaration: {
+      /** @description The whole set; what is absent here is withdrawn. At least one piece. */
+      equipment: components['schemas']['AvailableEquipmentSet'] & unknown
+    }
+    /** @description The equipment in force after the command, which on a replay is simply the set in force. */
+    SpaceAvailableEquipment: {
+      equipment: components['schemas']['AvailableEquipmentSet']
+    }
+    SpaceTrainingDaysDeclaration: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'training_days_per_week'
+      value_text: components['schemas']['TrainingDaysPerWeek']
+    }
+    SpaceSessionDurationDeclaration: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'session_duration'
+      value_text: components['schemas']['SessionDuration']
+    }
+    SpaceTrainingPlaceDeclaration: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'training_place'
+      value_text: components['schemas']['TrainingPlace']
+    }
+    SpaceTrainingDaysClaim: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'training_days_per_week'
+      value_text: components['schemas']['TrainingDaysPerWeek']
+      superseded_claim_id: components['schemas']['SupersededClaimId']
+    }
+    SpaceSessionDurationClaim: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'session_duration'
+      value_text: components['schemas']['SessionDuration']
+      superseded_claim_id: components['schemas']['SupersededClaimId']
+    }
+    SpaceTrainingPlaceClaim: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      attribute_code: 'training_place'
+      value_text: components['schemas']['TrainingPlace']
+      superseded_claim_id: components['schemas']['SupersededClaimId']
+    }
+    SpaceIdentity: {
+      given_name: string
+      family_name: string
+      username: string | null
+      /** Format: date-time */
+      active_since: string
+      /** @description The person's Founding Member number, or null when she holds none. It is hers from the moment her waitlist sign-up is linked to this account (`OP-WL-006`, HU-SP-119) and it never changes afterwards. */
+      founding_member_number: number | null
+      email: {
+        address: string | null
+        verified: boolean
+        /** @description The change under way, or null when there is none. */
+        pending: components['schemas']['SpaceEmailChange'] | null
+      }
+      phone: components['schemas']['SpaceContactPhone']
+      /** @description How the person signs in, by provider and link date; never the provider's subject. */
+      accounts: {
+        provider: string
+        /** Format: date-time */
+        linked_at: string
+      }[]
+    }
+    /** @description The contact phone, as she gave it; only she reads it unmasked. In V1 it is never verified (ADR-050). */
+    SpaceContactPhone: {
+      number: string | null
+      verified: boolean
+    }
+    /** @description Exactly one of `phone` or `email`. */
+    SpaceContactCorrection: {
+      /** @description E.164 once spaces, dashes and parentheses are dropped; null removes it. */
+      phone?: string | null
+      /** @description The new address. Trimmed and lower-cased; nothing changes until its code comes back. */
+      email?: string
+    }
+    SpaceEmailChange: {
+      address: string
+      /** @enum {string} */
+      status: 'awaiting_code' | 'applying'
+      /**
+       * Format: date-time
+       * @description When the code stops working; meaningless once applying.
+       */
+      expires_at: string
+    }
+    /** @description The new password follows the sign-up policy and differs from the current one. Neither is ever stored by Allfit. */
+    SpacePasswordChange: {
+      current_password: string
+      new_password: string
+    }
+    SpaceContactVerification: {
+      code: string
+    }
+    SpaceContactVerificationResult: {
+      /** @enum {string} */
+      outcome: 'applying'
+    }
+    SpaceOwnName: {
+      given_name: string
+      family_name: string
+      /** @description Lower-cased by the server; a letter first, then letters, digits or underscores. */
+      username: string
+    }
+    SpaceOwnBiologicalSex: {
+      /** @description Null is declining, a valid answer that clears the value. */
+      biological_sex: components['schemas']['BiologicalSex'] | null
+    }
+    SpaceProfileVersion: {
+      /** @description One member for a single-valued attribute; the whole set for a set. */
+      values: string[]
+      provenance: components['schemas']['Provenance']
+      /** Format: date-time */
+      valid_from: string
+    }
+    SpaceProfileAttribute: {
+      /** @description A code of the attribute catalogue, as a string so a new member does not break an older client, which should leave a code it does not know out. */
+      attribute_code: string
+      values: string[]
+      provenance: components['schemas']['Provenance']
+      /**
+       * @description Selection rule v1. What the person declared wins; without it, the most recent version of any provenance.
+       * @enum {string}
+       */
+      selected_because: 'declared_by_you' | 'most_recent'
+      /** Format: date-time */
+      valid_from: string
+      /** @description Every other live version, newest first. Never hidden, never deleted. */
+      alternatives: components['schemas']['SpaceProfileVersion'][]
+    }
+    SpaceFitnessProfile: {
+      biological_sex: components['schemas']['BiologicalSex'] | null
+      /** @description One entry per attribute with a live claim, ordered by code. An unanswered attribute is absent. */
+      attributes: components['schemas']['SpaceProfileAttribute'][]
     }
     /** @description The claim this one replaced, or null on a first declaration. Returned because it is the app's proof that a correction was recorded as a correction and not as an edit. */
     SupersededClaimId: components['schemas']['UuidV7'] | null
@@ -7095,6 +10198,34 @@ export interface components {
       /** Format: email */
       contact: string
       scopes: components['schemas']['ClientInvitationScopeRequest'][]
+      program?: components['schemas']['ClientInvitationProgramRequest']
+    }
+    /**
+     * @description A first program for the person, answered by her on its own. Only a coach may propose one, and only beside a request for `relationship_training` at `contribute`.
+     * @example {
+     *       "program_version_id": "018f6f8d-2b00-7a00-8000-000000000201",
+     *       "starts_on": "2026-11-09",
+     *       "timezone": "America/Bogota"
+     *     }
+     */
+    ClientInvitationProgramRequest: {
+      /** @description A published version of one of this organization's programs. */
+      program_version_id: components['schemas']['Uuid']
+      /**
+       * Format: date
+       * @description Tentative. Today or later in `timezone`; if she accepts after it, the program starts the day she accepts.
+       */
+      starts_on: string
+      /** @description Only the last resort. The calendar uses the zone her device sends with the answer, else the one it last set up. */
+      timezone: components['schemas']['IanaTimeZone']
+    }
+    /** @description The program the invitation offers, as Studio proposed it. */
+    ClientInvitationProgramProposal: {
+      invitation_intent_id: components['schemas']['UuidV7']
+      program_version_id: components['schemas']['Uuid']
+      /** Format: date */
+      starts_on: string
+      timezone: components['schemas']['IanaTimeZone']
     }
     ClientInvitation: {
       id: components['schemas']['UuidV7']
@@ -7107,6 +10238,8 @@ export interface components {
       /** Format: date-time */
       expires_at: string
       scope_codes: components['schemas']['ScopeCode'][]
+      /** @description Null when the invitation offers no program. */
+      program_proposal: components['schemas']['ClientInvitationProgramProposal'] | null
       /** @description True when an equivalent pending invitation already existed. */
       reused: boolean
     }
@@ -7138,6 +10271,35 @@ export interface components {
       /** Format: date-time */
       expires_at: string
       scope_options: components['schemas']['ClientInvitationScopeOption'][]
+      /** @description Null when the invitation offers no program. */
+      program_proposal: components['schemas']['ClientInvitationProgramOffer'] | null
+    }
+    /** @description The first program the organization offers, as she is shown it before answering. It needs `required_scope` granted to be created. */
+    ClientInvitationProgramOffer: {
+      /** @description The proposal she answers with `program_decision`. */
+      invitation_intent_id: components['schemas']['UuidV7']
+      program_version_id: components['schemas']['Uuid']
+      title: string
+      version_number: number
+      /** @description Its length in weeks; null for one that repeats forever. */
+      weeks: number | null
+      repeats_forever: boolean
+      /**
+       * Format: date
+       * @description Tentative; the day she accepts if that is later.
+       */
+      starts_on: string
+      required_scope: {
+        /** @enum {string} */
+        scope_code: 'relationship_training'
+        /** @enum {string} */
+        access_level: 'contribute'
+      }
+      /**
+       * @description Null until she answers.
+       * @enum {string|null}
+       */
+      decision: 'accepted' | 'rejected' | null
     }
     /** @description The invitation is named by the emailed token or, for one found among the caller's pending invitations, by its id. Exactly one of the two. Either way only the person whose verified email it was addressed to may decide it. */
     ClientInvitationDecisionCreate: {
@@ -7150,6 +10312,13 @@ export interface components {
       scope_decisions?: {
         [key: string]: 'accepted' | 'rejected'
       }
+      /**
+       * @description The answer to the program the invitation offers. Left out, it is declined. Only allowed when the invitation offers one.
+       * @enum {string}
+       */
+      program_decision?: 'accepted' | 'rejected'
+      /** @description The zone of her device. The accepted program's calendar uses it, before the zone her device last set up and the one Studio proposed. */
+      timezone?: components['schemas']['IanaTimeZone']
     } & (unknown | unknown)
     /** @description An invitation still waiting for an answer, addressed to the caller's verified email. Enough to say who is waiting and until when; what it asks for is read by id. */
     ClientInvitationPending: {
@@ -7194,7 +10363,21 @@ export interface components {
       relationship_id: components['schemas']['UuidV7'] | null
       /** @description Possibly empty. An accepted relationship with no granted scope is a valid outcome, not a failure. */
       granted_scope_codes: components['schemas']['ScopeCode'][]
+      /** @description Null when the invitation offered no program. */
+      program_proposal: components['schemas']['ClientInvitationProgramOutcome'] | null
       replayed: boolean
+    }
+    /** @description What became of the program the invitation offered. Accepted and created carries `assignment_id`; accepted and not created carries `unmaterialized_reason`; declined carries neither. */
+    ClientInvitationProgramOutcome: {
+      invitation_intent_id: components['schemas']['UuidV7']
+      intent_status: components['schemas']['TeamInvitationIntentStatus']
+      /** @description The gym's managed program, now in her Space. */
+      assignment_id: components['schemas']['Uuid'] | null
+      /**
+       * @description `training_not_granted`: she accepted it without granting `relationship_training` at `contribute`. `program_unavailable`: the version was retired before she answered, and none replaces it.
+       * @enum {string|null}
+       */
+      unmaterialized_reason: 'training_not_granted' | 'program_unavailable' | null
     }
     TeamInvitationCreate: {
       /** @enum {string} */
@@ -7532,6 +10715,18 @@ export interface components {
     ClientDirectoryPage: {
       data: components['schemas']['ClientDirectoryItem'][]
       page: components['schemas']['Page']
+      guest_quota: components['schemas']['StudioGuestQuota']
+    }
+    /** @description How full the gym is against the quota Allfit sold it. It carries nothing about who set that number or when. */
+    StudioGuestQuota: {
+      /** @description Null is no limit, which is not the same as a limit of zero. */
+      seats: number | null
+      /** @description Live relationships plus client invitations still awaiting an answer. An invitation that was rejected, revoked or has run out of time has freed its place, and so has a terminated relationship. */
+      occupied: number
+      /** @description Null when there is no limit. Zero when the quota is full or already exceeded, because there is no such thing as a negative place. */
+      places_left: number | null
+      /** @description The gym has more taken than it was sold, because Allfit lowered the number. Nobody is removed; new invitations, and acceptances that would add to it, are refused. */
+      over_quota: boolean
     }
     /** @description One authorization, as the organization sees it. Every field is about the permission and none is from the data it covers: the category it names, the version agreed, whether it still stands, and the dates that bound it. The day a field carrying content is added here, T-PRV-SCOPES-01 fails. */
     AuthorizedScopeItem: {
@@ -7654,13 +10849,143 @@ export interface components {
       /** @description Personal active memberships followed by terminated membership history. */
       memberships: components['schemas']['StudioMembership'][]
     }
+    /** @enum {string} */
+    SpaceNotificationCategory:
+      | 'relationship'
+      | 'assignment'
+      | 'consent'
+      | 'correction'
+      | 'nutrition'
+      | 'assistant'
+      | 'security'
+    /**
+     * @description V1 sends no SMS (ADR-050).
+     * @enum {string}
+     */
+    SpaceNotificationChannel: 'email' | 'push'
+    SpaceNotificationPreference: {
+      category: components['schemas']['SpaceNotificationCategory']
+      channel: components['schemas']['SpaceNotificationChannel']
+      /** @description A pair she never chose is enabled. */
+      enabled: boolean
+      /** @description True for security, which cannot be turned off. */
+      locked: boolean
+      /** @description Whether the channel can deliver: email needs a verified contact email, push a registered phone. An unavailable channel cannot be turned on. */
+      available: boolean
+    }
+    SpaceNotificationPreferences: {
+      /** @description Every category by every channel, in the order the screen draws them. */
+      preferences: components['schemas']['SpaceNotificationPreference'][]
+    }
+    SpaceNotificationPreferenceChoice: {
+      category: components['schemas']['SpaceNotificationCategory']
+      channel: components['schemas']['SpaceNotificationChannel']
+      enabled: boolean
+    }
+    SpaceNotificationPreferencesPut: {
+      /** @description Every category and channel she was given, exactly once: the set is sent back whole, as it was read. */
+      preferences: components['schemas']['SpaceNotificationPreferenceChoice'][]
+    }
+    SpacePreferences: {
+      /** @description Null until she chooses; the app then follows the phone. */
+      mass_unit: ('kg' | 'lb') | null
+      /** @description Null until she chooses; the app then follows the phone. */
+      distance_unit: ('km' | 'mi') | null
+      /** @description Null until she chooses; the app then follows the phone, and email and push go out in Spanish. */
+      locale: ('es' | 'en') | null
+    }
+    /** @enum {string} */
+    SpacePushPlatform: 'ios' | 'android'
+    SpacePushDeviceRegistration: {
+      /** @description The Expo push token of this installation. */
+      token: string
+      platform: components['schemas']['SpacePushPlatform']
+    }
+    SpacePushDevice: {
+      id: components['schemas']['Uuid']
+      platform: components['schemas']['SpacePushPlatform']
+      /** Format: date-time */
+      registered_at: string
+      /** Format: date-time */
+      last_seen_at: string
+    }
+    /** @enum {string} */
+    SpaceNoticeKind:
+      | 'client_invitation'
+      | 'cover_proposed'
+      | 'professional_changed'
+      | 'relationship_ended'
+      | 'plan_paused'
+      | 'plan_resumed'
+      | 'plan_ended'
+      | 'program_assigned'
+      | 'correction_proposed'
+      | 'goal_proposed'
+      | 'password_changed'
+      | 'email_changed'
+      | 'assistant_proposal'
+      | 'assistant_alert'
+      | 'assistant_note'
+    /** @enum {string} */
+    SpaceNoticeSubjectType:
+      | 'invitation'
+      | 'relationship_professional_assignment'
+      | 'service_relationship'
+      | 'plan_subscription'
+      | 'program_assignment'
+      | 'correction_proposal'
+      | 'nutrition_goal_version'
+      | 'password_change'
+      | 'identity_action_request'
+      | 'assistant_proposal'
+      | 'assistant_notice'
+    SpaceNotice: {
+      id: components['schemas']['UuidV7']
+      kind: components['schemas']['SpaceNoticeKind']
+      category: components['schemas']['SpaceNotificationCategory']
+      /** @description What the notice points to, so the app can open where it is resolved. */
+      subject: {
+        type: components['schemas']['SpaceNoticeSubjectType']
+        id: components['schemas']['Uuid']
+      }
+      organization_id: components['schemas']['Uuid'] | null
+      /** Format: date-time */
+      occurred_at: string
+      read_at: string | null
+      /** @description Whether its subject still waits on her decision, read from the subject. */
+      awaiting: boolean
+      /** @description The subject's own expiry while it awaits; null otherwise or when it has none. */
+      expires_at: string | null
+      /** @description The names the sentence needs, and nothing about her. */
+      names: {
+        organization: string | null
+        professional: string | null
+        program: string | null
+      }
+    }
+    SpaceNoticePage: {
+      items: components['schemas']['SpaceNotice'][]
+      /** @description Null on the last page. */
+      next_cursor: string | null
+      awaiting_count: number
+      unread_count: number
+    }
+    /** @enum {string} */
+    InterfaceTheme: 'dark' | 'light'
+    StudioPreferences: {
+      /** @description Null until the person chooses. The server invents no default: Studio shows its own. */
+      theme: components['schemas']['InterfaceTheme'] | null
+    }
+    StudioPreferencesPut: {
+      theme: components['schemas']['InterfaceTheme']
+    }
     /** Format: uuid */
     Uuid: string
     /** Format: uuid */
     UuidV4: string
     /** Format: uuid */
     UuidV7: string
-    IanaTimeZone: string | 'UTC' | unknown
+    IanaTimeZone: string
     /** @enum {string} */
     CompletenessLevel: 'partial' | 'summary' | 'detailed' | 'sensor_enriched'
     /** @enum {string} */
@@ -7678,6 +11003,289 @@ export interface components {
       | 'nutrition_media'
     /** @enum {string} */
     AccessLevel: 'read' | 'contribute'
+    /** @description The card of a client the caller attends (`attending`), or, for thirty days, why a coach who attended her no longer does (`former`). */
+    StudioClientCard:
+      | components['schemas']['StudioAttendedClientCard']
+      | components['schemas']['StudioFormerClientCard']
+    StudioAttendedClientCard: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'attending'
+      person_id: components['schemas']['Uuid']
+      display_name: string
+      relationship: {
+        id: components['schemas']['Uuid']
+        /** Format: date-time */
+        started_at: string
+      }
+      /** @description How the caller attends her. A cover ends on a day of the organization's calendar; a holder has no end. */
+      attendance: {
+        /** @enum {string} */
+        role: 'holder' | 'substitute'
+        /** Format: date */
+        ends_on: string | null
+      }
+      /** @description Each category she shares now, in the order of `ScopeCode`. Meal photos only appear while she also shares her meals. */
+      sections: components['schemas']['StudioClientCardSection'][]
+      /** @description Categories she withdrew and has not shared again. */
+      withdrawn: components['schemas']['StudioClientCardWithdrawal'][]
+    }
+    StudioClientCardSection: {
+      scope_code: components['schemas']['ScopeCode']
+      scope_version: number
+      access_level: components['schemas']['AccessLevel']
+      /** Format: date-time */
+      granted_at: string
+      /** @description The operations that read this category, each audited on its own. */
+      reads: components['schemas']['StudioClientCardRead'][]
+    }
+    /** @enum {string} */
+    StudioClientCardRead:
+      | 'getAuthorizedClientTrainingProfile'
+      | 'listAuthorizedClientExecutions'
+      | 'getAuthorizedClientProgress'
+      | 'listRelationshipAssignments'
+      | 'listAuthorizedClientBodyProgress'
+      | 'listAuthorizedClientBodyPhotos'
+      | 'listAuthorizedClientHealthContext'
+      | 'listAuthorizedClientNutritionMeals'
+      | 'listAuthorizedClientNutritionDailySummaries'
+      | 'listAuthorizedClientNutritionGoalVersions'
+      | 'getAuthorizedClientNutritionMealPhoto'
+    StudioClientCardWithdrawal: {
+      scope_code: components['schemas']['ScopeCode']
+      /** Format: date-time */
+      withdrawn_at: string
+    }
+    /** @description Why the caller stopped attending her. Nothing of hers but the id he asked for. */
+    StudioFormerClientCard: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'former'
+      person_id: components['schemas']['Uuid']
+      reason: components['schemas']['StudioClientLossReason']
+      /** Format: date-time */
+      lost_at: string
+    }
+    /**
+     * @description She left the organization (`relationship_ended`), the caller's attendance ended while the link went on (`assignment_ended`), or his cover ran out (`substitution_ended`).
+     * @enum {string}
+     */
+    StudioClientLossReason: 'relationship_ended' | 'assignment_ended' | 'substitution_ended'
+    StudioToday: {
+      organization_id: components['schemas']['Uuid']
+      /** Format: date-time */
+      generated_at: string
+      /** @description Nothing waits. `team` is a state and never makes it false. */
+      empty: boolean
+      /** @description Only the notices the caller's roles let her resolve. */
+      notices: {
+        client_invitations?: components['schemas']['StudioTodayInvitations']
+        unassigned_relationships?: components['schemas']['StudioTodayRelationships']
+        termination_requests?: components['schemas']['StudioTodayTerminationRequests']
+        team_invitations?: components['schemas']['StudioTodayInvitations']
+        team?: components['schemas']['StudioTodayTeam']
+        new_relationships?: components['schemas']['StudioTodayRelationships']
+        training?: components['schemas']['StudioTodayTraining']
+        assistant?: components['schemas']['StudioTodayAssistant']
+      }
+      /** @description How the organization is doing: only the indicators the caller's roles open. States, never work waiting. */
+      indicators?: {
+        training_adherence?: components['schemas']['StudioTodayTrainingAdherence']
+        relationship_changes?: components['schemas']['StudioTodayRelationshipChanges']
+        professional_load?: components['schemas']['StudioTodayProfessionalLoad']
+      }
+    }
+    /** @description What the clients the caller attends who share `relationship_training` had due and logged, summed over eight closed weeks, oldest first. A week closes in the program's timezone and the eight end at the latest one closed for every client summed. Cancelled and paused sessions were never due; an annulled session is not logged, and neither is one the client hid from this relationship. A week with nothing due says 0 and 0, which is not a rate of zero. Only sums: no name and no figure of one person. */
+    StudioTodayTrainingAdherence: {
+      /** @description How many clients the sums cover. */
+      clients: number
+      weeks: {
+        /**
+         * Format: date
+         * @description The Monday the week begins on.
+         */
+        week_starts_on: string
+        planned: number
+        logged: number
+      }[]
+    }
+    /** @description Relationships begun and ended in each of the last six months of the viewer's timezone, this month last. Counts only. */
+    StudioTodayRelationshipChanges: {
+      months: {
+        month: string
+        started: number
+        ended: number
+      }[]
+    }
+    /** @description The live relationships each coach holds today. Every member with the coach role in force is counted, the ones who hold nobody included; covering somebody is not holding. Most clients first. */
+    StudioTodayProfessionalLoad: {
+      /** @description Every coach, listed or not. */
+      count: number
+      /** @description Live relationships with no holder in effect. */
+      unassigned: number
+      items: {
+        membership_id: components['schemas']['Uuid']
+        display_name: string
+        clients: number
+      }[]
+    }
+    /** @description The operation that resolves a notice, with the query it opens with. */
+    StudioTodayLink: {
+      /** @enum {string} */
+      operation_id:
+        | 'listStudioOrganizationClients'
+        | 'assignRelationshipHolder'
+        | 'terminateRelationship'
+        | 'listStudioTeamInvitations'
+        | 'listStudioOrganizationMemberships'
+        | 'getStudioClientCard'
+      query: {
+        [key: string]: string
+      }
+    }
+    /** @description Invitations still unanswered (`awaiting`) or lapsed in the last seven days (`lapsed`), newest first, with the contact masked. */
+    StudioTodayInvitations: {
+      count: number
+      awaiting: number
+      lapsed: number
+      items: {
+        invitation_id: components['schemas']['Uuid']
+        contact: string
+        /** @enum {string} */
+        state: 'awaiting' | 'lapsed'
+        /** Format: date-time */
+        created_at: string
+        /** Format: date-time */
+        expires_at: string
+        /** @description Team invitations only. */
+        proposed_role_code?: string
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    StudioTodayRelationships: {
+      count: number
+      items: {
+        relationship_id: components['schemas']['Uuid']
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        /** Format: date-time */
+        started_at: string
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    StudioTodayTerminationRequests: {
+      count: number
+      items: {
+        request_id: components['schemas']['Uuid']
+        relationship_id: components['schemas']['Uuid']
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        /** Format: date-time */
+        requested_at: string
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    /** @description Members with a role in force, by role. */
+    StudioTodayTeam: {
+      count: number
+      by_role: {
+        role_code: string
+        count: number
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    StudioTodayTraining: {
+      count: number
+      /** @description The most unlogged first. */
+      items: {
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        relationship_id: components['schemas']['Uuid']
+        /** @description Her last closed week, when anything was due in it. */
+        closed_week: {
+          /** Format: date */
+          week_starts_on: string
+          planned: number
+          not_logged: number
+        } | null
+        /** @description What she finished inside the relationship in the last forty-eight hours. */
+        recent_results: {
+          count: number
+          /** Format: date-time */
+          last_ended_at: string | null
+        }
+        /** @description What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice. */
+        assistant?: {
+          proposals: number
+          notices: number
+        }
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    /** @description HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them. */
+    StudioTodayAssistant: {
+      count: number
+      /** @description Whoever has something to decide first, then the newest. */
+      items: {
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        relationship_id: components['schemas']['Uuid']
+        /** @description Proposals that wait for the caller's decision. */
+        proposals: number
+        /** @description Notices the caller has not marked seen. */
+        notices: number
+        /**
+         * Format: date-time
+         * @description When the newest of them was written.
+         */
+        latest_at: string
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    /** @description One read of her data by somebody else. */
+    MyAccessEvent: {
+      /** Format: date-time */
+      occurred_at: string
+      actor: {
+        /**
+         * @description A professional of an organization, the Allfit One team, or the assistant, which reads as itself.
+         * @enum {string}
+         */
+        kind: 'professional' | 'allfit_team' | 'assistant'
+        /** @description Null for the assistant, which is not a person. */
+        display_name: string | null
+      }
+      organization: {
+        id: components['schemas']['Uuid']
+        display_name: string
+      } | null
+      /**
+       * @description Whether the professional read as her holder or as a cover.
+       * @enum {string|null}
+       */
+      attendance: 'holder' | 'substitute' | null
+      /** @enum {string} */
+      access_mode: 'live' | 'frozen' | 'break_glass' | 'support_metadata'
+      scope_code: components['schemas']['ScopeCode'] | null
+      scope_version: number | null
+      resource: string
+      /** @enum {string} */
+      result: 'allowed' | 'denied'
+      /**
+       * @description What the assistant read it for: to help the person herself, or the professional who attends her in the organization. Null for a read by a person.
+       * @enum {string|null}
+       */
+      purpose: 'assistant_for_person' | 'assistant_for_professional' | null
+    }
+    MyAccessEventPage: {
+      data: components['schemas']['MyAccessEvent'][]
+      page: components['schemas']['Page']
+    }
     SessionTemplateCreate: {
       discipline_code: string
       title: string
@@ -7953,6 +11561,7 @@ export interface components {
      *       "version_number": 1,
      *       "status": "published",
      *       "title": "Bloque de fuerza",
+     *       "repeats_forever": false,
      *       "sessions": [
      *         {
      *           "position": 1,
@@ -7974,6 +11583,8 @@ export interface components {
       status: 'published' | 'deprecated'
       title: string
       notes?: string | null
+      /** @description True when the program has no end: its last week is followed by the first again (ADR-032). Fixed at publication like the rest of the version. */
+      repeats_forever: boolean
       sessions: components['schemas']['ProgramVersionSessionCreate'][]
       /** Format: date-time */
       published_at: string
@@ -7990,9 +11601,13 @@ export interface components {
      */
     ProgramAssignmentCreate: {
       program_version_id: components['schemas']['Uuid']
-      /** Format: date */
+      /**
+       * Format: date
+       * @description Today or later in the person's own day.
+       */
       starts_on: string
-      timezone: components['schemas']['IanaTimeZone']
+      /** @description Only a fallback. The calendar uses the zone the person's device last sent, and this one only when she never opened Space. */
+      timezone?: components['schemas']['IanaTimeZone']
     }
     /**
      * @example {
@@ -8000,11 +11615,14 @@ export interface components {
      *       "status": "active",
      *       "origin_relationship_id": "018f6f8d-2b00-7a00-8000-000000000301",
      *       "program_version_id": "018f6f8d-2b00-7a00-8000-000000000201",
+     *       "starts_on": "2026-07-27",
+     *       "timezone": "America/Bogota",
      *       "management": {
      *         "relationship_id": "018f6f8d-2b00-7a00-8000-000000000301",
      *         "since": "2026-07-27T09:14:00-05:00"
      *       },
-     *       "planned_sessions_created": 24
+     *       "planned_sessions_created": 24,
+     *       "schedule_overlaps": false
      *     }
      */
     ProgramAssignment: {
@@ -8013,13 +11631,157 @@ export interface components {
       status: 'active'
       origin_relationship_id: components['schemas']['Uuid']
       program_version_id: components['schemas']['Uuid']
+      /** Format: date */
+      starts_on: string
+      /** @description The zone the calendar was planted in, which may not be the one sent. */
+      timezone: components['schemas']['IanaTimeZone']
       management: components['schemas']['AssignmentManagement']
       planned_sessions_created: number
+      /** @description Whether a session still waiting in another program she follows falls inside this one's span. A warning, never a refusal, and never with what. */
+      schedule_overlaps: boolean
+    }
+    RelationshipAssignmentPage: {
+      data: components['schemas']['RelationshipAssignment'][]
+      page: components['schemas']['Page']
+    }
+    RelationshipAssignment: {
+      id: components['schemas']['Uuid']
+      /**
+       * @description `cancelled` is an assignment the organization stopped (OP-PLN-014); `ended` one that ended otherwise.
+       * @enum {string}
+       */
+      status: 'active' | 'detached_pending_choice' | 'ended' | 'cancelled'
+      program_version: {
+        id: components['schemas']['Uuid']
+        program_id: components['schemas']['Uuid']
+        version_number: number
+        title: string
+        repeats_forever: boolean
+      }
+      /** Format: date */
+      starts_on: string
+      timezone: components['schemas']['IanaTimeZone']
+      /** Format: date-time */
+      assigned_at: string
+      /** @description Null once the organization no longer manages it. */
+      management: components['schemas']['AssignmentManagement'] | null
+      /** @description Every session planted so far, in calendar order. An open-ended version grows one week at a time, as the person reaches it. */
+      sessions: components['schemas']['RelationshipAssignmentSession'][]
+      /** @description The prescription revisions in force, the latest of each kind on each step, by step and kind. Kept after the organization stops managing the program. */
+      adjustments: components['schemas']['PrescriptionRevision'][]
+    }
+    RelationshipAssignmentSession: {
+      id: components['schemas']['Uuid']
+      template_version_id: components['schemas']['Uuid']
+      title: string
+      /** Format: date */
+      week_starts_on: string
+      program_day: number
+      /**
+       * Format: date
+       * @description The day in the person's own time zone.
+       */
+      scheduled_on: string
+      /** @enum {string} */
+      status: 'scheduled' | 'paused' | 'cancelled' | 'completed'
+      /** @description Whether the person started it; a started session no longer moves. */
+      started: boolean
+      /** @description What to send as `expected_revision` to move it. */
+      revision_number: number
     }
     AssignmentManagement: {
       relationship_id: components['schemas']['Uuid']
       /** Format: date-time */
       since: string
+    }
+    /**
+     * @example {
+     *       "scheduled_on": "2026-11-11",
+     *       "expected_revision": 0
+     *     }
+     */
+    PlannedSessionReschedule: {
+      /**
+       * Format: date
+       * @description The new day in the person's own zone: today or later, not before the program starts, and inside the session's calendar week.
+       */
+      scheduled_on: string
+      expected_revision: components['schemas']['ExpectedRevision']
+    }
+    /**
+     * @description What one revision adjusts (DD 9.15). Sets, reps and load fit a strength step; distance, duration and pace an endurance one; rounds, work and rest an interval; hold, repetitions and side a mobility one; effort fits strength and intervals, and a note fits any step.
+     * @enum {string}
+     */
+    PrescriptionAdjustmentKind:
+      | 'target_sets'
+      | 'target_reps'
+      | 'target_load'
+      | 'target_rpe'
+      | 'target_distance'
+      | 'target_duration'
+      | 'target_pace'
+      | 'rounds'
+      | 'work_duration'
+      | 'rest_duration'
+      | 'hold_duration'
+      | 'target_repetitions'
+      | 'side'
+      | 'notes'
+    /**
+     * @example {
+     *       "planned_step_id": "018f6f8d-2b00-7a00-8000-000000000501",
+     *       "kind": "target_load",
+     *       "value": 70,
+     *       "unit_code": "kg"
+     *     }
+     */
+    PrescriptionRevisionCreate: {
+      /** @description A step of the assigned version, as `readAssignmentPrescription` names it. */
+      planned_step_id: components['schemas']['Uuid']
+      kind: components['schemas']['PrescriptionAdjustmentKind']
+      /** @description Typed by `kind`: an integer for counts, seconds for durations, a number for load, distance, pace and effort, and text for the side and a note. */
+      value: number | string
+      /** @description Required for load, distance and pace; absent for every other kind. */
+      unit_code?: string | null
+    }
+    PrescriptionRevision: {
+      id: components['schemas']['Uuid']
+      assignment_id: components['schemas']['Uuid']
+      planned_step_id: components['schemas']['Uuid']
+      kind: components['schemas']['PrescriptionAdjustmentKind']
+      value: number | string
+      unit_code: string | null
+      /** Format: date-time */
+      revised_at: string
+    }
+    AssignmentPrescription: {
+      assignment_id: components['schemas']['Uuid']
+      program_version_id: components['schemas']['Uuid']
+      /** @description The routines the assigned version composes, each once, in the order the program first uses them. A session of the assignment names its routine by `template_version_id`. */
+      routines: components['schemas']['AssignmentPrescriptionRoutine'][]
+    }
+    AssignmentPrescriptionRoutine: {
+      template_version_id: components['schemas']['Uuid']
+      title: string
+      /** @description In the routine's own order. */
+      steps: components['schemas']['AssignmentPrescriptionStep'][]
+    }
+    AssignmentPrescriptionStep: {
+      /** @description What `revisePrescription` takes to adjust this step. */
+      planned_step_id: components['schemas']['Uuid']
+      /** @description The step as its routine published it, untouched by any adjustment. */
+      step: components['schemas']['PlannedStepContent']
+      /** @description The revisions in force on this step for this person, the latest of each kind, by kind. Empty until the step is adjusted. */
+      adjustments: components['schemas']['PrescriptionRevision'][]
+    }
+    AssignmentCancellation: {
+      id: components['schemas']['Uuid']
+      /** @enum {string} */
+      status: 'cancelled'
+      /** Format: date-time */
+      cancelled_at: string
+      /** @description How many sessions still to come stopped; the started ones never do. */
+      sessions_cancelled: number
     }
     /**
      * @example {
@@ -8464,6 +12226,8 @@ export interface components {
       } | null
       previous: {
         load_value: number | null
+        /** @description The unit `load_value` was logged in, such as `kg` or `lb`. Read the load in it: a client that assumed kilograms showed pounds 2.2 times too heavy (TECH-397). Absent from servers older than that change. */
+        load_unit_code?: string | null
         achieved_reps: number | null
       }[]
       sets: {
@@ -8545,15 +12309,57 @@ export interface components {
       version: number
     }
     /**
+     * @description `relationship` was produced inside this relationship and is shown under `relationship_training`; `prior` is what she trained on her own, shown under `prior_training_history`.
+     * @enum {string}
+     */
+    AuthorizedExecutionOrigin: 'relationship' | 'prior'
+    AuthorizedExecutionSummary: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      started_at: string
+      /** Format: date-time */
+      ended_at: string | null
+      timezone: components['schemas']['IanaTimeZone']
+      activity_type_code: string
+      activity_type_name: string
+      discipline_code: string
+      achieved_level: components['schemas']['CompletenessLevel'] | null
+      origin: components['schemas']['AuthorizedExecutionOrigin']
+      /**
+       * Format: uuid
+       * @description The planned session it fulfilled; only for a session of this relationship.
+       */
+      planned_session_id: string | null
+      applied_scope: components['schemas']['AppliedScope']
+    }
+    AuthorizedExecutionPage: {
+      data: components['schemas']['AuthorizedExecutionSummary'][]
+      page: components['schemas']['Page']
+    }
+    /**
+     * @description One session as the list shows it, with what was recorded in it. A load and a distance come back as the person typed them. No heart rate, pain, body weight or capture device.
      * @example {
      *       "id": "0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b",
      *       "started_at": "2026-07-27T06:04:00-05:00",
+     *       "ended_at": "2026-07-27T07:01:00-05:00",
      *       "timezone": "America/Bogota",
+     *       "activity_type_code": "strength_training",
+     *       "activity_type_name": "Strength training",
+     *       "discipline_code": "strength",
      *       "achieved_level": "detailed",
+     *       "origin": "relationship",
+     *       "planned_session_id": "0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a60",
+     *       "applied_scope": {
+     *         "code": "relationship_training",
+     *         "version": 1
+     *       },
+     *       "segments": [],
      *       "strength_sets": [
      *         {
+     *           "segment_position": null,
      *           "order": 1,
      *           "movement_id": "018f6f8d-2b00-7a00-8000-000000000601",
+     *           "movement_name": "Back squat",
      *           "achieved_reps": 8,
      *           "load": {
      *             "value": 80,
@@ -8562,40 +12368,274 @@ export interface components {
      *           "rpe": 8
      *         }
      *       ],
-     *       "body_weight": null,
-     *       "pain_reports": null,
-     *       "applied_scope": {
-     *         "code": "relationship_training",
-     *         "version": 1
-     *       }
+     *       "endurance_laps": [],
+     *       "interval_results": [],
+     *       "round_results": [],
+     *       "mobility_results": [],
+     *       "observations": []
      *     }
      */
     AuthorizedExecution: {
       id: components['schemas']['Uuid']
       /** Format: date-time */
       started_at: string
+      /** Format: date-time */
+      ended_at: string | null
       timezone: components['schemas']['IanaTimeZone']
-      achieved_level: components['schemas']['CompletenessLevel']
-      strength_sets: components['schemas']['AuthorizedStrengthSet'][]
-      body_weight: components['schemas']['MeasuredValue'] | null
-      pain_reports: string[] | null
-      applied_scope: components['schemas']['AppliedScope']
-    }
-    AuthorizedStrengthSet: {
-      order: number
+      activity_type_code: string
+      activity_type_name: string
+      discipline_code: string
+      achieved_level: components['schemas']['CompletenessLevel'] | null
+      origin: components['schemas']['AuthorizedExecutionOrigin']
       /** Format: uuid */
-      movement_id: string | null
-      achieved_reps: number | null
-      load: components['schemas']['Load'] | null
-      rpe: number | null
-    }
-    MeasuredValue: {
-      value: number
-      unit: string
+      planned_session_id: string | null
+      applied_scope: components['schemas']['AppliedScope']
+      /** @description What this relationship's coaches noted on the session, oldest first, each under its own category: one of health context only while she shares it. */
+      observations: components['schemas']['ProfessionalObservation'][]
+      segments: components['schemas']['ExecutionDetailSegment'][]
+      strength_sets: components['schemas']['ExecutionDetailStrengthSet'][]
+      endurance_laps: components['schemas']['ExecutionDetailEnduranceLap'][]
+      interval_results: components['schemas']['ExecutionDetailIntervalResult'][]
+      round_results: components['schemas']['ExecutionDetailRoundResult'][]
+      mobility_results: components['schemas']['ExecutionDetailMobilityResult'][]
     }
     AppliedScope: {
       code: components['schemas']['ScopeCode']
       version: number
+    }
+    /** @description Her training as this coach may see it, oldest period first. Every figure is computed when it is read; nothing is stored that could outlive what she shares. */
+    ClientProgress: {
+      /** @enum {string} */
+      period: 'week' | 'month'
+      /** @description The categories the figures came from, with the version she accepted. */
+      sources: components['schemas']['AppliedScope'][]
+      algorithm: {
+        /**
+         * @description The estimate from one to twelve repetitions, load × (1 + reps / 30).
+         * @constant
+         */
+        e1rm: 'epley'
+        version: number
+      }
+      periods: components['schemas']['ClientProgressPeriod'][]
+      /** @description Each movement's best in its latest period, best first. */
+      movements: components['schemas']['ClientProgressMovement'][]
+    }
+    ClientProgressPeriod: {
+      /** Format: date */
+      starts_on: string
+      /** Format: date */
+      ends_before: string
+      sessions: number
+      trained_seconds: number
+      work_sets: number
+      /** @description Null when nothing in the period was weighed. */
+      volume_kg: number | null
+      /** @description How the period's work sets fall across the muscles, heaviest first. A set belongs to one muscle, the movement's primary. */
+      muscles: components['schemas']['SpacePeriodMuscle'][]
+    }
+    ClientProgressMovement: {
+      movement_id: components['schemas']['Uuid']
+      /** @description Null for a movement only she can name. */
+      name: string | null
+      best_kg: number
+      previous_best_kg: number | null
+      change_kg: number | null
+      /** @description The best estimate in the window; null when no set had one to twelve repetitions. */
+      best_e1rm_kg: number | null
+      /** @description The movement's best in every period, oldest first; null where it was not trained. */
+      bests: (number | null)[]
+    }
+    /**
+     * @description `training` is read and written under `relationship_training`; `health`, pain or a limitation, under `health_context`.
+     * @enum {string}
+     */
+    ProfessionalObservationCategory: 'training' | 'health'
+    /**
+     * @description `professional_observation` is the coach's own reading; `person_declared` a transcription of what she said, which stays hers.
+     * @enum {string}
+     */
+    ProfessionalObservationProvenance: 'professional_observation' | 'person_declared'
+    /**
+     * @example {
+     *       "execution_id": "0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b",
+     *       "category": "training",
+     *       "provenance": "professional_observation",
+     *       "content": "La técnica bajó en la última serie."
+     *     }
+     */
+    ProfessionalObservationCreate: {
+      execution_id: components['schemas']['Uuid']
+      category: components['schemas']['ProfessionalObservationCategory']
+      provenance: components['schemas']['ProfessionalObservationProvenance']
+      content: string
+    }
+    /**
+     * @example {
+     *       "expected_revision": 1,
+     *       "content": "La técnica bajó en las dos últimas series.",
+     *       "reason": "Eran dos series, no una."
+     *     }
+     */
+    ProfessionalObservationRevisionCreate: {
+      /** @description The revision the correction was made over. */
+      expected_revision: number
+      content: string
+      reason: string
+    }
+    ProfessionalObservation: {
+      id: components['schemas']['Uuid']
+      execution_id: components['schemas']['Uuid']
+      category: components['schemas']['ProfessionalObservationCategory']
+      provenance: components['schemas']['ProfessionalObservationProvenance']
+      content: string
+      revision_number: number
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      revised_at: string | null
+      author_name: string
+      /** @description Whether the reader wrote it, and so may correct it. */
+      authored_by_me: boolean
+    }
+    /**
+     * @description The field of a strength set a correction proposes a value for.
+     * @enum {string}
+     */
+    CorrectionField: 'achieved_reps' | 'load' | 'rpe'
+    /**
+     * @description `expired` includes one past its thirty days that no sweep has marked yet.
+     * @enum {string}
+     */
+    CorrectionProposalStatus: 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled'
+    /**
+     * @description Why a proposal stopped waiting, as its proposer reads it: she corrected the session herself (`target_changed`), the session is no longer there for him (`session_unavailable`, whether she annulled it or hid it from the organization, which he is never told apart), or the relationship ended.
+     * @enum {string|null}
+     */
+    ProposedCorrectionCancelReason:
+      'target_changed' | 'session_unavailable' | 'relationship_terminated' | null
+    /**
+     * @description Why a proposal stopped waiting: she corrected the session herself (`target_changed`), annulled it, hid it from the organization, or the relationship ended.
+     * @enum {string|null}
+     */
+    CorrectionCancelReason:
+      'target_changed' | 'session_annulled' | 'session_hidden' | 'relationship_terminated' | null
+    /** @description A value for the field; `unit` is a mass unit for a load, and null otherwise. */
+    CorrectionValue: {
+      value: number
+      unit: string | null
+    }
+    /**
+     * @example {
+     *       "execution_id": "0190a0b1-2c3d-7e4f-8a9b-0c1d2e3f4a5b",
+     *       "set_order": 2,
+     *       "field": "load",
+     *       "value": 62.5,
+     *       "unit": "kg",
+     *       "reason": "La barra pesaba 2,5 kg más de lo anotado."
+     *     }
+     */
+    CorrectionProposalCreate: {
+      execution_id: components['schemas']['Uuid']
+      /** @description The set's order within the session, as the session shows it. */
+      set_order: number
+      field: components['schemas']['CorrectionField']
+      /** @description Repetitions are a whole number from 1 to 1000, an RPE is from 0 to 10, and a load is from 0 and below 10000 in its unit. */
+      value: number
+      /** @description A mass unit for a load; absent or null for the other fields. */
+      unit?: string | null
+      reason: string
+    }
+    /** @description A proposal as its proposer sees it. Never her value. */
+    ProposedCorrection: {
+      id: components['schemas']['Uuid']
+      client: {
+        person_id: components['schemas']['Uuid']
+        name: string
+      }
+      /** @description Where it pointed, only while the proposer still attends her and she shares her training; null otherwise. */
+      target: {
+        execution_id: components['schemas']['Uuid']
+        set_order: number
+      } | null
+      field: components['schemas']['CorrectionField']
+      proposed: components['schemas']['CorrectionValue']
+      reason: string
+      status: components['schemas']['CorrectionProposalStatus']
+      cancel_reason: components['schemas']['ProposedCorrectionCancelReason']
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      settled_at: string | null
+    }
+    ProposedCorrectionPage: {
+      data: components['schemas']['ProposedCorrection'][]
+      page: components['schemas']['Page']
+    }
+    /** @description A proposal as she sees it. */
+    CorrectionProposal: {
+      id: components['schemas']['Uuid']
+      execution_id: components['schemas']['Uuid']
+      set_order: number
+      movement_id: components['schemas']['Uuid'] | null
+      movement_name: string | null
+      field: components['schemas']['CorrectionField']
+      /** @description What she had declared when it was proposed. */
+      current: components['schemas']['CorrectionValue']
+      proposed: components['schemas']['CorrectionValue']
+      reason: string
+      status: components['schemas']['CorrectionProposalStatus']
+      cancel_reason: components['schemas']['CorrectionCancelReason']
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      settled_at: string | null
+      proposer_name: string
+      organization_name: string
+    }
+    CorrectionProposalPage: {
+      data: components['schemas']['CorrectionProposal'][]
+      page: components['schemas']['Page']
+    }
+    /**
+     * @example {
+     *       "decision": "accept"
+     *     }
+     */
+    CorrectionDecisionCreate: {
+      /** @enum {string} */
+      decision: 'accept' | 'reject'
+    }
+    SessionVisibilityDenialCreate: {
+      relationship_id: components['schemas']['Uuid']
+    }
+    /** @description One of her sessions and the relationship it is hidden from. `reverted` is shared again; `restored_at` says since when. */
+    SessionVisibilityDenial: {
+      executed_session_id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['Uuid']
+      organization: {
+        id: components['schemas']['Uuid']
+        display_name: string
+      }
+      /** @enum {string} */
+      status: 'active' | 'reverted'
+      /** Format: date-time */
+      denied_at: string
+      /** Format: date-time */
+      restored_at: string | null
+      session: {
+        /** Format: date-time */
+        started_at: string
+        activity_type_name: string
+      }
+    }
+    SessionVisibilityDenialPage: {
+      data: components['schemas']['SessionVisibilityDenial'][]
+      page: components['schemas']['Page']
     }
     /** @description One category one gym asked her for. `decision` is her answer; the grant fields are set only when she said yes. `presented_snapshot` is what the gym showed her, title included. */
     SpaceConsent: {
@@ -8996,25 +13036,482 @@ export interface components {
     NutritionRecognitionConsentAccept: {
       version: string
     }
+    IntelligenceConsent: {
+      /** @description The text a person must hold before any capability of the assistant runs. Null while no text is in force. */
+      current_version: string | null
+      /** @description The text she holds now, or null when she holds none. */
+      accepted_version: string | null
+      /** Format: date-time */
+      accepted_at: string | null
+      /**
+       * Format: date-time
+       * @description When she last withdrew it, while she holds none.
+       */
+      withdrawn_at: string | null
+    }
+    IntelligenceConsentGive: {
+      version: string
+    }
+    WeeklySummaryRequest: {
+      /**
+       * Format: date
+       * @description The Monday of the week, in `timezone`: the current week or the one before.
+       */
+      week_starts_on: string
+      timezone: components['schemas']['IanaTimeZone']
+      /**
+       * @description The language the summary is written in.
+       * @enum {string}
+       */
+      language: 'es' | 'en'
+    }
+    WeeklySummary: {
+      /** Format: date */
+      week_starts_on: string
+      overview: string
+      /** @description Null when she logged no session that week. */
+      training: string | null
+      /** @description Null when she logged no meal that week. */
+      nutrition: string | null
+      /** @description Against the week before; null when that week has nothing to compare. */
+      changes: string | null
+      /** @description Which of her data the summary was written from. */
+      sources: ('training' | 'nutrition' | 'nutrition_goal')[]
+      /** @description The exact model that wrote it, with its route (ADR-018). */
+      model: string
+      /** Format: date-time */
+      generated_at: string
+    }
+    WeeklySummaryAnswer: {
+      /** @enum {string} */
+      outcome: 'summarized' | 'nothing-logged'
+      /** @description Null exactly when the week has nothing logged. */
+      summary: components['schemas']['WeeklySummary'] | null
+    }
+    WeeklySummaryPage: {
+      data: components['schemas']['WeeklySummary'][]
+      page: components['schemas']['Page']
+    }
+    /**
+     * @description `pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.
+     * @enum {string}
+     */
+    IntelligenceProposalStatus:
+      'pending' | 'confirmed' | 'dismissed' | 'expired' | 'superseded' | 'cancelled'
+    /** @description Why it was dismissed (`not_now`, `disagree`, `already_handled`, `wrong_data`, `other`), cancelled (`consent_withdrawn`, `relationship_ended`, `sharing_revoked`, `assignment_ended`, `session_annulled`, `session_hidden`, `professional_assigned`, `plan_not_own`) or superseded (`plan_changed`, `signal_closed`). Null otherwise. `plan_not_own`: it was written over a routine or a programme that is not hers to change. */
+    IntelligenceProposalReason:
+      | (
+          | 'not_now'
+          | 'disagree'
+          | 'already_handled'
+          | 'wrong_data'
+          | 'other'
+          | 'consent_withdrawn'
+          | 'relationship_ended'
+          | 'sharing_revoked'
+          | 'assignment_ended'
+          | 'session_annulled'
+          | 'session_hidden'
+          | 'professional_assigned'
+          | 'plan_not_own'
+          | 'plan_changed'
+          | 'signal_closed'
+        )
+      | null
+    IntelligenceProposalState: {
+      id: components['schemas']['Uuid']
+      status: components['schemas']['IntelligenceProposalStatus']
+      /** Format: date-time */
+      created_at: string
+      /**
+       * Format: date-time
+       * @description Fourteen days after it was written.
+       */
+      expires_at: string
+      /**
+       * Format: date-time
+       * @description When it stopped waiting.
+       */
+      settled_at: string | null
+      reason: components['schemas']['IntelligenceProposalReason']
+    }
+    IntelligenceProposal: {
+      id: components['schemas']['Uuid']
+      status: components['schemas']['IntelligenceProposalStatus']
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      settled_at: string | null
+      reason: components['schemas']['IntelligenceProposalReason']
+      /**
+       * @description What the rules saw in what she logged.
+       * @enum {string}
+       */
+      signal_kind: 'missed-sessions' | 'stalled-progress' | 'performance-drop'
+      /**
+       * @description `prescription` adjusts the plan a gym assigned, `observation` is a text for the coach to send her, and `routine` adjusts the routine of whoever trains alone.
+       * @enum {string}
+       */
+      change: 'prescription' | 'observation' | 'routine'
+      /** @description The movement it is about. Null when it is about her training as a whole, or once its words were emptied. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description Why, for whoever decides. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. Null once emptied. */
+      message: string | null
+      /** @description What the coach would send her: the reason of the change, or the observation. Null for whoever trains alone, and once emptied. */
+      for_person: string | null
+      /** @description Each figure the texts cite, by its reference. Null once emptied. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      } | null
+      /** @description What the plan asked when it was written and what it would ask, in working sets, repetitions and the load's unit. Empty for an observation. */
+      changes: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        from: number
+        to: number
+        /**
+         * @description The unit of the plan, for a load.
+         * @enum {string|null}
+         */
+        unit: 'kg' | 'lb' | null
+        /** @description What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed. */
+        confirmed: number | null
+      }[]
+      /** @description How the change went, three weeks after it was confirmed. Null until then, for an observation, and for one that was never confirmed. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
+      /** @description Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today. */
+      sessions: {
+        id: components['schemas']['Uuid']
+        /** Format: date */
+        trained_on: string
+        /** @description Working sets of that movement. */
+        sets: number
+        best_load_kg: number | null
+        best_reps: number | null
+      }[]
+    }
+    /** @description A figure a text cites, painted in the language and unit of its reader. */
+    IntelligenceFigure:
+      | {
+          /** @constant */
+          kind: 'count'
+          value: number
+          /** @enum {string} */
+          of: 'sessions' | 'weeks' | 'days' | 'reps' | 'sets' | 'effort'
+        }
+      | {
+          /** @constant */
+          kind: 'load'
+          value: number
+          /** @enum {string} */
+          unit: 'kg' | 'lb'
+        }
+      | {
+          /** @constant */
+          kind: 'nutrient'
+          value: number
+          /** @enum {string} */
+          unit: 'g' | 'kcal'
+        }
+      | {
+          /** @constant */
+          kind: 'date'
+          /** Format: date */
+          value: string
+        }
+    IntelligenceProposalList: {
+      data: components['schemas']['IntelligenceProposal'][]
+    }
+    /** @description Her best working set of the movement on one side of the change. */
+    IntelligenceOutcomeSet: {
+      /** @description The estimate the rules compare, `load × (1 + reps / 30)`, in kg. */
+      e1rm_kg: number
+      load_kg: number
+      reps: number
+      /** Format: date */
+      trained_on: string
+    }
+    /** @description How a confirmed change went. Her best working set of that movement in the three weeks after the confirmation, against the best of the last week she trained it before. It is measured once and a set logged later changes nothing. For a professional's change, a session she hid from that relationship is not counted. */
+    IntelligenceChangeOutcome: {
+      /**
+       * @description `improved` and `declined` are past two in a hundred of the estimate; `flat` is within it. `unknown` when she did not train the movement since, or nothing of before is left to compare.
+       * @enum {string}
+       */
+      result: 'improved' | 'flat' | 'declined' | 'unknown'
+      /** Format: date-time */
+      measured_at: string
+      /** @description Null for `unknown`, once what the proposal said was emptied, and when one of the two sessions no longer counts for the reader: annulled since, or, for a professional, hidden from his relationship since. */
+      before: components['schemas']['IntelligenceOutcomeSet'] | null
+      /** @description Null whenever `before` is. */
+      after: components['schemas']['IntelligenceOutcomeSet'] | null
+    }
+    /** @description A change of her plan, or an observation, that the assistant proposed to her professional and he confirmed. */
+    IntelligenceProfessionalChange: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      confirmed_at: string
+      relationship_id: components['schemas']['Uuid']
+      /**
+       * @description What the rules saw in what she logged.
+       * @enum {string}
+       */
+      signal_kind: 'missed-sessions' | 'stalled-progress' | 'performance-drop'
+      /**
+       * @description `prescription` adjusted the plan the gym assigned her, and `observation` is a text her professional sent her.
+       * @enum {string}
+       */
+      change: 'prescription' | 'observation'
+      /** @description The movement it is about. Null for an observation. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @description The assignment of hers that changed. Null for an observation. */
+      assignment_id: components['schemas']['Uuid'] | null
+      /** @description What her plan asked and what it asks since, in working sets, repetitions and the load's unit. Empty for an observation. */
+      changes: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        planned_step_id: components['schemas']['Uuid']
+        from: number
+        /** @description What entered her plan, which her professional may have adjusted. */
+        to: number
+        /**
+         * @description The unit of the plan, for a load.
+         * @enum {string|null}
+         */
+        unit: 'kg' | 'lb' | null
+      }[]
+      /** @description Why, written for her. It cites figures by reference, such as `{q1}`, painted from `figures`; `{m1}` stands for the movement's name. Null for an observation, and when her professional adjusted the values. */
+      explanation: {
+        /** @enum {string} */
+        language: 'es' | 'en'
+        message: string
+        /** @description Each figure the text cites, by its reference. */
+        figures: {
+          [key: string]: components['schemas']['IntelligenceFigure']
+        }
+      } | null
+      /** @description What her professional wrote to her, on the session it is about. Null for a change of her plan. */
+      observation: {
+        id: components['schemas']['Uuid']
+        execution_id: components['schemas']['Uuid']
+        content: string
+        /** Format: date-time */
+        written_at: string
+      } | null
+      /** @description How the change went, three weeks after it was confirmed. Null until then and for an observation. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
+    }
+    IntelligenceProfessionalChangeList: {
+      data: components['schemas']['IntelligenceProfessionalChange'][]
+    }
+    /**
+     * @description How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.
+     * @enum {string}
+     */
+    IntelligenceLevelName: 'off' | 'flags' | 'proposes'
+    IntelligenceLevel: {
+      level: components['schemas']['IntelligenceLevelName']
+    }
+    /** @description What a professional chose in one gym, the most that gym allows, and the lower of the two, which is the one that counts. */
+    ProfessionalIntelligenceLevel: {
+      level: components['schemas']['IntelligenceLevelName']
+      maximum_level: components['schemas']['IntelligenceLevelName']
+      effective_level: components['schemas']['IntelligenceLevelName']
+    }
+    /** @description Whether a professional is emailed, at most once every 24 hours, that the assistant left something for them in one gym. The email says that something waits and how many things, never what they are. */
+    ProfessionalIntelligenceDailyEmail: {
+      enabled: boolean
+    }
+    /**
+     * @description The kinds of signal the assistant tells about.
+     * @enum {string}
+     */
+    IntelligenceSignalKind:
+      | 'missed-sessions'
+      | 'stalled-progress'
+      | 'performance-drop'
+      | 'progress'
+      | 'nutrition-gap'
+      | 'plan-ending'
+    IntelligenceMute: {
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** Format: date-time */
+      muted_at: string
+    }
+    IntelligenceMuteList: {
+      data: components['schemas']['IntelligenceMute'][]
+    }
+    /**
+     * @description Whether a note served her. «Me sirve» is `useful`, «no me sirve» `not_useful`.
+     * @enum {string}
+     */
+    IntelligenceNoteReactionName: 'useful' | 'not_useful'
+    /** @description What the assistant wrote to the person about what she logged. */
+    IntelligenceNote: {
+      id: components['schemas']['Uuid']
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** @description The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. */
+      message: string
+      /** @description Each figure the words cite, by its reference. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      }
+      /** Format: date-time */
+      created_at: string
+      /** @description What she answered to it; null until she does. */
+      reaction: components['schemas']['IntelligenceNoteReactionName'] | null
+    }
+    IntelligenceNotePage: {
+      data: components['schemas']['IntelligenceNote'][]
+      page: components['schemas']['Page']
+    }
+    IntelligenceNoteReaction: {
+      reaction: components['schemas']['IntelligenceNoteReactionName']
+    }
+    /** @description What she answered to a note, and whether its kind is muted for her now. */
+    IntelligenceNoteAnswer: {
+      id: components['schemas']['Uuid']
+      reaction: components['schemas']['IntelligenceNoteReactionName']
+      /** Format: date-time */
+      reacted_at: string
+      /** @description Whether she mutes the kind of this note now: true from the third `not_useful` in a row to notes of that kind, and for as long as she keeps it muted. */
+      muted: boolean
+    }
+    /** @description Everything the assistant keeps or reads about a person. `declared` and `limitations` are read as the assistant reads them. */
+    IntelligenceMemory: {
+      /** @description What she declared about her training and still holds. */
+      declared: {
+        /** @description What it is about, such as `primary_training_goal`. */
+        attribute_code: string
+        value: string
+        /** Format: date-time */
+        declared_at: string
+      }[]
+      /** @description The discomforts she holds today, the latest first: their kind and area, never her words. */
+      limitations: {
+        id: components['schemas']['UuidV7']
+        type: components['schemas']['HealthContextType']
+        area: components['schemas']['HealthContextBodyArea'] | null
+        /** Format: date-time */
+        since: string
+      }[]
+      /** @description The kinds of signal she muted. Never what a professional muted about her. */
+      mutes: components['schemas']['IntelligenceMute'][]
+      /** @description Her latest notes, the newest first. */
+      notes: components['schemas']['IntelligenceNote'][]
+      /** @description The latest proposals over her own routine, the newest first. Never one written for a professional. */
+      proposals: components['schemas']['IntelligenceProposal'][]
+    }
+    /** @description What the assistant told a professional about one client. */
+    IntelligenceNotice: {
+      id: components['schemas']['Uuid']
+      signal_kind: components['schemas']['IntelligenceSignalKind']
+      /** @description The movement it is about; null when it is about her training as a whole. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @enum {string} */
+      language: 'es' | 'en'
+      /** @description What it says. It cites figures by reference, such as `{q1}`, painted from `figures`; `{person}` and `{m1}` stand for her name and the movement's. */
+      message: string
+      /** @description Each figure the words cite, by its reference. */
+      figures: {
+        [key: string]: components['schemas']['IntelligenceFigure']
+      }
+      /** Format: date-time */
+      created_at: string
+      /**
+       * Format: date-time
+       * @description When he marked it seen; null until he does.
+       */
+      seen_at: string | null
+    }
+    /** @description Whether the assistant watches a client for the professional who asks. */
+    IntelligenceClientState: {
+      /**
+       * @description `active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).
+       * @enum {string}
+       */
+      state:
+        | 'active'
+        | 'not_available'
+        | 'off_for_organization'
+        | 'off_for_you'
+        | 'told_to_substitute'
+        | 'no_consent'
+        | 'not_in_plan'
+        | 'used_up'
+    }
+    IntelligenceNoticeList: {
+      data: components['schemas']['IntelligenceNotice'][]
+    }
+    IntelligenceNoticeAcknowledgement: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      seen_at: string
+    }
+    IntelligenceProposalDismissal: {
+      /** @enum {string} */
+      reason: 'not_now' | 'disagree' | 'already_handled' | 'wrong_data' | 'other'
+    }
+    /** @description Empty to confirm it as it was written. `changes` confirms an adjustment with other values, and `observation` an observation with other words; never both. */
+    IntelligenceProposalConfirmation: {
+      /** @description The value he confirms for a change the proposal brings, at most one per kind. A change he does not name enters as proposed. */
+      changes?: components['schemas']['IntelligenceConfirmedChange'][]
+      /** @description What he sends her instead of the words proposed. */
+      observation?: string
+    }
+    /** @description Empty to apply it as it was written. `changes` applies it with her own values. */
+    IntelligenceRoutineConfirmation: {
+      /** @description The value she applies for a change the proposal brings, at most one per kind. A change she does not name enters as proposed. */
+      changes?: components['schemas']['IntelligenceConfirmedChange'][]
+    }
+    /** @description The value whoever confirms gives one change a proposal brings. */
+    IntelligenceConfirmedChange: {
+      /** @enum {string} */
+      kind: 'target_load' | 'target_sets' | 'target_reps'
+      /** @description Working sets or repetitions, as a whole number; or the load, in the unit the proposal carries. */
+      value: number
+    }
     NutritionMealPage: {
       data: components['schemas']['NutritionMeal'][]
       page: components['schemas']['Page']
     }
     /**
+     * @description A meal as the coach who attends her sees it: the fields her `nutrition_intake` version shares, the rest null. Never its storage key nor its revision.
      * @example {
      *       "id": "0190f2d6-68d0-7b4a-8d7f-d152223eed28",
      *       "occurred_at": "2026-07-28T12:30:00-05:00",
      *       "local_date": "2026-07-28",
      *       "timezone": "America/Bogota",
      *       "meal_type": "lunch",
-     *       "note": "Registro manual",
-     *       "revision_number": 0,
+     *       "note": "Con prisa",
+     *       "has_photo": true,
      *       "items": [
      *         {
      *           "position": 1,
      *           "name": "Pollo con arroz",
      *           "quantity": 320,
      *           "quantity_unit": "g",
+     *           "serving": null,
+     *           "origin": "typed",
      *           "nutrients": [
      *             {
      *               "nutrient_code": "protein",
@@ -9023,39 +13520,38 @@ export interface components {
      *             }
      *           ]
      *         }
-     *       ],
-     *       "photo": {
-     *         "href": "/studio/v1/organizations/018f6f8d-2b00-7a00-8000-000000000101/clients/018f6f8d-2b00-7a00-8000-000000000102/nutrition/meals/0190f2d6-68d0-7b4a-8d7f-d152223eed28/photo",
-     *         "method": "GET"
-     *       },
-     *       "applied_scopes": [
-     *         {
-     *           "code": "nutrition_intake",
-     *           "version": 1
-     *         },
-     *         {
-     *           "code": "nutrition_media",
-     *           "version": 1
-     *         }
      *       ]
      *     }
      */
-    AuthorizedNutritionMeal: {
+    ClientNutritionMeal: {
       id: components['schemas']['Uuid']
       /** Format: date-time */
       occurred_at: string
       /** Format: date */
       local_date: string
-      timezone: components['schemas']['IanaTimeZone']
-      meal_type: components['schemas']['MealType']
+      timezone: components['schemas']['IanaTimeZone'] | null
+      meal_type: components['schemas']['MealType'] | null
       note: string | null
-      revision_number: number
-      items: components['schemas']['NutritionMealItem'][]
-      photo: components['schemas']['AuthenticatedMediaLink'] | null
-      applied_scopes: components['schemas']['AppliedScope'][]
+      /** @description Whether the meal has a photo, said only when she also shares `nutrition_media`; null otherwise. The photo has its own route. */
+      has_photo: boolean | null
+      items: components['schemas']['ClientNutritionMealItem'][]
     }
-    AuthorizedNutritionMealPage: {
-      data: components['schemas']['AuthorizedNutritionMeal'][]
+    ClientNutritionMealItem: {
+      position: number
+      name: string | null
+      quantity: number | null
+      quantity_unit: string | null
+      serving: string | null
+      /** @enum {string|null} */
+      origin: 'typed' | 'catalog' | 'photo' | null
+      /** @description Null when her version shares no nutrient values. */
+      nutrients: components['schemas']['NutrientValue'][] | null
+    }
+    ClientNutritionMealPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      /** @description The `nutrition_media` version that said which meals have a photo, or null. */
+      photo_scope: components['schemas']['AppliedScope'] | null
+      data: components['schemas']['ClientNutritionMeal'][]
       page: components['schemas']['Page']
     }
     /**
@@ -9312,11 +13808,129 @@ export interface components {
       active: components['schemas']['NutritionGoalVersion'] | null
       proposals: components['schemas']['NutritionGoalVersion'][]
     }
-    NutritionGoalVersionPage: {
-      data: components['schemas']['NutritionGoalVersion'][]
-      page: components['schemas']['Page']
+    /**
+     * @example {
+     *       "local_date": "2026-07-28",
+     *       "meal_count": 3,
+     *       "nutrient_totals": [
+     *         {
+     *           "nutrient_code": "energy",
+     *           "value": 1840,
+     *           "unit": "kcal"
+     *         }
+     *       ]
+     *     }
+     */
+    ClientNutritionDailySummary: {
+      /** Format: date */
+      local_date: string
+      /** @description Null when her version does not share the day of a meal. */
+      meal_count: number | null
+      /** @description What she recorded and the coach may see, added up; empty on a day with nothing, null when her version shares no nutrient values. */
+      nutrient_totals: components['schemas']['NutrientValue'][] | null
+    }
+    ClientNutritionDailySummaryPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientNutritionDailySummary'][]
+    }
+    /** @description A target as her version shares it; a field it does not share is null. */
+    ClientNutritionGoalTarget: {
+      nutrient_code: components['schemas']['NutrientCode'] | null
+      /** @enum {string|null} */
+      mode: 'minimum' | 'maximum' | 'range' | 'exact' | null
+      minimum: number | null
+      maximum: number | null
+      exact: number | null
+      /** @enum {string|null} */
+      unit: 'kcal' | 'g' | 'ml' | null
+    }
+    ClientNutritionGoalDecision: {
+      /** @enum {string} */
+      decision: 'accepted' | 'rejected'
       /** Format: date-time */
-      frozen_at: string | null
+      decided_at: string
+    }
+    /**
+     * @description A version this relationship proposed. The author is named by id only, and the version number is never shown: it would count her own goals.
+     * @example {
+     *       "id": "0190f2d6-68d2-71cf-8247-527651199d86",
+     *       "status": "proposed",
+     *       "rationale": "Para tu fase de definición",
+     *       "author": {
+     *         "kind": "professional",
+     *         "person_id": "018f6f8d-2b00-7a00-8000-000000000103"
+     *       },
+     *       "targets": [
+     *         {
+     *           "nutrient_code": "protein",
+     *           "mode": "minimum",
+     *           "minimum": 140,
+     *           "maximum": null,
+     *           "exact": null,
+     *           "unit": "g"
+     *         }
+     *       ],
+     *       "created_at": "2026-07-28T17:30:00Z",
+     *       "activated_at": null,
+     *       "cancelled_at": null,
+     *       "decision": null
+     *     }
+     */
+    ClientNutritionGoalVersion: {
+      id: components['schemas']['Uuid']
+      status: components['schemas']['NutritionGoalStatus']
+      rationale: string | null
+      author: components['schemas']['ClientNutritionGoalAuthor']
+      targets: components['schemas']['ClientNutritionGoalTarget'][]
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      activated_at: string | null
+      /** Format: date-time */
+      cancelled_at: string | null
+      decision: components['schemas']['ClientNutritionGoalDecision'] | null
+    }
+    ClientNutritionGoalAuthor: {
+      /** @constant */
+      kind: 'professional'
+      person_id: components['schemas']['Uuid'] | null
+    }
+    /** @description The goal she follows now. Its version is named, and `from_this_relationship` is true, only when this relationship proposed it; otherwise nothing says who set it, why or which number it is. */
+    ClientActiveNutritionGoal: {
+      /** Format: uuid */
+      goal_version_id: string | null
+      from_this_relationship: boolean
+      /** Format: date-time */
+      activated_at: string | null
+      targets: components['schemas']['ClientNutritionGoalTarget'][]
+    }
+    ClientNutritionGoalHistory: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientNutritionGoalVersion'][]
+      page: components['schemas']['Page']
+      active: components['schemas']['ClientActiveNutritionGoal'] | null
+    }
+    /** @description A proposal of an ended relationship as it stood at the cut, in the fields the frozen version keeps readable; the rest null. */
+    FrozenNutritionGoalVersion: {
+      id: components['schemas']['Uuid']
+      /**
+       * @description Null when the frozen version does not keep her decisions readable.
+       * @enum {string|null}
+       */
+      status_at_cut: 'proposed' | 'accepted' | 'rejected' | 'superseded' | 'cancelled' | null
+      rationale: string | null
+      author: components['schemas']['ClientNutritionGoalAuthor']
+      targets: components['schemas']['ClientNutritionGoalTarget'][]
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      activated_at: string | null
+      decision: components['schemas']['ClientNutritionGoalDecision'] | null
+    }
+    FrozenNutritionGoalVersionPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['FrozenNutritionGoalVersion'][]
+      page: components['schemas']['Page']
     }
     /**
      * @example {
@@ -9333,21 +13947,6 @@ export interface components {
        * @description At most five minutes after issuance.
        */
       expires_at: string
-      /** @constant */
-      method: 'GET'
-    }
-    /**
-     * @example {
-     *       "href": "/studio/v1/organizations/018f6f8d-2b00-7a00-8000-000000000101/clients/018f6f8d-2b00-7a00-8000-000000000102/nutrition/meals/0190f2d6-68d0-7b4a-8d7f-d152223eed28/photo",
-     *       "method": "GET"
-     *     }
-     */
-    AuthenticatedMediaLink: {
-      /**
-       * Format: uri-reference
-       * @description Authenticated API URL; the bearer token and live authorization are required on every GET.
-       */
-      href: string
       /** @constant */
       method: 'GET'
     }
@@ -9417,9 +14016,224 @@ export interface components {
       /** Format: date-time */
       created_at: string
       photo: components['schemas']['SignedMediaUrl']
+      /** @description The gyms she shows this photo to now; empty when it is hers alone. */
+      shared_with: components['schemas']['BodyPhotoShareSummary'][]
+    }
+    BodyPhotoShareSummary: {
+      relationship_id: components['schemas']['Uuid']
+      organization_name: string
+      /** Format: date-time */
+      shared_at: string
+    }
+    BodyPhotoShareCreate: {
+      relationship_id: components['schemas']['Uuid']
+    }
+    /** @description One of her photos and one gym. `withdrawn` is no longer shown; `withdrawn_at` says since when. */
+    BodyPhotoShare: {
+      body_photo_id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['Uuid']
+      organization: {
+        id: components['schemas']['Uuid']
+        display_name: string
+      }
+      /** @enum {string} */
+      status: 'shared' | 'withdrawn'
+      /** Format: date-time */
+      shared_at: string
+      /** Format: date-time */
+      withdrawn_at: string | null
+    }
+    /** @description Her training profile as the version she accepted shares it. A field the version leaves out is null, exactly like one never declared. */
+    ClientTrainingProfile: {
+      applied_scope: components['schemas']['AppliedScope']
+      biological_sex: components['schemas']['ClientBiologicalSex'] | null
+      /** @description Every claim in force, by attribute and newest first. */
+      attributes: components['schemas']['ClientProfileClaim'][]
+    }
+    ClientBiologicalSex: {
+      value: components['schemas']['BiologicalSex']
+      provenance: components['schemas']['Provenance']
+    }
+    ClientProfileClaim: {
+      id: components['schemas']['Uuid']
+      /** @description A training attribute, such as `primary_training_goal`, `training_experience`, `training_discipline` or `focus_areas`. */
+      attribute_code: string
+      value_text: string | null
+      value_numeric: number | null
+      unit_code: string | null
+      provenance: components['schemas']['Provenance'] | null
+      /** Format: date-time */
+      valid_from: string | null
+    }
+    ClientBodyProgressPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientBodyProgressRecord'][]
+      page: components['schemas']['Page']
+    }
+    ClientBodyProgressRecord: {
+      id: components['schemas']['Uuid']
+      metric_code: components['schemas']['BodyProgressMetricCode']
+      /** @description In the canonical unit of the measurement's dimension. */
+      value: number | null
+      unit_code: components['schemas']['BodyProgressUnitCode'] | null
+      /** @description What she typed, when it was not the canonical unit. */
+      original_value: number | null
+      original_unit_code: components['schemas']['BodyProgressUnitCode'] | null
+      /** Format: date */
+      measured_on: string
+    }
+    ClientBodyPhotoPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientBodyPhoto'][]
+      page: components['schemas']['Page']
+    }
+    /** @description A photo she shows this gym. Its image is read through `OP-IDN-060`; where it is kept never travels. */
+    ClientBodyPhoto: {
+      id: components['schemas']['Uuid']
+      /** Format: date */
+      taken_on: string
+      /** Format: date-time */
+      shared_at: string
+    }
+    ClientHealthContextPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientHealthContextClaim'][]
+      page: components['schemas']['Page']
+    }
+    ClientHealthContextClaim: {
+      id: components['schemas']['Uuid']
+      context_type: components['schemas']['HealthContextType']
+      description: string | null
+      /** @description Null when she named no area, or when the version leaves it out. */
+      body_area: components['schemas']['HealthContextBodyArea'] | null
+      provenance: components['schemas']['Provenance'] | null
+      /** Format: date-time */
+      valid_from: string
+      /** Format: date-time */
+      valid_to: string | null
     }
     BodyPhotoPage: {
       data: components['schemas']['BodyPhoto'][]
+    }
+    /** @enum {string} */
+    HistoricalAccessPurpose:
+      | 'service_dispute'
+      | 'legal_or_regulatory_obligation'
+      | 'customer_support_request'
+      | 'security_investigation'
+      | 'authorized_quality_review'
+    HistoricalAccessCaseCreate: {
+      relationship_id: components['schemas']['Uuid']
+      /** @description The opener's own membership, or the membership of the coach who held the relationship when it ended. */
+      authorized_membership_id: components['schemas']['Uuid']
+      purpose: components['schemas']['HistoricalAccessPurpose']
+      /** @description The ticket, claim or file this case answers to. */
+      case_reference: string
+      justification: string
+      duration_hours: number
+    }
+    HistoricalCaseMember: {
+      membership_id: components['schemas']['Uuid']
+      given_name: string
+      family_name: string
+    }
+    HistoricalCasePerson: {
+      id: components['schemas']['Uuid']
+      given_name: string
+      family_name: string
+    }
+    /** @description One case and where it stands. `expired` is an open case whose time ran out: it reads nothing, whether or not anyone has closed it yet. */
+    HistoricalAccessCase: {
+      id: components['schemas']['Uuid']
+      organization_id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['Uuid']
+      person: components['schemas']['HistoricalCasePerson']
+      /**
+       * Format: date-time
+       * @description When the relationship ended. Nothing after it is ever read.
+       */
+      cut_at: string
+      authorized: components['schemas']['HistoricalCaseMember']
+      opened_by: components['schemas']['HistoricalCaseMember']
+      purpose: components['schemas']['HistoricalAccessPurpose']
+      case_reference: string
+      justification: string
+      /** @enum {string} */
+      status: 'open' | 'closed' | 'expired'
+      /** Format: date-time */
+      opened_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      closed_at: string | null
+      /** @enum {string|null} */
+      closed_reason:
+        'closed_by_manager' | 'expired' | 'grant_revoked' | 'membership_ineligible' | null
+      closed_by: components['schemas']['HistoricalCaseMember'] | null
+    }
+    HistoricalAccessCasePage: {
+      data: components['schemas']['HistoricalAccessCase'][]
+      page: components['schemas']['Page']
+    }
+    HistoricalRelationship: {
+      relationship: {
+        id: components['schemas']['Uuid']
+        person: components['schemas']['HistoricalCasePerson']
+        /** Format: date-time */
+        ended_at: string
+      }
+      case: components['schemas']['HistoricalAccessCase']
+      /** @description The frozen categories that stayed readable after the end. */
+      scopes: {
+        code: components['schemas']['ScopeCode']
+        version: number
+        /** Format: date-time */
+        frozen_at: string
+      }[]
+    }
+    FrozenExecutionSummary: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      started_at: string
+      /** Format: date-time */
+      ended_at: string | null
+      timezone: components['schemas']['IanaTimeZone']
+      activity_type_code: string
+      activity_type_name: string
+      discipline_code: string
+      achieved_level: components['schemas']['CompletenessLevel'] | null
+      origin: components['schemas']['AuthorizedExecutionOrigin']
+      applied_scope: components['schemas']['AppliedScope']
+    }
+    FrozenExecutionPage: {
+      data: components['schemas']['FrozenExecutionSummary'][]
+      page: components['schemas']['Page']
+    }
+    /** @description One frozen session as the list shows it, with what was recorded in it. No observations and no planned session: neither stayed readable after the end. */
+    FrozenExecution: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      started_at: string
+      /** Format: date-time */
+      ended_at: string | null
+      timezone: components['schemas']['IanaTimeZone']
+      activity_type_code: string
+      activity_type_name: string
+      discipline_code: string
+      achieved_level: components['schemas']['CompletenessLevel'] | null
+      origin: components['schemas']['AuthorizedExecutionOrigin']
+      applied_scope: components['schemas']['AppliedScope']
+      segments: components['schemas']['ExecutionDetailSegment'][]
+      strength_sets: components['schemas']['ExecutionDetailStrengthSet'][]
+      endurance_laps: components['schemas']['ExecutionDetailEnduranceLap'][]
+      interval_results: components['schemas']['ExecutionDetailIntervalResult'][]
+      round_results: components['schemas']['ExecutionDetailRoundResult'][]
+      mobility_results: components['schemas']['ExecutionDetailMobilityResult'][]
+    }
+    FrozenBodyProgressPage: {
+      applied_scope: components['schemas']['AppliedScope']
+      data: components['schemas']['ClientBodyProgressRecord'][]
+      page: components['schemas']['Page']
     }
     Problem: {
       /** Format: uri */
@@ -9434,9 +14248,16 @@ export interface components {
       errors?: components['schemas']['ValidationIssue'][]
       /** @description Only on `plan-limit-reached`: the function of the plan catalogue that the person's plan does not open or whose limit was reached (DT-018). */
       feature?: string
+      /**
+       * Format: date-time
+       * @description Only on `rate-limited` from the assistant: when the person's ceiling of the week renews, the next Monday at midnight in her zone.
+       */
+      renews_at?: string
       /** @description Current server draft returned only for stale-draft conflicts. */
       current_state?:
-        components['schemas']['SessionTemplateDraft'] | components['schemas']['ProgramDraft']
+        | components['schemas']['SessionTemplateDraft']
+        | components['schemas']['ProgramDraft']
+        | components['schemas']['RelationshipAssignmentSession']
     }
     RequiredScope: {
       code: components['schemas']['ScopeCode']
@@ -9522,9 +14343,14 @@ export interface components {
      */
     LegalHoldReason:
       'judicial_order' | 'regulatory_request' | 'service_dispute' | 'tax_or_accounting_obligation'
+    /**
+     * @description Released by an officer, or lapsed on its own date.
+     * @enum {string}
+     */
+    LegalHoldStatus: 'active' | 'released' | 'lapsed'
     /** @enum {string} */
-    LegalHoldStatus: 'active' | 'released'
-    /** @description Scope, reason, vigency and what it covers. Who applies it comes from the session and is never accepted here. */
+    LegalHoldState: 'active' | 'ended'
+    /** @description Scope, reason, vigency, and whose data of which kinds it keeps. Who applies it comes from the session and is never accepted here. */
     LegalHoldApplication: {
       /** @description What this hold covers, in the words of whoever answers for it. */
       scope_description: string
@@ -9536,10 +14362,16 @@ export interface components {
        * @description When the hold ends. There are no indefinite holds.
        */
       valid_to: string
-      disposition_item_ids: components['schemas']['Uuid'][]
+      subject_person_id: components['schemas']['Uuid']
+      /** @description Only the kinds the platform disposes of. */
+      data_classification_codes: ('body' | 'health' | 'nutrition')[]
     }
     LegalHold: {
       id: components['schemas']['Uuid']
+      /** @description Whose data it keeps. Null only on a hold filed before holds named a person, which named dispositions instead. */
+      subject_person_id: components['schemas']['Uuid'] | null
+      /** @description The kinds of that person's data it keeps. */
+      data_classification_codes: components['schemas']['DataClassificationCode'][]
       scope_description: string
       reason_code: components['schemas']['LegalHoldReason']
       case_reference: string
@@ -9552,10 +14384,35 @@ export interface components {
       /** Format: date-time */
       released_at: string | null
       released_by_person_id: components['schemas']['Uuid'] | null
-      /** @description How many dispositions this hold is stopping right now. */
+      /**
+       * Format: date-time
+       * @description When the worker recorded that it ended on its own date.
+       */
+      lapsed_at: string | null
+      /** @description How many deletions this hold is stopping right now. */
       suspended_items: number
-      /** @description How many it named when it was applied. */
+      /** @description How many deletions it has stopped since it was applied. */
       items: number
+    }
+    LegalHoldPage: {
+      items: components['schemas']['LegalHold'][]
+      has_more: boolean
+    }
+    /** @description What the person is told about a hold keeping their data: the ground and the end. Never the case, its scope or who applied it. */
+    DeletionHold: {
+      reason_code: components['schemas']['LegalHoldReason']
+      /** Format: date-time */
+      valid_to: string
+    }
+    /**
+     * @description Deleted; suspended under a legal hold; or pending, about to run because the hold that kept it ended.
+     * @enum {string}
+     */
+    DeletionState: 'deleted' | 'suspended' | 'pending'
+    MealDeletionHeld: {
+      /** @enum {string} */
+      status: 'suspended' | 'pending'
+      hold: components['schemas']['DeletionHold'] | null
     }
     /** @enum {string} */
     DataClassificationCode:
@@ -9662,8 +14519,8 @@ export interface components {
     BodyProgressDeletion: {
       body_progress_record_id: components['schemas']['UuidV7']
       disposition_case_id: components['schemas']['UuidV7']
-      /** @enum {string} */
-      status: 'deleted'
+      status: components['schemas']['DeletionState']
+      hold: components['schemas']['DeletionHold'] | null
     }
     /** @enum {string} */
     HealthContextType: 'pain' | 'limitation' | 'recovery'
@@ -9729,8 +14586,8 @@ export interface components {
     HealthContextDeletion: {
       health_context_claim_id: components['schemas']['UuidV7']
       disposition_case_id: components['schemas']['UuidV7']
-      /** @enum {string} */
-      status: 'deleted'
+      status: components['schemas']['DeletionState']
+      hold: components['schemas']['DeletionHold'] | null
     }
     BreakGlassMeal: {
       id: components['schemas']['Uuid']
@@ -9749,9 +14606,42 @@ export interface components {
     /** @description What an allowed read returns, under the category that was read. Only categories whose data the platform stores appear; the rest answer `content_unavailable` instead. */
     BreakGlassContent: {
       body_progress?: components['schemas']['BodyProgressRecord'][]
+      /** @description HU-BO-009 criterion 3, returned with `body_progress`: the days the person has body photos and how many, newest first, a day with no measurement included. That a photo exists, never a reference to it or the photo itself. */
+      body_photo_days?: components['schemas']['BreakGlassPhotoDay'][]
       health_context?: components['schemas']['HealthContextClaim'][]
       nutrition_intake?: components['schemas']['BreakGlassMeal'][]
       prior_training_history?: components['schemas']['ExecutionDetail'][]
+      /** @description Sessions trained under a gym, returned by a `relationship_training` read. */
+      relationship_training?: components['schemas']['ExecutionDetail'][]
+      /** @description HU-BO-008, returned with either training category: sessions older than this page remain. The next read sends the last session shown as `before`, and is a read of its own, logged before it answers. */
+      has_older_sessions?: boolean
+      /** @description HU-BO-008 criterion 3, returned with either training category: what is planned from two weeks back onwards, each with its programme by name only. Her own programmes come with `prior_training_history`, a gym's with `relationship_training`. Never the programme's content or the gym. */
+      agenda?: components['schemas']['BreakGlassAgendaEntry'][]
+      /** @description HU-BO-008 criterion 4, returned with either training category: of the sessions the read returns, each one she hid from a gym and which gym, newest session first. A hiding she took back is not listed. It travels beside the sessions, never inside them, because the session shape is the one Studio reads too. */
+      hidden_sessions?: components['schemas']['BreakGlassHiddenSession'][]
+    }
+    BreakGlassHiddenSession: {
+      executed_session_id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['Uuid']
+      organization_id: components['schemas']['Uuid']
+      organization_name: string
+      /** Format: date-time */
+      hidden_at: string
+    }
+    BreakGlassAgendaEntry: {
+      /** Format: date-time */
+      scheduled_at: string
+      timezone: components['schemas']['IanaTimeZone']
+      /** @enum {string} */
+      status: 'scheduled' | 'paused' | 'cancelled' | 'completed'
+      program_day: number
+      program_title: string
+      from_gym: boolean
+    }
+    BreakGlassPhotoDay: {
+      /** Format: date */
+      taken_on: string
+      photos: number
     }
     PlatformPlanCatalogue: {
       /** Format: date-time */
@@ -9967,6 +14857,302 @@ export interface components {
       /** @description Every version, newest first, withdrawn proposals included. */
       history: components['schemas']['PlatformPlanVersion'][]
     }
+    /** @description What the rules of the assistant would open, by day and by rule. Sums only. The averages and the verdicts read the days that count, and are null without one. */
+    SignalCensus: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description The smallest group of people whose figures are published. */
+      minimum_aggregate: number
+      days_needed: number
+      signals_per_person_week_limit: number
+      /** @description The share of the people a rule may open for in one week. */
+      people_share_limit: number
+      summary: components['schemas']['SignalCensusSummary']
+      rules: components['schemas']['SignalCensusRule'][]
+      days: components['schemas']['SignalCensusDay'][]
+    }
+    /**
+     * @description `waiting` until enough days count; then `met` inside the limits and `exceeded` over one of them.
+     * @enum {string}
+     */
+    SignalCensusVerdict: 'waiting' | 'met' | 'exceeded'
+    SignalCensusSummary: {
+      days_counted: number
+      signals_per_person_week: number | null
+      verdict: components['schemas']['SignalCensusVerdict']
+    }
+    SignalCensusRule: {
+      /** @enum {string} */
+      kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      rule_version: number
+      /** @description The numbers of the version in force, by parameter. */
+      thresholds: {
+        [key: string]: number
+      }
+      /** @description For how many people it held at the end of the newest day that counts. */
+      people_open: number | null
+      signals_per_person_week: number | null
+      /** @description The share of the people it opened for in its worst week. */
+      people_share_most: number | null
+      verdict: components['schemas']['SignalCensusVerdict']
+    }
+    SignalCensusDay: {
+      /** Format: date */
+      census_on: string
+      /** @enum {string} */
+      availability: 'available' | 'below_threshold'
+      /** @description Whether the day counts towards `days_needed`. */
+      counts: boolean
+      /** @description People with Allfit Pro that day. */
+      people_evaluated: number | null
+      /** @description Of those, who trained or logged a meal in the four weeks before. */
+      people_active: number | null
+      /** @description For how many of them any rule held at the end of the day. */
+      people_open: number | null
+      signals_opened: number | null
+      /** @description People whose data could not be read. They are in no other figure. */
+      people_unread: number
+    }
+    /** @description What the assistant did in its last fourteen days and the last texts it kept in shadow. A share is null while there is nothing to divide by. */
+    AssistantRuns: {
+      /** Format: date-time */
+      generated_at: string
+      days_needed: number
+      /** @description The share of what is written that a rule has to stay under. */
+      without_model_limit: number
+      /** @description The share of the drafts of a model that the refused ones have to stay under. */
+      refused_limit: number
+      /** @description How many proposals in shadow somebody has to read. */
+      proposals_needed: number
+      summary: components['schemas']['AssistantRunsSummary']
+      days: components['schemas']['AssistantRunsDay'][]
+      reasons: components['schemas']['AssistantRunsReason'][]
+      texts: components['schemas']['AssistantShadowText'][]
+    }
+    AssistantRunsSummary: {
+      /** @description Days since the first run, up to `days_needed`. */
+      days_counted: number
+      /** @description Runs that ended in the fourteen days. */
+      runs: number
+      /** @description Of those, how many left a text a model wrote. */
+      by_model: number
+      /** @description How many left the notice of a rule instead. */
+      by_rule: number
+      /** @description How many ended with nothing to tell, such as a signal that was over. */
+      cancelled: number
+      /** @description How many were given up after every try. */
+      broken: number
+      /** @description `by_rule` over what was written. */
+      without_model_share: number | null
+      /** @description Drafts a model handed in, accepted or not. */
+      drafts: number
+      /** @description The share of those drafts the check refused. */
+      refused_share: number | null
+      proposals_in_shadow: number
+      /** @description What the requests of the fourteen days cost. */
+      cost_usd: number
+      verdict: components['schemas']['AssistantRunsVerdict']
+    }
+    /**
+     * @description `exceeded` with a broken run or over a limit; otherwise `waiting` until there are enough days and proposals, and then `met`. Whether a proposal would do harm is for whoever reads them to say.
+     * @enum {string}
+     */
+    AssistantRunsVerdict: 'waiting' | 'met' | 'exceeded'
+    AssistantRunsDay: {
+      /** Format: date */
+      day: string
+      runs: number
+      by_model: number
+      by_rule: number
+      cancelled: number
+      broken: number
+      cost_usd: number
+    }
+    /** @description Why runs did not end in a text of a model, the commonest first. */
+    AssistantRunsReason: {
+      /** @enum {string} */
+      reason:
+        | 'model-unavailable'
+        | 'model-rejected'
+        | 'answer-refused'
+        | 'out-of-turns'
+        | 'out-of-time'
+        | 'out-of-tokens'
+        | 'guardrail'
+        | 'no-model'
+        | 'day-ceiling'
+        | 'attempts'
+        | 'not-for-a-model'
+        | 'signal-over'
+        | 'no-longer-allowed'
+        | 'consent-withdrawn'
+      runs: number
+    }
+    /** @description One text kept in shadow, with its figures painted in its language. The person is «tu cliente» or «your client» where the text names her. */
+    AssistantShadowText: {
+      /** Format: uuid */
+      id: string
+      /** @enum {string} */
+      kind: 'proposal' | 'notice'
+      /** @enum {string} */
+      written_by: 'model' | 'rule'
+      /** Format: date */
+      written_on: string
+      /** @enum {string} */
+      signal_kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      /**
+       * @description Who would read it, her professional or she herself.
+       * @enum {string}
+       */
+      recipient: 'professional' | 'self'
+      /** @enum {string} */
+      language: 'es' | 'en'
+      message: string
+      /** @description What her professional could send her, when the text is for one. */
+      for_person: string | null
+      changes: components['schemas']['AssistantShadowChange'][]
+    }
+    /** @description One value of a plan the proposal would change. */
+    AssistantShadowChange: {
+      /** @enum {string} */
+      kind: 'target_load' | 'target_reps' | 'target_sets'
+      from: number
+      to: number
+      /** @enum {string|null} */
+      unit: 'kg' | 'lb' | null
+    }
+    /** @description The five figures of the assistant over its window. A share or a time is null while there is nothing to divide by; every figure of a line is null when the line is `below_threshold`. */
+    AssistantFigures: {
+      /** Format: date-time */
+      generated_at: string
+      /** @description How many days back a proposal or a note may have been written. */
+      window_days: number
+      /** @description The fewest people a line has to have behind it to be told. */
+      minimum_aggregate: number
+      /** @description The share of confirmed over decided that lets the assistant open. The only goal. */
+      confirmed_share_goal: number
+      total: components['schemas']['AssistantFiguresLine']
+      /** @description Whoever trains alone first, then the professionals. */
+      recipients: components['schemas']['AssistantFiguresRecipient'][]
+    }
+    /** @description The figures of one group of people. */
+    AssistantFiguresLine: {
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /**
+     * @description `below_threshold` is a line withheld: a small group stands behind it, or could be found by subtracting it from what is told.
+     * @enum {string}
+     */
+    AssistantFiguresAvailability: 'available' | 'below_threshold'
+    /** @description The figures of one side, and of each kind of signal with something counted. */
+    AssistantFiguresRecipient: {
+      /** @enum {string} */
+      recipient: 'self' | 'professional'
+      signals: components['schemas']['AssistantFiguresSignal'][]
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
+    /** @description The figures of one kind of signal of one side. */
+    AssistantFiguresSignal: {
+      /** @enum {string} */
+      signal_kind:
+        | 'missed-sessions'
+        | 'stalled-progress'
+        | 'performance-drop'
+        | 'progress'
+        | 'nutrition-gap'
+        | 'plan-ending'
+      availability: components['schemas']['AssistantFiguresAvailability']
+      /** @description Confirmed and dismissed. */
+      decided: number | null
+      confirmed: number | null
+      dismissed: number | null
+      /** @description Counted apart: what nobody decided in time is no decision. */
+      expired: number | null
+      /** @description Confirmed among decided. */
+      confirmed_share: number | null
+      /** @description Confirmed ones that still hold their values: not an observation, nor one emptied since. */
+      confirmed_with_values: number | null
+      /** @description Of those, the ones where every value entered the plan as it was proposed. */
+      confirmed_unadjusted: number | null
+      /** @description Unadjusted among the confirmed ones with values. */
+      unadjusted_share: number | null
+      /** @description The median hours between a proposal appearing and being decided. */
+      hours_to_decision: number | null
+      /** @description Confirmed ones with an outcome three weeks later. `unknown` is not an outcome. */
+      measured: number | null
+      improved: number | null
+      /** @description Improved among measured. */
+      improved_share: number | null
+      /** @description Notes told to a person that she reacted to. */
+      notes_reacted: number | null
+      notes_useful: number | null
+      /** @description Useful among the notes somebody reacted to. */
+      useful_share: number | null
+    }
     /** @description Counts only, each carrying the period it was measured over. No identifier, name or contact travels here, so no figure can be used to reach a person. */
     SupportBusinessPanel: {
       /** Format: date-time */
@@ -10091,7 +15277,7 @@ export interface components {
       can_start: boolean
       requests: components['schemas']['BackofficeAccountRecoveryRequest'][]
     }
-    /** @description One entry of the global catalogue as its curator sees it. `in_use_count` is what already references it — templates, sessions and result contracts included — so archiving is never a blind decision. A movement has no code: it is identified by its normalised name. */
+    /** @description One entry of the global catalogue as its curator sees it. `in_use_count` is what already references it — templates, sessions and result contracts included — so archiving is never a blind decision. A movement has no code: it is identified by its normalised name, and only a movement carries `equipment`. */
     GlobalCatalogueEntry: {
       /** @enum {string} */
       kind: 'discipline' | 'activity_type' | 'movement'
@@ -10104,11 +15290,45 @@ export interface components {
       /** Format: date-time */
       created_at: string
       in_use_count: number
+      /** @description What a movement uses, required first. Absent for other kinds. */
+      equipment?: components['schemas']['CatalogueMovementEquipmentItem'][]
+    }
+    CatalogueMovementEquipmentItem: {
+      code: string
+      name: string
+      /** @enum {string} */
+      requirement: 'required' | 'optional'
+    }
+    /** @description Global equipment as its curator sees it. `in_use_count` is how many movements name it, so archiving is taken with the consequence in view. */
+    GlobalCatalogueEquipment: {
+      id: components['schemas']['Uuid']
+      code: string
+      name: string
+      /** @enum {string} */
+      status: 'draft' | 'published' | 'deprecated' | 'archived'
+      /** Format: date-time */
+      created_at: string
+      in_use_count: number
+    }
+    /** @description Global equipment. The code is chosen once and never means anything else. */
+    CatalogueEquipmentPublication: {
+      code: string
+      name: string
+    }
+    /** @description The movement's whole list; an empty one says it needs no equipment. */
+    CatalogueMovementEquipment: {
+      items: {
+        code: string
+        /** @enum {string} */
+        requirement: 'required' | 'optional'
+      }[]
     }
     BackofficeGlobalCatalogue: {
       disciplines: components['schemas']['GlobalCatalogueEntry'][]
       activity_types: components['schemas']['GlobalCatalogueEntry'][]
       movements: components['schemas']['GlobalCatalogueEntry'][]
+      equipment: components['schemas']['GlobalCatalogueEquipment'][]
+      /** @description Always `available` now that equipment is published here. Kept for screens that still read it. */
       equipment_availability: components['schemas']['SupportBlockAvailability']
     }
     /** @description A discipline. The code is chosen once and never means anything else. */
@@ -10162,32 +15382,68 @@ export interface components {
         id: components['schemas']['Uuid']
         version: number
       }
-      segments: {
-        position: number
-        activity_type_code: string | null
-      }[]
-      strength_sets: {
-        segment_position: number | null
-        order: number
-        /** Format: uuid */
-        movement_id: string | null
-        movement_name: string | null
-        achieved_reps: number | null
-        load: components['schemas']['Load'] | null
-        rpe: number | null
-      }[]
-      endurance_laps: {
-        segment_position: number | null
-        lap_number: number
-        distance: components['schemas']['Distance']
-        duration_seconds: number
-      }[]
+      segments: components['schemas']['ExecutionDetailSegment'][]
+      strength_sets: components['schemas']['ExecutionDetailStrengthSet'][]
+      endurance_laps: components['schemas']['ExecutionDetailEnduranceLap'][]
+      interval_results: components['schemas']['ExecutionDetailIntervalResult'][]
+      round_results: components['schemas']['ExecutionDetailRoundResult'][]
+      mobility_results: components['schemas']['ExecutionDetailMobilityResult'][]
+    }
+    ExecutionDetailSegment: {
+      position: number
+      activity_type_code: string | null
+    }
+    ExecutionDetailStrengthSet: {
+      segment_position: number | null
+      order: number
+      /** Format: uuid */
+      movement_id: string | null
+      movement_name: string | null
+      achieved_reps: number | null
+      load: components['schemas']['Load'] | null
+      rpe: number | null
+    }
+    ExecutionDetailEnduranceLap: {
+      segment_position: number | null
+      lap_number: number
+      distance: components['schemas']['Distance']
+      duration_seconds: number
+    }
+    ExecutionDetailIntervalResult: {
+      segment_position: number | null
+      interval_number: number
+      work_duration_seconds: number
+      rest_duration_seconds: number | null
+      achieved_repetitions: number | null
+      distance: components['schemas']['Distance'] | null
+      completed: boolean | null
+    }
+    ExecutionDetailRoundResult: {
+      segment_position: number | null
+      round_number: number
+      /** @enum {string} */
+      activity_family: 'strength' | 'endurance' | 'interval' | 'mobility'
+      completed_repetitions: number | null
+      duration_seconds: number | null
+      distance: components['schemas']['Distance'] | null
+      load: components['schemas']['Load'] | null
+    }
+    ExecutionDetailMobilityResult: {
+      segment_position: number | null
+      sequence_position: number
+      /** Format: uuid */
+      movement_id: string | null
+      movement_name: string | null
+      /** @enum {string|null} */
+      side: 'left' | 'right' | 'bilateral' | 'not_applicable' | null
+      hold_duration_seconds: number | null
+      completed_repetitions: number | null
     }
     /**
-     * @description `active` is paying, `suspended` is paused for a reason that can be lifted, `ended` is over and does not come back.
+     * @description `pending` waits for the gateway to confirm the first payment, `active` is paying, `suspended` is paused for a reason that can be lifted, `expired` was never paid within 24 hours, and `ended` is over and does not come back. Only the gateway, read back by the worker, moves `pending` to `active` (ADR-056).
      * @enum {string}
      */
-    SubscriptionStatus: 'active' | 'suspended' | 'ended'
+    SubscriptionStatus: 'pending' | 'active' | 'suspended' | 'expired' | 'ended'
     /** @enum {string} */
     BillingPeriod: 'month' | 'year'
     /**
@@ -10195,6 +15451,16 @@ export interface components {
      * @enum {string}
      */
     GatewayProvider: 'mercado_pago' | 'wompi'
+    /** @description Whether the gym collects through its own Mercado Pago account. `revoked` means the last connection was revoked, by the owner or on the gateway's word, and none is live. Never the account and never a token. */
+    StudioGatewayConnectionStatus: {
+      /** @enum {string} */
+      status: 'none' | 'connected' | 'revoked'
+      /**
+       * Format: date-time
+       * @description When the live connection was made; null unless connected.
+       */
+      connected_at: string | null
+    }
     /** @description One published plan version, which is what a subscription freezes. The price lives on the version and never on the plan, so a plan can be repriced without moving anybody already paying. */
     OrganizationPlanOffer: {
       plan_id: components['schemas']['UuidV7']
@@ -10226,6 +15492,17 @@ export interface components {
       currency_code: string
       billing_period: components['schemas']['BillingPeriod']
       provider: components['schemas']['GatewayProvider']
+      status: components['schemas']['SubscriptionStatus']
+      /**
+       * Format: uri
+       * @description The gateway's own page where the person pays, opened on the Space web page (ADR-056). Null once the subscription is no longer pending. A replay answers the same page, so retrying never opens a second agreement.
+       */
+      checkout_url: string | null
+    }
+    /** @description The gateway's own page where the person pays her pending subscription (OP-PAY-027). Nothing else travels: no status, no agreement reference, no credential. */
+    SubscriptionCheckoutLink: {
+      /** Format: uri */
+      checkout_url: string
     }
     /** @description Where the subscription stands after the command. Every one of these operations converges, so the same answer comes back whether the transition happened now or had already happened. */
     SubscriptionTransition: {
@@ -10259,6 +15536,23 @@ export interface components {
       /** @description Not paginated. A person pays a handful of gyms at most, and a cursor over three rows is a contract nobody can remove later. */
       data: components['schemas']['Subscription'][]
     }
+    /** @description One charge the gym's gateway reported. No card data and no gateway reference: only what was charged, when, and whether it went through. */
+    SubscriptionPayment: {
+      payment_id: components['schemas']['UuidV7']
+      subscription_id: components['schemas']['UuidV7']
+      amount_minor: number
+      currency_code: string
+      /** @enum {string} */
+      result: 'succeeded' | 'failed'
+      /** @description The gateway's reason, only when the charge failed. */
+      failure_code: string | null
+      /** Format: date-time */
+      occurred_at: string
+    }
+    SubscriptionPaymentPage: {
+      data: components['schemas']['SubscriptionPayment'][]
+      page: components['schemas']['Page']
+    }
     /** @description One person's paying bond with the organization. Identity and payment state, and no fitness data of any kind. */
     OrganizationSubscription: {
       subscription_id: components['schemas']['UuidV7']
@@ -10282,6 +15576,61 @@ export interface components {
     OrganizationSubscriptionPage: {
       data: components['schemas']['OrganizationSubscription'][]
       page: components['schemas']['Page']
+    }
+    /**
+     * @description How the plan is followed. `in_person` is offered and paid in Space; `remote` is paid only through the link the organization sends, because the app may not sell a service followed at a distance (`ADR-048`).
+     * @enum {string}
+     */
+    PlanDeliveryMode: 'in_person' | 'remote'
+    /** @description One price of a plan. Never edited once published. */
+    StudioPlanVersion: {
+      plan_version_id: components['schemas']['UuidV7']
+      version_number: number
+      /** @description In the currency's minor unit, so 120000 COP is 12000000. */
+      amount_minor: number
+      currency_code: string
+      billing_period: components['schemas']['BillingPeriod']
+      delivery_mode: components['schemas']['PlanDeliveryMode']
+      /**
+       * @description `published` is on sale; `deprecated` is kept for whoever pays it.
+       * @enum {string}
+       */
+      status: 'published' | 'deprecated'
+      /** Format: date-time */
+      published_at: string
+      /** Format: date-time */
+      deprecated_at: string | null
+    }
+    /** @description A plan as the team sees it. `status` is `draft` until a first version is published; `on_sale` says whether a version is on sale now, which is `current_version`. `versions` holds every price, newest first. */
+    StudioOrganizationPlan: {
+      plan_id: components['schemas']['UuidV7']
+      name: string
+      /** @enum {string} */
+      status: 'draft' | 'published'
+      on_sale: boolean
+      /** Format: date-time */
+      created_at: string
+      current_version: components['schemas']['StudioPlanVersion'] | null
+      versions: components['schemas']['StudioPlanVersion'][]
+    }
+    StudioOrganizationPlanPage: {
+      data: components['schemas']['StudioOrganizationPlan'][]
+      page: components['schemas']['Page']
+    }
+    StudioPlanName: {
+      /** @description Unique in the organization without regard to case; kept trimmed. */
+      name: string
+    }
+    StudioPlanVersionPublish: {
+      /** @description Whole pesos in the minor unit, so a multiple of 100. */
+      amount_minor: number
+      /**
+       * @description Mercado Pago Colombia charges in pesos, so COP is the only value.
+       * @enum {string}
+       */
+      currency_code: 'COP'
+      billing_period: components['schemas']['BillingPeriod']
+      delivery_mode: components['schemas']['PlanDeliveryMode']
     }
     /** @description One bond between the caller and an organization. `previous_relationship_id` is set when she had another with the same organization before this one. */
     SpaceRelationship: {
@@ -10362,6 +15711,24 @@ export interface components {
          *       "type": "https://errors.allfit.invalid/unsupported-media-type",
          *       "title": "Content-Type must be application/json",
          *       "status": 415,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The request body is larger than the API reads. Every route answers this above 1 MiB, refused before any route reads the body; the routes that take a base64 photo answer it above 15 MiB (TECH-404). */
+    PayloadTooLarge: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/payload-too-large",
+         *       "title": "The request body is too large",
+         *       "status": 413,
          *       "request_id": "01JEXAMPLE0000000000000000"
          *     }
          */
@@ -10480,6 +15847,26 @@ export interface components {
         'application/problem+json': components['schemas']['Problem']
       }
     }
+    /** @description The actor cannot execute the operation, or their sign-in is more than ten minutes old and must be repeated */
+    HistoricalAccessForbidden: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The actor cannot read through the case, their sign-in is more than ten minutes old, or no frozen category keeps this resource readable */
+    HistoricalReadForbidden: {
+      headers: {
+        'Cache-Control': components['headers']['PrivateNoStore']
+        [name: string]: unknown
+      }
+      content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
     /** @description Required live grant is not effective */
     ScopeRequired: {
       headers: {
@@ -10547,6 +15934,111 @@ export interface components {
         [name: string]: unknown
       }
       content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The session moved on since it was read (`stale-draft`, with the current session in `current_state`), it started, or the organization no longer manages it (`conflict`), or the person's service with it is paused (`service-paused`) */
+    ManagedSessionConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/stale-draft",
+         *       "title": "The local draft is stale",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The observation moved on since it was read (`stale-draft`, with the observation as it stands in `current_state`), the person's service with this organization is paused (`service-paused`), or the idempotency identity was reused or is still in progress (`conflict`, `idempotency-in-progress`) */
+    ObservationConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/service-paused",
+         *       "title": "The person's service with this organization is paused",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The field already waits on her for another proposal, she has no address to be told, the proposal is no longer open or its set moved on (`conflict`), her service with this organization is paused (`service-paused`), or the idempotency identity was reused or is still in progress (`conflict`, `idempotency-in-progress`) */
+    CorrectionConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/conflict",
+         *       "title": "The request conflicts with the current state",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The coach lacks `guide_nutrition` (`forbidden`), a verified nutrition credential in force (`credential-required`), or her guidance shared at `contribute` (`scope-required`) */
+    NutritionProposalForbidden: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description Her service with this organization is paused (`service-paused`), or the idempotency identity was reused or is still in progress (`conflict`, `idempotency-in-progress`) */
+    NutritionProposalConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/service-paused",
+         *       "title": "The person's service with this organization is paused",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The proposal no longer waits, her plan moved since it was written or it is over a plan that is not hers to change (`conflict`); her routine has changes she has not published (`unpublished-changes`); or the idempotency identity was reused or is still in progress (`conflict`, `idempotency-in-progress`) */
+    RoutineConfirmationConflict: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        'Retry-After': components['headers']['RetryAfter']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/unpublished-changes",
+         *       "title": "The routine has changes that were not published",
+         *       "status": 409,
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
         'application/problem+json': components['schemas']['Problem']
       }
     }
@@ -10636,6 +16128,35 @@ export interface components {
         'application/problem+json': components['schemas']['Problem']
       }
     }
+    /** @description The person may not ask for a summary; nothing of hers was read */
+    WeeklySummaryForbidden: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The person reached the ceiling of her week; nothing of hers was read */
+    WeeklySummaryCeilingReached: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/rate-limited",
+         *       "title": "Too many requests",
+         *       "status": 429,
+         *       "renews_at": "2026-11-23T05:00:00Z",
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
     /** @description The command already ran but its effect was disposed */
     CommandEffectDisposed: {
       headers: {
@@ -10656,6 +16177,12 @@ export interface components {
     }
   }
   parameters: {
+    /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+    WaitlistSecret: string
+    /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+    WaitlistVisitorAddress: string
+    /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+    WaitlistVisitorDevice: string
     BreakGlassRequestId: components['schemas']['UuidV7']
     /** @description Only your own requests. Absent means the whole tray. */
     BreakGlassMine: boolean
@@ -10664,7 +16191,14 @@ export interface components {
     SupportOperationState: components['schemas']['SupportOperationState']
     /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
     OrganizationSearch: string
-    OrganizationLifecycleFilter: components['schemas']['OrganizationLifecycleStatus']
+    /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
+    OrganizationLifecycleFilter:
+      'unclaimed' | 'active' | 'suspended' | 'closed' | 'cancelled' | 'awaiting_activation'
+    /** @description Part of a sign-up's name, email or referral code, matched literally in any case. At least two characters, so a search is a question rather than a way to page everything. */
+    WaitlistSignupSearch: string
+    /** @description `discarded` is every sign-up that does not count for its inviter, whatever the reason. */
+    WaitlistSignupFilter: 'confirmed' | 'unconfirmed' | 'founding_members' | 'discarded'
+    WaitlistSignupId: components['schemas']['Uuid']
     /** @description The team member whose accesses are being reviewed. */
     AccessEventActor: components['schemas']['Uuid']
     /** @description The person whose data was accessed. */
@@ -10675,31 +16209,41 @@ export interface components {
     AccessEventTo: string
     /** @description The aggregate an event belongs to. Not every event is reachable from a person: a notification about an invitation belongs to the invitation. */
     SupportAggregateId: components['schemas']['Uuid']
-    /** @description The case this read belongs to. A structured reference rather than free prose, so the record can be followed back to a case months later. */
+    /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
     SupportCaseReference: string
     SupportPersonId: components['schemas']['Uuid']
-    /** @description Exactly one lookup parameter is accepted per search. */
-    SupportLookupIdentifier: components['schemas']['Uuid']
-    /** @description Exact match only. Exactly one lookup parameter is accepted per search. */
-    SupportLookupEmail: string
-    /** @description Exact match only. Exactly one lookup parameter is accepted per search. */
-    SupportLookupPhone: string
+    /** @description Part of a name, an email or a phone number, or a person's identifier. Matched as text: `%` and `_` are characters, never wildcards. */
+    SupportPeopleQuery: string
+    SupportPeopleLimit: number
     OnboardingAttemptId: components['schemas']['UuidV7']
     CredentialId: components['schemas']['UuidV7']
     Origin: string
     OrganizationId: components['schemas']['Uuid']
+    MovementId: components['schemas']['Uuid']
     SiteId: components['schemas']['Uuid']
     MembershipId: components['schemas']['Uuid']
     ProgramId: components['schemas']['Uuid']
     TemplateId: components['schemas']['Uuid']
     VersionNumber: number
     InvitationId: components['schemas']['UuidV7']
+    BodyPhotoId: components['schemas']['Uuid']
     RelationshipId: components['schemas']['Uuid']
+    HistoricalAccessCaseId: components['schemas']['Uuid']
+    /** @description The open case this read goes through; the access record names it. */
+    HistoricalAccessCaseHeader: components['schemas']['Uuid']
     SubstitutionId: components['schemas']['Uuid']
     TerminationRequestId: components['schemas']['Uuid']
     PlannedSessionId: components['schemas']['Uuid']
+    AssignmentId: components['schemas']['Uuid']
     ExecutionId: components['schemas']['Uuid']
     HistoryImportId: components['schemas']['UuidV7']
+    ObservationId: components['schemas']['Uuid']
+    ProposalId: components['schemas']['Uuid']
+    SignalKind: components['schemas']['IntelligenceSignalKind']
+    NoteId: components['schemas']['Uuid']
+    NoticeId: components['schemas']['Uuid']
+    /** @description Only proposals in this state; without it, all of them. */
+    CorrectionProposalStatusFilter: components['schemas']['CorrectionProposalStatus']
     PersonId: components['schemas']['Uuid']
     GrantId: components['schemas']['Uuid']
     MealId: components['schemas']['Uuid']
@@ -10712,8 +16256,14 @@ export interface components {
     PlatformDutyStatusFilter: 'scheduled' | 'active' | 'suspended' | 'expired' | 'revoked'
     PlatformAssignmentId: components['schemas']['UuidV7']
     SubscriptionId: components['schemas']['UuidV7']
+    /** @description One of the plans an organization sells to its clients. */
+    OrganizationPlanId: components['schemas']['UuidV7']
+    /** @description One version, which is one price, of that plan. */
+    OrganizationPlanVersionId: components['schemas']['UuidV7']
     /** @description UUIDv4 reused only for HTTP retries of this operation. */
     IdempotencyKey: components['schemas']['UuidV4']
+    /** @description A UUID the app generates once per installation. */
+    PushDeviceId: components['schemas']['Uuid']
     /** @description UUIDv7 durable identity generated when the user intention is created. */
     CommandId: components['schemas']['UuidV7']
     /** @description Strong ETag for the execution revision used as the command base. */
@@ -10732,8 +16282,6 @@ export interface components {
     OrganizationSiteIfMatch: string
     /** @description Strong ETag for the nutrition meal revision used as the command base. */
     NutritionMealIfMatch: string
-    /** @description Opaque case UUID. When present the endpoint uses only the frozen guidance projection. */
-    HistoricalAccessCase: components['schemas']['Uuid']
     IfNoneMatch: string
     FromDate: string
     /** @description Inclusive date; range from..to must not exceed 31 days. */
@@ -10748,6 +16296,8 @@ export interface components {
     PlatformPlanVersionId: components['schemas']['UuidV7']
     /** @description The recovery, identified by the command that started it. */
     AccountRecoveryRequestId: components['schemas']['UuidV7']
+    /** @description Holds in force, or the ones that ended. Defaults to in force. */
+    LegalHoldState: components['schemas']['LegalHoldState']
     /** @description Which half of the panel to read. Defaults to what is still owed. */
     ErasureRequestState: components['schemas']['ErasureRequestState']
     /** @description Continue after this instant, in the order the chosen half is read: `opened_at` for open requests, `closed_at` for resolved ones. */
@@ -10772,27 +16322,6 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
-  getBackofficeTelemetryConfig: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Current Backoffice client telemetry gate and notice version */
-      200: {
-        headers: {
-          'Cache-Control'?: 'public, max-age=300'
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['TelemetryClientConfig']
-        }
-      }
-    }
-  }
   startBackofficePasswordAuthentication: {
     parameters: {
       query?: never
@@ -11215,6 +16744,48 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  recertifyBackofficePlatformDuty: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        assignmentId: components['parameters']['PlatformAssignmentId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': Record<string, never>
+      }
+    }
+    responses: {
+      /** @description Duty recertified, or the converged assignment for a repeated command */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PlatformDutyAssignment']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   revokeBackofficePlatformDuty: {
     parameters: {
       query?: never
@@ -11254,6 +16825,36 @@ export interface operations {
       409: components['responses']['Conflict']
       415: components['responses']['UnsupportedMediaType']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listResultContractVersions: {
+    parameters: {
+      query: {
+        activity_type_id: components['schemas']['Uuid']
+      }
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Every version bound to the activity type */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResultContractVersionList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -11339,7 +16940,7 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
-  listCatalogInformationCategories: {
+  listStudioCatalogInformationCategories: {
     parameters: {
       query?: never
       header?: never
@@ -11363,7 +16964,7 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
-  listCatalogDisciplines: {
+  listStudioCatalogDisciplines: {
     parameters: {
       query?: never
       header?: never
@@ -11387,7 +16988,7 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
-  listCatalogActivityTypes: {
+  listStudioCatalogActivityTypes: {
     parameters: {
       query?: never
       header?: never
@@ -11411,7 +17012,55 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
-  listCatalogActivityTypeResultContracts: {
+  listBackofficeCatalogDisciplines: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Published disciplines ordered by their stable code */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CatalogDisciplineList']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listBackofficeCatalogActivityTypes: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Published global activity types ordered by discipline and code */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CatalogActivityTypeList']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listBackofficeCatalogActivityTypeResultContracts: {
     parameters: {
       query?: never
       header?: never
@@ -11425,7 +17074,7 @@ export interface operations {
       /** @description Effective associations, the default first */
       200: {
         headers: {
-          'Cache-Control': components['headers']['PrivateNoStore']
+          'Cache-Control': components['headers']['NoStore']
           [name: string]: unknown
         }
         content: {
@@ -11442,14 +17091,11 @@ export interface operations {
   searchBackofficeSupportPeople: {
     parameters: {
       query: {
-        /** @description The case this read belongs to. A structured reference rather than free prose, so the record can be followed back to a case months later. */
-        case_reference: components['parameters']['SupportCaseReference']
-        /** @description Exactly one lookup parameter is accepted per search. */
-        identifier?: components['parameters']['SupportLookupIdentifier']
-        /** @description Exact match only. Exactly one lookup parameter is accepted per search. */
-        email?: components['parameters']['SupportLookupEmail']
-        /** @description Exact match only. Exactly one lookup parameter is accepted per search. */
-        phone?: components['parameters']['SupportLookupPhone']
+        /** @description Part of a name, an email or a phone number, or a person's identifier. Matched as text: `%` and `_` are characters, never wildcards. */
+        q: components['parameters']['SupportPeopleQuery']
+        /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
+        case_reference?: components['parameters']['SupportCaseReference']
+        limit?: components['parameters']['SupportPeopleLimit']
       }
       header: {
         Origin: components['parameters']['Origin']
@@ -11459,7 +17105,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description The match, or an explicit not-found outcome. Never a bare empty list: the outcome says which of the two happened. */
+      /** @description The matches, or an explicit not-found outcome. Never a bare empty list: the outcome says which of the two happened. */
       200: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
@@ -11478,9 +17124,9 @@ export interface operations {
   }
   readBackofficeSupportPersonMetadata: {
     parameters: {
-      query: {
-        /** @description The case this read belongs to. A structured reference rather than free prose, so the record can be followed back to a case months later. */
-        case_reference: components['parameters']['SupportCaseReference']
+      query?: {
+        /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
+        case_reference?: components['parameters']['SupportCaseReference']
       }
       header: {
         Origin: components['parameters']['Origin']
@@ -11512,9 +17158,9 @@ export interface operations {
   }
   readBackofficeSupportPersonPayments: {
     parameters: {
-      query: {
-        /** @description The case this read belongs to. A structured reference rather than free prose, so the record can be followed back to a case months later. */
-        case_reference: components['parameters']['SupportCaseReference']
+      query?: {
+        /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
+        case_reference?: components['parameters']['SupportCaseReference']
       }
       header: {
         Origin: components['parameters']['Origin']
@@ -11541,6 +17187,65 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeBillingFollowUp: {
+    parameters: {
+      query?: {
+        /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
+        case_reference?: components['parameters']['SupportCaseReference']
+        limit?: number
+      }
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The charges to follow up, as of now */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SupportBillingFollowUp']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeJobHealth: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The health of each scheduled job */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SupportJobHealth']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -11636,6 +17341,7 @@ export interface operations {
       query?: {
         /** @description Part of an organization's display name, matched literally. At least two characters, so a search is a question rather than a way to page everything. */
         q?: components['parameters']['OrganizationSearch']
+        /** @description A lifecycle state, or `awaiting_activation` for the organizations created in Studio that Allfit has not activated yet. Those are `active`: waiting is not a state of their own. */
         status?: components['parameters']['OrganizationLifecycleFilter']
         limit?: components['parameters']['Limit']
         cursor?: components['parameters']['Cursor']
@@ -11923,6 +17629,44 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  activateBackofficeOrganization: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the organization still waits; after this, it does not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationActivation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   cancelBackofficeOrganizationHandover: {
     parameters: {
       query?: never
@@ -11949,6 +17693,151 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['OrganizationHandover']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listBackofficeWaitlistSignups: {
+    parameters: {
+      query?: {
+        /** @description Part of a sign-up's name, email or referral code, matched literally in any case. At least two characters, so a search is a question rather than a way to page everything. */
+        q?: components['parameters']['WaitlistSignupSearch']
+        /** @description `discarded` is every sign-up that does not count for its inviter, whatever the reason. */
+        filter?: components['parameters']['WaitlistSignupFilter']
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Sign-ups, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackofficeWaitlistSignupPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeWaitlistTotals: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The totals of the whole list */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackofficeWaitlistTotals']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  markBackofficeWaitlistSignupAsFraud: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signupId: components['parameters']['WaitlistSignupId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackofficeWaitlistFraudMark']
+      }
+    }
+    responses: {
+      /** @description The sign-up as it now reads */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackofficeWaitlistSignup']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  withdrawBackofficeWaitlistFraudMark: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signupId: components['parameters']['WaitlistSignupId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackofficeWaitlistFraudWithdrawal']
+      }
+    }
+    responses: {
+      /** @description The sign-up as it now reads */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackofficeWaitlistSignup']
         }
       }
       400: components['responses']['BadRequest']
@@ -12111,6 +18000,7 @@ export interface operations {
         /** @description Exclusive upper bound on when the access happened. */
         to?: components['parameters']['AccessEventTo']
         limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
       }
       header: {
         Origin: components['parameters']['Origin']
@@ -12255,48 +18145,6 @@ export interface operations {
     responses: {
       /** @description The file, or the converged one for a repeated command */
       201: {
-        headers: {
-          'Cache-Control': components['headers']['NoStore']
-          'Idempotent-Replay': components['headers']['IdempotentReplay']
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['BreakGlassRequest']
-        }
-      }
-      400: components['responses']['BadRequest']
-      401: components['responses']['Unauthenticated']
-      403: components['responses']['Forbidden']
-      404: components['responses']['NotFound']
-      409: components['responses']['Conflict']
-      415: components['responses']['UnsupportedMediaType']
-      422: components['responses']['ValidationFailed']
-      503: components['responses']['UpstreamUnavailable']
-    }
-  }
-  decideBackofficeBreakGlass: {
-    parameters: {
-      query?: never
-      header: {
-        Origin: components['parameters']['Origin']
-        /** @description UUIDv4 reused only for HTTP retries of this operation. */
-        'Idempotency-Key': components['parameters']['IdempotencyKey']
-        /** @description UUIDv7 durable identity generated when the user intention is created. */
-        'Command-Id': components['parameters']['CommandId']
-      }
-      path: {
-        requestId: components['parameters']['BreakGlassRequestId']
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['BreakGlassDecision']
-      }
-    }
-    responses: {
-      /** @description The file after the decision */
-      200: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
           'Idempotent-Replay': components['headers']['IdempotentReplay']
@@ -12900,6 +18748,551 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  readSpaceIdentity: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description My identity */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceIdentity']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  correctSpaceName: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceOwnName']
+      }
+    }
+    responses: {
+      /** @description The name in force after the command */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceOwnName']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  correctSpaceContact: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceContactCorrection']
+      }
+    }
+    responses: {
+      /** @description The phone in force after the command */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceContactPhone']
+        }
+      }
+      /** @description The email change waiting for its code */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceEmailChange']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  verifySpaceContact: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceContactVerification']
+      }
+    }
+    responses: {
+      /** @description The change is being applied */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceContactVerificationResult']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  changeSpacePassword: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpacePasswordChange']
+      }
+    }
+    responses: {
+      /** @description The password changed; the other sessions close in the background */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['RateLimited']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getMySpaceNotificationPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Every category and channel, with what she chose */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotificationPreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMySpaceNotificationPreferences: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceNotificationPreferencesPut']
+      }
+    }
+    responses: {
+      /** @description The set as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotificationPreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getMySpacePreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her units and language; what she never chose is null */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMySpacePreferences: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpacePreferences']
+      }
+    }
+    responses: {
+      /** @description Her units and language as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  registerMySpacePushDevice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description A UUID the app generates once per installation. */
+        deviceId: components['parameters']['PushDeviceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpacePushDeviceRegistration']
+      }
+    }
+    responses: {
+      /** @description The phone, registered or refreshed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpacePushDevice']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  retireMySpacePushDevice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description A UUID the app generates once per installation. */
+        deviceId: components['parameters']['PushDeviceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The phone receives no more push */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listMySpaceNotices: {
+    parameters: {
+      query?: {
+        /** @description `all` by default; `awaiting` keeps only what waits on her decision. */
+        filter?: 'all' | 'awaiting'
+        /** @description `assistant` adds what the assistant left for her, to the page and to both counts. Left out, none of it is listed or counted. */
+        include?: 'assistant'
+        /** @description The `next_cursor` from a previous page. Opaque. */
+        cursor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of her notices, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNoticePage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  markMySpaceNoticeRead: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        noticeId: components['schemas']['UuidV7']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The notice, read */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceNotice']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readSpaceFitnessProfile: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description My fitness profile */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceFitnessProfile']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  correctSpaceBiologicalSex: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceOwnBiologicalSex']
+      }
+    }
+    responses: {
+      /** @description The biological sex in force after the command */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceOwnBiologicalSex']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  declareSpaceAvailableEquipment: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceAvailableEquipmentDeclaration']
+      }
+    }
+    responses: {
+      /** @description The equipment in force after the command */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceAvailableEquipment']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   completeSpaceOnboarding: {
     parameters: {
       query?: never
@@ -13285,7 +19678,12 @@ export interface operations {
   }
   startStudioAuthentication: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description `true` makes WorkOS ask for the credentials again, whatever session it already holds. The step-up screens use it when an operation answers `reauthentication-required`; the new sign-in counts as recent for ten minutes. */
+        reauthenticate?: boolean
+        /** @description `google` skips the hosted screen and goes straight to Google. Any other value is ignored, and so is this one on a step-up, which stays on the hosted screen. */
+        method?: 'google'
+      }
       header?: never
       path?: never
       cookie?: never
@@ -13305,6 +19703,142 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  signInStudioWithPassword: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+        }
+      }
+    }
+    responses: {
+      /** @description Accepted. If the address can receive an account, a code has been sent. Deliberately not 201. */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  verifyStudioRegistration: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+          password: string
+          code: string
+        }
+      }
+    }
+    responses: {
+      /** @description Session opened; the opaque cookie is set and no body is returned */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestStudioPasswordReset: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string
+        }
+      }
+    }
+    responses: {
+      /** @description Uniform response regardless of account existence or provider outcome */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      403: components['responses']['Forbidden']
+      429: components['responses']['TooManyRequests']
+    }
+  }
   completeStudioAuthentication: {
     parameters: {
       query: {
@@ -13317,7 +19851,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Session created; redirect to Studio without credentials in the URL */
+      /** @description Session created; redirect to the Studio workspace without credentials in the URL. When the flow's state cookie is missing or expired (it lasts ten minutes), the code is not used, no session is created, and the redirect goes to the Studio landing with `?access=expired` instead. */
       303: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
@@ -13412,6 +19946,68 @@ export interface operations {
       }
       401: components['responses']['Unauthenticated']
       403: components['responses']['RegistrationIncomplete']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getMyStudioPreferences: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The person's Studio preferences; a value she never chose is null */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioPreferences']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['RegistrationIncomplete']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putMyStudioPreferences: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudioPreferencesPut']
+      }
+    }
+    responses: {
+      /** @description Studio preferences kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioPreferences']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['RegistrationIncomplete']
+      409: components['responses']['Conflict']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -14074,6 +20670,8 @@ export interface operations {
       query?: {
         /** @description Narrows to one group of entries. `invited` selects the unanswered ones. */
         status?: components['schemas']['ClientDirectoryGroup']
+        /** @description A name to find. Surrounding and repeated spaces are ignored; what remains must be 2 to 80 characters. */
+        q?: string
         limit?: number
         cursor?: components['parameters']['Cursor']
       }
@@ -14130,6 +20728,285 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listHistoricalAccessCases: {
+    parameters: {
+      query?: {
+        /** @description Only the cases over this relationship. */
+        relationship_id?: components['schemas']['Uuid']
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The cases the caller may see, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HistoricalAccessCasePage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  openHistoricalAccessCase: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HistoricalAccessCaseCreate']
+      }
+    }
+    responses: {
+      /** @description The case is open, or this command already opened it */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HistoricalAccessCase']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalAccessForbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  closeHistoricalAccessCase: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        caseId: components['parameters']['HistoricalAccessCaseId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The case as it stands once closed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HistoricalAccessCase']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getHistoricalRelationship: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The open case this read goes through; the access record names it. */
+        'X-Historical-Access-Case': components['parameters']['HistoricalAccessCaseHeader']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The relationship as the case froze it */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HistoricalRelationship']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalAccessForbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listFrozenExecutions: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header: {
+        /** @description The open case this read goes through; the access record names it. */
+        'X-Historical-Access-Case': components['parameters']['HistoricalAccessCaseHeader']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The frozen sessions, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrozenExecutionPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalAccessForbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getFrozenExecution: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The open case this read goes through; the access record names it. */
+        'X-Historical-Access-Case': components['parameters']['HistoricalAccessCaseHeader']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+        executionId: components['parameters']['ExecutionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The frozen session and what was recorded in it */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrozenExecution']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalReadForbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listFrozenBodyProgress: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header: {
+        /** @description The open case this read goes through; the access record names it. */
+        'X-Historical-Access-Case': components['parameters']['HistoricalAccessCaseHeader']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The frozen measurements, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrozenBodyProgressPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalReadForbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listFrozenNutritionGoalVersions: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header: {
+        /** @description The open case this read goes through; the access record names it. */
+        'X-Historical-Access-Case': components['parameters']['HistoricalAccessCaseHeader']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The frozen proposals, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrozenNutritionGoalVersionPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['HistoricalReadForbidden']
+      404: components['responses']['NotFound']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -14683,6 +21560,190 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  searchOrganizationMovements: {
+    parameters: {
+      query?: {
+        q?: string
+        discipline?: string
+        include_archived?: boolean
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The movements that match, in name order */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioMovementPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  createOrganizationMovement: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrganizationMovementCreate']
+      }
+    }
+    responses: {
+      /** @description The movement, as Studio reads it */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          Location: components['headers']['Location']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationMovement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readOrganizationMovement: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        movementId: components['parameters']['MovementId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The movement */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationMovement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  updateOrganizationMovement: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        movementId: components['parameters']['MovementId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrganizationMovementUpdate']
+      }
+    }
+    responses: {
+      /** @description The movement after the edit */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationMovement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  archiveOrganizationMovement: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        movementId: components['parameters']['MovementId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The archived movement, including convergent repeated commands */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationMovement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   listOrganizationSessionTemplates: {
     parameters: {
       query?: {
@@ -15145,6 +22206,37 @@ export interface operations {
       415: components['responses']['UnsupportedMediaType']
       422: components['responses']['ValidationFailed']
       428: components['responses']['PreconditionRequired']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getOrganizationProgramVersion: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        programId: components['parameters']['ProgramId']
+        versionNumber: components['parameters']['VersionNumber']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Complete program version with its current status */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateRevalidate']
+          ETag: components['headers']['ETag']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProgramVersion']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -15809,6 +22901,39 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listRelationshipAssignments: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Assignments this relationship originated */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RelationshipAssignmentPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   assignProgramVersion: {
     parameters: {
       query?: never
@@ -15847,7 +22972,158 @@ export interface operations {
       403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  reschedulePlannedSession: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        plannedSessionId: components['parameters']['PlannedSessionId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlannedSessionReschedule']
+      }
+    }
+    responses: {
+      /** @description The session on its day, or unchanged when it already was there */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RelationshipAssignmentSession']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['ManagedSessionConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readAssignmentPrescription: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        assignmentId: components['parameters']['AssignmentId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The assigned version's routines, their steps and the adjustments in force */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssignmentPrescription']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  revisePrescription: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        assignmentId: components['parameters']['AssignmentId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PrescriptionRevisionCreate']
+      }
+    }
+    responses: {
+      /** @description The revision, now in force for its kind */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PrescriptionRevision']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  cancelProgramAssignment: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        assignmentId: components['parameters']['AssignmentId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The cancellation, or the same one again */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssignmentCancellation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listSpacePrograms: {
@@ -17067,6 +24343,74 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listMyCorrectionProposals: {
+    parameters: {
+      query?: {
+        /** @description Only proposals in this state; without it, all of them. */
+        status?: components['parameters']['CorrectionProposalStatusFilter']
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of proposals, soonest to expire first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CorrectionProposalPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  decideMyCorrectionProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CorrectionDecisionCreate']
+      }
+    }
+    responses: {
+      /** @description The proposal, decided */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CorrectionProposal']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      404: components['responses']['NotFound']
+      409: components['responses']['CorrectionConflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   annulMyExecution: {
     parameters: {
       query?: never
@@ -17474,6 +24818,99 @@ export interface operations {
       428: components['responses']['PreconditionRequired']
     }
   }
+  getStudioClientCard: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her card, or why the caller stopped attending her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioClientCard']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getStudioToday: {
+    parameters: {
+      query?: {
+        /** @description The viewer's zone. A month is a local question and an organization has no zone of its own, so `relationship_changes` is absent without it rather than answered in UTC. Nothing else depends on it. */
+        timezone?: components['schemas']['IanaTimeZone']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What waits on the caller, and how the organization is doing */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioToday']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listAuthorizedClientExecutions: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Sessions this coach may see, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AuthorizedExecutionPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   getAuthorizedClientExecution: {
     parameters: {
       query?: never
@@ -17487,7 +24924,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Authorized and field-redacted execution */
+      /** @description The session and what was recorded in it */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
@@ -17497,9 +24934,364 @@ export interface operations {
           'application/json': components['schemas']['AuthorizedExecution']
         }
       }
+      400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getAuthorizedClientProgress: {
+    parameters: {
+      query: {
+        /** @description The zone that decides which day, week and month a session falls on. */
+        timezone: components['schemas']['IanaTimeZone']
+        period: 'week' | 'month'
+        count: number
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The periods, oldest first, and each movement's best against the period before */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientProgress']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  recordClientObservation: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfessionalObservationCreate']
+      }
+    }
+    responses: {
+      /** @description The observation, as the session now shows it */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalObservation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['ObservationConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  reviseClientObservation: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        observationId: components['parameters']['ObservationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfessionalObservationRevisionCreate']
+      }
+    }
+    responses: {
+      /** @description The observation with its correction in force */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalObservation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['ObservationConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  proposeClientCorrection: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CorrectionProposalCreate']
+      }
+    }
+    responses: {
+      /** @description The proposal, waiting on her */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProposedCorrection']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['CorrectionConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listProposedCorrections: {
+    parameters: {
+      query?: {
+        /** @description Only proposals in this state; without it, all of them. */
+        status?: components['parameters']['CorrectionProposalStatusFilter']
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of proposals, soonest to expire first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProposedCorrectionPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getAuthorizedClientTrainingProfile: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her training profile, as the version she accepted shares it */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientTrainingProfile']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listAuthorizedClientBodyProgress: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her measurements, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientBodyProgressPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listAuthorizedClientBodyPhotos: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The photos she shows this gym, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientBodyPhotoPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getAuthorizedClientBodyPhotoContent: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        photoId: components['parameters']['BodyPhotoId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The sanitised image, streamed through the authenticated API */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'image/jpeg': string
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listAuthorizedClientHealthContext: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What she declared, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientHealthContextPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listMySpaceConsents: {
@@ -17558,6 +25350,139 @@ export interface operations {
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
       410: components['responses']['CommandEffectDisposed']
+    }
+  }
+  hideMyExecution: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        executionId: components['parameters']['ExecutionId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionVisibilityDenialCreate']
+      }
+    }
+    responses: {
+      /** @description The session is hidden from that relationship */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SessionVisibilityDenial']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      410: components['responses']['CommandEffectDisposed']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  restoreMyExecution: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        executionId: components['parameters']['ExecutionId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The session is shared with that relationship again */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SessionVisibilityDenial']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      410: components['responses']['CommandEffectDisposed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listMyAccessEvents: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+        /** @description Only the reads made under this category. */
+        scope_code?: components['schemas']['ScopeCode']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Reads of her data, newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyAccessEventPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listMyVisibilityDenials: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit']
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The denials in force */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SessionVisibilityDenialPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listMyNutritionMeals: {
@@ -17624,6 +25549,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       409: components['responses']['Conflict']
       410: components['responses']['CommandEffectDisposed']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
@@ -17669,6 +25595,17 @@ export interface operations {
     }
     requestBody?: never
     responses: {
+      /** @description Recorded, and held or about to run; the meal is still there */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MealDeletionHeld']
+        }
+      }
       /** @description Meal disposed */
       204: {
         headers: {
@@ -17722,6 +25659,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       404: components['responses']['NotFound']
       409: components['responses']['StaleDraft']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
       428: components['responses']['PreconditionRequired']
     }
@@ -17800,7 +25738,9 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -17859,6 +25799,1159 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       409: components['responses']['Conflict']
       422: components['responses']['ValidationFailed']
+    }
+  }
+  getIntelligenceConsent: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The text in force and what the person holds */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceConsent']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  giveIntelligenceConsent: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceConsentGive']
+      }
+    }
+    responses: {
+      /** @description Consent in force */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceConsent']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  withdrawIntelligenceConsent: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No consent is in force */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceConsent']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listWeeklySummaries: {
+    parameters: {
+      query?: {
+        limit?: number
+        /** @description The `next_cursor` from a previous page. Opaque. */
+        cursor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of her summaries, the latest week first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WeeklySummaryPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestWeeklySummary: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WeeklySummaryRequest']
+      }
+    }
+    responses: {
+      /** @description The summary of the week, or that the week has nothing logged */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WeeklySummaryAnswer']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['WeeklySummaryForbidden']
+      409: components['responses']['Conflict']
+      410: components['responses']['CommandEffectDisposed']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['WeeklySummaryCeilingReached']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  deleteWeeklySummary: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description The Monday the week starts on. */
+        weekStartsOn: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The summary is gone */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceProfessionalChanges: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What her professional confirmed, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProfessionalChangeList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceProposals: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her proposals, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  forgetIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Forgotten */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  dismissIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalDismissal']
+      }
+    }
+    responses: {
+      /** @description The proposal, dismissed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  confirmIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceRoutineConfirmation']
+      }
+    }
+    responses: {
+      /** @description The proposal, confirmed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['RoutineConfirmationConflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her level */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description Her level as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceMutes: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  muteIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  unmuteIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds she muted as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceNotes: {
+    parameters: {
+      query?: {
+        limit?: number
+        /** @description The `next_cursor` from a previous page. Opaque. */
+        cursor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of her notes, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNotePage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  deleteIntelligenceNote: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        noteId: components['parameters']['NoteId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  reactToIntelligenceNote: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        noteId: components['parameters']['NoteId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceNoteReaction']
+      }
+    }
+    responses: {
+      /** @description Her answer as it now stands, and whether its kind is muted */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoteAnswer']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readIntelligenceMemory: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What the assistant knows about her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMemory']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceProposals: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The proposals written for this coach about her, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  dismissClientIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalDismissal']
+      }
+    }
+    responses: {
+      /** @description The proposal, dismissed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  confirmClientIntelligenceProposal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        proposalId: components['parameters']['ProposalId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceProposalConfirmation']
+      }
+    }
+    responses: {
+      /** @description The proposal, confirmed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProposalState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getProfessionalIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Their level in this gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putProfessionalIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description Their level as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the email of this gym is on for them */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putProfessionalIntelligenceDailyEmail: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+      }
+    }
+    responses: {
+      /** @description The email as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProfessionalIntelligenceDailyEmail']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getOrganizationIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The maximum of the gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putOrganizationIntelligenceLevel: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntelligenceLevel']
+      }
+    }
+    responses: {
+      /** @description The maximum as it now stands, kept, unchanged or replayed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceLevel']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceMutes: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  muteClientIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  unmuteClientIntelligenceSignalKind: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        signalKind: components['parameters']['SignalKind']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The kinds this coach muted about her as they now stand */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceMuteList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getClientIntelligenceState: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the assistant watches her for him, or why not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceClientState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientIntelligenceNotices: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What this coach was told about her, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoticeList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  acknowledgeClientIntelligenceNotice: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        noticeId: components['parameters']['NoticeId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The notice, seen */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceNoticeAcknowledgement']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listMyNutritionDailySummaries: {
@@ -18003,20 +27096,22 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Authorized meal page */
+      /** @description Her meals, newest first */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['AuthorizedNutritionMealPage']
+          'application/json': components['schemas']['ClientNutritionMealPage']
         }
       }
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   getAuthorizedClientNutritionMealPhoto: {
@@ -18032,7 +27127,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Sanitized image bytes streamed through the authenticated API */
+      /** @description The photo, streamed through the API */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
@@ -18040,12 +27135,12 @@ export interface operations {
         }
         content: {
           'image/jpeg': string
-          'image/png': string
-          'image/webp': string
         }
       }
+      400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listAuthorizedClientNutritionDailySummaries: {
@@ -18064,20 +27159,22 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Authorized daily summaries */
+      /** @description Each day of the range, in order */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['NutritionDailySummaryPage']
+          'application/json': components['schemas']['ClientNutritionDailySummaryPage']
         }
       }
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listAuthorizedClientNutritionGoalVersions: {
@@ -18086,10 +27183,7 @@ export interface operations {
         limit?: components['parameters']['Limit']
         cursor?: components['parameters']['Cursor']
       }
-      header?: {
-        /** @description Opaque case UUID. When present the endpoint uses only the frozen guidance projection. */
-        'X-Historical-Access-Case'?: components['parameters']['HistoricalAccessCase']
-      }
+      header?: never
       path: {
         organizationId: components['parameters']['OrganizationId']
         personId: components['parameters']['PersonId']
@@ -18098,19 +27192,22 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Authorized guidance versions */
+      /** @description This relationship's proposals and her active goal */
       200: {
         headers: {
           'Cache-Control': components['headers']['PrivateNoStore']
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['NutritionGoalVersionPage']
+          'application/json': components['schemas']['ClientNutritionGoalHistory']
         }
       }
+      400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['ScopeRequired']
       404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   proposeClientNutritionGoalVersion: {
@@ -18134,24 +27231,25 @@ export interface operations {
       }
     }
     responses: {
-      /** @description Professional goal version proposed */
+      /** @description The proposal, waiting on her */
       201: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
-          Location: components['headers']['Location']
           'Idempotent-Replay': components['headers']['IdempotentReplay']
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['NutritionGoalVersion']
+          'application/json': components['schemas']['ClientNutritionGoalVersion']
         }
       }
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
-      403: components['responses']['ScopeRequired']
+      403: components['responses']['NutritionProposalForbidden']
       404: components['responses']['NotFound']
-      409: components['responses']['Conflict']
+      409: components['responses']['NutritionProposalConflict']
+      415: components['responses']['UnsupportedMediaType']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   readBackofficeGlobalCatalogue: {
@@ -18379,6 +27477,127 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  publishCatalogueEquipment: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CatalogueEquipmentPublication']
+      }
+    }
+    responses: {
+      /** @description The published equipment */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GlobalCatalogueEquipment']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  archiveCatalogueEquipment: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        /** @description The stable code of a global catalogue entry. */
+        code: components['parameters']['CatalogueCode']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The archived equipment */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GlobalCatalogueEquipment']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  setCatalogueMovementEquipment: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        movementId: components['schemas']['Uuid']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CatalogueMovementEquipment']
+      }
+    }
+    responses: {
+      /** @description The movement with the equipment it uses */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GlobalCatalogueEntry']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   archiveCatalogueMovement: {
     parameters: {
       query?: never
@@ -18419,9 +27638,9 @@ export interface operations {
   }
   readBackofficeAccountRecovery: {
     parameters: {
-      query: {
-        /** @description The case this read belongs to. A structured reference rather than free prose, so the record can be followed back to a case months later. */
-        case_reference: components['parameters']['SupportCaseReference']
+      query?: {
+        /** @description The case this read belongs to, when there is one: optional since ADR-046 decision 5. A structured reference rather than free prose, so the record can be followed back to a case months later; free text is refused. */
+        case_reference?: components['parameters']['SupportCaseReference']
       }
       header: {
         Origin: components['parameters']['Origin']
@@ -18601,6 +27820,84 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SupportBusinessPanel']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeSignalCensus: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The census, newest day first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SignalCensus']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantRuns: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The runs by day, newest first, and the texts in shadow */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantRuns']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantFigures: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The figures of everybody, of each side and of each kind of signal */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantFigures']
         }
       }
       401: components['responses']['Unauthenticated']
@@ -18975,6 +28272,38 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listBackofficeLegalHolds: {
+    parameters: {
+      query?: {
+        /** @description Holds in force, or the ones that ended. Defaults to in force. */
+        status?: components['parameters']['LegalHoldState']
+        limit?: components['parameters']['Limit']
+      }
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description One page of holds */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LegalHoldPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   applyBackofficeLegalHold: {
     parameters: {
       query?: never
@@ -19074,6 +28403,17 @@ export interface operations {
           'application/json': components['schemas']['BodyProgressDeletion']
         }
       }
+      /** @description Recorded, and held or about to run; the measurement is still there */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BodyProgressDeletion']
+        }
+      }
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
@@ -19137,6 +28477,7 @@ export interface operations {
       400: components['responses']['BadRequest']
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
     }
   }
@@ -19167,6 +28508,120 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+    }
+  }
+  eraseMyAccount: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountErasureCreate']
+      }
+    }
+    responses: {
+      /** @description The account is erased; what became of each category */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountErasure']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  shareMyBodyPhoto: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        photoId: components['parameters']['BodyPhotoId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BodyPhotoShareCreate']
+      }
+    }
+    responses: {
+      /** @description The photo is shown to that gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BodyPhotoShare']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  withdrawMyBodyPhotoShare: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        photoId: components['parameters']['BodyPhotoId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The photo is no longer shown to that gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BodyPhotoShare']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   listSpaceHealthContext: {
@@ -19239,6 +28694,47 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  correctSpaceHealthContext: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        claimId: components['schemas']['UuidV7']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HealthContextClaimCreate']
+      }
+    }
+    responses: {
+      /** @description The claim as it now stands */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HealthContextClaim']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   deleteSpaceHealthContext: {
     parameters: {
       query?: never
@@ -19257,6 +28753,17 @@ export interface operations {
     responses: {
       /** @description The claim is gone and the case that recorded it */
       200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HealthContextDeletion']
+        }
+      }
+      /** @description Recorded, and held or about to run; the claim is still there */
+      202: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
           'Idempotent-Replay': components['headers']['IdempotentReplay']
@@ -19377,6 +28884,77 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  listSpaceSubscriptionPayments: {
+    parameters: {
+      query?: {
+        limit?: number
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of the subscription's charges */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionPaymentPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getSpaceSubscriptionCheckout: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        subscriptionId: components['parameters']['SubscriptionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The gateway's page where she pays */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SubscriptionCheckoutLink']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      /** @description The page is not prepared yet, or a dependency did not answer. Retryable. */
+      503: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Retry-After': components['headers']['RetryAfter']
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['Problem']
+        }
+      }
+    }
+  }
   cancelSpaceSubscription: {
     parameters: {
       query?: never
@@ -19408,6 +28986,322 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The connection status of the gym */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioGatewayConnectionStatus']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  startStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect to the Mercado Pago authorization page */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  disconnectStudioGatewayConnection: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No connection is live, whether it was revoked now or before */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  completeStudioGatewayConnection: {
+    parameters: {
+      query: {
+        state: string
+        /** @description Absent when the owner declined at Mercado Pago. */
+        code?: string
+        error?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Redirect back to Studio with the outcome, never with a credential */
+      303: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          'Set-Cookie': components['headers']['SetCookie']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  listStudioOrganizationPlans: {
+    parameters: {
+      query?: {
+        limit?: number
+        cursor?: components['parameters']['Cursor']
+      }
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of the organization's plans */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlanPage']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  createStudioOrganizationPlan: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudioPlanName']
+      }
+    }
+    responses: {
+      /** @description The new draft */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlan']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  renameStudioOrganizationPlan: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        /** @description One of the plans an organization sells to its clients. */
+        planId: components['parameters']['OrganizationPlanId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudioPlanName']
+      }
+    }
+    responses: {
+      /** @description The plan with its name */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlan']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  publishStudioPlanVersion: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        /** @description One of the plans an organization sells to its clients. */
+        planId: components['parameters']['OrganizationPlanId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudioPlanVersionPublish']
+      }
+    }
+    responses: {
+      /** @description That price was already on sale; nothing changed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlan']
+        }
+      }
+      /** @description The plan with its new price on sale */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlan']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  deprecateStudioPlanVersion: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        /** @description One of the plans an organization sells to its clients. */
+        planId: components['parameters']['OrganizationPlanId']
+        /** @description One version, which is one price, of that plan. */
+        planVersionId: components['parameters']['OrganizationPlanVersionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The plan with that version retired */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudioOrganizationPlan']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
       503: components['responses']['UpstreamUnavailable']
     }
   }
@@ -19579,6 +29473,188 @@ export interface operations {
       403: components['responses']['Forbidden']
       422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  joinSpaceWaitlist: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+        'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
+        /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+        'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
+        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WaitlistSignupRequest']
+      }
+    }
+    responses: {
+      /** @description The address joined the waitlist and its confirmation email is on its way */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WaitlistSignupJoined']
+        }
+      }
+      /** @description The address was already on the waitlist; its link goes to its inbox */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WaitlistSignupAlreadyListed']
+        }
+      }
+      400: components['responses']['BadRequest']
+      404: components['responses']['NotFound']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['TooManyRequests']
+    }
+  }
+  confirmSpaceWaitlistEmail: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+        'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
+        /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+        'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
+        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WaitlistConfirmationRequest']
+      }
+    }
+    responses: {
+      /** @description The email is confirmed, now or by an earlier use of the same link */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WaitlistConfirmation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      404: components['responses']['NotFound']
+      429: components['responses']['TooManyRequests']
+    }
+  }
+  requestSpaceWaitlistEmail: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+        'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
+        /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+        'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
+        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WaitlistEmailRequest']
+      }
+    }
+    responses: {
+      /** @description Accepted, whether or not the address is on the waitlist */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      404: components['responses']['NotFound']
+      429: components['responses']['TooManyRequests']
+    }
+  }
+  readSpaceWaitlistLink: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+        'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
+        /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+        'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
+        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WaitlistPrivateLinkRequest']
+      }
+    }
+    responses: {
+      /** @description The sign-up's own code, counter, state and Founding Member number */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WaitlistLink']
+        }
+      }
+      400: components['responses']['BadRequest']
+      404: components['responses']['NotFound']
+      429: components['responses']['TooManyRequests']
+    }
+  }
+  leaveSpaceWaitlist: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description The secret space-web shares with the API. Without it the waitlist routes answer 404, as if they did not exist. */
+        'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
+        /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
+        'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
+        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
+        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WaitlistPrivateLinkRequest']
+      }
+    }
+    responses: {
+      /** @description The sign-up was deleted */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      404: components['responses']['NotFound']
+      429: components['responses']['TooManyRequests']
     }
   }
 }

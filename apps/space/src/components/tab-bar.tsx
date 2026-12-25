@@ -33,7 +33,7 @@ import { withAlpha } from '@allfitone/react-native/tokens'
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
@@ -328,7 +328,10 @@ export function TabBar({ children, active, count, onSelect }: TabBarProps) {
   })
 
   return (
-    <View style={[styles.dock, { bottom: dockBottom(insets.bottom) }]} pointerEvents="box-none">
+    <View
+      style={[styles.dock, { bottom: dockBottom(insets.bottom, Platform.OS) }]}
+      pointerEvents="box-none"
+    >
       <GestureDetector gesture={gesture}>
         <View
           collapsable={false}
@@ -422,10 +425,15 @@ export function Tab({
         color={active ? theme.color.icon.accent : theme.color.icon.secondary}
         decorative
       />
-      {/* Las cuatro al mismo cuerpo, sin que ninguna se encoja por su cuenta: dos
-          etiquetas de tamaños distintos en la misma barra se leen como un fallo, no
-          como jerarquía. Cabe porque cada columna mide su palabra, no un quinto. */}
-      <Text role="control" size="2xs" color={active ? 'accent' : 'muted'} numberOfLines={1}>
+      {/* One size for all four, never one shrinking alone. Capped at the normal size,
+          where every label fits: at 1.15× «Entrenamiento» was cut (TECH-407). */}
+      <Text
+        role="control"
+        size="2xs"
+        color={active ? 'accent' : 'muted'}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1}
+      >
         {label}
       </Text>
     </Pressable>

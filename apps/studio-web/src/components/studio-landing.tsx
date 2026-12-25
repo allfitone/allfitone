@@ -1,7 +1,7 @@
 'use client'
 
 import { ProductLockup } from '@allfitone/react/brand'
-import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import {
   SiteContainer,
@@ -10,7 +10,6 @@ import {
   SiteFooterLink,
   SiteFooterLinks,
   SiteFooterMeta,
-  SiteFooterParent,
   SiteFooterPartner,
   SiteFooterPartnerLegal,
   SiteFooterPartnerText,
@@ -29,12 +28,19 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 
 import type { Dictionary } from '@/content'
+import { openAnalyticsPreferences } from './analytics-controls'
 import { useLandingMotion } from './landing-motion'
-import { openAnalyticsPreferences } from '@/lib/analytics-preferences'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
-import { LOCALES, type Locale } from '@/lib/locale'
+import { legalUrl, type LegalDocument } from '@/lib/legal'
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  LOCALES,
+  signInPath,
+  signUpPath,
+  type Locale,
+} from '@/lib/locale'
 import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/session-activity'
-import { studioApi } from '@/lib/studio-api'
 
 /**
  * What a signed-out visitor to studio.allfit.one sees first: what Studio is,
@@ -47,17 +53,23 @@ import { studioApi } from '@/lib/studio-api'
  * white workspace, so the hero sheet, the sharing card and the session cards all
  * say the same thing without a caption.
  *
- * Every product object is illustrative, never live data. Signing in and creating
- * an account are one hosted flow: there is a single `auth/start`.
+ * Every product object is illustrative, never live data. The main action starts
+ * an account and «Entra» signs one in; both reach the same workspace.
  *
  * The page is public and asks the API nothing, so it paints from the server.
  * Who is here is only asked once somebody asks to enter — see `enterStudio`.
  *
  * It speaks Spanish and English, at `/es` and `/en`. Its words come from
  * `@/content`; what stays the same in both languages is declared below.
+ *
+ * The footer matches the Space landing's: Allfit One and Allfit Space as two
+ * buttons, the company's filled and the sibling product's outlined, then the
+ * three legal documents on www.allfit.one. Every one of those leaves the
+ * landing, so each opens in a new tab and says so in its accessible name. One
+ * more entry stays here: it reopens the analytics question, which the landing
+ * keeps nothing floating for, so an answer can be changed as easily as given.
  */
 
-const AUTH_START_URL = `${studioApi.apiUrl}/studio/v1/auth/start`
 const WORKSPACE_ENTRY = '/app'
 
 const NVIDIA_TRADEMARK =
@@ -66,7 +78,8 @@ const NVIDIA_TRADEMARK =
 type Tone = 'solid' | 'ghost' | 'accent'
 
 /** A display title whose lines rise one after another, as on the Space landing:
- *  the hero's on load, every other one the first time it scrolls into view. */
+ *  the hero's on load, every other one the first time it scrolls into view. Only
+ *  the hero's lines change tone; every section title is one colour. */
 function Title({
   as: Tag = 'h2',
   id,
@@ -114,6 +127,8 @@ const ROSTER = [
 
 const STEPS = ['invite', 'versions', 'week'] as const
 
+const LEGAL: readonly LegalDocument[] = ['terms', 'privacy', 'analytics']
+
 const VERSIONS = [
   { label: 'v3', current: true },
   { label: 'v2', current: false },
@@ -136,10 +151,10 @@ const SHARING = [
   { category: 'health', shared: false },
 ] as const
 
-const PILLARS: readonly { key: keyof Dictionary['privacy']['pillars']; icon: IconName }[] = [
-  { key: 'consent', icon: 'permissions' },
-  { key: 'purpose', icon: 'locked' },
-  { key: 'history', icon: 'history' },
+const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
+  'consent',
+  'purpose',
+  'history',
 ]
 
 const MODULES: readonly { key: keyof Dictionary['modules']['items']; icon: IconName }[] = [
@@ -228,44 +243,117 @@ function StepObject({ kind, copy }: { kind: (typeof STEPS)[number]; copy: Dictio
 }
 
 /**
- * Where "Entrar" goes is decided on click, because only this browser knows
- * whether it holds a Studio session. Known absent: straight to the provider.
- * Anything else goes to the workspace entry, whose guard verifies before it
- * trusts — a session ended here may still be open at the API. The anchor keeps
- * that safe target until hydration, and the default action reads the href
- * after this handler, so new tabs and modifier keys still behave as links do.
+ * Where a way in goes is decided on click, because only this browser knows
+ * whether it holds a Studio session. Known absent: the screen the link names,
+ * in the page's language. Anything else goes to the workspace entry, whose
+ * guard verifies before it trusts — a session ended here may still be open at
+ * the API. The anchor keeps that safe target until hydration, and the default
+ * action reads the href after this handler, so new tabs and modifier keys
+ * still behave as links do.
  */
-function enterStudio(event: MouseEvent<HTMLAnchorElement>): void {
-  const stored = readStudioSessionActivity()
-  const signedOut =
-    stored === undefined || (stored.status === 'ended' && stored.confirmedAt !== undefined)
-  if (signedOut) prepareStudioAuthentication()
-  event.currentTarget.href = signedOut ? AUTH_START_URL : WORKSPACE_ENTRY
+function wayIn(screen: (locale: Locale) => string) {
+  return (event: MouseEvent<HTMLAnchorElement>): void => {
+    const stored = readStudioSessionActivity()
+    const signedOut =
+      stored === undefined || (stored.status === 'ended' && stored.confirmedAt !== undefined)
+    if (signedOut) prepareStudioAuthentication()
+    const lang = document.documentElement.lang
+    const locale = isLocale(lang) ? lang : DEFAULT_LOCALE
+    event.currentTarget.href = signedOut ? screen(locale) : WORKSPACE_ENTRY
+  }
 }
 
+const enterStudio = wayIn(signInPath)
+const startStudio = wayIn(signUpPath)
+
+function LanguageSwitch({
+  locale,
+  label,
+  placement,
+}: {
+  locale: Locale
+  label: string
+  placement: 'header' | 'footer'
+}) {
+  return (
+    <SiteLanguageSwitch aria-label={label} data-studio-language={placement}>
+      {LOCALES.map((option) => (
+        <SiteLanguageLink
+          key={option}
+          render={<Link href={`/${option}`} />}
+          hrefLang={option}
+          lang={option}
+          current={option === locale}
+        >
+          {option.toUpperCase()}
+        </SiteLanguageLink>
+      ))}
+    </SiteLanguageSwitch>
+  )
+}
+
+const RETURN_REASONS = [
+  { param: 'logout', value: 'partial' },
+  { param: 'access', value: 'expired' },
+  { param: 'gateway', value: 'expired' },
+] as const
+
 /**
- * The API returns here with `?logout=partial` when only this browser's half of
- * the close could be confirmed. Read once, then dropped from the address bar so
- * a reload does not repeat it; Next's own history state keeps the router out.
+ * The API returns here with a reason in the address: `?logout=partial` when only
+ * this browser's half of the close could be confirmed, `?access=expired` when a
+ * sign-in outlived its ten-minute state. Read once, then dropped from the address
+ * bar so a reload does not repeat it; Next's own history state keeps the router out.
  */
-function PartialLogoutNotice({ copy }: { copy: Dictionary['partialLogout'] }) {
+function ReturnNotice({ copy }: { copy: Dictionary }) {
   const searchParams = useSearchParams()
-  const [partial] = useState(() => searchParams.get('logout') === 'partial')
+  const [reason] = useState(() =>
+    RETURN_REASONS.find(({ param, value }) => searchParams.get(param) === value),
+  )
 
   useEffect(() => {
-    if (!partial) return
+    if (!reason) return
     const url = new URL(window.location.href)
-    url.searchParams.delete('logout')
+    url.searchParams.delete(reason.param)
     window.history.replaceState(window.history.state, '', url)
-  }, [partial])
+  }, [reason])
 
-  if (!partial) return null
-  return (
-    <Alert variant="warning" live="polite">
-      <AlertTitle>{copy.title}</AlertTitle>
-      <AlertDescription>{copy.description}</AlertDescription>
-    </Alert>
-  )
+  if (reason?.param === 'logout') {
+    return (
+      <Alert variant="warning" live="polite">
+        <AlertTitle>{copy.partialLogout.title}</AlertTitle>
+        <AlertDescription>{copy.partialLogout.description}</AlertDescription>
+      </Alert>
+    )
+  }
+  if (reason?.param === 'access') {
+    return (
+      <Alert variant="warning" live="polite">
+        <AlertTitle>{copy.expiredAccess.title}</AlertTitle>
+        <AlertDescription>{copy.expiredAccess.description}</AlertDescription>
+        <AlertAction>
+          <a
+            data-slot="button"
+            data-variant="outline"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            href={WORKSPACE_ENTRY}
+            onClick={enterStudio}
+          >
+            {copy.expiredAccess.action}
+          </a>
+        </AlertAction>
+      </Alert>
+    )
+  }
+  // A Mercado Pago connection that outlived its state cookie lands here, not on Cobros.
+  if (reason?.param === 'gateway') {
+    return (
+      <Alert variant="warning" live="polite" data-gateway-notice="expired">
+        <AlertTitle>{copy.expiredGateway.title}</AlertTitle>
+        <AlertDescription>{copy.expiredGateway.description}</AlertDescription>
+      </Alert>
+    )
+  }
+  return null
 }
 
 export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictionary }) {
@@ -274,6 +362,10 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
   useLandingMotion(site)
   const parentSiteUrl = `https://www.allfit.one/${locale}`
   const spaceSiteUrl = `https://space.allfit.one/${locale}`
+  const family = [
+    { name: 'Allfit One', href: parentSiteUrl, variant: 'default' },
+    { name: 'Allfit Space', href: spaceSiteUrl, variant: 'outline' },
+  ] as const
 
   // A tab that opened an invitation belongs on it, including after a close the
   // recovery lock forced on the way: that close always returns here.
@@ -283,33 +375,24 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
 
   return (
     <div data-studio-site ref={site}>
-      <div data-studio-scroll-progress aria-hidden="true" />
-      <SiteHeader>
+      <a data-studio-skip href="#content">
+        {copy.nav.skip}
+      </a>
+      <SiteHeader data-studio-header>
         {/* Not a link: this page is home. */}
         <SiteHeaderHome render={<div />}>
           <ProductLockup product="studio" surface="light" title="Allfit Studio" />
         </SiteHeaderHome>
         <SiteHeaderNav aria-label={copy.nav.label}>
-          <SiteHeaderLink href="#como-funciona">{copy.nav.how}</SiteHeaderLink>
-          <SiteHeaderLink href="#privacidad">{copy.nav.privacy}</SiteHeaderLink>
-          <SiteHeaderLink href="#modulos">{copy.nav.modules}</SiteHeaderLink>
+          <SiteHeaderLink href="#how-it-works">{copy.nav.how}</SiteHeaderLink>
+          <SiteHeaderLink href="#privacy">{copy.nav.privacy}</SiteHeaderLink>
+          <SiteHeaderLink href="#modules">{copy.nav.modules}</SiteHeaderLink>
         </SiteHeaderNav>
         <SiteHeaderActions>
-          <SiteLanguageSwitch aria-label={copy.nav.language}>
-            {LOCALES.map((option) => (
-              <SiteLanguageLink
-                key={option}
-                render={<Link href={`/${option}`} />}
-                hrefLang={option}
-                lang={option}
-                current={option === locale}
-              >
-                {option.toUpperCase()}
-              </SiteLanguageLink>
-            ))}
-          </SiteLanguageSwitch>
-          {/* It steps aside with the section links below 60rem, where the hero's
-              own way in is on screen and the consent panel needs the room. */}
+          {/* Below 390px it moves to the footer, so that «Entrar» keeps its place here. */}
+          <LanguageSwitch locale={locale} label={copy.nav.language} placement="header" />
+          {/* It stays at every width: the header follows the scroll, and whoever
+              comes back every day is looking for this, not for the hero. */}
           <a
             data-studio-header-action
             data-slot="button"
@@ -323,33 +406,39 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
         </SiteHeaderActions>
       </SiteHeader>
 
-      <main id="contenido" data-studio-landing>
+      <main id="content" data-studio-landing>
         <section data-studio-hero aria-labelledby="studio-landing-title">
           <SiteContainer data-studio-hero-grid>
             <div data-studio-hero-copy>
               {/* Only this notice depends on the address, so only it waits for the client. */}
               <Suspense fallback={null}>
-                <PartialLogoutNotice copy={copy.partialLogout} />
+                <ReturnNotice copy={copy} />
               </Suspense>
               <Title
                 as="h1"
                 id="studio-landing-title"
                 lines={copy.hero.title}
-                tones={['solid', 'ghost', 'accent']}
+                tones={['solid', 'solid', 'accent', 'accent']}
               />
               <p data-studio-lead>{copy.hero.lead}</p>
               <div data-studio-actions>
                 <a
                   data-slot="button"
                   data-variant="default"
+                  data-studio-action
                   className={buttonVariants({ size: 'lg' })}
                   href={WORKSPACE_ENTRY}
-                  onClick={enterStudio}
+                  onClick={startStudio}
                 >
                   {copy.hero.cta}
                   <ForwardIcon data-icon="inline-end" decorative />
                 </a>
-                <p data-studio-note>{copy.hero.note}</p>
+                <p data-studio-note>
+                  {copy.hero.account}{' '}
+                  <a data-studio-sign-in-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
+                    {copy.hero.signIn}
+                  </a>
+                </p>
               </div>
             </div>
 
@@ -398,17 +487,14 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
           </SiteContainer>
         </section>
 
-        <section id="como-funciona" data-studio-section aria-labelledby="studio-landing-how">
+        <section id="how-it-works" data-studio-section aria-labelledby="studio-landing-how">
           <SiteContainer>
             <div data-studio-section-head>
-              <Title id="studio-landing-how" lines={copy.how.title} tones={['solid', 'ghost']} />
+              <Title id="studio-landing-how" lines={copy.how.title} />
             </div>
-            <ul data-studio-steps>
-              {STEPS.map((step, index) => (
-                <li key={step} data-studio-step data-reveal="card" data-i={index} data-spotlight>
-                  <span data-studio-step-index aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
+            <ul data-studio-steps data-reveal="card">
+              {STEPS.map((step) => (
+                <li key={step} data-studio-step>
                   <h3>{copy.how.steps[step].title}</h3>
                   <p>{copy.how.steps[step].text}</p>
                   <div data-studio-step-stage aria-hidden="true">
@@ -421,7 +507,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
         </section>
 
         <section
-          id="privacidad"
+          id="privacy"
           data-studio-section
           data-studio-band
           data-afo-theme="dark"
@@ -430,14 +516,8 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
           <SiteContainer>
             <div data-studio-privacy>
               <div data-studio-privacy-copy>
-                <Title
-                  id="studio-landing-privacy"
-                  lines={copy.privacy.title}
-                  tones={['solid', 'accent']}
-                />
-                <p data-studio-lead data-reveal>
-                  {copy.privacy.lead}
-                </p>
+                <Title id="studio-landing-privacy" lines={copy.privacy.title} />
+                <p data-studio-lead>{copy.privacy.lead}</p>
               </div>
               <div data-studio-privacy-stage aria-hidden="true" data-reveal>
                 <div data-studio-object="invite">
@@ -453,49 +533,30 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
               </div>
             </div>
             <ul data-studio-pillars>
-              {PILLARS.map((pillar, index) => (
-                <li key={pillar.key} data-studio-pillar data-reveal data-i={index}>
-                  <span data-studio-pillar-icon>
-                    <FoundationIcon name={pillar.icon} decorative />
-                  </span>
-                  <h3>{copy.privacy.pillars[pillar.key].title}</h3>
-                  <p>{copy.privacy.pillars[pillar.key].text}</p>
+              {PILLARS.map((pillar) => (
+                <li key={pillar} data-studio-pillar>
+                  <h3>{copy.privacy.pillars[pillar].title}</h3>
+                  <p>{copy.privacy.pillars[pillar].text}</p>
                 </li>
               ))}
             </ul>
           </SiteContainer>
         </section>
 
-        <section id="modulos" data-studio-section aria-labelledby="studio-landing-modules">
+        <section id="modules" data-studio-section aria-labelledby="studio-landing-modules">
           <SiteContainer>
             <div data-studio-section-head data-split="true">
-              <Title
-                id="studio-landing-modules"
-                lines={copy.modules.title}
-                tones={['solid', 'ghost']}
-              />
-              <p data-studio-lead data-reveal>
-                {copy.modules.lead}
-              </p>
+              <Title id="studio-landing-modules" lines={copy.modules.title} />
+              <p data-studio-lead>{copy.modules.lead}</p>
             </div>
             <div data-studio-modules-grid>
               <ol data-studio-modules>
-                {MODULES.map((module, index) => (
-                  <li key={module.key} data-studio-module data-reveal data-i={index}>
+                {MODULES.map((module) => (
+                  <li key={module.key} data-studio-module>
                     <h3>{copy.modules.items[module.key].name}</h3>
                     <p>{copy.modules.items[module.key].description}</p>
-                    <span data-studio-module-icon>
-                      <FoundationIcon name={module.icon} decorative />
-                    </span>
                   </li>
                 ))}
-                <li data-studio-module data-studio-module-upcoming data-reveal data-i={5}>
-                  <h3>{copy.modules.upcoming.label}</h3>
-                  <p>{copy.modules.upcoming.text}</p>
-                  <span data-studio-module-icon>
-                    <FoundationIcon name="calendar" decorative />
-                  </span>
-                </li>
               </ol>
 
               {/* The workspace itself: the sidebar these five become, open on Personas. */}
@@ -529,7 +590,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             </div>
 
             {/* Space's night, because this is the one thing here that is Space. */}
-            <div data-studio-space data-afo-theme="dark" data-reveal>
+            <div data-studio-space data-afo-theme="dark">
               <ProductLockup product="space" surface="dark" aria-hidden="true" />
               <div>
                 <h3>{copy.modules.space.title}</h3>
@@ -553,18 +614,15 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
 
         <section data-studio-closing aria-labelledby="studio-landing-closing">
           <SiteContainer data-studio-closing-inner>
-            <Title
-              id="studio-landing-closing"
-              lines={copy.closing.title}
-              tones={['solid', 'accent']}
-            />
-            <div data-studio-closing-actions data-reveal>
+            <Title id="studio-landing-closing" lines={copy.closing.title} />
+            <div data-studio-closing-actions>
               <a
                 data-slot="button"
                 data-variant="default"
+                data-studio-action
                 className={buttonVariants({ size: 'lg' })}
                 href={WORKSPACE_ENTRY}
-                onClick={enterStudio}
+                onClick={startStudio}
               >
                 {copy.closing.cta}
                 <ForwardIcon data-icon="inline-end" decorative />
@@ -589,31 +647,46 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
           </div>
         </SiteFooterPartner>
         <SiteFooterBar>
-          <SiteFooterParent href={parentSiteUrl}>
-            Allfit One
-            <ExternalIcon size="sm" decorative />
-          </SiteFooterParent>
+          <div data-studio-footer-family>
+            {family.map(({ name, href, variant }) => (
+              <a
+                key={href}
+                data-slot="button"
+                data-variant={variant}
+                data-studio-action
+                className={buttonVariants({ variant })}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${name} ${copy.links.newTab}`}
+              >
+                {name}
+                <ExternalIcon data-icon="inline-end" decorative />
+              </a>
+            ))}
+          </div>
           <SiteFooterLinks>
+            {LEGAL.map((document) => (
+              <SiteFooterLink
+                key={document}
+                href={legalUrl(locale, document)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${copy.footer[document]} ${copy.links.newTab}`}
+              >
+                {copy.footer[document]}
+              </SiteFooterLink>
+            ))}
             <SiteFooterLink
               render={
-                <Button
-                  variant="link"
-                  data-studio-footer-action
-                  onClick={openAnalyticsPreferences}
-                />
+                <Button type="button" variant="link" size="sm" onClick={openAnalyticsPreferences} />
               }
+              data-studio-analytics-preferences
             >
-              {copy.footer.privacy}
-            </SiteFooterLink>
-            <SiteFooterLink
-              href={spaceSiteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Allfit Space ${copy.links.newTab}`}
-            >
-              Allfit Space
+              {copy.footer.analyticsPreferences}
             </SiteFooterLink>
           </SiteFooterLinks>
+          <LanguageSwitch locale={locale} label={copy.nav.language} placement="footer" />
         </SiteFooterBar>
         <SiteFooterMeta>{copy.footer.rights}</SiteFooterMeta>
       </SiteFooter>

@@ -21,6 +21,10 @@ import {
   weeksLabel,
   type ContentTransport,
 } from './content'
+import { textFor } from '../i18n'
+
+const es = textFor('es').training.load
+const en = textFor('en').training.load
 
 const TEMPLATE_ID = '019f9000-0000-7000-8000-000000000041'
 const PROGRAM_ID = '019f9000-0000-7000-8000-000000000051'
@@ -33,6 +37,7 @@ function harness(overrides: Partial<ContentTransport> = {}) {
     timezone?: string
     programId?: string
     withRoutines?: boolean
+    versions?: readonly string[]
   }[] = []
   let issued = 0
   const command = () => ({
@@ -80,8 +85,9 @@ function harness(overrides: Partial<ContentTransport> = {}) {
       sent.push({ command: headers.idempotencyKey })
       return { id: PROGRAM_ID, draft: { etag: 'program-etag-1' } } as never
     },
-    saveProgramDraft: async (headers, _id, etag) => {
-      sent.push({ command: headers.idempotencyKey, etag })
+    saveProgramDraft: async (headers, _id, etag, saved) => {
+      const versions = saved.sessions?.map((session) => session.template_version_id)
+      sent.push({ command: headers.idempotencyKey, etag, versions })
       return draft('program-etag-2')
     },
     publishProgram: async (headers, _id, etag, timezone) => {
@@ -303,10 +309,10 @@ describe('opening a programme that already exists', () => {
 
 describe('what a programme amounts to', () => {
   test('T-SP-PROGRAM-20 one line, with every plural agreeing', () => {
-    expect(programLoad(8, { daysPerWeek: 3, sessions: 24 })).toBe(
+    expect(programLoad(8, { daysPerWeek: 3, sessions: 24 }, es)).toBe(
       '8 semanas · 3 días por semana · 24 sesiones',
     )
-    expect(programLoad(1, { daysPerWeek: 1, sessions: 1 })).toBe(
+    expect(programLoad(1, { daysPerWeek: 1, sessions: 1 }, es)).toBe(
       '1 semana · 1 día por semana · 1 sesión',
     )
   })
@@ -314,24 +320,24 @@ describe('what a programme amounts to', () => {
   test('T-SP-PROGRAM-21 a week with nothing in it says so rather than reporting zero', () => {
     // «0 días por semana · 0 sesiones» is arithmetic nobody asked for, and it reads as
     // a programme that is wrong rather than one that is not finished.
-    expect(programLoad(8, { daysPerWeek: 0, sessions: 0 })).toBe(
+    expect(programLoad(8, { daysPerWeek: 0, sessions: 0 }, es)).toBe(
       '8 semanas · sin días puestos todavía',
     )
   })
 
   test('T-SP-PROGRAM-21b with no end it says so, and says nothing about a total', () => {
-    expect(programLoad(null, { daysPerWeek: 3, sessions: null })).toBe(
+    expect(programLoad(null, { daysPerWeek: 3, sessions: null }, es)).toBe(
       'Sin fecha de fin · 3 días por semana',
     )
-    expect(programLoad(null, { daysPerWeek: 0, sessions: null })).toBe(
+    expect(programLoad(null, { daysPerWeek: 0, sessions: null }, es)).toBe(
       'Sin fecha de fin · sin días puestos todavía',
     )
   })
 
   test('T-SP-PROGRAM-22 the duration reads the same wherever it is drawn', () => {
-    expect(weeksLabel(1)).toBe('1 semana')
-    expect(weeksLabel(12)).toBe('12 semanas')
-    expect(weeksLabel(null)).toBe('Sin fecha de fin')
+    expect(weeksLabel(1, es)).toBe('1 semana')
+    expect(weeksLabel(12, es)).toBe('12 semanas')
+    expect(weeksLabel(null, es)).toBe('Sin fecha de fin')
   })
 })
 
@@ -429,20 +435,79 @@ describe('a routine republished while it sits in a week', () => {
     // The defect this closes: the week points at versions, publishing mints a new one,
     // and the routine vanished from the programme somebody was in the middle of
     // building — from its days and from the list of what the programme includes.
-    expect(revisedWeek(week, 'v1', 'v9')).toEqual([
+    expect(revisedWeek(week, ['v1'], 'v9')).toEqual([
       { day: 1, templateVersionId: 'v9' },
       { day: 3, templateVersionId: 'v2' },
       { day: 5, templateVersionId: 'v9' },
     ])
   })
 
+  test('T-SP-WEEK-13 and also when the week held a version older than the last one', () => {
+    // The routine was edited once and the programme kept the old one; editing it again from
+    // the programme then changed nothing (TECH-423).
+    expect(revisedWeek(week, ['v5', 'v1'], 'v9').map((day) => day.templateVersionId)).toEqual([
+      'v9',
+      'v2',
+      'v9',
+    ])
+  })
+
   test('T-SP-WEEK-11 leaves the week alone when nothing was republished', () => {
     // Publishing content that did not change answers the version that already exists.
-    expect(revisedWeek(week, 'v1', 'v1')).toEqual(week)
-    expect(revisedWeek(week, '', 'v9')).toEqual(week)
+    // The same week and not a copy: the editor reads a new one as a change to save.
+    expect(revisedWeek(week, ['v1'], 'v1')).toBe(week)
   })
 
   test('T-SP-WEEK-12 and never touches a day holding somebody else', () => {
-    expect(revisedWeek(week, 'v7', 'v9')).toEqual(week)
+    expect(revisedWeek(week, ['v7'], 'v9')).toBe(week)
+  })
+})
+
+describe('a routine edited while a programme holds it (TECH-423)', () => {
+  const held = (...versions: string[]) =>
+    ({
+      etag: 'opened-etag',
+      content: {
+        title: 'Fuerza básica',
+        notes: null,
+        repeats_forever: true,
+        sessions: versions.map((version, at) => ({
+          position: at + 1,
+          week: 1,
+          day: at + 1,
+          template_version_id: version,
+        })),
+      },
+    }) as never
+
+  test('T-SP-CONTENT-20 the programme moves onto the new version, whichever one it held', async () => {
+    const { flow, sent } = harness({ readProgramDraft: async () => held('push-1', 'pull-1') })
+
+    await flow.adoptRoutine(PROGRAM_ID, ['push-2', 'push-1'], 'push-3', 'America/Bogota')
+
+    expect(sent).toEqual([
+      { command: 'key-1', etag: 'opened-etag', versions: ['push-3', 'pull-1'] },
+      { command: 'key-2', etag: 'program-etag-2', timezone: 'America/Bogota' },
+    ])
+  })
+
+  test('T-SP-CONTENT-21 and a retry publishes even when the first try only got to save', async () => {
+    const { flow, sent } = harness({ readProgramDraft: async () => held('push-3') })
+
+    await flow.adoptRoutine(PROGRAM_ID, ['push-2'], 'push-3', 'America/Bogota')
+
+    expect(sent.at(-1)).toMatchObject({ timezone: 'America/Bogota' })
+  })
+})
+
+describe('a programme in English (TECH-44)', () => {
+  test('T-SP-CONTENT-19 its length and load read in English, plural included', () => {
+    expect(weeksLabel(1, en)).toBe('1 week')
+    expect(programLoad(8, { daysPerWeek: 3, sessions: 24 }, en)).toBe(
+      '8 weeks · 3 days a week · 24 sessions',
+    )
+    expect(programLoad(null, { daysPerWeek: 0, sessions: null }, en)).toBe(
+      'No end date · no days set yet',
+    )
   })
 })

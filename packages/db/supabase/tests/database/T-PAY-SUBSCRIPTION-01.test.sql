@@ -97,10 +97,10 @@ values
    'mercado_pago', 'active');
 
 insert into payments.gateway_credentials
-  (connection_id, organization_id, external_account_ref, credential_secret_ref)
+  (connection_id, organization_id, external_account_ref, sealed_tokens)
 values
   ('019c1000-0000-7000-8000-000000000301', '019c1000-0000-7000-8000-000000000101',
-   'mp_acct_uno', 'vault://gateway/uno');
+   'mp_acct_uno', 'v1.uno.sealed.tag');
 
 select throws_ok(
   $$ insert into payments.gateway_connections (organization_id, provider, status)
@@ -135,16 +135,16 @@ values
 
 select throws_ok(
   $$ insert into payments.gateway_credentials
-       (connection_id, organization_id, external_account_ref, credential_secret_ref)
+       (connection_id, organization_id, external_account_ref, sealed_tokens)
      values ('019c1000-0000-7000-8000-000000000302',
              '019c1000-0000-7000-8000-000000000101', 'wompi_acct_dos',
-             'vault://gateway/dos') $$,
+             'v1.dos.sealed.tag') $$,
   '23503',
   null,
   'and a credential cannot be filed under an organization that is not its connection''s'
 );
 
--- The secret itself never lands here: the column holds a reference to a vault, and the
+-- The secret itself never lands here: the column holds only a sealed envelope, and the
 -- absence is worth asserting because the obvious shortcut is to paste the token in.
 select is(
   (select count(*)::integer from information_schema.columns
@@ -152,7 +152,7 @@ select is(
       and table_name in ('gateway_connections', 'gateway_credentials')
       and column_name in ('credential_secret', 'access_token', 'api_key', 'secret')),
   0,
-  'the connection stores a reference to a secret and never a secret'
+  'the connection stores sealed tokens and never a plain secret'
 );
 
 -- And the fact of being payable carries no account at all, which is what lets the person
@@ -160,7 +160,7 @@ select is(
 select is(
   (select count(*)::integer from information_schema.columns
     where table_schema = 'payments' and table_name = 'gateway_connections'
-      and column_name in ('external_account_ref', 'credential_secret_ref')),
+      and column_name in ('external_account_ref', 'sealed_tokens')),
   0,
   'nor anything identifying the account, which lives one table along'
 );
@@ -243,13 +243,14 @@ select throws_ok(
 );
 
 -- IX-38, half of it: a version cannot claim an organization that is not its plan's, so
--- the carrying key a subscription follows cannot lie further down.
+-- the carrying key a subscription follows cannot lie further down. Written retired, so the
+-- one-on-sale index (`20261120090000`) does not answer before the key does.
 select throws_ok(
   $$ insert into payments.plan_versions
        (plan_id, organization_id, version_number, amount_minor, currency_code,
-        billing_period, status, published_at)
+        billing_period, status, published_at, deprecated_at)
      values ('019c1000-0000-7000-8000-000000000401', '019c1000-0000-7000-8000-000000000102',
-             9, 100, 'COP', 'month', 'published', clock_timestamp()) $$,
+             9, 100, 'COP', 'month', 'deprecated', clock_timestamp(), clock_timestamp()) $$,
   '23503',
   null,
   'a version belongs to the organization its plan belongs to'
@@ -291,7 +292,12 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 
 -- A second published version of the same plan: the price went up. Nobody already
--- subscribed is supposed to feel it, and the assertion below is what proves it.
+-- subscribed is supposed to feel it, and the assertion below is what proves it. One price
+-- is on sale per plan, so the old one is retired first, as publishing does.
+update payments.plan_versions
+set status = 'deprecated', deprecated_at = clock_timestamp()
+where id = '019c1000-0000-7000-8000-000000000501';
+
 insert into payments.plan_versions
   (id, plan_id, organization_id, version_number, amount_minor, currency_code,
    billing_period, status, published_at)

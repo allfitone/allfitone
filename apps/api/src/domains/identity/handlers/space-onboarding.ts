@@ -30,9 +30,13 @@ import type {
   MassUnit,
   PrimaryTrainingGoal,
   ProfileClaimDeclaration,
+  SessionDuration,
+  TrainingDaysPerWeek,
   TrainingDiscipline,
   TrainingExperience,
+  TrainingPlace,
 } from '../domain/index.js'
+import { ACTIVATION_STORES, ErasedAccountError, type ActivationStore } from '../domain/index.js'
 import { fail, failPlanLimit, planLimitFeature } from '../../../platform/http/index.js'
 import {
   OnboardingPreconditionError,
@@ -75,8 +79,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -116,8 +120,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -169,8 +173,8 @@ export function spaceOnboardingRoutes(
         },
         200,
       )
-    } catch {
-      return fail(c, 'upstream-unavailable')
+    } catch (error) {
+      return unavailable(c, error)
     }
   })
 
@@ -496,6 +500,14 @@ const TRAINING_EXPERIENCE: readonly TrainingExperience[] = [
  * here is the honest answer rather than a gap.
  */
 const TRAINING_DISCIPLINES: readonly TrainingDiscipline[] = ['strength']
+const TRAINING_DAYS: readonly TrainingDaysPerWeek[] = ['1', '2', '3', '4', '5', '6', '7']
+const SESSION_DURATIONS: readonly SessionDuration[] = [
+  'up_to_30_min',
+  '30_to_45_min',
+  '45_to_60_min',
+  'over_60_min',
+]
+const TRAINING_PLACES: readonly TrainingPlace[] = ['gym', 'home', 'outdoors', 'multiple']
 
 /**
  * One variant per member of the attribute catalogue, and the pairing is checked
@@ -529,6 +541,18 @@ function readProfileClaim(body: unknown): ProfileClaimDeclaration | undefined {
     return TRAINING_DISCIPLINES.includes(value as TrainingDiscipline)
       ? { attributeCode: code, valueText: value as TrainingDiscipline }
       : undefined
+  }
+  if (code === 'training_days_per_week') {
+    const days = TRAINING_DAYS.find((known) => known === value)
+    return days ? { attributeCode: code, valueText: days } : undefined
+  }
+  if (code === 'session_duration') {
+    const duration = SESSION_DURATIONS.find((known) => known === value)
+    return duration ? { attributeCode: code, valueText: duration } : undefined
+  }
+  if (code === 'training_place') {
+    const place = TRAINING_PLACES.find((known) => known === value)
+    return place ? { attributeCode: code, valueText: place } : undefined
   }
   return undefined
 }
@@ -581,10 +605,16 @@ function readCompletion(body: unknown):
       familyName: string
       termsAccepted: boolean
       privacyNoticeAccepted: boolean
+      store?: ActivationStore
     }
   | undefined {
   if (typeof body !== 'object' || body === null) return undefined
-  const keys = Object.keys(body).sort()
+  // The store is the one optional field: sent, it is one of the two; never null.
+  const store = 'store' in body ? activationStore(body.store) : undefined
+  if ('store' in body && !store) return undefined
+  const keys = Object.keys(body)
+    .filter((key) => key !== 'store')
+    .sort()
   if (keys.length !== 4) return undefined
   if (keys[0] !== 'family_name' || keys[1] !== 'given_name') return undefined
   if (keys[2] !== 'privacy_notice_accepted' || keys[3] !== 'terms_accepted') return undefined
@@ -605,7 +635,17 @@ function readCompletion(body: unknown):
   const familyName = trimmedName(family)
   if (!givenName || !familyName) return undefined
   if (terms !== true || privacy !== true) return undefined
-  return { givenName, familyName, termsAccepted: true, privacyNoticeAccepted: true }
+  return {
+    givenName,
+    familyName,
+    termsAccepted: true,
+    privacyNoticeAccepted: true,
+    ...(store ? { store } : {}),
+  }
+}
+
+function activationStore(value: unknown): ActivationStore | undefined {
+  return ACTIVATION_STORES.find((store) => store === value)
 }
 
 const MASS_UNITS: readonly MassUnit[] = ['kg', 'lb']
@@ -682,9 +722,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** These three answer one failure for every cause, but an erased account's (TECH-410). */
+function unavailable(c: Context, error: unknown) {
+  if (error instanceof ErasedAccountError) return fail(c, 'account-closed')
+  return fail(c, 'upstream-unavailable')
+}
+
 /** Same mapping the sibling handlers use: the SQLSTATE is the signal. */
 function operationFailure(c: Context, error: unknown) {
   if (error instanceof OnboardingPreconditionError) return fail(c, error.code)
+  if (error instanceof ErasedAccountError) return fail(c, 'account-closed')
   // A measurement beyond weight and height needs Pro once onboarding is done.
   const feature = planLimitFeature(error)
   if (feature) return failPlanLimit(c, feature)

@@ -4,9 +4,11 @@ import type { Dictionary } from './es'
 
 export const en: Dictionary = {
   meta: {
-    title: 'Allfit Studio',
+    title: 'Allfit Studio | Software for personal trainers and gyms',
     description:
-      'Allfit Studio brings together your clients, their programs and what they log in every session.',
+      'Bring your clients, their training programs and every session they log into one panel. For personal trainers, studios and gyms.',
+    shareImageAlt:
+      'Allfit Studio, software for personal trainers and gyms: a client’s sheet compares what was planned with what was logged, between the week’s sessions and what a client shares.',
   },
   nav: {
     label: 'Main',
@@ -15,6 +17,7 @@ export const en: Dictionary = {
     modules: 'Modules',
     language: 'Language',
     enter: 'Sign in',
+    skip: 'Skip to content',
   },
   links: {
     newTab: '(opens in a new tab)',
@@ -24,11 +27,23 @@ export const en: Dictionary = {
     description:
       'We could not confirm the whole remote sign-out. If you sign in again, complete the access with the identity provider once more.',
   },
+  expiredAccess: {
+    title: 'Signing in took too long',
+    description:
+      'For security, each sign-in attempt expires after 10 minutes. If you already created your account, it is still there: sign in again to continue.',
+    action: 'Sign in again',
+  },
+  expiredGateway: {
+    title: 'Connecting Mercado Pago took too long',
+    description:
+      'For security, each attempt to connect the payment account expires after 10 minutes. Nothing was saved: open Billing and connect it again.',
+  },
   hero: {
-    title: ['Your plan.', 'Their session.', 'One panel.'],
+    title: ['Your clients', 'train.', 'You see every', 'session.'],
     lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',
-    cta: 'Sign in to Studio',
-    note: 'First time? The same sign-in creates your account and sets up your space.',
+    cta: 'Start with Studio',
+    account: 'Already have an account?',
+    signIn: 'Sign in',
   },
   people: {
     title: 'People',
@@ -65,7 +80,7 @@ export const en: Dictionary = {
     steps: {
       invite: {
         title: 'Invite your clients',
-        text: 'The relationship starts when the person accepts your invitation with their Fitness ID. They choose what to share with you.',
+        text: 'The relationship starts when the person accepts your invitation in Allfit Space. They choose what to share with you.',
       },
       versions: {
         title: 'Assign their program',
@@ -87,7 +102,7 @@ export const en: Dictionary = {
     },
     week: {
       title: 'This week',
-      count: '12 of 16 blocks',
+      count: '3 of 4 sessions',
       days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' },
       note: 'Saturday not logged · review next week’s load',
     },
@@ -101,18 +116,18 @@ export const en: Dictionary = {
         text: 'Accepting your invitation shares nothing on its own. The person chooses what you see, category by category.',
       },
       purpose: {
-        title: 'Access needs a reason',
-        text: 'Seeing any data takes a current relationship, authorization and assignment. Being an owner or an administrator is not enough.',
+        title: 'Your team sees only what it needs',
+        text: 'Each team member sees the people assigned to them, and only what those people share. Being an owner or an administrator grants no access on its own.',
       },
       history: {
         title: 'Their history is theirs',
-        text: 'If the relationship ends, your organization stops seeing it and the person keeps everything they trained.',
+        text: 'If the relationship ends, your organization stops seeing them and receives nothing new. What they shared up to that day is frozen: it opens only through an audited case, for a reason such as a dispute or a legal obligation, and they can withdraw it whenever they like.',
       },
     },
   },
   modules: {
     title: ['What you manage', 'from Studio.'],
-    lead: 'Five areas, in the same order you find them inside your space.',
+    lead: 'What you keep in spreadsheets and chats today, in one place.',
     items: {
       people: {
         name: 'People',
@@ -133,10 +148,6 @@ export const en: Dictionary = {
           'Plans you sell and active subscriptions. Every payment goes through your own payment gateway.',
       },
     },
-    upcoming: {
-      label: 'Coming later',
-      text: 'Scheduling and bookings, classes and capacity, a public page and a marketplace.',
-    },
     space: {
       title: 'Your clients train in Allfit Space',
       text: 'There they follow the program you assign, log every set and decide what to share with you.',
@@ -145,12 +156,88 @@ export const en: Dictionary = {
   },
   closing: {
     title: ['Your next client', 'starts with an invitation.'],
-    cta: 'Create an account or sign in',
-    note: 'Access is completed with the Allfit One identity provider.',
+    cta: 'Start with Studio',
+    note: 'Your Allfit One account works in both Studio and Space.',
+  },
+  signIn: {
+    metaTitle: 'Allfit Studio | Sign in',
+    home: 'Allfit Studio, home',
+    title: 'Sign in to Studio',
+    email: 'Email',
+    emailPlaceholder: 'name@yourstudio.co',
+    invalidEmail: 'Enter a full email address, for example name@yourstudio.co.',
+    password: 'Password',
+    missingPassword: 'Enter your password.',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    forgot: 'Forgot it?',
+    submit: 'Sign in',
+    working: 'One moment…',
+    wrongCredentials: 'That email and password do not match.',
+    rateLimited: 'Too many attempts. Wait a few minutes and try again.',
+    unavailable: 'We could not reach Studio. Try again in a moment.',
+    or: 'or',
+    google: 'Continue with Google',
+    noAccount: 'No account yet?',
+    createAccount: 'Create one',
+    legalLead: 'By continuing you accept the Allfit One documents:',
+    terms: 'Terms',
+    privacy: 'Privacy policy',
+    panel: {
+      pill: 'For trainers and gyms',
+      title: 'Start your day in Studio',
+      lead: 'Three steps to get your clients training with you.',
+      steps: ['Create your account or sign in', 'Invite your clients', 'Assign their program'],
+    },
+  },
+  signUp: {
+    metaTitle: 'Allfit Studio | Create account',
+    title: 'Create your account',
+    submit: 'Create account',
+    ruleLabel: 'Your password needs',
+    rules: ['A lowercase letter', 'An uppercase letter', 'A number', 'Eight characters or more'],
+    weakPassword: 'Your password is missing what is still grey.',
+    hasAccount: 'Already have an account?',
+    signIn: 'Sign in',
+    panel: {
+      title: 'Create your Studio account',
+      lead: 'It is the same Allfit One account: if you already train with Space, use it.',
+    },
+    code: {
+      title: 'Enter the code',
+      sentTo: 'We sent it to',
+      sentNote: 'It has 6 digits and expires in a few minutes.',
+      label: '6-digit code',
+      submit: 'Verify and sign in',
+      incomplete: 'Enter all 6 digits of the code.',
+      wrong: 'That code is wrong or has expired.',
+      changeEmail: 'Change email',
+      panel: {
+        title: 'Check your inbox',
+        lead: 'We confirm the email is yours before opening your workspace.',
+      },
+    },
+  },
+  passwordReset: {
+    metaTitle: 'Allfit Studio | Reset password',
+    title: 'Reset your password',
+    lead: 'Enter the email you use to sign in to Studio.',
+    submit: 'Send link',
+    back: 'Back to sign in',
+    sentTitle: 'Check your inbox',
+    sentBody:
+      'If that email has an account, a link to change the password is on its way. Changing it signs out your other sessions.',
+    panel: {
+      title: 'Get back in',
+      lead: 'We send you a link to set a new password.',
+    },
   },
   footer: {
     nvidia: 'Allfit One is a member of NVIDIA Inception.',
+    terms: 'Terms',
     privacy: 'Privacy',
+    analytics: 'Analytics',
+    analyticsPreferences: 'Analytics preferences',
     rights: '© 2026 Allfit One',
   },
 }

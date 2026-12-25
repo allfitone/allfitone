@@ -8,7 +8,7 @@ import { createMemoryObjectStore } from '@allfitone/object-store'
 
 import type { MealRow, NutritionDatabase, PhotoSanitizer } from '../domain/index.js'
 import { PhotoRejected, type NutritionFood } from '../domain/index.js'
-import { ConsentRequired, CURRENT_CONSENT_VERSION, createSpaceNutritionService } from './index.js'
+import { ConsentRequired, createSpaceNutritionService, RecognitionQuotaExhausted } from './index.js'
 
 const PERSON = '019f1000-0000-7000-8000-000000000001'
 const MEAL = '019f1000-0000-7000-8000-000000000101'
@@ -27,10 +27,14 @@ const row = (overrides: Partial<MealRow> = {}): MealRow => ({
   ...overrides,
 })
 
+/** The consent text that names where the harness's recogniser would send a photo. */
+const CURRENT_CONSENT_VERSION = '2026-10-04'
+
 function harness(
   database: Partial<NutritionDatabase> = {},
   sanitizer?: PhotoSanitizer,
   recognizer: MemoryRecognizer = createMemoryRecognizer('google/gemini-3.5-flash-lite'),
+  consent = CURRENT_CONSENT_VERSION,
 ) {
   const store = createMemoryObjectStore()
   const sealed: string[] = []
@@ -44,11 +48,12 @@ function harness(
     },
     readMeal: async () => row({ media_ref: 'nutrition/p/m/photo.jpg' }),
     requireRecognition: async () => {},
+    claimRecognition: async () => 0,
     ...database,
   } as NutritionDatabase
   const clean: PhotoSanitizer = sanitizer ?? { sanitize: async () => new Uint8Array([9, 9]) }
   return {
-    service: createSpaceNutritionService(db, store, clean, recognizer),
+    service: createSpaceNutritionService(db, store, clean, { recognizer, consent }),
     store,
     sealed,
     recognizer,
@@ -181,10 +186,16 @@ describe('a photo is sanitised, stored, committed, and the old one removed', () 
 
   test("T-NUT-API-UNIT-07 deleting removes the meal's photo from storage after the commit", async () => {
     const { service, store, sealed } = harness({
-      deleteMeal: async () => ({ disposed_media_ref: 'nutrition/gone.jpg' }),
+      deleteMeal: async () => ({
+        deleted: true,
+        disposed_media_ref: 'nutrition/gone.jpg',
+        hold: null,
+      }),
     })
     await store.put('nutrition/gone.jpg', new Uint8Array([1]), 'image/jpeg')
-    await service.deleteMeal({ ...command, personId: PERSON, mealId: MEAL })
+    await expect(
+      service.deleteMeal({ ...command, personId: PERSON, mealId: MEAL }),
+    ).resolves.toBeNull()
 
     expect(store.objects.has('nutrition/gone.jpg')).toBe(false)
     expect(sealed).toEqual(['nutrition/gone.jpg'])
@@ -192,14 +203,42 @@ describe('a photo is sanitised, stored, committed, and the old one removed', () 
 
   test('T-NUT-API-UNIT-08 a removal storage refuses stays queued, and the answer is still yes', async () => {
     const { service, store, sealed } = harness({
-      deleteMeal: async () => ({ disposed_media_ref: 'nutrition/gone.jpg' }),
+      deleteMeal: async () => ({
+        deleted: true,
+        disposed_media_ref: 'nutrition/gone.jpg',
+        hold: null,
+      }),
     })
     store.failNext('remove')
 
     await expect(
       service.deleteMeal({ ...command, personId: PERSON, mealId: MEAL }),
-    ).resolves.toBeUndefined()
+    ).resolves.toBeNull()
     expect(sealed).toEqual([])
+  })
+
+  test('T-NUT-API-UNIT-09 a meal a legal hold keeps loses nothing in storage, and says why', async () => {
+    const hold = { reason_code: 'judicial_order' as const, valid_to: '2027-02-01T00:00:00.000Z' }
+    const { service, store, sealed } = harness({
+      deleteMeal: async () => ({ deleted: false, disposed_media_ref: null, hold }),
+    })
+    await store.put('nutrition/kept.jpg', new Uint8Array([1]), 'image/jpeg')
+
+    await expect(
+      service.deleteMeal({ ...command, personId: PERSON, mealId: MEAL }),
+    ).resolves.toEqual({ status: 'suspended', hold })
+    expect(store.objects.has('nutrition/kept.jpg')).toBe(true)
+    expect(sealed).toEqual([])
+  })
+
+  test('T-NUT-API-UNIT-10 a meal whose hold just ended says its deletion is on its way', async () => {
+    const { service } = harness({
+      deleteMeal: async () => ({ deleted: false, disposed_media_ref: null, hold: null }),
+    })
+
+    await expect(
+      service.deleteMeal({ ...command, personId: PERSON, mealId: MEAL }),
+    ).resolves.toEqual({ status: 'pending', hold: null })
   })
 })
 
@@ -232,6 +271,23 @@ const consented = {
 }
 
 describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
+  test('T-NUT-API-UNIT-33 past the daily quota the photo never reaches the model (TECH-405)', async () => {
+    const { service, recognizer } = harness({
+      readConsent: async () => ({
+        accepted_version: CURRENT_CONSENT_VERSION,
+        accepted_at: '2026-10-04T00:00:00Z',
+      }),
+      claimRecognition: async () => 3600,
+    })
+    const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    )
+    expect(refusal).toBeInstanceOf(RecognitionQuotaExhausted)
+    expect((refusal as RecognitionQuotaExhausted).retryAfterSeconds).toBe(3600)
+    expect(recognizer.seen).toHaveLength(0)
+  })
+
   test('T-NUT-API-UNIT-31 a plan without recognition stops the photo before anything else', async () => {
     const refusal = Object.assign(new Error('this function comes with Pro'), {
       code: 'AF402',
@@ -355,6 +411,20 @@ describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
       accepted_version: null,
       accepted_at: null,
     })
+  })
+
+  test('T-NUT-API-UNIT-32 a recogniser that sends the photo elsewhere asks for its own consent', async () => {
+    // Accepted: the text that names the first vendor. Configured: a recogniser under another.
+    const { service, recognizer } = harness(consented, undefined, undefined, '2026-11-15')
+    expect(await service.readConsent({ personId: PERSON, requestId: '' })).toMatchObject({
+      current_version: '2026-11-15',
+      accepted_version: CURRENT_CONSENT_VERSION,
+    })
+    expect(service.recognize({ personId: PERSON, photo, requestId: '' })).rejects.toBeInstanceOf(
+      ConsentRequired,
+    )
+    await Promise.resolve()
+    expect(recognizer.seen).toHaveLength(0)
   })
 
   test("T-NUT-API-UNIT-19 the model's estimate is used only where the catalogue has no food, and says so", async () => {

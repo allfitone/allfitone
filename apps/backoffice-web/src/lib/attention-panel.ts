@@ -21,14 +21,16 @@ export type AttentionVerificationNotice = AllfitV1Schemas['AttentionVerification
 export type AttentionUnclaimedOrganizationNotice =
   AllfitV1Schemas['AttentionUnclaimedOrganizationNotice']
 export type AttentionFailureNotice = AllfitV1Schemas['AttentionFailureNotice']
+export type AttentionAwaitingActivationNotice = AllfitV1Schemas['AttentionAwaitingActivationNotice']
 export type AttentionFailureGroup = AllfitV1Schemas['AttentionFailureGroup']
 
 export const ATTENTION_DESTINATIONS = {
   verifications: '/verifications',
   unclaimedOrganizations: '/organizations?status=unclaimed',
+  awaitingActivation: '/organizations?status=awaiting_activation',
   failures: '/diagnosis',
-  // There is no screen for a person's payments yet (`HU-BO-018`), so this notice
-  // states what is happening and leads nowhere rather than to a page that refuses.
+  // Who the billing count is; it names payers, so it asks for the case first.
+  billing: '/people/billing',
 } as const
 
 export const WITHHELD_NOTE =
@@ -90,7 +92,7 @@ export function verificationSummary(notice: AttentionVerificationNotice): string
 export function unclaimedSummary(notice: AttentionUnclaimedOrganizationNotice): string {
   if (notice.availability === 'withheld') return WITHHELD_NOTE
   const count = notice.count ?? 0
-  if (count === 0) return 'Todos los gimnasios que Allfit creó ya tienen dueño.'
+  if (count === 0) return 'Todos los gimnasios que Allfit One creó ya tienen dueño.'
   const followUp = notice.needs_follow_up_count ?? 0
   const gyms = counted(count, 'gimnasio sin reclamar', 'gimnasios sin reclamar')
   if (followUp === 0) return `${gyms}, todos con la invitación a su dueño vigente.`
@@ -99,6 +101,16 @@ export function unclaimedSummary(notice: AttentionUnclaimedOrganizationNotice): 
     'necesita seguimiento: su invitación venció, fue rechazada o nunca salió.',
     'necesitan seguimiento: su invitación venció, fue rechazada o nunca salió.',
   )}`
+}
+
+/** TECH-403: gyms created in Studio take no clients until somebody here activates them. */
+export function awaitingActivationSummary(notice: AttentionAwaitingActivationNotice): string {
+  if (notice.availability === 'withheld') return WITHHELD_NOTE
+  const count = notice.count ?? 0
+  if (count === 0) return 'Ningún gimnasio creado en Studio espera activación.'
+  return count === 1
+    ? '1 gimnasio creado en Studio espera que lo actives para recibir clientes.'
+    : `${count} gimnasios creados en Studio esperan que los actives para recibir clientes.`
 }
 
 export function failureSummary(notice: AttentionFailureNotice): string {
@@ -146,6 +158,7 @@ export function needsAction(panel: SupportAttentionPanel): {
   billing: boolean
   verifications: boolean
   unclaimedOrganizations: boolean
+  awaitingActivation: boolean
   failures: boolean
 } {
   const verifications = panel.credential_verifications
@@ -160,6 +173,8 @@ export function needsAction(panel: SupportAttentionPanel): {
     verifications:
       (verifications.pending_count ?? 0) > 0 || (verifications.renewals_due_count ?? 0) > 0,
     unclaimedOrganizations: (unclaimed.needs_follow_up_count ?? 0) > 0,
+    // Absent for the minutes between a deploy and its migration, when nothing waits.
+    awaitingActivation: (panel.awaiting_activation?.count ?? 0) > 0,
     failures: (failures.groups?.length ?? 0) > 0 || (failures.open_circuits?.length ?? 0) > 0,
   }
 }
@@ -167,7 +182,7 @@ export function needsAction(panel: SupportAttentionPanel): {
 export function attentionMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Ninguno de tus deberes vigentes resuelve un aviso de este panel. El rol de administrador no basta por sí solo, y los deberes vencen por diseño: pide el del área que atiendes.',
+      'Tu sesión no puede leer ningún aviso de este panel. Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
     'network-unavailable': 'No hay conexión con el API.',

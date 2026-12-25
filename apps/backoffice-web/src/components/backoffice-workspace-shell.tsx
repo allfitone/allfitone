@@ -12,6 +12,14 @@
  * do. Reachability is decided by the API on every request, in its own
  * transaction: hiding a link is presentation, not authorization, and a duty that
  * expires mid-session must fail the next call rather than the next render.
+ *
+ * Entries are grouped by the area of the duty each screen exercises, and the
+ * header names that area above the title: a refusal tells the operator which
+ * duty to ask for, and the menu shows where that duty would take them.
+ *
+ * What a command answers pops up in one place for every screen, where the
+ * operator is looking: a «Listo» at the top of a long page went unseen, and the
+ * command was run again.
  */
 
 import { BrandLogo, ProductWordmark } from '@allfitone/react/brand'
@@ -30,8 +38,10 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@allfitone/react/components/sidebar'
+import { Toaster } from '@allfitone/react/components/sonner'
 import {
   WorkspaceContent,
+  WorkspaceEyebrow,
   WorkspaceHeader,
   WorkspaceHeading,
   WorkspaceMain,
@@ -43,82 +53,57 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 
-import { backofficeApi } from '@/lib/backoffice-api'
+import { BACKOFFICE_AREAS, currentBackofficeRoute, routesInArea } from '@/lib/backoffice-routes'
+import { actorModeLabel } from '@/lib/platform-access'
 
-interface WorkspaceRoute {
-  href: string
-  title: string
-  icon: 'permissions' | 'people' | 'operation'
-}
-
-const ROUTES: readonly WorkspaceRoute[] = [
-  { href: '/panel', title: 'Inicio', icon: 'operation' },
-  { href: '/people', title: 'Personas', icon: 'people' },
-  { href: '/organizations', title: 'Gimnasios', icon: 'operation' },
-  { href: '/access-log', title: 'Registro de accesos', icon: 'operation' },
-  { href: '/verifications', title: 'Verificación de títulos', icon: 'people' },
-  { href: '/break-glass', title: 'Acceso excepcional', icon: 'permissions' },
-  { href: '/diagnosis', title: 'Diagnóstico técnico', icon: 'operation' },
-  { href: '/team', title: 'Equipo de Allfit', icon: 'permissions' },
-  { href: '/catalogue/result-contracts', title: 'Reglas de resultados', icon: 'operation' },
-  { href: '/catalogue', title: 'Catálogo global', icon: 'operation' },
-  { href: '/plans', title: 'Planes de Allfit', icon: 'operation' },
-  { href: '/erasure-requests', title: 'Solicitudes de eliminación', icon: 'permissions' },
-  { href: '/permissions', title: 'Definiciones de permiso', icon: 'permissions' },
-]
-
-export function resolveBackofficeRoute(pathname: string): WorkspaceRoute {
-  return (
-    ROUTES.find((route) => pathname === route.href || pathname.startsWith(`${route.href}/`)) ?? {
-      href: '/team',
-      title: 'Backoffice',
-      icon: 'people',
-    }
-  )
-}
-
+/** Signing out belongs to the session gate, which tells every other tab before it asks the API. */
 export function BackofficeWorkspaceShell({
   children,
   operatorName,
+  onSignOut,
 }: {
   children: ReactNode
   operatorName: string
+  onSignOut: () => void
 }) {
   const pathname = usePathname()
-  const route = resolveBackofficeRoute(pathname)
+  const current = currentBackofficeRoute(pathname)
 
   return (
     // The rail steals a fifth of a narrow viewport from the content it frames,
     // and the offcanvas drawer is still premature there.
     <WorkspaceShell data-backoffice-shell collapseBelow={1100}>
-      <BackofficeSidebar pathname={pathname} operatorName={operatorName} />
+      <BackofficeSidebar pathname={pathname} operatorName={operatorName} onSignOut={onSignOut} />
       <WorkspaceMain data-backoffice-main>
         <WorkspaceHeader data-backoffice-header>
           <SidebarTrigger aria-label="Abrir o cerrar navegación" />
           <WorkspaceHeading>
-            <WorkspaceTitle>{route.title}</WorkspaceTitle>
+            {current ? <WorkspaceEyebrow>{actorModeLabel(current.area)}</WorkspaceEyebrow> : null}
+            <WorkspaceTitle>{current?.title ?? 'Backoffice'}</WorkspaceTitle>
           </WorkspaceHeading>
         </WorkspaceHeader>
         <WorkspaceContent data-backoffice-content>{children}</WorkspaceContent>
       </WorkspaceMain>
+      <Toaster position="bottom-right" closeButton />
     </WorkspaceShell>
   )
 }
 
-function BackofficeSidebar({ pathname, operatorName }: { pathname: string; operatorName: string }) {
+function BackofficeSidebar({
+  pathname,
+  operatorName,
+  onSignOut,
+}: {
+  pathname: string
+  operatorName: string
+  onSignOut: () => void
+}) {
   const { setOpenMobile, state, isMobile } = useSidebar()
   const railed = state === 'collapsed' && !isMobile
+  const current = currentBackofficeRoute(pathname)
 
   function closeMobileNavigation() {
     setOpenMobile(false)
-  }
-
-  async function signOut() {
-    try {
-      await backofficeApi.logout('manual')
-    } finally {
-      window.location.assign('/')
-    }
   }
 
   return (
@@ -144,29 +129,31 @@ function BackofficeSidebar({ pathname, operatorName }: { pathname: string; opera
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          {!railed ? <SidebarGroupLabel>Operación</SidebarGroupLabel> : null}
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {ROUTES.map((route) => (
-                <SidebarMenuItem key={route.href}>
-                  <SidebarMenuButton
-                    isActive={pathname === route.href || pathname.startsWith(`${route.href}/`)}
-                    tooltip={route.title}
-                    render={<Link href={route.href} onClick={closeMobileNavigation} />}
-                  >
-                    <FoundationIcon name={route.icon} />
-                    <span>{route.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {BACKOFFICE_AREAS.map((area) => (
+          <SidebarGroup key={area} data-backoffice-area={area}>
+            {!railed ? <SidebarGroupLabel>{actorModeLabel(area)}</SidebarGroupLabel> : null}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {routesInArea(area).map((route) => (
+                  <SidebarMenuItem key={route.href}>
+                    <SidebarMenuButton
+                      isActive={route === current}
+                      tooltip={route.title}
+                      render={<Link href={route.href} onClick={closeMobileNavigation} />}
+                    >
+                      <FoundationIcon name={route.icon} />
+                      <span>{route.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         {!railed ? <SidebarGroupLabel>{operatorName}</SidebarGroupLabel> : null}
-        <Button type="button" variant="ghost" size="sm" onClick={signOut}>
+        <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
           Cerrar sesión
         </Button>
       </SidebarFooter>

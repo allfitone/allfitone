@@ -7,6 +7,7 @@ import type {
   SessionTokenVault,
   StoredAccessSession,
 } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 import { createStudioSessionService, StudioSessionError } from './index.js'
 
 const NOW = new Date('2026-08-06T12:00:00.000Z')
@@ -34,6 +35,7 @@ function provider(overrides: Partial<AuthProvider> = {}): AuthProvider {
       subject: 'user_1',
       sessionId: 'provider_session_1',
       surface: 'studio',
+      authenticatedAt: null,
     }),
     verifyWebhookEvent: async () => null,
     register: async () => {
@@ -69,9 +71,12 @@ class MemoryDatabase implements IdentitySessionDatabase {
   accountResolutions = 0
   failLoad = false
   failRevoke = false
+  erased = false
+  authenticatedAt: Date | null | undefined
 
   async resolveOrCreateAccount() {
     this.accountResolutions += 1
+    if (this.erased) throw new ErasedAccountError()
     return { accountId: 'account_1' }
   }
 
@@ -81,7 +86,9 @@ class MemoryDatabase implements IdentitySessionDatabase {
     tokenHash: Uint8Array
     tokenCiphertext: string
     accessTokenExpiresAt: Date
+    authenticatedAt: Date | null
   }) {
+    this.authenticatedAt = input.authenticatedAt
     this.session = {
       sessionId: 'session_1',
       accountId: input.accountId,
@@ -90,6 +97,7 @@ class MemoryDatabase implements IdentitySessionDatabase {
       tokenCiphertext: input.tokenCiphertext,
       accessTokenExpiresAt: input.accessTokenExpiresAt,
       tokenVersion: 1,
+      recentAuthenticationExpiresAt: null,
     }
     return 'session_1'
   }
@@ -176,6 +184,27 @@ describe('completeCode', () => {
     expect(database.session?.accessTokenExpiresAt.toISOString()).toBe('2026-08-06T12:05:00.000Z')
   })
 
+  test('stores when WorkOS says the person last authenticated', async () => {
+    const database = new MemoryDatabase()
+    const authenticatedAt = new Date('2026-08-06T11:59:30.000Z')
+    const authProvider = provider({
+      verifyAccessToken: async () => ({
+        subject: 'user_1',
+        sessionId: 'provider_session_1',
+        surface: 'studio',
+        authenticatedAt,
+      }),
+    })
+    await service(database, authProvider).completeCode('code')
+    expect(database.authenticatedAt).toEqual(authenticatedAt)
+  })
+
+  test('stores no instant when the token does not say', async () => {
+    const database = new MemoryDatabase()
+    await service(database).completeCode('code')
+    expect(database.authenticatedAt).toBeNull()
+  })
+
   test('rejects a subject mismatch before touching PostgreSQL', async () => {
     const database = new MemoryDatabase()
     const authProvider = provider({
@@ -183,6 +212,7 @@ describe('completeCode', () => {
         subject: 'different',
         sessionId: 'provider_session_1',
         surface: 'studio',
+        authenticatedAt: null,
       }),
     })
     await expect(service(database, authProvider).completeCode('code')).rejects.toEqual(
@@ -200,7 +230,18 @@ describe('readSession', () => {
       authenticated: true,
       registration_status: 'registration_incomplete',
       identity: { given_name: 'Ada', family_name: 'Lovelace' },
+      recent_authentication_expires_at: null,
       analytics: { distinct_id: null },
+    })
+  })
+
+  test('says until when the sign-in counts as recent, as PostgreSQL computed it', async () => {
+    const database = new MemoryDatabase()
+    await service(database).completeCode('code')
+    if (!database.session) throw new Error('no session')
+    database.session.recentAuthenticationExpiresAt = new Date('2026-08-06T12:09:30.000Z')
+    await expect(service(database).readSession('opaque')).resolves.toMatchObject({
+      recent_authentication_expires_at: '2026-08-06T12:09:30.000Z',
     })
   })
 
@@ -208,11 +249,11 @@ describe('readSession', () => {
     const previousVersion = process.env.ANALYTICS_PSEUDONYM_ACTIVE_VERSION
     const previousKey = process.env.ANALYTICS_PSEUDONYM_KEY_V1
     const previousGate = process.env.ANALYTICS_STUDIO_CLIENT_ENABLED
-    const previousVercelEnv = process.env.VERCEL_ENV
+    const previousNodeEnv = process.env.NODE_ENV
     process.env.ANALYTICS_PSEUDONYM_ACTIVE_VERSION = '1'
     process.env.ANALYTICS_PSEUDONYM_KEY_V1 = Buffer.alloc(32, 7).toString('base64')
     process.env.ANALYTICS_STUDIO_CLIENT_ENABLED = 'true'
-    process.env.VERCEL_ENV = 'production'
+    process.env.NODE_ENV = 'production'
     try {
       const database = new MemoryDatabase()
       await service(database).completeCode('code')
@@ -227,8 +268,8 @@ describe('readSession', () => {
       else process.env.ANALYTICS_PSEUDONYM_KEY_V1 = previousKey
       if (previousGate === undefined) delete process.env.ANALYTICS_STUDIO_CLIENT_ENABLED
       else process.env.ANALYTICS_STUDIO_CLIENT_ENABLED = previousGate
-      if (previousVercelEnv === undefined) delete process.env.VERCEL_ENV
-      else process.env.VERCEL_ENV = previousVercelEnv
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previousNodeEnv
     }
   })
 
@@ -249,6 +290,15 @@ describe('readSession', () => {
       new StudioSessionError('account-closed'),
     )
     expect(database.revoked).toBeTrue()
+  })
+
+  test('opens no session for the provider user of an erased account (TECH-410)', async () => {
+    const database = new MemoryDatabase()
+    database.erased = true
+    await expect(service(database).completeCode('code')).rejects.toEqual(
+      new StudioSessionError('account-closed'),
+    )
+    expect(database.session).toBeUndefined()
   })
 
   test('fails closed when a linked person cannot be resolved as active', async () => {
@@ -363,5 +413,166 @@ describe('logout', () => {
     expect(result.outcome).toBe('partial')
     expect(result.redirectUrl).toContain('sid=provider_session_1')
     expect(result.redirectUrl).toContain(encodeURIComponent('https://studio.test/?logout=partial'))
+  })
+})
+
+describe('resolveActor', () => {
+  test('names the access session it resolved, so a step-up can ask about that one', async () => {
+    const database = new MemoryDatabase()
+    database.registration = { personId: 'person_1', personStatus: 'active' }
+    await service(database).completeCode('code')
+    await expect(service(database).resolveActor('opaque')).resolves.toEqual({
+      accountId: 'account_1',
+      personId: 'person_1',
+      sessionId: 'session_1',
+    })
+  })
+})
+
+describe('signInWithPassword', () => {
+  test('opens a Studio session from a password, as the callback does', async () => {
+    const database = new MemoryDatabase()
+    const calls: unknown[] = []
+    const authProvider = provider({
+      authenticateWithPassword: async (credentials, surface) => {
+        calls.push({ credentials, surface })
+        return { subject: 'user_1', identity: IDENTITY, tokens: CURRENT }
+      },
+    })
+    await expect(
+      service(database, authProvider).signInWithPassword('ada@example.test', 'Secret123'),
+    ).resolves.toEqual({ opaqueToken: 'opaque' })
+    expect(calls).toEqual([
+      { credentials: { email: 'ada@example.test', password: 'Secret123' }, surface: 'studio' },
+    ])
+    expect(database.accountResolutions).toBe(1)
+    expect(database.session?.tokenCiphertext).toBe('v1.access-current.Ada.Lovelace')
+  })
+
+  test('answers one unauthenticated for every wrong credential', async () => {
+    const database = new MemoryDatabase()
+    const authProvider = provider({
+      authenticateWithPassword: async () => {
+        throw new AuthError('invalid_credentials', 'unknown or unverified')
+      },
+    })
+    await expect(
+      service(database, authProvider).signInWithPassword('ada@example.test', 'Wrong123'),
+    ).rejects.toEqual(new StudioSessionError('unauthenticated'))
+    expect(database.accountResolutions).toBe(0)
+  })
+
+  test('rejects a subject mismatch before touching PostgreSQL', async () => {
+    const database = new MemoryDatabase()
+    const authProvider = provider({
+      verifyAccessToken: async () => ({
+        subject: 'different',
+        sessionId: 'provider_session_1',
+        surface: 'studio',
+        authenticatedAt: null,
+      }),
+    })
+    await expect(
+      service(database, authProvider).signInWithPassword('ada@example.test', 'Secret123'),
+    ).rejects.toEqual(new StudioSessionError('unauthenticated'))
+    expect(database.accountResolutions).toBe(0)
+  })
+
+  test('reports a provider outage as upstream-unavailable', async () => {
+    const authProvider = provider({
+      authenticateWithPassword: async () => {
+        throw new AuthError('provider_unavailable', 'down')
+      },
+    })
+    await expect(
+      service(new MemoryDatabase(), authProvider).signInWithPassword('a@b.test', 'Secret123'),
+    ).rejects.toEqual(new StudioSessionError('upstream-unavailable'))
+  })
+})
+
+describe('register', () => {
+  test('creates the credential and says nothing about whether it already existed', async () => {
+    const calls: unknown[] = []
+    for (const outcome of [{ created: true }, { created: false, resent: true }]) {
+      const authProvider = provider({
+        register: async (credentials) => {
+          calls.push(credentials)
+          return outcome
+        },
+      })
+      await expect(
+        service(new MemoryDatabase(), authProvider).register('ada@example.test', 'Secret123'),
+      ).resolves.toBeUndefined()
+    }
+    expect(calls).toHaveLength(2)
+  })
+
+  test('reports a weak password precisely, and nothing else', async () => {
+    const authProvider = provider({
+      register: async () => {
+        throw new AuthError('weak_password', 'too common')
+      },
+    })
+    await expect(
+      service(new MemoryDatabase(), authProvider).register('ada@example.test', 'Password1'),
+    ).rejects.toEqual(new StudioSessionError('weak-password'))
+  })
+
+  test('creates no account or session', async () => {
+    const database = new MemoryDatabase()
+    const authProvider = provider({ register: async () => ({ created: true }) })
+    await service(database, authProvider).register('ada@example.test', 'Secret123')
+    expect(database.accountResolutions).toBe(0)
+    expect(database.session).toBeUndefined()
+  })
+})
+
+describe('verifyRegistration', () => {
+  test('redeems the code for Studio and opens the first session', async () => {
+    const database = new MemoryDatabase()
+    const calls: unknown[] = []
+    const authProvider = provider({
+      verifyEmail: async (credentials, code, surface) => {
+        calls.push({ credentials, code, surface })
+        return { subject: 'user_1', identity: IDENTITY, tokens: CURRENT }
+      },
+    })
+    await expect(
+      service(database, authProvider).verifyRegistration('ada@example.test', 'Secret123', '123456'),
+    ).resolves.toEqual({ opaqueToken: 'opaque' })
+    expect(calls).toEqual([
+      {
+        credentials: { email: 'ada@example.test', password: 'Secret123' },
+        code: '123456',
+        surface: 'studio',
+      },
+    ])
+    expect(database.accountResolutions).toBe(1)
+  })
+
+  test('answers one unauthenticated for a wrong code, password or address', async () => {
+    const database = new MemoryDatabase()
+    const authProvider = provider({
+      verifyEmail: async () => {
+        throw new AuthError('invalid_credentials', 'wrong code')
+      },
+    })
+    await expect(
+      service(database, authProvider).verifyRegistration('ada@example.test', 'Secret123', '000000'),
+    ).rejects.toEqual(new StudioSessionError('unauthenticated'))
+    expect(database.session).toBeUndefined()
+  })
+})
+
+describe('requestPasswordReset', () => {
+  test('asks the provider for the Studio surface with a normalized address', async () => {
+    const calls: unknown[] = []
+    const authProvider = provider({
+      requestPasswordReset: async (email, surface) => {
+        calls.push({ email, surface })
+      },
+    })
+    await service(new MemoryDatabase(), authProvider).requestPasswordReset(' Ada@Example.TEST ')
+    expect(calls).toEqual([{ email: 'ada@example.test', surface: 'studio' }])
   })
 })

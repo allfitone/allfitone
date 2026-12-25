@@ -1,53 +1,3 @@
-[data-analytics-controls] {
-  position: fixed;
-  z-index: 100;
-  right: 16px;
-  bottom: 16px;
-  max-width: min(390px, calc(100vw - 32px));
-}
-
-[data-analytics-controls][data-expanded='true'] {
-  top: 16px;
-  right: auto;
-  bottom: auto;
-  left: 16px;
-}
-
-[data-analytics-panel] {
-  display: grid;
-  padding: 16px;
-  gap: 10px;
-  border: 1px solid var(--afo-color-border-strong);
-  border-radius: var(--afo-radius-xl);
-  background: var(--afo-color-background-inverse);
-  box-shadow: var(--afo-shadow-lg);
-  color: var(--afo-color-text-accent);
-}
-
-[data-analytics-panel] p {
-  margin: 0;
-  font-size: var(--afo-font-size-sm);
-  line-height: var(--afo-line-height-relaxed);
-}
-
-[data-analytics-notice-link] {
-  display: inline-flex;
-  min-height: 44px;
-  width: fit-content;
-  align-items: center;
-  color: var(--afo-color-text-inverse);
-  font-size: var(--afo-font-size-sm);
-  font-weight: var(--afo-font-weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-[data-analytics-actions] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 /* Authenticated shell. The Design System owns the components; this file only
    composes them, because a literal visual class is forbidden in product apps. */
 [data-backoffice-gate] {
@@ -56,10 +6,364 @@
   place-items: center;
 }
 
+/* A 1920px canvas is not a line length. The column stops where a table still
+   has room and a sentence no longer runs across the screen. */
 [data-backoffice-content] {
   display: grid;
   gap: 24px;
   align-content: start;
+  max-width: 84rem;
+}
+
+/* Every screen root stacks its blocks one gap apart. A root left out of this list
+   lets its cards touch, which is how the gym's file read as one wall. */
+[data-access-log],
+[data-attention-panel],
+[data-billing-follow-up],
+[data-break-glass],
+[data-business-panel],
+[data-credential-verification],
+[data-erasure-requests],
+[data-global-catalogue],
+[data-legal-holds],
+[data-organization-directory],
+[data-assistant-figures],
+[data-assistant-runs],
+[data-organization-file],
+[data-organization-handover],
+[data-panel-home],
+[data-platform-access],
+[data-platform-plans],
+[data-result-contracts],
+[data-review-queue],
+[data-scope-definitions],
+[data-signal-census],
+[data-support-diagnosis],
+[data-support-person],
+[data-support-search],
+[data-waitlist-review] {
+  display: grid;
+  /* An `auto` track grows to a wide table's min-content; this one scrolls the table. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--afo-space-6);
+  align-content: start;
+}
+
+/* A card body stacks its children with no space of its own: a nested card sat
+   flush against the table above it. Every CardContent here carries the attribute. */
+[data-card-body] > * + * {
+  margin-block-start: var(--afo-space-4);
+}
+
+[data-backoffice-content] p {
+  max-width: 72ch;
+}
+
+/* A card's description sits right after its title. The Design System renders it as a
+   plain block, so the measure is set on the sibling rather than on a slot name. */
+[data-backoffice-content] [role='heading'] + * {
+  max-width: 72ch;
+}
+
+/* A form reads top to bottom at the width of a long input, with its action at the
+   action's own width. Stretched across the canvas, a label sat 1200px from its field. */
+[data-backoffice-form] {
+  display: grid;
+  gap: 16px;
+  max-width: 36rem;
+}
+
+[data-form-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* -------------------------------------------------------------- page head */
+
+/* A menu entry's own screen: what it is for, and its one primary action. */
+[data-page-header] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--afo-space-4);
+}
+
+[data-page-header-description] {
+  margin: 0;
+  color: var(--afo-color-text-secondary);
+}
+
+[data-page-header-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--afo-space-3);
+}
+
+/* One row above a list: the search takes what the filters leave, and the row
+   wraps when it does not fit, as the toolbar of Studio's library does. */
+[data-list-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--afo-space-3);
+}
+
+[data-list-search] {
+  display: grid;
+  gap: var(--afo-space-1);
+  flex: 1 1 14rem;
+  max-width: 26rem;
+}
+
+/* A grid like the search, so a field's own error sits under it. */
+[data-list-filter] {
+  display: grid;
+  gap: var(--afo-space-1);
+  flex: 0 1 14rem;
+}
+
+/* What a search found: its count, the table, a note and the way to more. */
+[data-list-results] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--afo-space-4);
+  justify-items: start;
+}
+
+[data-list-results] > * {
+  max-width: 100%;
+}
+
+[data-list-count],
+[data-list-note] {
+  margin: 0;
+  color: var(--afo-color-text-secondary);
+}
+
+/* ------------------------------------------------------------ record head */
+
+/* The way back, then the name of what is open: a screen below a menu entry. */
+[data-record-header] {
+  display: grid;
+  gap: var(--afo-space-2);
+  min-width: 0;
+}
+
+/* A crumb's own padding is its touch target; pulled back, its text lines up
+   with the name under it. */
+[data-backoffice-trail] {
+  margin-inline-start: calc(var(--afo-space-2) * -1);
+}
+
+/* The stylesheet carries no preflight, so a crumb came out in the browser's
+   blue. It takes the trail's own colour, as in Studio. */
+[data-backoffice-crumb] {
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-record-title] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-3);
+  min-width: 0;
+}
+
+[data-record-heading] {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--afo-font-size-2xl);
+  font-weight: var(--afo-font-weight-bold);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+[data-record-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--afo-space-2);
+  margin-inline-start: auto;
+}
+
+[data-record-description] {
+  margin: 0;
+  color: var(--afo-color-text-secondary);
+}
+
+/* On a phone the name is the heading right under the trail, so it is said once. */
+@media (max-width: 639px) {
+  [data-backoffice-crumb-current],
+  [data-backoffice-crumb-current-separator] {
+    display: none;
+  }
+}
+
+/* The Design System keeps a question's two answers on one row, and two long
+   labels pushed the dialog's text and its red answer past its edge. */
+[data-confirm-footer] {
+  flex-wrap: wrap;
+}
+
+/* A tab stacks its cards like a screen does. A panel kept mounted while hidden
+   stays hidden: `display` here would otherwise beat the `hidden` attribute. */
+[data-record-tab]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--afo-space-6);
+}
+
+/* What an exceptional read returned, right under its window: the outcome, then each
+   table, spaced like a card's own blocks. */
+[data-break-glass-read] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--afo-space-4);
+}
+
+/* A review's choice, its error and the one button that registers it, spaced apart. */
+[data-review-actions] {
+  display: grid;
+  gap: var(--afo-space-3);
+}
+
+/* What authorised a read is a sentence: it wraps in its column instead of widening the
+   table past the auditor's view. */
+[data-access-log-basis] {
+  min-width: 16rem;
+  width: 20rem;
+  white-space: normal;
+}
+
+[data-access-log-basis] p {
+  margin-block: var(--afo-space-1) 0;
+  font-size: var(--afo-font-size-sm);
+}
+
+/* The menu is as wide as its 44px trigger by default, which cut every action in two. */
+[data-row-menu-content] {
+  min-width: max-content;
+}
+
+/* An identifier and the button that copies it whole read as one value. */
+[data-record-id] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--afo-space-1);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------- shared states */
+
+/* The shape of the screen while it reads: a title, two lines and a block. */
+[data-screen-loading] {
+  display: grid;
+  gap: 12px;
+  max-width: 48rem;
+}
+
+[data-skeleton-line] {
+  height: 1rem;
+  width: 70%;
+}
+
+[data-skeleton-line='title'] {
+  height: 1.5rem;
+  width: 40%;
+}
+
+[data-skeleton-line='short'] {
+  width: 45%;
+}
+
+[data-skeleton-block] {
+  height: 9rem;
+  width: 100%;
+}
+
+[data-screen-duties] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The operator's session reads as three facts in a row, not as a form. */
+[data-operator-session] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+[data-operator-session] dt {
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-semibold);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+[data-operator-session] dd {
+  margin: 4px 0 0;
+}
+
+[data-operator-note] {
+  margin: 0;
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-secondary, currentColor);
+}
+
+/* Every link of the app reads as one: the browser's own blue is 1.97:1 on a card.
+   A Design System link (button, crumb, menu) carries classes; an app link has none. */
+[data-backoffice-content] a:not([class]) {
+  color: var(--afo-color-text-accent);
+  font-weight: var(--afo-font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Read-only facts about a record: a definition list, the same shape Studio
+   gives its facts. The form primitives are for what the operator can change. */
+[data-facts] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+[data-facts] dt {
+  font-size: var(--afo-font-size-xs);
+  font-weight: var(--afo-font-weight-semibold);
+  letter-spacing: var(--afo-letter-spacing-utility, 0.04em);
+  text-transform: uppercase;
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+[data-facts] dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-facts] code {
+  font-family: var(--font-mono);
+  font-size: var(--afo-font-size-xs);
+}
+
+/* Three groups and fourteen entries have to fit a 900px viewport above the
+   operator's name, so each group gives back the Design System's outer padding. */
+[data-backoffice-area] {
+  padding-block: 2px;
+}
+
+/* A group's label is a heading, not a control: it does not need a target's height. */
+[data-backoffice-area] > [data-sidebar='group-label'] {
+  min-height: 32px;
 }
 
 [data-backoffice-brand] {
@@ -69,30 +373,12 @@
   padding-inline: 4px;
 }
 
-[data-platform-access] {
-  display: grid;
-  gap: 24px;
-  align-content: start;
-}
-
-[data-platform-form] {
-  display: grid;
-  margin-block-end: 24px;
-  gap: 12px;
-}
-
 /* The identifier is the column an operator quotes in a case, so it stays
    readable and selectable rather than wrapping mid-value. */
 [data-platform-access] code {
-  font-family: var(--afo-font-family-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--afo-font-size-xs);
   white-space: nowrap;
-}
-
-[data-result-contracts] {
-  display: grid;
-  gap: 24px;
-  align-content: start;
 }
 
 [data-result-contract-form] {
@@ -101,30 +387,29 @@
 }
 
 [data-result-contracts] code {
-  font-family: var(--afo-font-family-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--afo-font-size-xs);
 }
 
-[data-support-search],
 [data-support-diagnosis],
 [data-scope-definitions],
-[data-break-glass],
-[data-access-log],
-[data-credential-verification],
-[data-organization-directory],
-[data-attention-panel],
-[data-support-person] {
-  display: grid;
-  gap: 24px;
-  align-content: start;
-}
-
 /* Four notices side by side when there is room, one column on a phone. */
 [data-attention-notices] {
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   align-items: start;
+}
+
+/* The feed is a six-column table under a toolbar: half a row clipped both. */
+[data-diagnosis-operations] {
+  grid-column: 1 / -1;
+}
+
+/* Two closed filters, an identifier and its button: each filter as wide as its
+   control, so the four fit on one row and the identifier takes what is left. */
+[data-diagnosis-identifier-form] [data-list-filter] {
+  flex: 0 0 auto;
 }
 
 [data-attention-body] {
@@ -152,36 +437,13 @@
   display: grid;
   gap: 2px;
   padding-inline-start: 12px;
-  box-shadow: inset 2px 0 0 var(--color-warning, currentColor);
+  box-shadow: inset 2px 0 0 var(--afo-color-status-warning);
   overflow-wrap: anywhere;
 }
 
 [data-attention-list] code {
-  font-family: var(--afo-font-family-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--afo-font-size-xs);
-}
-
-[data-panel-home],
-[data-business-panel] {
-  display: grid;
-  gap: 24px;
-  align-content: start;
-}
-
-[data-business-panel] section {
-  display: grid;
-  gap: 12px;
-}
-
-[data-business-section-title] {
-  margin: 0;
-  font-size: var(--afo-font-size-lg);
-  font-weight: var(--afo-font-weight-semibold);
-}
-
-[data-business-section-description] {
-  margin: 0;
-  color: var(--afo-color-text-muted, currentColor);
 }
 
 [data-business-metrics] {
@@ -196,59 +458,193 @@
   gap: 8px;
 }
 
-[data-business-body] p {
+[data-business-body] p,
+[data-business-body] [data-business-label] {
   margin: 0;
+}
+
+/* Each figure is a block inside its section's card, set apart by a rule rather than
+   a card of its own. */
+[data-business-metric] {
+  border-inline-start: 2px solid var(--afo-color-border-subtle);
+  padding-inline-start: var(--afo-space-3);
+}
+
+[data-business-body] [data-business-label] {
+  font-size: var(--afo-font-size-sm);
+  font-weight: var(--afo-font-weight-semibold);
 }
 
 /* The number is the point of the card; the period under it is what makes it mean
    something, so neither is allowed to read as body text. */
-[data-business-value] {
+[data-business-body] [data-business-value] {
   font-size: var(--afo-font-size-3xl, 2rem);
   font-weight: var(--afo-font-weight-semibold);
   line-height: 1.1;
 }
 
-[data-business-period] {
+[data-business-body] [data-business-period] {
   font-size: var(--afo-font-size-sm);
   font-weight: var(--afo-font-weight-semibold);
 }
 
-[data-business-note],
-[data-business-hint] {
+[data-business-body] [data-business-note] {
   font-size: var(--afo-font-size-sm);
   color: var(--afo-color-text-muted, currentColor);
 }
 
+/* The name and the button that says what it counts read as one line. */
+[data-business-name] {
+  display: flex;
+  align-items: center;
+  gap: var(--afo-space-1);
+}
+
+/* Five figures read as one row on a wide screen, where four and one would look unfinished. */
+[data-figures-five] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+/* A kind of signal sits under its side; what says a line is withheld reads as a note. */
+[data-figures-line] {
+  display: grid;
+  gap: var(--afo-space-1);
+  white-space: normal;
+}
+
+[data-figures-line='signal'] {
+  padding-inline-start: var(--afo-space-4);
+}
+
+[data-figures-line] span {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+/* A rule and what opens it are one cell; the sentence wraps before it widens the table. */
+[data-census-rule] {
+  display: grid;
+  gap: var(--afo-space-1);
+  min-width: 12rem;
+  max-width: min(44ch, 60vw);
+  white-space: normal;
+}
+
+[data-census-rule] span,
+[data-census-unread] {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+/* What the assistant wrote reads as text: what it is on the left, the words beside it. */
+[data-shadow-texts],
+[data-shadow-changes] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-shadow-texts] > li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 72ch);
+  gap: var(--afo-space-2) var(--afo-space-6);
+  padding-block: var(--afo-space-4);
+  border-top: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-shadow-texts] > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-shadow-texts] > li:last-child {
+  padding-bottom: 0;
+}
+
+[data-shadow-meta],
+[data-shadow-body] {
+  display: grid;
+  gap: var(--afo-space-2);
+  align-content: start;
+}
+
+[data-shadow-meta] {
+  gap: var(--afo-space-1);
+}
+
+[data-shadow-written] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--afo-space-2);
+  margin-block-start: var(--afo-space-1);
+}
+
+[data-shadow-meta] > span,
+[data-shadow-for-person] > span,
+[data-shadow-changes],
+[data-runs-empty] {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+[data-shadow-message],
+[data-shadow-for-person],
+[data-runs-empty] {
+  margin: 0;
+}
+
+[data-shadow-for-person] {
+  padding-inline-start: var(--afo-space-3);
+  border-inline-start: 2px solid var(--afo-color-border-subtle);
+}
+
+[data-shadow-for-person] > span {
+  display: block;
+}
+
+[data-shadow-changes] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--afo-space-1) var(--afo-space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 48rem) {
+  [data-shadow-texts] > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 [data-organization-directory-filters],
+[data-waitlist-filters],
 [data-handover-form] {
   display: grid;
   gap: 12px;
 }
 
-[data-organization-handover],
-[data-organization-handover-form] {
-  display: grid;
-  gap: 24px;
-  align-content: start;
-}
-
 [data-organization-handover] code {
-  font-family: var(--afo-font-family-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--afo-font-size-xs);
   white-space: nowrap;
 }
 
 /* Both kinds of responsible party sit side by side with equal weight: a natural
    person is not the lesser option, only the one whose name Allfit never writes. */
-[data-handover-choice],
 [data-handover-actions] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* The same treatment as the registry link: a destination is a link, with a touch
-   target of its own. */
+/* The way to the quota tab lines up with the facts above it, not with a button's inset. */
+[data-handover-file-link] {
+  width: fit-content;
+  padding-inline: 0;
+}
+
+/* A link that stands alone carries a touch target of its own; one inside a
+   sentence keeps the line's height. */
 [data-handover-link],
 [data-organization-create-link],
 [data-attention-link] {
@@ -256,21 +652,12 @@
   min-height: 44px;
   width: fit-content;
   align-items: center;
-  /* The browser's default link blue is unreadable on the dark workspace. */
-  color: var(--afo-color-text-accent, currentColor);
-  font-weight: var(--afo-font-weight-semibold);
-  text-decoration: underline;
 }
 
 /* An unclaimed organization exists but does not operate, so its row carries an
    edge instead of sitting flush with the gyms that do. */
 [data-organization-row][data-status='unclaimed'] {
-  box-shadow: inset 3px 0 0 var(--color-warning, currentColor);
-}
-
-[data-support-search-form] {
-  display: grid;
-  gap: 12px;
+  box-shadow: inset 3px 0 0 var(--afo-color-status-warning);
 }
 
 /* The identifier and the masked contact are what an operator quotes back into a
@@ -282,7 +669,7 @@
 [data-access-log] code,
 [data-credential-verification] code,
 [data-support-person] code {
-  font-family: var(--afo-font-family-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--afo-font-size-xs);
   white-space: nowrap;
 }
@@ -350,12 +737,6 @@
 }
 
 /* The two halves read as one control, and wrap before they shrink. */
-[data-erasure-halves] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-2, 0.5rem);
-}
-
 [data-erasure-subject] {
   max-width: 18rem;
   overflow-wrap: anywhere;
@@ -369,29 +750,37 @@
 
 [data-erasure-resolution] ul {
   margin: 0;
-  padding-inline-start: var(--spacing-4, 1rem);
+  padding-inline-start: var(--afo-space-4);
 }
 
 /* The actions sit under the lines they act on, and wrap before they shrink. */
 [data-erasure-actions],
 [data-erasure-confirm-actions],
-[data-erasure-hold-actions] {
+[data-legal-hold-actions],
+[data-legal-hold-confirm-actions],
+[data-legal-holds-controls] {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-2, 0.5rem);
-  margin-block-start: var(--spacing-2, 0.5rem);
+  gap: var(--afo-space-2);
+  margin-block-start: var(--afo-space-2);
 }
 
-[data-erasure-hold-categories] {
+[data-legal-hold-categories] {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2, 0.5rem);
+  gap: var(--afo-space-2);
 }
 
-[data-erasure-hold-categories] label {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2, 0.5rem);
+/* A hold names a person by identifier: it wraps rather than widening the table. */
+[data-legal-hold-subject] {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+
+[data-legal-hold-scope] {
+  min-width: 10rem;
+  max-width: 16rem;
+  white-space: normal;
 }
 
 [data-erasure-resolution] {
@@ -419,19 +808,321 @@
 
 /* The three outcomes sit side by side with equal weight: "not verifiable" is an
    answer, not the lesser option. */
-[data-verification-choice] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* The same treatment as the analytics notice link: an external destination is a
-   link, with a touch target of its own. */
+/* An external destination is a link, with a touch target of its own. */
 [data-verification-registry-link] {
   display: inline-flex;
   min-height: 44px;
   width: fit-content;
   align-items: center;
+}
+
+/* A moment's day and time sit side by side, and stack when the form is narrow. */
+[data-moment-field-parts] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 12px;
+}
+
+/* Allfit One's own staff sign in here: the access panel alone, centred, with nothing to sell.
+   The shell's second column is for a hero this screen no longer has. */
+[data-backoffice-access-main] {
+  grid-template-columns: minmax(0, 30rem);
+  grid-template-rows: auto;
+  justify-content: center;
+}
+
+[data-backoffice-access-panel] {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+[data-backoffice-access-brand] {
+  margin: 0;
+  line-height: 0;
+}
+
+/* No decorative band behind the access and device screens: only the soft glow stays. */
+[data-backoffice-access-shell]::after,
+[data-backoffice-device-gate]::after {
+  content: none;
+}
+
+/* ------------------------------------------------------------ waitlist */
+
+/* The screen answers to its own width: beside an open menu it is narrower than the
+   window, and that is the width its table and its filters have to fit. */
+[data-waitlist-review] {
+  container: waitlist / inline-size;
+}
+
+[data-waitlist-body] {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+
+[data-waitlist-body] > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-waitlist-body] > .waitlist-signups,
+[data-waitlist-body] > .waitlist-channels,
+[data-waitlist-body] > [data-waitlist-answer],
+[data-waitlist-body] > [data-waitlist-append-failure],
+[data-waitlist-figures] {
+  width: 100%;
+}
+
+/* Five figures in one row, then three and two, then one under another: a row that wraps
+   on its own leaves the last figure alone. Each is a number with what it counts under it. */
+[data-waitlist-figures] {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  margin: 0;
+}
+
+@container waitlist (max-width: 1040px) {
+  [data-waitlist-figures] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container waitlist (max-width: 600px) {
+  [data-waitlist-figures] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-waitlist-figure] {
+  display: grid;
+  gap: 4px;
+}
+
+[data-waitlist-figure] dt {
+  font-size: var(--afo-font-size-sm);
   font-weight: var(--afo-font-weight-semibold);
-  text-decoration: underline;
+}
+
+[data-waitlist-figure] dd {
+  margin: 0;
+}
+
+[data-waitlist-figure] [data-waitlist-value] {
+  font-size: var(--afo-font-size-3xl, 2rem);
+  font-weight: var(--afo-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+[data-waitlist-figure] [data-waitlist-note] {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+}
+
+/* Three short columns: stretched across the card, a channel sat a screen away from
+   its numbers. */
+[data-waitlist-body] > .waitlist-channels {
+  max-width: 40rem;
+}
+
+/* What to look for and which, side by side, with the action at its own width. */
+[data-waitlist-filters] {
+  max-width: 60rem;
+}
+
+[data-waitlist-filter-row] {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+/* Cells wrap here: a long address must not push the review out of sight. */
+[data-waitlist-review] [data-waitlist-signups] {
+  min-width: 0;
+}
+
+[data-waitlist-review] [data-waitlist-signups] [data-label] {
+  white-space: normal;
+  vertical-align: top;
+}
+
+/* A two-word heading takes two lines before it costs the review its room. */
+[data-waitlist-review] [data-waitlist-signups] [data-waitlist-head] {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+[data-waitlist-instant] {
+  white-space: nowrap;
+}
+
+/* Three short columns need no minimum: on a phone they fit without scrolling. */
+[data-waitlist-review] [data-waitlist-channels] {
+  min-width: 0;
+}
+
+/* A person is a name, an address and a code: three lines of one cell, so the table
+   keeps a column for everything the team compares between rows. */
+[data-waitlist-person],
+[data-waitlist-stack] {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+[data-waitlist-stack][data-align='end'] {
+  justify-items: end;
+}
+
+/* Wide enough for an ordinary address on one line; a longer one wraps. */
+[data-waitlist-person] {
+  min-width: 13rem;
+}
+
+[data-waitlist-email],
+[data-waitlist-confirmed],
+[data-waitlist-inviter],
+[data-waitlist-discard-detail],
+[data-waitlist-fraud-reason],
+[data-waitlist-fraud-withdrawal] {
+  font-size: var(--afo-font-size-sm);
+  color: var(--afo-color-text-muted, currentColor);
+  overflow-wrap: anywhere;
+}
+
+[data-waitlist-person] [data-waitlist-founding] {
+  margin-block-start: 4px;
+}
+
+/* The inviter keeps its name whole, with its code under it. */
+[data-waitlist-inviter],
+[data-waitlist-fraud-reason],
+[data-waitlist-fraud-withdrawal] {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+
+[data-waitlist-inviter] {
+  min-width: 9.5rem;
+}
+
+/* The action sits apart from whatever the row says above it. */
+[data-waitlist-stack] > * ~ [data-waitlist-action] {
+  margin-block-start: 6px;
+}
+
+[data-waitlist-review] code {
+  font-family: var(--font-mono);
+  font-size: var(--afo-font-size-xs);
+  white-space: nowrap;
+}
+
+/* The reason of a mark, or of taking it back, is read in full: it is the record. */
+[data-waitlist-fraud-reason],
+[data-waitlist-fraud-withdrawal] {
+  max-width: 32ch;
+}
+
+[data-waitlist-row][data-discard='fraud'] {
+  box-shadow: inset 3px 0 0 var(--color-destructive, currentColor);
+}
+
+/* Too narrow for six columns: each sign-up becomes a block that names its own
+   fields, so nothing is reached by scrolling sideways. */
+@container waitlist (max-width: 1040px) {
+  [data-waitlist-filter-row] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-waitlist-review] [data-waitlist-signups],
+  [data-waitlist-review] [data-waitlist-signups] tbody {
+    display: block;
+    width: 100%;
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] [data-waitlist-row] {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] [data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 0;
+    text-align: start;
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] [data-label]::before {
+    content: attr(data-label);
+    font-family: var(--afo-font-family-body, inherit);
+    font-size: var(--afo-font-size-sm);
+    font-weight: var(--afo-font-weight-regular, 400);
+    letter-spacing: normal;
+    line-height: 1.4;
+    color: var(--afo-color-text-muted, currentColor);
+  }
+
+  /* The person heads the block and needs no label. */
+  [data-waitlist-review] [data-waitlist-signups] [data-waitlist-cell='person'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] [data-waitlist-cell='person']::before {
+    content: none;
+  }
+
+  [data-waitlist-stack][data-align='end'] {
+    justify-items: start;
+  }
+
+  [data-waitlist-person],
+  [data-waitlist-inviter] {
+    min-width: 0;
+  }
+}
+
+/* A phone: the label goes above its value, which then has the whole line. */
+@container waitlist (max-width: 520px) {
+  [data-waitlist-review] [data-waitlist-channels] [data-waitlist-channel-cell] {
+    padding-inline: 10px;
+  }
+
+  [data-waitlist-review] [data-waitlist-signups] [data-label] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+[data-waitlist-fraud-form] {
+  display: grid;
+  gap: 16px;
+}
+
+[data-waitlist-fraud-consequences] {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+
+[data-waitlist-fraud-consequences] ::marker {
+  color: var(--afo-color-text-muted, currentColor);
 }

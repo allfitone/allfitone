@@ -11,21 +11,19 @@
  * guess. The extra row is dropped before it leaves this file.
  */
 
-import type postgres from 'postgres'
-
 import { database } from '../../../platform/db/index.js'
-import { measureRequestPhase } from '../../../platform/observability/index.js'
 import type {
   OrganizationPlanOffer,
   OrganizationSubscription,
-  Page,
   Subscription,
   SubscriptionCheckout,
   SubscriptionCheckoutResult,
   SubscriptionDatabase,
   SubscriptionTransition,
   SubscriptionTransitionResult,
+  SubscriptionPayment,
 } from '../domain/subscriptions.js'
+import { asPerson, page } from './transaction.js'
 
 type PlanOfferRow = {
   plan_id: string
@@ -47,8 +45,25 @@ type CheckoutRow = {
   currency_code: string
   billing_period: SubscriptionCheckout['billing_period']
   provider: SubscriptionCheckout['provider']
+  status: SubscriptionCheckout['status']
+  checkout_url: string | null
   started: boolean
   replayed: boolean
+}
+
+type CheckoutStateRow = {
+  status: SubscriptionCheckout['status']
+  checkout_url: string | null
+}
+
+type PaymentRow = {
+  payment_id: string
+  subscription_id: string
+  amount_minor: number | string
+  currency_code: string
+  result: SubscriptionPayment['result']
+  failure_code: string | null
+  occurred_at: Date | string
 }
 
 type SubscriptionRow = {
@@ -121,6 +136,30 @@ export function createSubscriptionDatabase(): SubscriptionDatabase {
         return rows.map(presentSubscription)
       }),
 
+    listMyPayments: (input) =>
+      asPerson(sql, input.personId, input.requestId, async (transaction) => {
+        const rows = await transaction<PaymentRow[]>`
+          select * from payments.list_my_subscription_payments(
+            ${input.personId}::uuid, ${input.subscriptionId}::uuid,
+            ${input.limit + 1}::integer,
+            ${input.cursorOccurredAt ?? null}::timestamptz,
+            ${input.cursorPaymentId ?? null}::uuid
+          )
+        `
+        return page(rows, input.limit, presentPayment)
+      }),
+
+    readMyCheckout: (input) =>
+      asPerson(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<CheckoutStateRow[]>`
+          select status, checkout_url from payments.read_my_subscription_checkout(
+            ${input.personId}::uuid, ${input.subscriptionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the checkout')
+        return { status: row.status, checkout_url: row.checkout_url }
+      }),
+
     cancel: (input) =>
       asPerson(sql, input.personId, input.requestId, async (transaction) => {
         const rows = await transaction<TransitionRow[]>`
@@ -185,11 +224,6 @@ export function createSubscriptionDatabase(): SubscriptionDatabase {
   }
 }
 
-function page<Row, Item>(rows: Row[], limit: number, present: (row: Row) => Item): Page<Item> {
-  const hasMore = rows.length > limit
-  return { items: rows.slice(0, limit).map(present), hasMore }
-}
-
 /**
  * `amount_minor` is `bigint`, which the driver hands over as a string so a value past
  * 2^53 does not quietly lose its last digits. Prices are well inside that, but reading it
@@ -205,6 +239,19 @@ function presentOffer(row: PlanOfferRow): OrganizationPlanOffer {
     currency_code: row.currency_code,
     billing_period: row.billing_period,
     published_at: new Date(row.published_at).toISOString(),
+  }
+}
+
+// No gateway reference leaves here: she has no use for it, and the contract does not carry it.
+function presentPayment(row: PaymentRow): SubscriptionPayment {
+  return {
+    payment_id: row.payment_id,
+    subscription_id: row.subscription_id,
+    amount_minor: Number(row.amount_minor),
+    currency_code: row.currency_code,
+    result: row.result,
+    failure_code: row.failure_code,
+    occurred_at: new Date(row.occurred_at).toISOString(),
   }
 }
 
@@ -259,6 +306,8 @@ function checkout(rows: CheckoutRow[]): SubscriptionCheckoutResult {
       currency_code: row.currency_code,
       billing_period: row.billing_period,
       provider: row.provider,
+      status: row.status,
+      checkout_url: row.checkout_url,
     },
     replayed: row.replayed,
   }
@@ -273,23 +322,4 @@ function transition(rows: TransitionRow[], operation: string): SubscriptionTrans
     // command either moved the state or found it already there, and both answer 200.
     replayed: false,
   }
-}
-
-function asPerson<T>(
-  sql: ReturnType<typeof database>,
-  personId: string,
-  requestId: string,
-  operation: (transaction: postgres.TransactionSql) => Promise<T>,
-): Promise<T> {
-  return measureRequestPhase('business-db', async () => {
-    const outcome = await sql.begin(async (transaction) => {
-      await transaction`
-        select set_config('app.actor_kind', 'person', true),
-               set_config('app.actor_person_id', ${personId}, true),
-               set_config('app.request_id', ${requestId}, true)
-      `
-      return { value: await operation(transaction) }
-    })
-    return outcome.value
-  })
 }

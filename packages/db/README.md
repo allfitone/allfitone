@@ -16,7 +16,9 @@ Supabase is used **only as PostgreSQL**: no `auth.uid()`, no `anon`/
 `authenticated` roles. Standard engine features only. That is what keeps the
 database host replaceable with no abstraction in between.
 
-`allfit_api` is the runtime role, and there is exactly one.
+`allfit_api` is the runtime role of every surface. `allfit_assistant` belongs to the
+assistant: no table, no command, only the
+`intelligence` functions granted to it by name.
 
 Run database commands from the repository root:
 

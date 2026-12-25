@@ -1,15 +1,21 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import {
   BREAK_GLASS_PEER_ID,
   activeSession,
-  breakGlassFile,
   createBackofficeFixture,
+  legacyPendingBreakGlass,
   mockBackofficeApi,
   openBreakGlassWindow,
 } from './backoffice-api-mock'
 
 const PATH = '/break-glass'
+
+/** Asking is the screen's one primary action, in a dialog over the windows. */
+async function openRequest(page: Page) {
+  await page.getByRole('button', { name: 'Pedir una ventana excepcional' }).click()
+  await expect(page.getByRole('dialog', { name: 'Pedir una ventana excepcional' })).toBeVisible()
+}
 const SUBJECT = '019a3000-0000-7000-8000-000000000002'
 
 test('offers only the categories that can be approved', async ({ context, page }) => {
@@ -19,6 +25,7 @@ test('offers only the categories that can be approved', async ({ context, page }
   )
 
   await page.goto(PATH)
+  await openRequest(page)
 
   // Six, and the forbidden ones are absent rather than disabled: an option that can
   // never be granted is an invitation to try.
@@ -40,24 +47,28 @@ test('the tier is a consequence of the scope, never a field to choose', async ({
   await mockBackofficeApi(context, fixture)
 
   await page.goto(PATH)
+  await openRequest(page)
 
   // Nothing states a tier until a scope exists to derive one from.
   await expect(page.locator('[data-break-glass-consequence]')).toHaveCount(0)
 
   await page.getByRole('checkbox', { name: 'Guía nutricional' }).click()
   await expect(
-    page.getByText(/hace falta una aprobación y la ventana dura 30 minutos/),
+    page.getByText(/Alcance estándar: la ventana se abre al pedirla y dura 60 minutos/),
   ).toBeVisible()
 
-  // Adding a stricter category makes the window stricter. That is the only way to
-  // move the tier: there is no control for it, for the approvals or for the minutes.
+  // A stricter category moves the tier, and nothing else: every window opens when asked
+  // for and lasts an hour (ADR-046). There is no control for the tier or the minutes.
   await page.getByRole('checkbox', { name: 'Contexto de salud' }).click()
-  await expect(page.getByText(/dos personas distintas y la ventana dura 15 minutos/)).toBeVisible()
+  await expect(
+    page.getByText(/Alcance restringido: la ventana se abre al pedirla y dura 60 minutos/),
+  ).toBeVisible()
+  await expect(page.locator('[data-break-glass-consequence]')).not.toContainText('aprobación')
   await expect(page.getByRole('combobox', { name: /Alcance|Aprobaciones|Duración/ })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: /Aprobaciones|Duración|Minutos/ })).toHaveCount(0)
 })
 
-test('asks for a window without naming the tier, the quorum or the duration', async ({
+test('asking opens the window at once, without naming the tier or the duration', async ({
   context,
   page,
 }) => {
@@ -68,12 +79,19 @@ test('asks for a window without naming the tier, the quorum or the duration', as
   await mockBackofficeApi(context, fixture)
 
   await page.goto(PATH)
+  await openRequest(page)
   await page.getByLabel('Persona afectada').fill(SUBJECT)
   await page.getByLabel('Referencia del caso').fill('CASE-2026-777')
   await page.getByRole('checkbox', { name: 'Contexto de salud' }).click()
   await page.getByRole('button', { name: 'Pedir la ventana' }).click()
 
-  await expect(page.getByText(/Necesita aprobación de otra persona/)).toBeVisible()
+  // The dialog closes on the order; the toast says what was opened.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText(/Ventana abierta por 60 minutos/)).toBeVisible()
+  // The requester reads at once: nobody else has to approve it first.
+  await expect(page.getByText('Ventana abierta', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Quedan (59|60) minutos de ventana/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer contexto de salud' })).toBeVisible()
 
   const posted = fixture.requests.filter(
     (request) =>
@@ -83,8 +101,8 @@ test('asks for a window without naming the tier, the quorum or the duration', as
   const body = posted[0]?.body as Record<string, unknown>
   expect(body.case_reference).toBe('CASE-2026-777')
   expect(body.categories).toEqual(['health_context'])
-  // The three derived facts are the server's. Sending them would be a second source
-  // of truth for how expensive an exceptional access is.
+  // The derived facts are the server's. Sending them would be a second source of
+  // truth for what an exceptional access is.
   expect(body).not.toHaveProperty('sensitivity_tier')
   expect(body).not.toHaveProperty('required_approvals')
   expect(body).not.toHaveProperty('requested_duration_minutes')
@@ -100,11 +118,16 @@ test('refuses a request with no scope instead of sending one', async ({ context,
   await mockBackofficeApi(context, fixture)
 
   await page.goto(PATH)
+  await openRequest(page)
   await page.getByLabel('Persona afectada').fill(SUBJECT)
   await page.getByLabel('Referencia del caso').fill('CASE-2026-778')
   await page.getByRole('button', { name: 'Pedir la ventana' }).click()
 
-  await expect(page.getByText(/no existe acceso a «toda la cuenta»/)).toBeVisible()
+  // Said under the categories, the field it is about, in the dialog that stays open.
+  await expect(page.locator('[data-break-glass-categories-issue]')).toContainText(
+    /no existe acceso a «toda la cuenta»/,
+  )
+  await expect(page.getByLabel('Persona afectada')).not.toHaveAttribute('aria-invalid', 'true')
   expect(
     fixture.requests.filter(
       (request) =>
@@ -113,12 +136,15 @@ test('refuses a request with no scope instead of sending one', async ({ context,
   ).toHaveLength(0)
 })
 
-test('one approval does not open a window that needs two', async ({ context, page }) => {
+test('nobody is asked to approve a window: another admin sees it open, with nothing to decide', async ({
+  context,
+  page,
+}) => {
   const fixture = createBackofficeFixture({
     session: activeSession(),
     breakGlass: {
       files: [
-        breakGlassFile({
+        openBreakGlassWindow(40, {
           requester_person_id: BREAK_GLASS_PEER_ID,
           categories: ['health_context'],
           case_reference: 'CASE-2026-779',
@@ -130,70 +156,35 @@ test('one approval does not open a window that needs two', async ({ context, pag
   await mockBackofficeApi(context, fixture)
 
   await page.goto(PATH)
-  await expect(page.getByText('0 de 2 aprobaciones. Faltan 2.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Aprobar' }).click()
-
-  await expect(page.getByText(/Falta otra persona para que la ventana se abra/)).toBeVisible()
-  // Still waiting, and no longer this operator's to decide: the second approval has
-  // to come from somebody else.
-  await expect(page.getByText('Esperando aprobación')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Leer / })).toHaveCount(0)
-  expect(fixture.breakGlass?.files[0]?.status).toBe('requested')
-  expect(fixture.breakGlass?.files[0]?.window_ends_at).toBeNull()
+  await expect(page.getByText('Ventana abierta', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-break-glass-file]')).toContainText('Restringido · 60 minutos')
+  for (const name of ['Aprobar', 'Rechazar', /Leer /]) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
+  }
+  await expect(page.getByRole('combobox', { name: /Motivo/ })).toHaveCount(0)
+  expect(fixture.requests.filter((request) => request.path.endsWith('/decisions'))).toHaveLength(0)
 })
 
-test('a completed quorum opens the window and says how long it has left', async ({
+test('a request from before the change that never opened says so, and offers nothing', async ({
   context,
   page,
 }) => {
-  const fixture = createBackofficeFixture({
-    session: activeSession(),
-    breakGlass: {
-      files: [
-        breakGlassFile({
-          requester_person_id: BREAK_GLASS_PEER_ID,
-          categories: ['nutrition_guidance'],
-          viewer_is_requester: false,
-        }),
-      ],
-    },
-  })
-  await mockBackofficeApi(context, fixture)
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({
+      session: activeSession(),
+      breakGlass: { files: [legacyPendingBreakGlass({ case_reference: 'CASE-2026-780' })] },
+    }),
+  )
 
   await page.goto(PATH)
-  await page.getByRole('button', { name: 'Aprobar' }).click()
 
-  await expect(page.getByText('La ventana quedó abierta.')).toBeVisible()
-  await expect(page.getByText('Ventana abierta')).toBeVisible()
-  await expect(
-    page.getByText(/Quedan \d+ minutos de ventana\. No se puede extender\./),
-  ).toBeVisible()
-  // There is no extension, so there is no button offering one.
-  await expect(page.getByRole('button', { name: /Extender|Ampliar|Renovar/ })).toHaveCount(0)
-})
-
-test('a rejection is final and offers no second chance', async ({ context, page }) => {
-  const fixture = createBackofficeFixture({
-    session: activeSession(),
-    breakGlass: {
-      files: [
-        breakGlassFile({
-          requester_person_id: BREAK_GLASS_PEER_ID,
-          viewer_is_requester: false,
-        }),
-      ],
-    },
-  })
-  await mockBackofficeApi(context, fixture)
-
-  await page.goto(PATH)
-  await page.getByRole('button', { name: 'Rechazar' }).click()
-
-  await expect(page.getByText(/El rechazo es definitivo/)).toBeVisible()
-  await expect(page.getByText('Rechazada', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0)
+  await expect(page.getByText('Pedida antes del cambio, sin abrir')).toBeVisible()
+  await expect(page.locator('[data-break-glass-window]')).toHaveCount(0)
+  for (const name of ['Aprobar', 'Rechazar', /Leer /, 'Cerrar la ventana']) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
+  }
 })
 
 test('a window says how much is left and where it closes', async ({ context, page }) => {
@@ -277,6 +268,11 @@ test('an authorised read of body progress shows the measurements until the windo
           recorded_at: '2026-08-31T11:00:00.000Z',
         },
       ],
+      // A day with photos and no measurement still says it has them.
+      bodyPhotoDays: [
+        { taken_on: '2026-09-01', photos: 2 },
+        { taken_on: '2026-08-15', photos: 1 },
+      ],
     },
   })
   await mockBackofficeApi(context, fixture)
@@ -302,6 +298,14 @@ test('an authorised read of body progress shows the measurements until the windo
   await expect(weight).toContainText('80 kg')
   await expect(measurements.getByRole('img')).toHaveCount(0)
 
+  // HU-BO-009 criterion 3: that photos exist is known, the photos are not.
+  const photoDays = page.getByRole('table', { name: 'Días con fotos de progreso' })
+  await expect(photoDays.getByRole('row', { name: /1 de septiembre de 2026/ })).toContainText(
+    '2 fotos',
+  )
+  await expect(photoDays.getByRole('row', { name: /15 de agosto de 2026/ })).toContainText('1 foto')
+  await expect(photoDays.getByRole('img')).toHaveCount(0)
+
   // The evidence names the table that was opened, not a generic one.
   const read = fixture.requests.filter((request) => request.path.endsWith('/reads'))
   expect(read).toHaveLength(1)
@@ -313,6 +317,7 @@ test('an authorised read of body progress shows the measurements until the windo
 
   // Closing the window takes the content off the screen with it.
   await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar ahora' }).click()
   await expect(page.getByText(/Ninguna lectura entrega contenido desde ahora/)).toBeVisible()
   await expect(measurements).toHaveCount(0)
   await expect(page.getByText('82 cm')).toHaveCount(0)
@@ -403,6 +408,7 @@ test('an authorised read of health context shows what the person declared, and w
   })
 
   await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar ahora' }).click()
   await expect(page.getByText(/Ninguna lectura entrega contenido desde ahora/)).toBeVisible()
   await expect(claims).toHaveCount(0)
   await expect(page.getByText('No puedo levantar los brazos por encima de la cabeza')).toHaveCount(
@@ -469,6 +475,7 @@ test('an authorised read of nutrition intake shows what the person ate and what 
               nutrients: [
                 { nutrient_code: 'energy', value: 195, unit: 'kcal' },
                 { nutrient_code: 'carbohydrates', value: 42, unit: 'g' },
+                { nutrient_code: 'sodium', value: 410, unit: 'mg' },
               ],
             },
           ],
@@ -494,6 +501,9 @@ test('an authorised read of nutrition intake shows what the person ate and what 
   await expect(dinner).toContainText('Con poca sal')
   await expect(dinner).toContainText('Tiene foto; no se muestra aquí')
   await expect(meals.getByRole('img')).toHaveCount(0)
+  // HU-BO-009: beyond the summary, every nutrient it recorded, sodium included.
+  await dinner.getByText('Ver los 4 nutrientes').click()
+  await expect(dinner.locator('[data-break-glass-meal-nutrients]')).toContainText('Sodio: 410 mg')
   const region = page.getByRole('region', { name: 'Comidas de la persona' })
   expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
 
@@ -501,6 +511,7 @@ test('an authorised read of nutrition intake shows what the person ate and what 
   expect(read[0]?.body).toEqual({ category: 'nutrition_intake', resource_type: 'nutrition.meals' })
 
   await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar ahora' }).click()
   await expect(page.getByText(/Ninguna lectura entrega contenido desde ahora/)).toBeVisible()
   await expect(meals).toHaveCount(0)
   await expect(page.getByText('Pollo a la plancha, 120 g')).toHaveCount(0)
@@ -607,6 +618,16 @@ test('an authorised read of prior training shows each session and what it held',
           ],
         },
       ],
+      // HU-BO-008 c4: she hid the strength session from one gym.
+      hiddenSessions: [
+        {
+          executed_session_id: '019a8000-0000-7000-8000-000000000a01',
+          relationship_id: '019a8000-0000-7000-8000-000000000b01',
+          organization_id: '019a8000-0000-7000-8000-000000000c01',
+          organization_name: 'Gimnasio Uno',
+          hidden_at: '2026-09-16T12:00:00+00:00',
+        },
+      ],
     },
   })
   await mockBackofficeApi(context, fixture)
@@ -626,8 +647,12 @@ test('an authorised read of prior training shows each session and what it held',
   await expect(strength).toContainText('2 series · 14 repeticiones · hasta 85 kg')
   await expect(strength).toContainText('Completada · sin validar')
   await expect(strength).toContainText('Sin nivel certificado')
+  await expect(strength.locator('[data-break-glass-hidden-from]')).toHaveText(
+    'Oculta a Gimnasio Uno',
+  )
   const run = sessions.getByRole('row', { name: /Sesión de resistencia/ })
   await expect(run).toContainText('2 tramos · 2 km · 10:45')
+  await expect(run.locator('[data-break-glass-hidden-from]')).toHaveCount(0)
   const region = page.getByRole('region', { name: 'Sesiones de entrenamiento de la persona' })
   expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
 
@@ -638,8 +663,205 @@ test('an authorised read of prior training shows each session and what it held',
   })
 
   await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar ahora' }).click()
   await expect(page.getByText(/Ninguna lectura entrega contenido desde ahora/)).toBeVisible()
   await expect(sessions).toHaveCount(0)
+})
+
+test('reaches the sessions older than the first page, each page a read of its own', async ({
+  context,
+  page,
+}) => {
+  // HU-BO-008: a read answers a hundred; the rest are a click away, never out of reach.
+  const trained = (id: string, name: string, startedAt: string) => ({
+    id,
+    activity_type_code: 'strength_session',
+    activity_type_name: name,
+    discipline_code: 'strength',
+    started_at: startedAt,
+    ended_at: null,
+    timezone: 'America/Bogota',
+    status: 'completed' as const,
+    validation_status: 'pending' as const,
+    requested_level: 'summary' as const,
+    achieved_level: null,
+    revision_number: 1,
+    capture_source: 'manual' as const,
+    contract: { id: '019c0000-0000-7000-8000-000000000031', version: 1 },
+    segments: [],
+    strength_sets: [],
+    endurance_laps: [],
+  })
+  const newest = trained(
+    '019a8000-0000-7000-8000-000000000a21',
+    'Sesión reciente',
+    '2026-09-15T12:00:00+00:00',
+  )
+  const oldest = trained(
+    '019a8000-0000-7000-8000-000000000a22',
+    'Sesión antigua',
+    '2025-03-01T12:00:00+00:00',
+  )
+  const fixture = createBackofficeFixture({
+    session: activeSession(),
+    breakGlass: {
+      files: [openBreakGlassWindow(10, { categories: ['prior_training_history'] })],
+      sessions: [newest],
+      olderSessions: [oldest],
+    },
+  })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto(PATH)
+  await page.getByRole('button', { name: 'Leer historial previo de entrenamiento' }).click()
+
+  const sessions = page.getByRole('table', { name: 'Sesiones de entrenamiento de la persona' })
+  await expect(sessions.getByRole('row', { name: /Sesión reciente/ })).toBeVisible()
+  await expect(sessions.getByRole('row', { name: /Sesión antigua/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Ver sesiones anteriores' }).click()
+
+  await expect(sessions.getByRole('row', { name: /Sesión antigua/ })).toBeVisible()
+  await expect(sessions.getByRole('row', { name: /Sesión reciente/ })).toBeVisible()
+  // Nothing older remains, so nothing more is offered.
+  await expect(page.getByRole('button', { name: 'Ver sesiones anteriores' })).toHaveCount(0)
+
+  const reads = fixture.requests.filter((request) => request.path.endsWith('/reads'))
+  expect(reads).toHaveLength(2)
+  expect(reads[1]?.body).toEqual({
+    category: 'prior_training_history',
+    resource_type: 'execution.executed_sessions',
+    before: { started_at: newest.started_at, id: newest.id },
+  })
+})
+
+test('a session opens to each thing it recorded, and the agenda names each programme', async ({
+  context,
+  page,
+}) => {
+  // HU-BO-008 c2 and c3: intervals, rounds and mobility were recorded and never shown, and
+  // the agenda was not shown at all.
+  const fixture = createBackofficeFixture({
+    session: activeSession(),
+    breakGlass: {
+      files: [openBreakGlassWindow(10, { categories: ['prior_training_history'] })],
+      sessions: [
+        {
+          id: '019a8000-0000-7000-8000-000000000a09',
+          activity_type_code: 'strength_session',
+          activity_type_name: 'Circuito',
+          discipline_code: 'strength',
+          started_at: '2026-09-15T12:00:00+00:00',
+          ended_at: '2026-09-15T12:40:00+00:00',
+          timezone: 'America/Bogota',
+          status: 'completed',
+          validation_status: 'pending',
+          requested_level: 'detailed',
+          achieved_level: null,
+          revision_number: 1,
+          capture_source: 'manual',
+          contract: { id: '019c0000-0000-7000-8000-000000000031', version: 1 },
+          segments: [],
+          strength_sets: [],
+          endurance_laps: [],
+          interval_results: [
+            {
+              segment_position: null,
+              interval_number: 1,
+              work_duration_seconds: 40,
+              rest_duration_seconds: 20,
+              achieved_repetitions: null,
+              distance: null,
+              completed: false,
+            },
+          ],
+          round_results: [
+            {
+              segment_position: null,
+              round_number: 1,
+              activity_family: 'strength',
+              completed_repetitions: 12,
+              duration_seconds: null,
+              distance: null,
+              load: null,
+            },
+          ],
+          mobility_results: [
+            {
+              segment_position: null,
+              sequence_position: 1,
+              movement_id: null,
+              movement_name: 'Apertura de cadera',
+              side: 'left',
+              hold_duration_seconds: 30,
+              completed_repetitions: null,
+            },
+          ],
+        },
+      ],
+      ownAgenda: [
+        {
+          scheduled_at: '2026-09-17T11:00:00+00:00',
+          timezone: 'America/Bogota',
+          status: 'scheduled',
+          program_day: 2,
+          program_title: 'Mi rutina de casa',
+          from_gym: false,
+        },
+      ],
+    },
+  })
+  await mockBackofficeApi(context, fixture)
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  await page.goto(PATH)
+  await page.getByRole('button', { name: 'Leer historial previo de entrenamiento' }).click()
+
+  const circuit = page.getByRole('row', { name: /Circuito/ })
+  await expect(circuit).toContainText('1 intervalo · 1 ronda · 1 de movilidad')
+  await circuit.getByText('Ver lo registrado').click()
+  await expect(circuit).toContainText(
+    'Intervalo 1 · 40 s de trabajo · 20 s de descanso · sin completar',
+  )
+  await expect(circuit).toContainText('Ronda 1 · fuerza · 12 repeticiones')
+  await expect(circuit).toContainText('Movilidad 1 · Apertura de cadera · izquierda · 30 s')
+
+  const agenda = page.getByRole('row', { name: /Mi rutina de casa/ })
+  await expect(agenda).toContainText('Día 2')
+  await expect(agenda).toContainText('Programada')
+  await expect(agenda).toContainText('Programa propio')
+})
+
+test("a window over a gym's training shows what the gym planned", async ({ context, page }) => {
+  // It used to answer that the platform held no data, although gyms assign programmes.
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({
+      session: activeSession(),
+      breakGlass: {
+        files: [openBreakGlassWindow(10, { categories: ['relationship_training'] })],
+        gymAgenda: [
+          {
+            scheduled_at: '2026-09-17T11:00:00+00:00',
+            timezone: 'America/Bogota',
+            status: 'scheduled',
+            program_day: 3,
+            program_title: 'Fuerza 8 semanas',
+            from_gym: true,
+          },
+        ],
+      },
+    }),
+  )
+
+  await page.goto(PATH)
+  await page.getByRole('button', { name: 'Leer entrenamiento de la relación' }).click()
+
+  const outcome = page.locator('[data-break-glass-outcome]')
+  await expect(outcome.getByText('Lectura autorizada y registrada')).toBeVisible()
+  const agenda = page.getByRole('row', { name: /Fuerza 8 semanas/ })
+  await expect(agenda).toContainText('Asignado por un gimnasio')
+  await expect(outcome).not.toContainText('no tiene sesiones con un gimnasio')
 })
 
 test('an authorised read of someone who never trained says so', async ({ context, page }) => {
@@ -801,11 +1023,33 @@ test('closing a window is final and leaves nothing to read', async ({ context, p
 
   await page.goto(PATH)
   await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar ahora' }).click()
 
   await expect(page.getByText(/Ninguna lectura entrega contenido desde ahora/)).toBeVisible()
   await expect(page.getByText('Cerrada', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Leer guía nutricional' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cerrar la ventana' })).toHaveCount(0)
+})
+
+test('leaving the window open from the close dialog closes nothing', async ({ context, page }) => {
+  const fixture = createBackofficeFixture({
+    session: activeSession(),
+    breakGlass: { files: [openBreakGlassWindow(10, { categories: ['nutrition_guidance'] })] },
+  })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto(PATH)
+  await page.getByRole('button', { name: 'Cerrar la ventana' }).click()
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('No se puede reabrir ni extender')
+  await dialog.getByRole('button', { name: 'Dejarla abierta' }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Ventana abierta')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer guía nutricional' })).toBeVisible()
+  expect(fixture.requests.filter((request) => request.path.endsWith('/closure'))).toHaveLength(0)
+  expect(fixture.breakGlass?.files[0]?.status).toBe('approved')
 })
 
 test('a file that is not yours offers no way to exercise it', async ({ context, page }) => {
@@ -846,8 +1090,8 @@ test('a withdrawn duty is explained as expiry by design, not as an error', async
 
   await page.goto(PATH)
 
-  await expect(page.getByText('No se pudo leer la bandeja')).toBeVisible()
-  await expect(page.getByText(/Los deberes vencen por diseño/)).toBeVisible()
+  await expect(page.getByText('Esta pantalla pide un deber vigente')).toBeVisible()
+  await expect(page.getByText(/llegan con el rol de administrador/)).toBeVisible()
 })
 
 test('an empty tray says what will appear rather than nothing at all', async ({
@@ -862,5 +1106,90 @@ test('an empty tray says what will appear rather than nothing at all', async ({
   await page.goto(PATH)
 
   await expect(page.getByText('No hay expedientes')).toBeVisible()
-  await expect(page.getByText(/con su quórum, su ventana y cuántas veces se ejerció/)).toBeVisible()
+  await expect(page.getByText(/con el tiempo que les queda y cuántas veces se/)).toBeVisible()
+})
+
+// The subject was typed as an identifier; the person's card now starts the request.
+test("a request started from the person's card arrives with the subject and the case", async ({
+  context,
+  page,
+}) => {
+  const subject = '019a8000-0000-7000-8000-000000000006'
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({ session: activeSession(), breakGlass: { files: [] } }),
+  )
+
+  await page.goto(`/break-glass?subject=${subject}&case_reference=CASE-2026-321`)
+
+  // Arriving to ask, the dialog is already open.
+  await expect(page.getByRole('dialog', { name: 'Pedir una ventana excepcional' })).toBeVisible()
+
+  await expect(page.getByLabel('Persona afectada')).toHaveValue(subject)
+  await expect(page.getByLabel('Referencia del caso')).toHaveValue('CASE-2026-321')
+})
+
+test('the review is its own tab, read only once it is opened', async ({ context, page }) => {
+  const fixture = createBackofficeFixture({ session: activeSession(), breakGlass: { files: [] } })
+  await mockBackofficeApi(context, fixture)
+  const reviewReads = () =>
+    fixture.requests.filter((request) => request.path === '/backoffice/v1/break-glass/reviews')
+      .length
+
+  await page.goto(PATH)
+  await expect(page.getByText('No hay expedientes')).toBeVisible()
+  expect(reviewReads()).toBe(0)
+
+  await page.getByRole('tab', { name: 'Revisión' }).click()
+  await expect(page).toHaveURL('/break-glass?tab=review')
+  await expect.poll(reviewReads).toBeGreaterThan(0)
+})
+
+test('what a read returned appears right under its window, the card that asked', async ({
+  context,
+  page,
+}) => {
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({
+      session: activeSession(),
+      breakGlass: {
+        files: [openBreakGlassWindow(10, { categories: ['health_context'] })],
+        healthContext: [SHOULDER],
+      },
+    }),
+  )
+
+  await page.goto(PATH)
+  await page.getByRole('button', { name: 'Leer contexto de salud' }).click()
+
+  // It used to appear at the top of the page, far from the button that asked for it.
+  const read = page.locator('[data-break-glass-file] + [data-break-glass-read]')
+  await expect(read.locator('[data-break-glass-outcome]')).toBeVisible()
+  await expect(read.getByRole('table', { name: 'Contexto de salud de la persona' })).toBeVisible()
+})
+
+test('while the windows load, the screen does not say there are none', async ({
+  context,
+  page,
+}) => {
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({ session: activeSession(), breakGlass: { files: [] } }),
+  )
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/backoffice/v1/break-glass/requests*', async (route) => {
+    await held
+    await route.fallback()
+  })
+
+  await page.goto(PATH)
+  await expect(page.getByRole('tab', { name: 'Ventanas' })).toBeVisible()
+  await expect(page.getByText('No hay expedientes')).toHaveCount(0)
+
+  release()
+  await expect(page.getByText('No hay expedientes')).toBeVisible()
 })

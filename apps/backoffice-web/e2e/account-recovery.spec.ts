@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import {
   SUPPORT_SUBJECT_ID,
+  SUPPORT_SUBJECT_NAME,
   accountRecoveryRequest,
   accountRecoveryState,
   activeSession,
@@ -13,7 +14,7 @@ import {
 
 const CASE = 'CASE-2026-001'
 const HINT = '••••••••on@example.test'
-const CARD = `/people/${SUPPORT_SUBJECT_ID}?case_reference=${CASE}`
+const CARD = `/people/${SUPPORT_SUBJECT_ID}?case_reference=${CASE}&tab=recovery`
 
 function fixtureWith(accountRecovery: AccountRecoveryFixture) {
   return createBackofficeFixture({
@@ -164,12 +165,11 @@ test('a suspicious recovery is cancelled only after confirming, honest about an 
   const section = page.locator('[data-account-recovery]')
   await section.getByRole('button', { name: `Cancelar la recuperación enviada a ${HINT}` }).click()
 
-  await expect(section.locator('[data-account-recovery-confirm]')).toContainText(
-    'no se puede retirar',
-  )
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('no se puede retirar')
   expect(commands(fixture)).toHaveLength(0)
 
-  await section.getByRole('button', { name: 'Sí, cancelar' }).click()
+  await dialog.getByRole('button', { name: 'Sí, cancelar' }).click()
 
   await expect(section.locator('[data-account-recovery-outcome]')).toContainText(
     'usarlo ya no la confirma',
@@ -178,6 +178,38 @@ test('a suspicious recovery is cancelled only after confirming, honest about an 
     section.locator('[data-account-recovery-request][data-state="cancelled"]'),
   ).toBeVisible()
   expect(commands(fixture)[0]?.path.endsWith('/cancellation')).toBe(true)
+})
+
+test('keeping the recovery from the cancellation dialog cancels nothing', async ({
+  context,
+  page,
+}) => {
+  const fixture = fixtureWith({
+    states: {
+      [SUPPORT_SUBJECT_ID]: accountRecoveryState({
+        can_start: false,
+        requests: [accountRecoveryRequest()],
+      }),
+    },
+  })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto(CARD)
+  const section = page.locator('[data-account-recovery]')
+  await section.getByRole('button', { name: `Cancelar la recuperación enviada a ${HINT}` }).click()
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('¿Cancelar la recuperación?')
+  await dialog.getByRole('button', { name: 'Conservar la recuperación' }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(
+    section.locator('[data-account-recovery-request][data-state="awaiting_verification"]'),
+  ).toBeVisible()
+  await expect(
+    section.locator('[data-account-recovery-request][data-state="cancelled"]'),
+  ).toHaveCount(0)
+  expect(commands(fixture)).toHaveLength(0)
 })
 
 test('a start lost to the network is retried with the same command, so nobody gets two emails', async ({
@@ -293,5 +325,30 @@ test('without the support duty the section says which duty it needs, and the car
   await page.goto(CARD)
 
   await expect(page.locator('[data-account-recovery]')).toContainText('deber de soporte')
-  await expect(page.getByRole('heading', { name: 'Estado operativo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: SUPPORT_SUBJECT_NAME, level: 2 })).toBeVisible()
+})
+
+test('opened without a case, the card reads the recovery and asks for the case only to send it', async ({
+  context,
+  page,
+}) => {
+  const fixture = fixtureWith({ states: { [SUPPORT_SUBJECT_ID]: accountRecoveryState() } })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto(`/people/${SUPPORT_SUBJECT_ID}?tab=recovery`)
+
+  // Reading needs no case (ADR-046); sending opens one, so it waits for a traceable one.
+  const section = page.locator('[data-account-recovery]')
+  const send = section.getByRole('button', { name: `Enviar la recuperación a ${HINT}` })
+  await expect(send).toBeDisabled()
+  await section.getByLabel('Referencia del caso para enviar, reenviar o cancelar').fill('sin caso')
+  await expect(send).toBeDisabled()
+  await section.getByLabel('Referencia del caso para enviar, reenviar o cancelar').fill(CASE)
+  await send.click()
+
+  await expect(section.locator('[data-account-recovery-outcome]')).toBeVisible()
+  expect(commands(fixture).map((command) => command.body)).toEqual([{ case_reference: CASE }])
+  const reads = fixture.requests.filter((request) => request.path.endsWith('/account-recovery'))
+  expect(reads.length).toBeGreaterThan(0)
+  expect(reads.every((request) => !request.query.includes('case_reference'))).toBe(true)
 })

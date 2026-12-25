@@ -28,7 +28,8 @@ test('renames the organization and the card shows the new name', async ({ page }
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   await expect(page).toHaveURL(new RegExp(`${organizationPath}$`))
-  await expect(page.getByText('Allfit Gym Norte')).toBeVisible()
+  // The card's own value: the assistant's section below names the gym in a sentence.
+  await expect(page.getByText('Allfit Gym Norte', { exact: true })).toBeVisible()
 
   // Only the field that moved, carrying the revision the screen was on, and no
   // `If-Match`: the Edge answers a conditional write before the function runs.
@@ -81,7 +82,8 @@ test('a gym is told its type is settled, instead of being offered a choice', asy
   await installStudioApiMock(page, fixture)
   await page.goto(editPath)
 
-  await expect(page.getByText('Gimnasio')).toBeVisible()
+  // The menu's badge says «Gimnasio» too: unscoped, this held only while one of the two was up.
+  await expect(page.locator('[data-organization-type-fixed]').getByText('Gimnasio')).toBeVisible()
   await expect(page.getByText('El tipo ya no se puede cambiar desde aquí')).toBeVisible()
   await expect(page.getByRole('combobox')).toHaveCount(0)
 })

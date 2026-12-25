@@ -4,7 +4,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/rea
 import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
-import { Card, CardContent, CardHeader } from '@allfitone/react/components/card'
+import { CardAction, Card, CardContent, CardHeader } from '@allfitone/react/components/card'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { RegisterCardState } from '@/components/register-card-state'
 import {
@@ -23,11 +23,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { useOrganizationContext } from './organization-context'
-import { TeamRoleGrant } from './team-role-grant'
-import { WorkspacePageHeader } from './workspace-page-header'
+import { TeamMemberActions } from './team-member-actions'
 import { canViewTeamDirectory, memberInitials, organizationRoleLabel } from '@/lib/team-directory'
-import { canInviteTeam } from '@/lib/team-invitations'
-import { canManageRoles, canReceiveARole } from '@/lib/team-roles'
+import { canManageMemberships } from '@/lib/team-membership-termination'
+import { canManageRoles } from '@/lib/team-roles'
+import { teamPath } from '@/lib/team-sections'
 import { useCompactTable } from '@/lib/use-compact-table'
 import {
   StudioApiError,
@@ -45,7 +45,6 @@ type MembershipFilter = 'all' | OrganizationMembershipStatus
 type LoadError = 'forbidden' | 'stale-cursor' | 'unavailable'
 
 const PAGE_SIZE = 50
-const INVITATIONS_ENABLED = process.env.NEXT_PUBLIC_STAFF_INVITATIONS_ENABLED === 'true'
 const DATE_FORMATTER = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' })
 
 const FILTERS: ReadonlyArray<{ value: MembershipFilter; label: string }> = [
@@ -61,13 +60,16 @@ export function TeamMembershipList() {
   const rolesQuery = useQuery(organizationRolesQueryOptions(current.organization_id))
   const canViewDirectory = canViewTeamDirectory(current.roles)
   /*
-   * Null unless the server's role catalogue says this reader holds
-   * `manage_roles`. Resolved once here rather than per row, so the rows only
-   * render what they are handed.
+   * Two capabilities, resolved once here rather than per row, so the rows only
+   * render what they are handed. `manage_roles` and `manage_memberships` are
+   * separate entries in the server's catalogue and a reader can hold either
+   * without the other: changing what somebody may do is not the same power as
+   * ending their participation.
    */
-  const roleGrantOrganizationId = canManageRoles(current.roles, rolesQuery.data?.items)
-    ? current.organization_id
-    : null
+  const mayManageRoles = canManageRoles(current.roles, rolesQuery.data?.items)
+  const mayManageMemberships = canManageMemberships(current.roles, rolesQuery.data?.items)
+  const actionsOrganizationId =
+    mayManageRoles || mayManageMemberships ? current.organization_id : null
   const [filter, setFilter] = useState<MembershipFilter>('all')
   const options = organizationMembershipsQueryOptions(current.organization_id, filter, PAGE_SIZE)
   const query = useInfiniteQuery({ ...options, enabled: canViewDirectory })
@@ -105,16 +107,16 @@ export function TeamMembershipList() {
 
   if (!canViewDirectory) {
     return (
-      <section data-team-page aria-label="Directorio de integrantes">
-        <WorkspacePageHeader description="El directorio del equipo está disponible para quienes administran membresías o pueden consultarlo." />
+      <div data-team-panel>
         <Alert variant="warning">
           <AlertTitle>No tienes acceso a este directorio</AlertTitle>
           <AlertDescription>
+            El directorio está disponible para quienes administran membresías o pueden consultarlo.
             Puedes consultar los roles y entender qué permite cada uno dentro de la organización.
           </AlertDescription>
           <AlertAction>
             <Link
-              href={`/organizations/${current.organization_id}/team/roles`}
+              href={teamPath(current.organization_id, 'roles')}
               data-slot="button"
               data-variant="outline"
               className={buttonVariants({ variant: 'outline' })}
@@ -123,7 +125,7 @@ export function TeamMembershipList() {
             </Link>
           </AlertAction>
         </Alert>
-      </section>
+      </div>
     )
   }
 
@@ -158,23 +160,7 @@ export function TeamMembershipList() {
             }
           : undefined
   return (
-    <section ref={measuredRef} data-team-page aria-label="Directorio de integrantes">
-      <WorkspacePageHeader
-        description={`Consulta las membresías activas y finalizadas de ${current.display_name}.`}
-        actions={
-          INVITATIONS_ENABLED && canInviteTeam(current.roles) ? (
-            <Link
-              href={`/organizations/${current.organization_id}/team/invitations/new`}
-              data-slot="button"
-              data-variant="default"
-              className={buttonVariants()}
-            >
-              Invitar integrante
-            </Link>
-          ) : null
-        }
-      />
-
+    <div ref={measuredRef} data-team-panel>
       <ToggleGroup
         value={[filter]}
         onValueChange={changeFilter}
@@ -207,7 +193,13 @@ export function TeamMembershipList() {
             <ul data-team-directory-card-list>
               {items.map((item) => (
                 <li key={item.membership_id}>
-                  <MembershipCard item={item} organizationId={roleGrantOrganizationId} />
+                  <MembershipCard
+                    item={item}
+                    organizationId={actionsOrganizationId}
+                    ownMembershipId={current.membership_id}
+                    mayManageRoles={mayManageRoles}
+                    mayManageMemberships={mayManageMemberships}
+                  />
                 </li>
               ))}
             </ul>
@@ -256,7 +248,10 @@ export function TeamMembershipList() {
                 <MembershipRow
                   key={item.membership_id}
                   item={item}
-                  organizationId={roleGrantOrganizationId}
+                  organizationId={actionsOrganizationId}
+                  ownMembershipId={current.membership_id}
+                  mayManageRoles={mayManageRoles}
+                  mayManageMemberships={mayManageMemberships}
                 />
               ))
             )}
@@ -294,16 +289,22 @@ export function TeamMembershipList() {
           </Button>
         </div>
       ) : null}
-    </section>
+    </div>
   )
 }
 
 function MembershipCard({
   item,
   organizationId,
+  ownMembershipId,
+  mayManageRoles,
+  mayManageMemberships,
 }: {
   item: OrganizationMembership
   organizationId: string | null
+  ownMembershipId: string
+  mayManageRoles: boolean
+  mayManageMemberships: boolean
 }) {
   return (
     <Card data-team-member-card>
@@ -321,6 +322,22 @@ function MembershipCard({
             {item.display_name}
           </strong>
         </div>
+        {/* The corner the library's cards and the role catalog's already use
+            for a menu. Below the facts it took the slot the invitation card
+            built for a labelled button, and the rule that stretches that slot
+            on a phone turned an icon into a wide target with its dots adrift
+            in the middle. */}
+        {organizationId ? (
+          <CardAction>
+            <TeamMemberActions
+              organizationId={organizationId}
+              membership={item}
+              ownMembershipId={ownMembershipId}
+              mayManageRoles={mayManageRoles}
+              mayManageMemberships={mayManageMemberships}
+            />
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent>
         {/* The table names every column it shows. The card used to name one of
@@ -348,14 +365,6 @@ function MembershipCard({
             </>
           ) : null}
         </dl>
-        {/* Below the facts, in the slot the invitation cards already use, not
-            beside the role badges: a 44px control inside that pairing pushed
-            the value off its own label. */}
-        {organizationId && canReceiveARole(item) ? (
-          <div data-team-invitation-actions>
-            <TeamRoleGrant organizationId={organizationId} membership={item} />
-          </div>
-        ) : null}
       </CardContent>
     </Card>
   )
@@ -397,9 +406,15 @@ function RoleBadges({ item }: { item: OrganizationMembership }) {
 function MembershipRow({
   item,
   organizationId,
+  ownMembershipId,
+  mayManageRoles,
+  mayManageMemberships,
 }: {
   item: OrganizationMembership
   organizationId: string | null
+  ownMembershipId: string
+  mayManageRoles: boolean
+  mayManageMemberships: boolean
 }) {
   return (
     <TableRow>
@@ -420,8 +435,14 @@ function MembershipRow({
       <TableCell>{formatDate(item.joined_at)}</TableCell>
       <TableCell>{item.ended_at ? formatDate(item.ended_at) : '—'}</TableCell>
       <TableCell>
-        {organizationId && canReceiveARole(item) ? (
-          <TeamRoleGrant organizationId={organizationId} membership={item} />
+        {organizationId ? (
+          <TeamMemberActions
+            organizationId={organizationId}
+            membership={item}
+            ownMembershipId={ownMembershipId}
+            mayManageRoles={mayManageRoles}
+            mayManageMemberships={mayManageMemberships}
+          />
         ) : null}
       </TableCell>
     </TableRow>

@@ -7,12 +7,13 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import * as Haptics from 'expo-haptics'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -20,18 +21,17 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 
 import {
   compareTarget,
-  goalFigure,
+  goalValue,
   NUTRIENTS,
-  NUTRIENT_NAMES,
+  unchangedTarget,
   type GoalTarget,
   type GoalVersion,
 } from '../../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../../src/client/nutrition-transport'
 import { macroColor } from '../../../src/components/nutrition-ui'
-
-const READ_FAILED = 'No pudimos abrir la propuesta. Inténtalo otra vez.'
-const DECIDE_FAILED = 'No pudimos guardar tu decisión. Inténtalo otra vez.'
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+import { useLocale, useText } from '../../../src/i18n/use-text'
+import { RetryAlert } from '../../../src/components/retry-alert'
+import { useRetry } from '../../../src/components/use-retry'
 
 const percent = (share: number): `${number}%` => `${share * 100}%`
 /** Where a target sits on its track, from the larger of the two values. */
@@ -43,13 +43,19 @@ function span(target: GoalTarget, top: number): { readonly left: number; readonl
 }
 
 export default function ProposalScreen() {
+  const locale = useLocale()
+  const { common, nutrition: text } = useText()
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const theme = useTheme()
   const flow = useMemo(() => createSpaceNutritionFlow(), [])
   const [proposal, setProposal] = useState<GoalVersion | undefined>(undefined)
   const [active, setActive] = useState<GoalVersion | null>(null)
+  /** What deciding left to say; the read has its own outcome below. */
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // `gone`: read, and the proposal is not there any more, so asking again will not bring it.
+  const [read, setRead] = useState<'failed' | 'gone' | undefined>(undefined)
+  const { attempt, retrying, retry, settled } = useRetry()
   const [busy, setBusy] = useState<'accepted' | 'rejected' | undefined>(undefined)
 
   useEffect(() => {
@@ -60,13 +66,15 @@ export default function ProposalScreen() {
         if (!alive) return
         setProposal(goals.proposals.find((one) => one.id === id))
         setActive(goals.active)
-        if (!goals.proposals.some((one) => one.id === id)) setFailure(READ_FAILED)
+        setRead(goals.proposals.some((one) => one.id === id) ? undefined : 'gone')
       })
-      .catch(() => alive && setFailure(READ_FAILED))
+      .catch(() => alive && setRead('failed'))
+      .finally(settled)
     return () => {
       alive = false
     }
-  }, [flow, id])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, id, attempt, settled])
 
   const decide = (decision: 'accepted' | 'rejected') => {
     if (!proposal) return
@@ -78,7 +86,7 @@ export default function ProposalScreen() {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
         router.back()
       })
-      .catch(() => setFailure(DECIDE_FAILED))
+      .catch(() => setFailure(text.proposal.decideFailed))
       .finally(() => setBusy(undefined))
   }
 
@@ -86,8 +94,13 @@ export default function ProposalScreen() {
     return (
       <Screen edges={['top']}>
         <View style={styles.waiting}>
-          {failure ? (
-            <InlineAlert message={failure} />
+          {read === 'failed' ? (
+            <RetryAlert message={text.proposal.readFailed} onRetry={retry} retrying={retrying} />
+          ) : read === 'gone' ? (
+            <>
+              <InlineAlert tone="info" message={text.proposal.gone} />
+              <Button label={common.back} variant="secondary" onPress={() => router.back()} />
+            </>
           ) : (
             <ActivityIndicator color={theme.color.icon.accent} />
           )}
@@ -100,7 +113,7 @@ export default function ProposalScreen() {
     display_name?: string
     organization_name?: string | null
   }
-  const name = author.display_name ?? 'Tu profesional'
+  const name = author.display_name ?? text.food.yourProfessional
   const initials = name
     .split(' ')
     .map((part) => part[0] ?? '')
@@ -118,9 +131,9 @@ export default function ProposalScreen() {
   return (
     <Screen edges={['top', 'bottom']} padded={false}>
       <View style={styles.header}>
-        <IconButton icon="back" accessibilityLabel="Volver" onPress={() => router.back()} />
+        <IconButton icon="back" accessibilityLabel={common.back} onPress={() => router.back()} />
         <Text role="control" size="xl" accessibilityRole="header" style={styles.grow}>
-          Tu meta de nutrición
+          {text.proposal.title}
         </Text>
       </View>
 
@@ -129,8 +142,8 @@ export default function ProposalScreen() {
           style={[
             styles.card,
             {
-              backgroundColor: `${theme.color.icon.accent}14`,
-              borderColor: `${theme.color.icon.accent}55`,
+              backgroundColor: withAlpha(theme.color.icon.accent, 0.08),
+              borderColor: withAlpha(theme.color.icon.accent, 1 / 3),
             },
           ]}
         >
@@ -141,17 +154,19 @@ export default function ProposalScreen() {
               </Text>
             </View>
             <View style={styles.grow}>
-              <Text role="control" size="md">{`${name} te propone una meta`}</Text>
+              <Text role="control" size="md">
+                {text.food.proposes(name)}
+              </Text>
               {author.organization_name ? (
                 <Text role="body" size="xs" color="secondary">
-                  {`Desde ${author.organization_name}`}
+                  {text.proposal.from(author.organization_name)}
                 </Text>
               ) : null}
             </View>
           </View>
           {proposal.rationale ? (
             <Text role="body" size="md">
-              {`«${proposal.rationale}»`}
+              {text.quoted(proposal.rationale)}
             </Text>
           ) : null}
         </View>
@@ -160,13 +175,13 @@ export default function ProposalScreen() {
           <View style={styles.legendItem}>
             <View style={[styles.legendNow, { borderColor: theme.color.text.secondary }]} />
             <Text role="body" size="xs" color="secondary">
-              Ahora
+              {text.proposal.now}
             </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendProposed, { backgroundColor: theme.color.icon.accent }]} />
             <Text role="body" size="xs" color="secondary">
-              Propuesta
+              {text.proposal.proposed}
             </Text>
           </View>
         </View>
@@ -176,17 +191,17 @@ export default function ProposalScreen() {
           const next = proposed(code)
           const top = Math.max(
             1,
-            ...[now, next].flatMap((target) => (target ? [goalFigure(target).value * 1.3] : [])),
+            ...[now, next].flatMap((target) => (target ? [goalValue(target) * 1.3] : [])),
           )
-          const unchanged = compareTarget(now, next).endsWith('sin cambio')
+          const unchanged = unchangedTarget(now, next)
           return (
             <View key={code} style={styles.nutrient}>
               <View style={styles.nutrientHead}>
                 <Text role="control" size="md">
-                  {NUTRIENT_NAMES[code]}
+                  {text.nutrients[code]}
                 </Text>
                 <Text role="control" size="sm" color={unchanged ? 'muted' : 'primary'}>
-                  {compareTarget(now, next)}
+                  {compareTarget(now, next, locale)}
                 </Text>
               </View>
               <View
@@ -227,16 +242,14 @@ export default function ProposalScreen() {
 
         {decided ? (
           <Text role="body" size="sm" color="muted" align="center">
-            {proposal.status === 'active'
-              ? 'La aceptaste: es tu meta actual.'
-              : 'Ya decidiste sobre esta propuesta.'}
+            {proposal.status === 'active' ? text.proposal.accepted : text.proposal.decided}
           </Text>
         ) : (
           <>
             <View style={styles.actions}>
               <View style={styles.reject}>
                 <Button
-                  label="Rechazar"
+                  label={text.proposal.reject}
                   variant="secondary"
                   loading={busy === 'rejected'}
                   disabled={busy !== undefined}
@@ -245,7 +258,7 @@ export default function ProposalScreen() {
               </View>
               <View style={styles.grow}>
                 <Button
-                  label="Aceptar esta meta"
+                  label={text.proposal.accept}
                   loading={busy === 'accepted'}
                   disabled={busy !== undefined}
                   onPress={() => decide('accepted')}
@@ -253,38 +266,22 @@ export default function ProposalScreen() {
               </View>
             </View>
             <Text role="body" size="xs" color="muted" align="center">
-              Si la aceptas, reemplaza tu meta actual. Si la rechazas, no cambia nada.
+              {text.proposal.note}
             </Text>
           </>
         )}
 
         {active && since ? (
-          <View
-            style={[
-              styles.currentCard,
-              {
-                backgroundColor: theme.color.background.surface,
-                borderColor: theme.color.border.subtle,
-              },
-            ]}
-          >
-            <FoundationIcon
-              name="history"
-              size="sm"
-              color={theme.color.icon.secondary}
-              decorative
-            />
-            <View style={styles.grow}>
-              <Text role="control" size="md">
-                {active.origin === 'self'
-                  ? 'Tu meta actual es propia'
-                  : 'Tu meta actual es una propuesta aceptada'}
-              </Text>
-              <Text role="body" size="xs" color="muted">
-                {`Vigente desde el ${String(since.getDate())} ${MONTHS[since.getMonth()] ?? ''} · versión ${String(active.version_number)}`}
-              </Text>
-            </View>
-          </View>
+          <ContentRow
+            icon="history"
+            iconTone="quiet"
+            name={active.origin === 'self' ? text.proposal.ownGoal : text.proposal.acceptedGoal}
+            caption={text.proposal.since(
+              since.getDate(),
+              common.months[since.getMonth()] ?? '',
+              active.version_number,
+            )}
+          />
         ) : null}
       </ScrollView>
     </Screen>
@@ -293,7 +290,7 @@ export default function ProposalScreen() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1, gap: 2 },
-  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,12 +325,4 @@ const styles = StyleSheet.create({
   nowBar: { position: 'absolute', top: -5, bottom: -5, borderRadius: 9, borderWidth: 1.5 },
   actions: { flexDirection: 'row', gap: 12, paddingTop: 8 },
   reject: { width: 140 },
-  currentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-  },
 })

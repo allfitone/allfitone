@@ -1,7 +1,4 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
-import type { ClientOperation } from '@allfitone/telemetry'
-
-import { captureBackofficeApiRequest, setBackofficeTelemetryIdentity } from './telemetry'
 
 export type BackofficeAuthenticationAttempt = AllfitV1Schemas['BackofficeAuthenticationAttempt']
 export type BackofficeSession = AllfitV1Schemas['BackofficeSession']
@@ -17,6 +14,9 @@ export type GlobalCatalogueEntry = AllfitV1Schemas['GlobalCatalogueEntry']
 export type CataloguePublication = AllfitV1Schemas['CataloguePublication']
 export type CatalogueActivityTypePublication = AllfitV1Schemas['CatalogueActivityTypePublication']
 export type CatalogueMovementPublication = AllfitV1Schemas['CatalogueMovementPublication']
+export type GlobalCatalogueEquipment = AllfitV1Schemas['GlobalCatalogueEquipment']
+export type CatalogueEquipmentPublication = AllfitV1Schemas['CatalogueEquipmentPublication']
+export type CatalogueMovementEquipment = AllfitV1Schemas['CatalogueMovementEquipment']
 export type CatalogDiscipline = AllfitV1Schemas['CatalogDiscipline']
 export type CatalogActivityType = AllfitV1Schemas['CatalogActivityType']
 export type ActivityTypeResultContract = AllfitV1Schemas['ActivityTypeResultContract']
@@ -24,6 +24,8 @@ export type AccessEventPage = AllfitV1Schemas['AccessEventPage']
 export type ErasureRequestPage = AllfitV1Schemas['ErasureRequestPage']
 export type LegalHold = AllfitV1Schemas['LegalHold']
 export type LegalHoldApplication = AllfitV1Schemas['LegalHoldApplication']
+export type LegalHoldPage = AllfitV1Schemas['LegalHoldPage']
+export type LegalHoldState = AllfitV1Schemas['LegalHoldState']
 export type BackofficeOrganizationSummary = AllfitV1Schemas['BackofficeOrganizationSummary']
 export type BackofficeOrganizationPage = AllfitV1Schemas['BackofficeOrganizationPage']
 export type OrganizationHandover = AllfitV1Schemas['OrganizationHandover']
@@ -31,6 +33,9 @@ export type BackofficeOrganizationFile = AllfitV1Schemas['BackofficeOrganization
 export type OrganizationHandoverCreate = AllfitV1Schemas['OrganizationHandoverCreate']
 export type OrganizationGuestQuota = AllfitV1Schemas['OrganizationGuestQuota']
 export type OrganizationGuestQuotaDecision = AllfitV1Schemas['OrganizationGuestQuotaDecision']
+export type BackofficeWaitlistSignup = AllfitV1Schemas['BackofficeWaitlistSignup']
+export type BackofficeWaitlistSignupPage = AllfitV1Schemas['BackofficeWaitlistSignupPage']
+export type BackofficeWaitlistTotals = AllfitV1Schemas['BackofficeWaitlistTotals']
 export type BackofficeClientInvitation = AllfitV1Schemas['BackofficeClientInvitation']
 export type BackofficeClientInvitationList = AllfitV1Schemas['BackofficeClientInvitationList']
 export type BackofficeClientInvitationResend = AllfitV1Schemas['BackofficeClientInvitationResend']
@@ -48,6 +53,7 @@ export type BreakGlassExerciseOutcome = AllfitV1Schemas['BreakGlassExerciseOutco
 export type BreakGlassReview = AllfitV1Schemas['BreakGlassReview']
 export type OrganizationSuspension = AllfitV1Schemas['OrganizationSuspension']
 export type OrganizationSuspensionReason = AllfitV1Schemas['OrganizationSuspensionReason']
+export type OrganizationActivation = AllfitV1Schemas['OrganizationActivation']
 export type BreakGlassReviewOutcome = AllfitV1Schemas['BreakGlassReviewOutcome']
 export type ScopeDefinition = AllfitV1Schemas['ScopeDefinition']
 export type ScopeDefinitionPublication = AllfitV1Schemas['ScopeDefinitionPublication']
@@ -56,6 +62,9 @@ export type SupportOperationPage = AllfitV1Schemas['SupportOperationPage']
 export type SupportDeliveryCircuit = AllfitV1Schemas['SupportDeliveryCircuit']
 export type SupportAttentionPanel = AllfitV1Schemas['SupportAttentionPanel']
 export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
+export type SignalCensus = AllfitV1Schemas['SignalCensus']
+export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
 export type SupportBusinessMetric = AllfitV1Schemas['SupportBusinessMetric']
 export type PlatformPlanCatalogue = AllfitV1Schemas['PlatformPlanCatalogue']
 export type PlatformPlan = AllfitV1Schemas['PlatformPlan']
@@ -63,6 +72,9 @@ export type PlatformPlanCreate = AllfitV1Schemas['PlatformPlanCreate']
 export type PlatformPlanVersionProposal = AllfitV1Schemas['PlatformPlanVersionProposal']
 export type SupportPersonMetadata = AllfitV1Schemas['SupportPersonMetadata']
 export type SupportPersonPayments = AllfitV1Schemas['SupportPersonPayments']
+export type SupportBillingFollowUp = AllfitV1Schemas['SupportBillingFollowUp']
+export type SupportJobHealth = AllfitV1Schemas['SupportJobHealth']
+export type ResultContractVersionList = AllfitV1Schemas['ResultContractVersionList']
 export type BackofficeAccountRecovery = AllfitV1Schemas['BackofficeAccountRecovery']
 export type BackofficeAccountRecoveryRequest = AllfitV1Schemas['BackofficeAccountRecoveryRequest']
 export type SupportPeopleSearch = AllfitV1Schemas['SupportPeopleSearch']
@@ -123,22 +135,14 @@ export const backofficeApi = {
       body: JSON.stringify({ code }),
     }),
 
-  session: async (signal?: AbortSignal) => {
-    const session = await requestJson<BackofficeSession>(
-      '/backoffice/v1/session',
-      signal ? { signal } : {},
-    )
-    setBackofficeTelemetryIdentity(session.analytics?.distinct_id ?? null)
-    return session
-  },
+  session: (signal?: AbortSignal) =>
+    requestJson<BackofficeSession>('/backoffice/v1/session', signal ? { signal } : {}),
 
-  logout: async (reason: BackofficeLogoutReason) => {
-    await requestVoid('/backoffice/v1/auth/logout', {
+  logout: (reason: BackofficeLogoutReason) =>
+    requestVoid('/backoffice/v1/auth/logout', {
       method: 'POST',
       body: JSON.stringify({ reason }),
-    })
-    setBackofficeTelemetryIdentity(null)
-  },
+    }),
 
   platformRoles: (cursor?: string, signal?: AbortSignal) =>
     requestJson<PlatformRoleAssignmentPage>(
@@ -170,21 +174,6 @@ export const backofficeApi = {
       { method: 'POST', headers: commandHeaders(command), body: '{}' },
     ),
 
-  grantPlatformDuty: (
-    input: { personId: string; dutyCode: PlatformDutyCode; validTo: string; reasonCode: string },
-    command: BackofficeCommand,
-  ) =>
-    requestJson<PlatformDutyAssignment>('/backoffice/v1/platform/duty-assignments', {
-      method: 'POST',
-      headers: commandHeaders(command),
-      body: JSON.stringify({
-        person_id: input.personId,
-        duty_code: input.dutyCode,
-        valid_to: input.validTo,
-        reason_code: input.reasonCode,
-      }),
-    }),
-
   suspendPlatformDuty: (assignmentId: string, command: BackofficeCommand) =>
     requestJson<PlatformDutyAssignment>(
       `/backoffice/v1/platform/duty-assignments/${assignmentId}/suspension`,
@@ -197,7 +186,13 @@ export const backofficeApi = {
       { method: 'POST', headers: commandHeaders(command), body: '{}' },
     ),
 
-  // The curator's view: published and archived alike, unlike /catalog/v1.
+  recertifyPlatformDuty: (assignmentId: string, command: BackofficeCommand) =>
+    requestJson<PlatformDutyAssignment>(
+      `/backoffice/v1/platform/duty-assignments/${assignmentId}/recertification`,
+      { method: 'POST', headers: commandHeaders(command), body: '{}' },
+    ),
+
+  // The curator's view: published and archived alike, unlike /backoffice/v1/catalog.
   globalCatalogue: (signal?: AbortSignal) =>
     requestJson<BackofficeGlobalCatalogue>('/backoffice/v1/catalogue', signal ? { signal } : {}),
 
@@ -228,6 +223,38 @@ export const backofficeApi = {
       body: JSON.stringify(publication),
     }),
 
+  publishCatalogueEquipment: (
+    publication: CatalogueEquipmentPublication,
+    command: BackofficeCommand,
+  ) =>
+    requestJson<GlobalCatalogueEquipment>('/backoffice/v1/catalogue/equipment', {
+      method: 'POST',
+      headers: commandHeaders(command),
+      body: JSON.stringify(publication),
+    }),
+
+  archiveCatalogueEquipment: (code: string, command: BackofficeCommand) =>
+    requestJson<GlobalCatalogueEquipment>(`/backoffice/v1/catalogue/equipment/${code}/archival`, {
+      method: 'POST',
+      headers: commandHeaders(command),
+      body: '{}',
+    }),
+
+  // The movement's whole list: what the curator sees is exactly what is stored.
+  setCatalogueMovementEquipment: (
+    movementId: string,
+    body: CatalogueMovementEquipment,
+    command: BackofficeCommand,
+  ) =>
+    requestJson<GlobalCatalogueEntry>(
+      `/backoffice/v1/catalogue/movements/${movementId}/equipment`,
+      {
+        method: 'POST',
+        headers: commandHeaders(command),
+        body: JSON.stringify(body),
+      },
+    ),
+
   // No body: archiving takes only which entry, so nothing else can travel with it.
   archiveCatalogueEntry: (
     entry: { kind: 'discipline' | 'activity_type' | 'movement'; id: string; code: string | null },
@@ -245,6 +272,13 @@ export const backofficeApi = {
       body: JSON.stringify(publication),
     }),
 
+  // The curator's view: every version, published and deprecated, newest first.
+  resultContractVersions: (activityTypeId: string, signal?: AbortSignal) =>
+    requestJson<ResultContractVersionList>(
+      `/backoffice/v1/result-contracts${query({ activity_type_id: activityTypeId })}`,
+      signal ? { signal } : {},
+    ),
+
   deprecateResultContract: (contractId: string, command: BackofficeCommand) =>
     requestJson<ResultContract>(`/backoffice/v1/result-contracts/${contractId}/deprecation`, {
       method: 'POST',
@@ -252,36 +286,33 @@ export const backofficeApi = {
       body: '{}',
     }),
 
-  // The global catalogue is its own surface: it carries no tenant and no
-  // subject, so Backoffice reads the same mount Studio and Space read.
+  // The published global catalogue, read on this surface because the session
+  // cookie travels nowhere else.
   catalogDisciplines: (signal?: AbortSignal) =>
     requestJson<{ items: CatalogDiscipline[] }>(
-      '/catalog/v1/disciplines',
+      '/backoffice/v1/catalog/disciplines',
       signal ? { signal } : {},
     ),
 
   catalogActivityTypes: (signal?: AbortSignal) =>
     requestJson<{ items: CatalogActivityType[] }>(
-      '/catalog/v1/activity-types',
+      '/backoffice/v1/catalog/activity-types',
       signal ? { signal } : {},
     ),
 
   catalogActivityTypeResultContracts: (activityTypeId: string, signal?: AbortSignal) =>
     requestJson<{ items: ActivityTypeResultContract[] }>(
-      `/catalog/v1/activity-types/${activityTypeId}/result-contracts`,
+      `/backoffice/v1/catalog/activity-types/${activityTypeId}/result-contracts`,
       signal ? { signal } : {},
     ),
 
-  // The case reference travels on every support read: the server records it
-  // beside the query, so a read nobody can trace back to a case is refused.
-  searchSupportPeople: (
-    input: { caseReference: string; kind: 'identifier' | 'email' | 'phone'; value: string },
-    signal?: AbortSignal,
-  ) =>
+  // A support read names its case when there is one; an empty reference sends none,
+  // because `query` drops empty values.
+  searchSupportPeople: (input: { query: string; caseReference: string }, signal?: AbortSignal) =>
     requestJson<SupportPeopleSearch>(
       `/backoffice/v1/support/people${query({
+        q: input.query,
         case_reference: input.caseReference,
-        [input.kind]: input.value,
       })}`,
       signal ? { signal } : {},
     ),
@@ -297,6 +328,13 @@ export const backofficeApi = {
   supportPersonPayments: (personId: string, caseReference: string, signal?: AbortSignal) =>
     requestJson<SupportPersonPayments>(
       `/backoffice/v1/support/people/${personId}/payments${query({ case_reference: caseReference })}`,
+      signal ? { signal } : {},
+    ),
+
+  // Names payers, so it carries the case like one person's payments.
+  billingFollowUp: (caseReference: string, limit: number, signal?: AbortSignal) =>
+    requestJson<SupportBillingFollowUp>(
+      `/backoffice/v1/support/billing-follow-up${query({ case_reference: caseReference, limit: String(limit) })}`,
       signal ? { signal } : {},
     ),
 
@@ -363,6 +401,10 @@ export const backofficeApi = {
       signal ? { signal } : {},
     ),
 
+  // No subject and no case: when each scheduled job last ran (HU-BO-031 c2).
+  supportJobHealth: (signal?: AbortSignal) =>
+    requestJson<SupportJobHealth>('/backoffice/v1/support/job-health', signal ? { signal } : {}),
+
   supportDeliveryCircuits: (signal?: AbortSignal) =>
     requestJson<{ items: SupportDeliveryCircuit[] }>(
       '/backoffice/v1/support/delivery-circuits',
@@ -411,6 +453,16 @@ export const backofficeApi = {
   supportBusiness: (signal?: AbortSignal) =>
     requestJson<SupportBusinessPanel>('/backoffice/v1/support/business', signal ? { signal } : {}),
 
+  signalCensus: (signal?: AbortSignal) =>
+    requestJson<SignalCensus>('/backoffice/v1/support/signal-census', signal ? { signal } : {}),
+  assistantRuns: (signal?: AbortSignal) =>
+    requestJson<AssistantRuns>('/backoffice/v1/support/assistant-runs', signal ? { signal } : {}),
+  assistantFigures: (signal?: AbortSignal) =>
+    requestJson<AssistantFigures>(
+      '/backoffice/v1/support/assistant-figures',
+      signal ? { signal } : {},
+    ),
+
   verificationRequests: (signal?: AbortSignal) =>
     requestJson<{ items: CredentialVerificationRequest[] }>(
       '/backoffice/v1/verification-requests',
@@ -447,6 +499,12 @@ export const backofficeApi = {
       body: JSON.stringify(application),
     }),
 
+  legalHolds: (filters: { status?: LegalHoldState | undefined } = {}, signal?: AbortSignal) =>
+    requestJson<LegalHoldPage>(
+      `/backoffice/v1/legal-holds${query(filters)}`,
+      signal ? { signal } : {},
+    ),
+
   releaseLegalHold: (holdId: string, command: BackofficeCommand) =>
     requestJson<LegalHold>(`/backoffice/v1/legal-holds/${holdId}/release`, {
       method: 'POST',
@@ -472,6 +530,7 @@ export const backofficeApi = {
       subject_person_id?: string | undefined
       from?: string | undefined
       to?: string | undefined
+      cursor?: string | undefined
     },
     signal?: AbortSignal,
   ) =>
@@ -567,6 +626,38 @@ export const backofficeApi = {
       },
     ),
 
+  waitlistSignups: (
+    filters: {
+      q?: string | undefined
+      filter?: string | undefined
+      cursor?: string | undefined
+    } = {},
+    signal?: AbortSignal,
+  ) =>
+    requestJson<BackofficeWaitlistSignupPage>(
+      `/backoffice/v1/waitlist/signups${query(filters)}`,
+      signal ? { signal } : {},
+    ),
+
+  waitlistTotals: (signal?: AbortSignal) =>
+    requestJson<BackofficeWaitlistTotals>(
+      '/backoffice/v1/waitlist/totals',
+      signal ? { signal } : {},
+    ),
+
+  markWaitlistSignupAsFraud: (signupId: string, reason: string, command: BackofficeCommand) =>
+    requestJson<BackofficeWaitlistSignup>(`/backoffice/v1/waitlist/signups/${signupId}/fraud`, {
+      method: 'POST',
+      headers: commandHeaders(command),
+      body: JSON.stringify({ reason }),
+    }),
+
+  withdrawWaitlistFraudMark: (signupId: string, reason: string, command: BackofficeCommand) =>
+    requestJson<BackofficeWaitlistSignup>(
+      `/backoffice/v1/waitlist/signups/${signupId}/fraud/withdrawal`,
+      { method: 'POST', headers: commandHeaders(command), body: JSON.stringify({ reason }) },
+    ),
+
   cancelOrganizationHandover: (organizationId: string, command: BackofficeCommand) =>
     requestJson<OrganizationHandover>(
       `/backoffice/v1/organizations/${organizationId}/cancellation`,
@@ -602,22 +693,16 @@ export const backofficeApi = {
       body: JSON.stringify(publication),
     }),
 
-  decideBreakGlass: (
-    requestId: string,
-    decision: { decision: 'approved' | 'rejected'; reason_code: string },
-    command: BackofficeCommand,
-  ) =>
-    requestJson<BreakGlassRequest>(`/backoffice/v1/break-glass/requests/${requestId}/decisions`, {
-      method: 'POST',
-      headers: commandHeaders(command),
-      body: JSON.stringify(decision),
-    }),
-
   // No command identifiers: each attempt is a new event rather than a command to
   // converge, so there is nothing to replay.
   exerciseBreakGlass: (
     requestId: string,
-    exercise: { category: string; resource_type: string; resource_id?: string },
+    exercise: {
+      category: string
+      resource_type: string
+      resource_id?: string
+      before?: { started_at: string; id: string }
+    },
   ) =>
     requestJson<BreakGlassExerciseOutcome>(
       `/backoffice/v1/break-glass/requests/${requestId}/reads`,
@@ -641,6 +726,12 @@ export const backofficeApi = {
   reactivateOrganization: (organizationId: string, command: BackofficeCommand) =>
     requestJson<OrganizationSuspension>(
       `/backoffice/v1/organizations/${organizationId}/reactivation`,
+      { method: 'POST', headers: commandHeaders(command), body: '{}' },
+    ),
+
+  activateOrganization: (organizationId: string, command: BackofficeCommand) =>
+    requestJson<OrganizationActivation>(
+      `/backoffice/v1/organizations/${organizationId}/activation`,
       { method: 'POST', headers: commandHeaders(command), body: '{}' },
     ),
 
@@ -719,9 +810,6 @@ async function requestVoid(
 }
 
 async function fetchApi(path: string, init: RequestInit): Promise<Response> {
-  const startedAt = performance.now()
-  const method = requestMethod(init.method)
-  const operation = backofficeOperation(path, method)
   let response: Response
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -734,219 +822,16 @@ async function fetchApi(path: string, init: RequestInit): Promise<Response> {
       },
     })
   } catch (error) {
-    captureBackofficeApiRequest({
-      operation,
-      method,
-      durationMs: performance.now() - startedAt,
-    })
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new BackofficeNetworkError()
   }
-  captureBackofficeApiRequest({
-    operation,
-    method,
-    durationMs: performance.now() - startedAt,
-    response,
-  })
-  if (!response.ok) {
-    if (response.status === 401) setBackofficeTelemetryIdentity(null)
-    throw await responseError(response)
-  }
+  if (!response.ok) throw await responseError(response)
   return response
-}
-
-function requestMethod(method: string | undefined): 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT' {
-  return method === 'DELETE' || method === 'PATCH' || method === 'POST' || method === 'PUT'
-    ? method
-    : 'GET'
-}
-
-function backofficeOperation(path: string, method: string): ClientOperation {
-  const operations: Record<string, ClientOperation> = {
-    '/backoffice/v1/auth/password': 'backoffice.auth.password',
-    '/backoffice/v1/auth/attempt': 'backoffice.auth.attempt',
-    '/backoffice/v1/auth/totp/verification': 'backoffice.auth.totp_verification',
-    '/backoffice/v1/session': 'backoffice.session',
-    '/backoffice/v1/auth/logout': 'backoffice.auth.logout',
-    '/backoffice/v1/auth/password-resets': 'backoffice.auth.password_reset',
-  }
-  const [route] = path.split('?')
-  const resolved = route ?? path
-  const breakGlass = breakGlassOperation(resolved)
-  if (breakGlass) return breakGlass
-  if (resolved === '/backoffice/v1/verification-requests') return 'backoffice.verification.list'
-  if (resolved === '/backoffice/v1/verifications') return 'backoffice.verification.decide'
-  if (resolved === '/backoffice/v1/verification-renewals') return 'backoffice.verification.renewals'
-  if (resolved === '/backoffice/v1/access-events') return 'backoffice.access_log.read'
-  const organization = organizationOperation(resolved, method)
-  if (organization) return organization
-  if (resolved === '/backoffice/v1/scope-definitions') {
-    return method === 'POST'
-      ? 'backoffice.privacy.scope_definition_publish'
-      : 'backoffice.privacy.scope_definition_list'
-  }
-  return (
-    catalogueOperation(resolved) ??
-    platformPlanOperation(resolved, method) ??
-    peopleOperation(resolved) ??
-    supportOperation(resolved) ??
-    catalogOperation(resolved) ??
-    platformOperation(resolved) ??
-    operations[resolved] ??
-    'backoffice.session'
-  )
-}
-
-/** The organization identifier varies per row, so the handover routes are matched by shape. */
-function organizationOperation(route: string, method: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'organizations') {
-    return undefined
-  }
-  if (segments.length === 3) {
-    return method === 'POST'
-      ? 'backoffice.organization.handover_create'
-      : 'backoffice.organization.directory'
-  }
-  if (segments.length === 4) return 'backoffice.organization.file'
-  if (segments[4] === 'client-invitations') {
-    return segments[6] === 'resends'
-      ? 'backoffice.organization.client_invitation_resend'
-      : 'backoffice.organization.client_invitations'
-  }
-  if (segments[4] === 'team-invitations') {
-    return segments[6] === 'resends'
-      ? 'backoffice.organization.team_invitation_resend'
-      : 'backoffice.organization.team_invitations'
-  }
-  if (segments[4] === 'cancellation') return 'backoffice.organization.handover_cancel'
-  if (segments[4] === 'guest-quota') return 'backoffice.organization.guest_quota_set'
-  if (segments[4] === 'suspension') return 'backoffice.organization.suspended'
-  if (segments[4] === 'reactivation') return 'backoffice.organization.reactivated'
-  if (segments[4] !== 'handover') return undefined
-  return segments[5] === 'resends'
-    ? 'backoffice.organization.handover_resend'
-    : 'backoffice.organization.handover_read'
-}
-
-/** The file identifier varies per row, so these routes are matched by shape. */
-function breakGlassOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'break-glass') {
-    return undefined
-  }
-  if (segments.length === 4) {
-    return segments[3] === 'reviews'
-      ? 'backoffice.break_glass.review_queue'
-      : 'backoffice.break_glass.list'
-  }
-  if (segments[5] === 'decisions') return 'backoffice.break_glass.decide'
-  if (segments[5] === 'review') return 'backoffice.break_glass.review'
-  if (segments[5] === 'reads') return 'backoffice.break_glass.exercise'
-  if (segments[5] === 'closure') return 'backoffice.break_glass.close'
-  return undefined
-}
-
-/** The person identifier varies per row, so the card is matched by shape. */
-function supportOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'support') {
-    return undefined
-  }
-  if (segments[3] === 'attention') return 'backoffice.support.attention'
-  if (segments[3] === 'business') return 'backoffice.support.business'
-  if (segments[3] === 'operations') return 'backoffice.support.operations'
-  if (segments[3] === 'delivery-circuits') return 'backoffice.support.delivery_circuits'
-  if (segments[3] !== 'people') return undefined
-  return segments.length === 4
-    ? 'backoffice.support.people_search'
-    : 'backoffice.support.person_metadata'
 }
 
 function catalogueSegment(kind: 'discipline' | 'activity_type' | 'movement'): string {
   if (kind === 'discipline') return 'disciplines'
   return kind === 'activity_type' ? 'activity-types' : 'movements'
-}
-
-/** The entry identifier varies per row, so the curation routes are matched by shape. */
-function catalogueOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'catalogue') {
-    return undefined
-  }
-  if (segments.length === 3) return 'backoffice.catalog.global_read'
-  return segments[5] === 'archival'
-    ? 'backoffice.catalog.global_archive'
-    : 'backoffice.catalog.global_publish'
-}
-
-/** The plan and the version vary per row, so these routes are matched by shape. */
-function platformPlanOperation(route: string, method: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'platform-plans') {
-    return undefined
-  }
-  if (segments.length === 3) {
-    return method === 'POST'
-      ? 'backoffice.commercial.plan_create'
-      : 'backoffice.commercial.plans_read'
-  }
-  if (segments[6] === 'publication') return 'backoffice.commercial.plan_version_publish'
-  if (segments[6] === 'withdrawal') return 'backoffice.commercial.plan_version_withdraw'
-  return segments.length === 5 ? 'backoffice.commercial.plan_version_propose' : undefined
-}
-
-/** The person and the recovery vary per row, so these routes are matched by shape. */
-function peopleOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'people') {
-    return undefined
-  }
-  if (segments[4] === 'account-recovery') return 'backoffice.support.account_recovery'
-  if (segments[4] !== 'account-recoveries') return undefined
-  if (segments[6] === 'resends') return 'backoffice.support.account_recovery_resend'
-  if (segments[6] === 'cancellation') return 'backoffice.support.account_recovery_cancel'
-  return 'backoffice.support.account_recovery_start'
-}
-
-/** The catalogue surface is shared, so its operations carry no product prefix. */
-function catalogOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] !== 'catalog' || segments[1] !== 'v1') return undefined
-  if (segments[2] === 'disciplines') return 'catalog.disciplines'
-  if (segments[2] !== 'activity-types') return undefined
-  return segments.length === 3 ? 'catalog.activity_types' : 'catalog.activity_type_result_contracts'
-}
-
-/** Assignment identifiers vary per row, so these routes are matched by shape. */
-function platformOperation(route: string): ClientOperation | undefined {
-  const segments = route.split('/').filter(Boolean)
-  if (segments[0] === 'backoffice' && segments[1] === 'v1' && segments[2] === 'result-contracts') {
-    return segments.length === 3
-      ? 'backoffice.catalog.result_contract_publish'
-      : 'backoffice.catalog.result_contract_deprecate'
-  }
-  if (segments[0] !== 'backoffice' || segments[1] !== 'v1' || segments[2] !== 'platform') {
-    return undefined
-  }
-  const resource = segments[3]
-  const action = segments[5]
-  if (segments.length === 4) {
-    if (resource === 'role-assignments') return 'backoffice.platform.role_list'
-    if (resource === 'duty-assignments') return 'backoffice.platform.duty_list'
-    return undefined
-  }
-  if (segments.length !== 6) return undefined
-  if (resource === 'role-assignments' && action === 'revocation') {
-    return 'backoffice.platform.role_revoke'
-  }
-  if (resource === 'duty-assignments' && action === 'suspension') {
-    return 'backoffice.platform.duty_suspend'
-  }
-  if (resource === 'duty-assignments' && action === 'revocation') {
-    return 'backoffice.platform.duty_revoke'
-  }
-  return undefined
 }
 
 async function responseError(response: Response): Promise<BackofficeApiError> {

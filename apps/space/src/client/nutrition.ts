@@ -8,13 +8,17 @@
  * written, and a nutrient nobody wrote is absent; the day's «restante» is computed
  * against the goal only where both exist.
  *
- * **A record keeps its key until it lands**, held per draft, so a retry over a dropped
- * connection answers the meal already recorded instead of logging it twice. A correction
- * is a new command every time, and names the revision it read in `If-Match`.
+ * **A save nobody answered may have landed** (TECH-425). Its command is kept as it was sent
+ * and sent again before anything else about that meal: a retry answers the meal already
+ * recorded instead of logging it twice, and what the person changed since goes after it, as
+ * a correction. A correction names the revision it read in `If-Match`.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 import type { CommandHeaders } from '@allfitone/contracts/commands'
+
+import { intlLocale, textFor, type Dictionary, type Locale } from '../i18n'
+import { ApiError, unreachable } from './api-error'
 
 export type NutritionMeal = AllfitV1Schemas['NutritionMeal']
 export type MealItem = NutritionMeal['items'][number]
@@ -25,6 +29,8 @@ export type MealCreate = AllfitV1Schemas['NutritionMealCreate']
 export type MealPatch = Omit<AllfitV1Schemas['NutritionMealPatch'], 'remove_photo'> & {
   readonly remove_photo?: boolean
 }
+/** What to change of a meal, given the version it will replace; null when nothing is left. */
+export type MealChange = (from: NutritionMeal) => MealPatch | null
 export type MealPage = AllfitV1Schemas['NutritionMealPage']
 export type DailySummary = AllfitV1Schemas['NutritionDailySummary']
 export type DailySummaryPage = AllfitV1Schemas['NutritionDailySummaryPage']
@@ -37,6 +43,7 @@ export type FrequentFoodPage = AllfitV1Schemas['NutritionFrequentFoodPage']
 export type RecognitionResult = AllfitV1Schemas['NutritionRecognition']
 export type RecognitionConsentState = AllfitV1Schemas['NutritionRecognitionConsent']
 export type PhotoUpload = AllfitV1Schemas['NutritionPhotoUpload']
+export type MealDeletionHeld = AllfitV1Schemas['MealDeletionHeld']
 
 /** The nutrients a goal can set; the rest are read, never aimed at. */
 export const NUTRIENTS = ['energy', 'protein', 'carbohydrates', 'fat', 'fiber', 'water'] as const
@@ -44,41 +51,8 @@ export type GoalNutrient = (typeof NUTRIENTS)[number]
 export type NutrientUnit = AllfitV1Schemas['NutrientValue']['unit']
 export type NutrientGroup = 'macro' | 'detail' | 'vitamin' | 'mineral'
 
-// Names, units and groups as `nutrition.nutrient_definitions` has them; exhaustive by type,
-// so a nutrient added to the contract cannot be left without one.
-export const NUTRIENT_NAMES: Readonly<Record<NutrientCode, string>> = {
-  energy: 'Energía',
-  protein: 'Proteína',
-  carbohydrates: 'Carbohidratos',
-  fat: 'Grasa',
-  fiber: 'Fibra',
-  water: 'Agua',
-  saturated_fat: 'Grasas saturadas',
-  trans_fat: 'Grasas trans',
-  cholesterol: 'Colesterol',
-  sodium: 'Sodio',
-  sugars: 'Azúcares',
-  vitamin_a: 'Vitamina A',
-  vitamin_c: 'Vitamina C',
-  vitamin_d: 'Vitamina D',
-  vitamin_e: 'Vitamina E',
-  vitamin_k: 'Vitamina K',
-  thiamin: 'Vitamina B1',
-  riboflavin: 'Vitamina B2',
-  niacin: 'Vitamina B3',
-  pantothenic_acid: 'Vitamina B5',
-  vitamin_b6: 'Vitamina B6',
-  vitamin_b12: 'Vitamina B12',
-  folate: 'Folato',
-  calcium: 'Calcio',
-  iron: 'Hierro',
-  magnesium: 'Magnesio',
-  phosphorus: 'Fósforo',
-  potassium: 'Potasio',
-  zinc: 'Zinc',
-  selenium: 'Selenio',
-  copper: 'Cobre',
-}
+// Units and groups as `nutrition.nutrient_definitions` has them; exhaustive by type, so a
+// nutrient added to the contract cannot be left without one. Names are in the dictionary.
 export const UNIT_OF: Readonly<Record<NutrientCode, NutrientUnit>> = {
   energy: 'kcal',
   protein: 'g',
@@ -193,10 +167,14 @@ const UNIT_TEXT: Readonly<Record<NutrientUnit, string>> = {
 }
 
 /** «4,1 g», «0,32 mg», «2.456 kcal»: two decimals under one, one under ten, none above. */
-export function nutrientFigure(value: number | undefined, unit: NutrientUnit): string {
+export function nutrientFigure(
+  value: number | undefined,
+  unit: NutrientUnit,
+  locale: Locale,
+): string {
   if (value === undefined) return '—'
   const digits = value < 1 ? 2 : value < 10 ? 1 : 0
-  const text = value.toLocaleString('es-CO', { maximumFractionDigits: digits })
+  const text = value.toLocaleString(intlLocale(locale), { maximumFractionDigits: digits })
   return `${text} ${UNIT_TEXT[unit]}`
 }
 
@@ -205,41 +183,24 @@ export function dailyReference(code: NutrientCode, targets: readonly GoalTarget[
   const target = isGoalNutrient(code)
     ? targets.find((one) => one.nutrient_code === code)
     : undefined
-  return target ? goalFigure(target).value : (DAILY_VALUES[code] ?? null)
-}
-/** Where a card is narrow, as the macro cards are: «Carbohidratos» would wrap. */
-export const NUTRIENT_SHORT_NAMES: Readonly<Record<NutrientCode, string>> = {
-  ...NUTRIENT_NAMES,
-  carbohydrates: 'Carbos',
+  return target ? goalValue(target) : (DAILY_VALUES[code] ?? null)
 }
 export const MEAL_TYPES: readonly MealType[] = ['breakfast', 'lunch', 'dinner', 'snack', 'other']
-export const MEAL_NAMES: Readonly<Record<MealType, string>> = {
-  breakfast: 'Desayuno',
-  lunch: 'Almuerzo',
-  dinner: 'Cena',
-  snack: 'Snack',
-  other: 'Otra',
+const figure = (value: number, locale: Locale) =>
+  Math.round(value).toLocaleString(intlLocale(locale))
+
+/**
+ * HU-BO-033 c3: a meal a legal hold keeps was not deleted, and the person is told on what
+ * ground and until when. The request stands: it is deleted once the hold ends.
+ */
+export function deletionHeldNote(held: MealDeletionHeld, locale: Locale): string {
+  const text = textFor(locale).nutrition.held
+  if (!held.hold) return text.pending
+  const until = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' }).format(
+    new Date(held.hold.valid_to),
+  )
+  return text.kept(text.grounds[held.hold.reason_code], until)
 }
-const ARTICLED: Readonly<Record<MealType, string>> = {
-  breakfast: 'el desayuno',
-  lunch: 'el almuerzo',
-  dinner: 'la cena',
-  snack: 'el snack',
-  other: 'esta comida',
-}
-/** «¿Eliminar la cena?»: Spanish gives each meal its own article, and «Otra» has none. */
-export const mealWithArticle = (type: MealType): string => ARTICLED[type]
-
-const FEMININE: ReadonlySet<MealType> = new Set(['dinner', 'other'])
-/** «Snack guardado», «Cena guardada»: the notice agrees with the meal; «Otra» reads «Comida». */
-export const mealSaved = (type: MealType): string =>
-  `${type === 'other' ? 'Comida' : MEAL_NAMES[type]} ${FEMININE.has(type) ? 'guardada' : 'guardado'}`
-
-/** «Añadir al snack», «Añadir a la cena»: «a» + «el» contracts to «al». */
-export const addToMeal = (type: MealType): string =>
-  `Añadir ${ARTICLED[type].replace(/^el /, 'al ').replace(/^(la|esta) /, 'a $1 ')}`
-
-const figure = (value: number) => Math.round(value).toLocaleString('es-CO')
 
 /** The strong validator a correction carries, rebuilt from the meal's own revision. */
 export const etagOf = (meal: Pick<NutritionMeal, 'id' | 'revision_number'>) =>
@@ -271,18 +232,34 @@ export function eatenFor(summary: DailySummary | undefined, code: NutrientCode):
 }
 
 /** The figure a goal is read against: its exact value, its bound, or a range's top. */
-export function goalFigure(target: GoalTarget): { readonly value: number; readonly label: string } {
+export function goalValue(target: GoalTarget): number {
+  return (
+    (target.mode === 'exact'
+      ? target.exact
+      : target.mode === 'minimum'
+        ? target.minimum
+        : target.maximum) ?? 0
+  )
+}
+
+/** That figure and how it reads: «2.300», «mín. 120», «220–260». */
+export function goalFigure(
+  target: GoalTarget,
+  locale: Locale,
+): { readonly value: number; readonly label: string } {
+  const value = goalValue(target)
+  const text = textFor(locale).nutrition
   switch (target.mode) {
     case 'exact':
-      return { value: target.exact ?? 0, label: figure(target.exact ?? 0) }
+      return { value, label: figure(value, locale) }
     case 'minimum':
-      return { value: target.minimum ?? 0, label: `mín. ${figure(target.minimum ?? 0)}` }
+      return { value, label: text.minimum(figure(value, locale)) }
     case 'maximum':
-      return { value: target.maximum ?? 0, label: `máx. ${figure(target.maximum ?? 0)}` }
+      return { value, label: text.maximum(figure(value, locale)) }
     case 'range':
       return {
-        value: target.maximum ?? 0,
-        label: `${figure(target.minimum ?? 0)}–${figure(target.maximum ?? 0)}`,
+        value,
+        label: `${figure(target.minimum ?? 0, locale)}–${figure(value, locale)}`,
       }
   }
 }
@@ -292,7 +269,9 @@ export function remainingFor(
   target: GoalTarget,
   eaten: number,
 ): { readonly left: number; readonly share: number } {
-  const { value } = goalFigure(target)
+  // A range is reached at its minimum, which is what the energy card counts down to;
+  // counting to its maximum put two different «what is left» on Comida (TECH-379).
+  const value = target.mode === 'range' ? (target.minimum ?? 0) : goalValue(target)
   if (value <= 0) return { left: 0, share: 1 }
   return {
     left: Math.max(0, Math.round(value - eaten)),
@@ -305,8 +284,9 @@ export function remainingFor(
  * «De mín. 120 g» reads with the figure above it — 100 g, de mín. 120 g — and stands
  * on its own line, so it starts with a capital.
  */
-export function goalLine(goal: GoalTarget | undefined, unit: string): string {
-  return goal ? `De ${goalFigure(goal).label} ${unit}` : 'Sin meta'
+export function goalLine(goal: GoalTarget | undefined, unit: string, locale: Locale): string {
+  const text = textFor(locale).nutrition
+  return goal ? text.goalLine(goalFigure(goal, locale).label, unit) : text.noGoal
 }
 
 /** Where the day stands against an energy range, and the arc that draws it. */
@@ -365,18 +345,21 @@ export function rangeCardCopy(
   target: GoalTarget,
   eaten: number,
   range: RangeProgress,
+  locale: Locale,
 ): RangeCardCopy {
+  const figure = (value: number) => Math.round(value).toLocaleString(intlLocale(locale))
+  const text = textFor(locale).nutrition
   const low = target.minimum ?? 0
   const high = target.maximum ?? 0
   const span = `${figure(low)}–${figure(high)}`
-  const detail = `Meta ${span}`
+  const detail = text.goal(span)
   if (range.state === 'below') {
     const share = low > 0 ? Math.round((eaten / low) * 100) : 0
     return {
       figure: figure(range.fromLow),
-      line: 'Te faltan para tu mínimo',
+      line: text.range.belowLine,
       center: `${String(share)}%`,
-      centerLabel: 'Del mínimo',
+      centerLabel: text.range.belowCenter,
       detail,
       over: false,
     }
@@ -384,18 +367,18 @@ export function rangeCardCopy(
   if (range.state === 'within') {
     return {
       figure: figure(range.fromHigh),
-      line: 'Margen hasta tu máximo',
-      center: 'En meta',
+      line: text.range.withinLine,
+      center: text.range.withinCenter,
       centerLabel: span,
-      detail: `Consumido ${figure(eaten)}`,
+      detail: text.range.eaten(figure(eaten)),
       over: false,
     }
   }
   return {
     figure: figure(range.over),
-    line: 'Por encima de tu máximo',
+    line: text.range.aboveLine,
     center: `+${figure(range.over)}`,
-    centerLabel: 'De más',
+    centerLabel: text.range.aboveCenter,
     detail,
     over: true,
   }
@@ -413,26 +396,28 @@ export function mealPrompt(
   now: string,
   timeZone: string,
   left: Partial<Record<'energy' | 'protein', number | null>>,
-  logged: readonly MealType[] = [],
+  logged: readonly MealType[],
+  locale: Locale,
 ): { readonly type: MealType; readonly title: string; readonly detail: string | null } {
   const hour = localHour(now, timeZone)
+  const text = textFor(locale).nutrition.prompt
   const byHour: MealType =
     hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : hour < 19 ? 'snack' : 'dinner'
   const [type, title]: readonly [MealType, string] =
     byHour !== 'snack' && logged.includes(byHour)
-      ? ['snack', '¿Comiste algo más?']
+      ? ['snack', text.more]
       : hour < 11
-        ? ['breakfast', '¿Qué desayunaste?']
+        ? ['breakfast', text.breakfast]
         : hour < 16
-          ? ['lunch', '¿Qué almorzaste?']
+          ? ['lunch', text.lunch]
           : hour < 19
-            ? ['snack', '¿Qué comiste?']
-            : ['dinner', '¿Qué cenaste?']
+            ? ['snack', text.snack]
+            : ['dinner', text.dinner]
   const parts = [
-    typeof left.energy === 'number' ? `${figure(left.energy)} kcal` : null,
-    typeof left.protein === 'number' ? `${figure(left.protein)} g de proteína` : null,
+    typeof left.energy === 'number' ? `${figure(left.energy, locale)} kcal` : null,
+    typeof left.protein === 'number' ? text.protein(figure(left.protein, locale)) : null,
   ].filter((part): part is string => part !== null)
-  return { type, title, detail: parts.length > 0 ? `Restante: ${parts.join(' · ')}` : null }
+  return { type, title, detail: parts.length > 0 ? text.left(parts.join(' · ')) : null }
 }
 
 /** The mean over the days with something recorded: an empty day is no evidence. */
@@ -451,29 +436,60 @@ export function averageOfLogged(
   }
 }
 
-const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const dateOf = (iso: string) => {
   const [year = 1970, month = 1, day = 1] = iso.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
 }
 
+/** Whole days from `date` to `today`: 0 is today, 1 is yesterday. */
+export function daysBefore(date: string, today: string): number {
+  return Math.round((dateOf(today).getTime() - dateOf(date).getTime()) / 86_400_000)
+}
+
 /** «Hoy», «Ayer», «Domingo 27». */
-export function dayTitle(date: string, today: string): string {
-  const days = Math.round((dateOf(today).getTime() - dateOf(date).getTime()) / 86_400_000)
-  if (days === 0) return 'Hoy'
-  if (days === 1) return 'Ayer'
+export function dayTitle(date: string, today: string, locale: Locale): string {
+  const text = textFor(locale).nutrition
+  const days = daysBefore(date, today)
+  if (days === 0) return text.today
+  if (days === 1) return text.yesterday
   const at = dateOf(date)
-  return `${WEEKDAYS[at.getUTCDay()] ?? ''} ${String(at.getUTCDate())}`
+  return text.dayTitle(text.weekdays[at.getUTCDay()] ?? '', at.getUTCDate())
+}
+
+/**
+ * The food tab's title: its own name, then the day it shows. «Hoy» alone read as the
+ * first tab, which is called that (TECH-407).
+ */
+export function foodTitle(date: string, today: string, locale: Locale): string {
+  return `${textFor(locale).training.tabs.food} · ${dayTitle(date, today, locale)}`
+}
+
+/**
+ * What the camera says when a photo was not recognised. A day of recognitions used up is
+ * not a failure: the API answers 429 past thirty in 24 hours (TECH-405), and the person
+ * logs the meal by hand meanwhile.
+ */
+export function recognitionFailure(
+  cause: unknown,
+  words: Pick<Dictionary['nutrition']['capture'], 'quotaReached' | 'recognitionFailed'>,
+): string {
+  return cause instanceof ApiError && cause.failure === 'rate-limited'
+    ? words.quotaReached
+    : words.recognitionFailed
 }
 
 /** Days before today with nothing recorded: one is named, several are counted. */
-export function emptyDaysNote(days: readonly DailySummary[], today: string): string | null {
+export function emptyDaysNote(
+  days: readonly DailySummary[],
+  today: string,
+  locale: Locale,
+): string | null {
+  const text = textFor(locale).nutrition
   const empty = days.filter((one) => one.meal_count === 0 && one.local_date < today)
   const [only] = empty
   if (!only) return null
-  if (empty.length > 1) return `${String(empty.length)} días sin registro: no cuentan como cero.`
-  const weekday = WEEKDAYS[dateOf(only.local_date).getUTCDay()]?.toLowerCase() ?? ''
-  return `El ${weekday} no registraste nada: no cuenta como cero.`
+  if (empty.length > 1) return text.emptyDays(empty.length)
+  return text.emptyDay(text.weekdays[dateOf(only.local_date).getUTCDay()] ?? '')
 }
 
 /** The day before and after taking one meal out of it, for what both recorded. */
@@ -558,7 +574,8 @@ export interface NutritionTransport {
     ifMatch: string,
     patch: MealPatch,
   ): Promise<NutritionMeal>
-  deleteMeal(command: CommandHeaders, mealId: string): Promise<void>
+  /** Null once deleted; what keeps it otherwise. */
+  deleteMeal(command: CommandHeaders, mealId: string): Promise<MealDeletionHeld | null>
   readDays(from: string, to: string, timezone: string): Promise<DailySummaryPage>
   readGoals(): Promise<Goals>
   publishGoal(command: CommandHeaders, targets: readonly GoalTarget[]): Promise<GoalVersion>
@@ -579,9 +596,10 @@ export interface NutritionFlow {
   recordMeal(draft: string, meal: MealCreate): Promise<NutritionMeal>
   readMeal(mealId: string): Promise<NutritionMeal>
   listMeals(from: string, to: string): Promise<MealPage>
-  /** Corrects the meal as it was read; a 409 means it changed somewhere else. */
-  reviseMeal(read: NutritionMeal, patch: MealPatch): Promise<NutritionMeal>
-  deleteMeal(mealId: string): Promise<void>
+  /** Corrects the meal as it was read; a 409 means that part of it changed somewhere else. */
+  reviseMeal(read: NutritionMeal, change: MealChange): Promise<NutritionMeal>
+  /** Null once deleted; a legal hold may keep it, and then it says why and until when. */
+  deleteMeal(mealId: string): Promise<MealDeletionHeld | null>
   readDays(from: string, to: string, timezone: string): Promise<DailySummaryPage>
   readGoals(): Promise<Goals>
   publishGoal(targets: readonly GoalTarget[]): Promise<GoalVersion>
@@ -593,6 +611,44 @@ export interface NutritionFlow {
   readConsent(): Promise<RecognitionConsentState>
   acceptConsent(version: string): Promise<RecognitionConsentState>
 }
+
+interface Recording {
+  readonly command: CommandHeaders
+  readonly meal: MealCreate
+  /** A change was sent after it, so the meal may no longer be the one recorded. */
+  readonly corrected: boolean
+}
+interface Revision {
+  readonly command: CommandHeaders
+  readonly read: NutritionMeal
+  readonly patch: MealPatch
+}
+
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other)
+const isConflict = (cause: unknown) => cause instanceof ApiError && cause.failure === 'conflict'
+/** The API said no, so nothing was saved; without an answer nobody knows. */
+const refused = (cause: unknown) => cause instanceof ApiError && !unreachable(cause)
+
+const CONTENT = ['meal_type', 'note', 'items'] as const
+// The address is signed again on every read; the photo is what comes before the signature.
+const photoOf = (meal: NutritionMeal) => meal.photo?.url.split('?')[0]
+
+/** Whether what a patch replaces is still as it was read, though the meal has moved on. */
+function stillStands(patch: MealPatch, read: NutritionMeal, now: NutritionMeal): boolean {
+  const replacesContent = CONTENT.some((part) => part in patch)
+  const replacesPhoto = 'photo' in patch || patch.remove_photo === true
+  return (
+    (!replacesContent || CONTENT.every((part) => same(read[part], now[part]))) &&
+    (!replacesPhoto || photoOf(read) === photoOf(now))
+  )
+}
+
+const contentOf = ({ meal_type, note = null, items, recognized_by }: MealCreate): MealPatch => ({
+  meal_type,
+  note,
+  items,
+  ...(recognized_by ? { recognized_by } : {}),
+})
 
 export function createNutritionFlow(dependencies: {
   readonly transport: NutritionTransport
@@ -610,12 +666,71 @@ export function createNutritionFlow(dependencies: {
     return answer
   }
 
+  const recordings = new Map<string, Recording>()
+  const revisions = new Map<string, Revision>()
+
+  // A meal's photo goes up on its own and moves the revision: that is not another device.
+  const sendRevision = async ({ command, read, patch }: Revision): Promise<NutritionMeal> => {
+    let from = read
+    for (;;) {
+      try {
+        return await transport.reviseMeal(command, read.id, etagOf(from), patch)
+      } catch (cause) {
+        if (!isConflict(cause)) throw cause
+        const now = await transport.readMeal(read.id)
+        const moved = now.revision_number !== from.revision_number
+        if (!moved || !stillStands(patch, read, now)) throw cause
+        from = now
+      }
+    }
+  }
+
+  const settleRevision = async (revision: Revision): Promise<NutritionMeal> => {
+    const { id } = revision.read
+    revisions.set(id, revision)
+    try {
+      const revised = await sendRevision(revision)
+      revisions.delete(id)
+      return revised
+    } catch (cause) {
+      if (refused(cause)) revisions.delete(id)
+      throw cause
+    }
+  }
+
+  const reviseMeal = async (read: NutritionMeal, change: MealChange): Promise<NutritionMeal> => {
+    const unanswered = revisions.get(read.id)
+    const settled = unanswered ? await settleRevision(unanswered) : undefined
+    if (settled && same(unanswered?.patch, change(read))) return settled
+    const from = settled ?? read
+    const patch = change(from)
+    return patch ? settleRevision({ command: newCommand(), read: from, patch }) : from
+  }
+
+  const recordMeal = async (draft: string, meal: MealCreate): Promise<NutritionMeal> => {
+    const first = recordings.get(draft) ?? { command: newCommand(), meal, corrected: false }
+    recordings.set(draft, first)
+    let recorded: NutritionMeal
+    try {
+      recorded = await transport.recordMeal(first.command, first.meal)
+    } catch (cause) {
+      // Kept on a conflict: the command may still be on its way, and a new one logs it twice.
+      if (refused(cause) && !isConflict(cause)) recordings.delete(draft)
+      throw cause
+    }
+    if (first.corrected || !same(first.meal, meal)) {
+      recordings.set(draft, { ...first, corrected: true })
+      recorded = await reviseMeal(recorded, () => contentOf(meal))
+    }
+    recordings.delete(draft)
+    return recorded
+  }
+
   return {
-    recordMeal: (draft, meal) =>
-      once(`record:${draft}`, (command) => transport.recordMeal(command, meal)),
+    recordMeal,
     readMeal: (mealId) => transport.readMeal(mealId),
     listMeals: (from, to) => transport.listMeals(from, to),
-    reviseMeal: (read, patch) => transport.reviseMeal(newCommand(), read.id, etagOf(read), patch),
+    reviseMeal,
     deleteMeal: (mealId) =>
       once(`delete:${mealId}`, (command) => transport.deleteMeal(command, mealId)),
     readDays: (from, to, timezone) => transport.readDays(from, to, timezone),
@@ -634,80 +749,13 @@ export function createNutritionFlow(dependencies: {
   }
 }
 
-// ———————————————————————————————————————— the meal form (N-2c, N-4d)
-
-/** Fibre and water are offered on demand: most meals record neither. */
-export type Extra = 'fiber' | 'water'
-export interface FormItem {
-  readonly key: string
-  readonly name: string
-  /** Grams, as typed. */
-  readonly quantity: string
-  readonly values: Partial<Record<NutrientCode, string>>
-  readonly extras: readonly Extra[]
-}
-
-export const emptyItem = (key: string): FormItem => ({
-  key,
-  name: '',
-  quantity: '',
-  values: {},
-  extras: [],
-})
-
-const typed = (value: number) => String(value).replace('.', ',')
-const parsed = (text: string | undefined): number | null => {
-  if (text === undefined || text.trim() === '') return null
-  const value = Number(text.trim().replace(',', '.'))
-  return Number.isFinite(value) && value >= 0 ? value : null
-}
-
-/** A meal in the form: each value as it was written, and nothing it did not have. */
-export function formFromMeal(meal: NutritionMeal): { readonly items: readonly FormItem[] } {
-  return {
-    items: meal.items.map((item) => {
-      const values: Partial<Record<NutrientCode, string>> = {}
-      for (const nutrient of item.nutrients) values[nutrient.nutrient_code] = typed(nutrient.value)
-      return {
-        key: `item-${String(item.position)}`,
-        name: item.name,
-        quantity: item.quantity === null ? '' : typed(item.quantity),
-        values,
-        extras: (['fiber', 'water'] as const).filter((extra) => values[extra] !== undefined),
-      }
-    }),
-  }
-}
-
-/** The form's items as the contract takes them; an item without a name is not one. */
-export function itemsFromForm(items: readonly FormItem[]): MealItem[] {
-  return items
-    .filter((item) => item.name.trim() !== '')
-    .map((item, index) => {
-      const quantity = parsed(item.quantity)
-      return {
-        position: index + 1,
-        name: item.name.trim(),
-        quantity: quantity !== null && quantity > 0 ? quantity : null,
-        quantity_unit: quantity !== null && quantity > 0 ? 'g' : null,
-        nutrients: NUTRIENTS.flatMap((code) => {
-          const value = parsed(item.values[code])
-          return value === null ? [] : [{ nutrient_code: code, value, unit: UNIT_OF[code] }]
-        }),
-      } as MealItem
-    })
-}
-
-/** What the meal adds up to while it is typed. */
-export const formTotals = (items: readonly FormItem[]): Totals => mealTotals(itemsFromForm(items))
-
 // ———————————————————————————————————————— a proposal (N-3b)
 
 const UNIT_LABEL = { kcal: 'kcal', g: 'g', mg: 'mg', mcg: 'µg', ml: 'ml' } as const
 
 /** «2.300 kcal», «mín. 150 g», «220–260 g». */
-export function targetText(target: GoalTarget): string {
-  return `${goalFigure(target).label} ${UNIT_LABEL[target.unit]}`
+export function targetText(target: GoalTarget, locale: Locale): string {
+  return `${goalFigure(target, locale).label} ${UNIT_LABEL[target.unit]}`
 }
 
 const sameTarget = (one: GoalTarget, other: GoalTarget) =>
@@ -720,10 +768,18 @@ const sameTarget = (one: GoalTarget, other: GoalTarget) =>
 export function compareTarget(
   now: GoalTarget | undefined,
   proposed: GoalTarget | undefined,
+  locale: Locale,
 ): string {
-  if (!now && proposed) return `Nueva · ${targetText(proposed)}`
-  if (now && !proposed) return `${targetText(now)} → Sin meta`
-  if (!now || !proposed) return 'Sin meta'
-  if (sameTarget(now, proposed)) return `${targetText(now)} · sin cambio`
-  return `${goalFigure(now).label} → ${targetText(proposed)}`
+  const text = textFor(locale).nutrition
+  if (!now && proposed) return text.compare.added(targetText(proposed, locale))
+  if (now && !proposed) return text.compare.dropped(targetText(now, locale))
+  if (!now || !proposed) return text.noGoal
+  if (sameTarget(now, proposed)) return text.compare.unchanged(targetText(now, locale))
+  return `${goalFigure(now, locale).label} → ${targetText(proposed, locale)}`
 }
+
+/** Whether the proposal leaves a nutrient's goal exactly as it is now. */
+export const unchangedTarget = (
+  now: GoalTarget | undefined,
+  proposed: GoalTarget | undefined,
+): boolean => now !== undefined && proposed !== undefined && sameTarget(now, proposed)

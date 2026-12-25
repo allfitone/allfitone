@@ -29,6 +29,10 @@ const COMMAND_HEADERS = {
 function sessions(overrides: Partial<StudioSessionService> = {}): StudioSessionService {
   return {
     completeCode: async () => ({ opaqueToken: 'opaque' }),
+    signInWithPassword: async () => ({ opaqueToken: 'opaque' }),
+    register: async () => undefined,
+    verifyRegistration: async () => ({ opaqueToken: 'opaque' }),
+    requestPasswordReset: async () => undefined,
     readSession: async () => ({
       authenticated: true,
       registration_status: 'registration_incomplete',
@@ -202,7 +206,8 @@ describe('Studio onboarding routes', () => {
   })
 
   test('accepts a manual name only when the provider did not supply it', async () => {
-    let completedWith: { givenName: string; familyName: string } | undefined
+    let completedWith:
+      { givenName: string; familyName: string; verifiedEmail: string | undefined } | undefined
     const response = await app(
       sessions({
         resolveAccountIdentity: async () => ({
@@ -212,7 +217,11 @@ describe('Studio onboarding routes', () => {
       }),
       onboarding({
         complete: async (_actor, input) => {
-          completedWith = { givenName: input.givenName, familyName: input.familyName }
+          completedWith = {
+            givenName: input.givenName,
+            familyName: input.familyName,
+            verifiedEmail: input.verifiedEmail,
+          }
           return '0198d000-0000-7000-8000-000000000031'
         },
       }),
@@ -228,7 +237,12 @@ describe('Studio onboarding routes', () => {
     })
 
     expect(response.status).toBe(200)
-    expect(completedWith).toEqual({ givenName: 'Grace', familyName: 'Hopper' })
+    // The person keeps the address the provider proved.
+    expect(completedWith).toEqual({
+      givenName: 'Grace',
+      familyName: 'Hopper',
+      verifiedEmail: 'grace@example.test',
+    })
   })
 
   test('returns a closed 503 when onboarding persistence is unavailable', async () => {

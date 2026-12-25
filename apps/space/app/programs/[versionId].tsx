@@ -37,15 +37,23 @@
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { Scrim } from '@allfitone/react-native/gradient'
+import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
+import { Switch } from '@allfitone/react-native/switch'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
@@ -56,21 +64,32 @@ import { sessionMinutes, targetLabel, totalExercises } from '../../src/client/pr
 import { readExerciseLibrary } from '../../src/client/exercise-library'
 import { FROM_PROGRAM } from '../../src/client/exercise-pick'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
-import { ZONE_LABEL } from '../../src/components/program-card'
+import { ProgramLoading } from '../../src/components/loading-shapes'
+import { zoneLabel } from '../../src/components/program-card'
 import { DayCard, ExerciseCard, Figure } from '../../src/components/program-detail'
 import { programNutritionCopy } from '../../src/client/program-nutrition'
 import { ProgramNutritionCard } from '../../src/components/program-nutrition-card'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
+import { useLocale, useText } from '../../src/i18n/use-text'
+import { useUnits } from '../../src/units/use-units'
 
 /** Lo que ocupa la fotografía del programa. La del lienzo, sobre un alto de 844. */
 const HERO = 252
-
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-const READ_FAILED = 'No pudimos cargar este programa. Inténtalo otra vez.'
-const NOT_FOUND = 'Este programa ya no está disponible.'
-const CHOOSE_FAILED = 'No pudimos guardar tu programa. Inténtalo otra vez.'
+/** The cap is whole this far before the photograph's foot reaches the clock. */
+const CAP_LEAD = 40
+// The anchored footer stands on the safe area: on Android that is the whole navigation
+// bar, and a fixed padding left the caption underneath it. The same lift as other footers.
+const FOOTER_LIFT = 14
+// How far the list ends above the safe area, so its last day is not left under the footer.
+const FOOTER_CLEARANCE = 176
+// The footer grows by the nutrition switch; the list ends above it, not under it.
+const ADOPT_CLEARANCE = 256
 
 export default function ProgramVersion() {
+  const locale = useLocale()
+  const text = useText()
+  const words = text.training.program
+  const units = useUnits()
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -86,7 +105,9 @@ export default function ProgramVersion() {
   const [choosing, setChoosing] = useState(false)
   const [adoptNutrition, setAdoptNutrition] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<'expired' | 'read' | 'gone' | 'choose' | undefined>(
+    undefined,
+  )
 
   useEffect(() => {
     if (!versionId) return
@@ -110,12 +131,10 @@ export default function ProgramVersion() {
         if (!active) return
         if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
           setSessionExpired(true)
-          setFailure(EXPIRED)
+          setFailure('expired')
           return
         }
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'not-found' ? NOT_FOUND : READ_FAILED,
-        )
+        setFailure(cause instanceof ApiError && cause.failure === 'not-found' ? 'gone' : 'read')
       })
 
     return () => {
@@ -136,14 +155,17 @@ export default function ProgramVersion() {
         timezone: deviceTimezone(),
         adopt_nutrition: detail.nutrition !== null && adoptNutrition,
       })
-      router.replace('/today')
+      router.dismissTo('/today')
     } catch (cause: unknown) {
       if (upgrade.handled(cause)) return
-      if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+      // Taken meanwhile, from another screen: the footer says so instead of an error.
+      if (cause instanceof ApiError && cause.failure === 'conflict') {
+        setDetail({ ...detail, in_force: true })
+      } else if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
         setSessionExpired(true)
-        setFailure(EXPIRED)
+        setFailure('expired')
       } else {
-        setFailure(CHOOSE_FAILED)
+        setFailure('choose')
       }
     } finally {
       setChoosing(false)
@@ -151,15 +173,36 @@ export default function ProgramVersion() {
   }
 
   const nutrition = detail?.nutrition
-    ? programNutritionCopy(detail.nutrition, detail.days_per_week)
+    ? programNutritionCopy(detail.nutrition, detail.days_per_week, locale, text.training.nutrition)
     : null
   const days = detail?.days ?? []
   const shown = days[Math.min(openDay, Math.max(0, days.length - 1))]
+  // A programme the person is already on has nothing to take or adopt (TECH-382).
+  const taken = detail?.in_force === true
+  const adopting = nutrition !== null && !taken
+
+  const scrolled = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrolled.set(event.contentOffset.y)
+  })
+  const capStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrolled.get(),
+      [HERO / 2 - insets.top, HERO - insets.top - CAP_LEAD],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }))
 
   return (
     <Screen edges={[]} style={styles.bare}>
-      <ScrollView
-        contentContainerStyle={[styles.content, nutrition ? styles.contentWithAdopt : null]}
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + (adopting ? ADOPT_CLEARANCE : FOOTER_CLEARANCE) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* La fotografía llega hasta el borde superior, así que la pantalla no reserva
@@ -184,7 +227,7 @@ export default function ProgramVersion() {
           {detail ? (
             <View style={styles.heading}>
               <Text role="eyebrow" size="2xs" color="accent">
-                PROGRAMA DE ALLFIT
+                {words.eyebrow}
               </Text>
               <Text role="display" size="3xl" uppercase accessibilityRole="header">
                 {detail.title}
@@ -193,18 +236,23 @@ export default function ProgramVersion() {
           ) : null}
         </View>
 
-        {failure ? <InlineAlert message={failure} style={styles.gutter} /> : null}
+        {failure ? (
+          <InlineAlert
+            message={failure === 'expired' ? text.training.expired : words.failure[failure]}
+            style={styles.gutter}
+          />
+        ) : null}
 
         {detail ? (
           <>
             <View style={[styles.figures, styles.gutter]}>
               <Figure
                 value={detail.weeks === null ? '∞' : String(detail.weeks)}
-                unit={detail.weeks === null ? 'Sin fin' : 'Semanas'}
+                unit={detail.weeks === null ? words.endless : words.weeks}
               />
-              <Figure value={String(detail.days_per_week)} unit="Días por semana" />
+              <Figure value={String(detail.days_per_week)} unit={words.daysPerWeek} />
               {sessionMinutes(days) > 0 ? (
-                <Figure value={String(sessionMinutes(days))} unit="Min por sesión" />
+                <Figure value={String(sessionMinutes(days))} unit={words.minutesPerSession} />
               ) : null}
             </View>
 
@@ -216,7 +264,7 @@ export default function ProgramVersion() {
 
             <View style={[styles.zones, styles.gutter]}>
               {detail.emphases.map((zone) => (
-                <Badge key={zone} label={ZONE_LABEL[zone] ?? zone} variant="quiet" />
+                <Badge key={zone} label={zoneLabel(zone, text)} variant="quiet" />
               ))}
             </View>
 
@@ -228,10 +276,10 @@ export default function ProgramVersion() {
 
             <View style={[styles.sectionHead, styles.gutter]}>
               <Text role="eyebrow" size="2xs" color="muted">
-                LOS DÍAS
+                {words.days}
               </Text>
               <Text role="control" size="xs" color="muted">
-                {`${totalExercises(days)} ejercicios en total`}
+                {words.exercisesTotal(totalExercises(days))}
               </Text>
             </View>
 
@@ -257,12 +305,10 @@ export default function ProgramVersion() {
               <>
                 <View style={[styles.sectionHead, styles.gutter]}>
                   <Text role="eyebrow" size="2xs" color="muted">
-                    {`${shown.title.toUpperCase()} · ${shown.steps.length} ${
-                      shown.steps.length === 1 ? 'EJERCICIO' : 'EJERCICIOS'
-                    }`}
+                    {`${shown.title.toUpperCase()} · ${words.exercisesCaps(shown.steps.length)}`}
                   </Text>
                   <Text role="eyebrow" size="2xs" color="muted">
-                    SERIES × REPS
+                    {words.setsByReps}
                   </Text>
                 </View>
 
@@ -276,8 +322,13 @@ export default function ProgramVersion() {
                     return (
                       <ExerciseCard
                         key={step.position}
-                        name={step.movement ?? 'Ejercicio'}
-                        target={targetLabel(step.target)}
+                        name={step.movement ?? words.exercise}
+                        target={targetLabel(
+                          step.target,
+                          text.training.catalogue,
+                          units.distance,
+                          locale,
+                        )}
                         picture={movementId ? (previews.get(movementId) ?? null) : null}
                         // Push, so volver lands back here with the same day open.
                         onPress={
@@ -299,38 +350,47 @@ export default function ProgramVersion() {
         ) : null}
 
         {detail === undefined && !failure ? (
-          <Text role="body" size="sm" color="muted" style={styles.gutter}>
-            Cargando el programa…
-          </Text>
+          <View style={styles.gutter}>
+            <ProgramLoading label={words.loading} />
+          </View>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Under the clock once the photograph has scrolled away: the copy passed behind the
+          time and the battery (TECH-376). Clear while the photograph is still there. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.cap,
+          { height: insets.top, backgroundColor: theme.color.background.canvas },
+          capStyle,
+        ]}
+      />
 
       {/* **Fuera del desplazamiento.** Dentro del héroe se iba con la fotografía, y en
           un programa de doce semanas salir exigía subir hasta arriba del todo. Va
           después del `ScrollView` para quedar encima de él sin pelearse por el orden. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Volver"
+      <IconButton
+        icon="back"
+        accessibilityLabel={text.common.back}
         onPress={() => router.back()}
-        hitSlop={8}
-        style={[
-          styles.back,
-          {
-            backgroundColor: theme.color.background.surface,
-            borderColor: theme.color.border.subtle,
-            top: insets.top + 8,
-          },
-        ]}
-      >
-        <FoundationIcon name="back" size="sm" color={theme.color.icon.primary} decorative />
-      </Pressable>
+        style={[styles.back, { top: insets.top + 8 }]}
+      />
 
       {detail ? (
-        <View style={[styles.footer, { backgroundColor: theme.color.background.canvas }]}>
+        <View
+          style={[
+            styles.footer,
+            {
+              paddingBottom: insets.bottom + FOOTER_LIFT,
+              backgroundColor: theme.color.background.canvas,
+            },
+          ]}
+        >
           <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
           {/* Encendido por defecto: quien elige un programa suele querer comer para él, y
               apagarlo es un toque. Adoptar reemplaza la meta; la anterior queda en el historial. */}
-          {nutrition ? (
+          {adopting ? (
             <View
               style={[
                 styles.adopt,
@@ -340,34 +400,32 @@ export default function ProgramVersion() {
                 },
               ]}
             >
-              <View style={styles.adoptText}>
-                <Text role="control" size="sm">
-                  Usar también su meta de nutrición
-                </Text>
-                <Text role="body" size="xs" color="muted">
-                  Reemplaza tu meta actual; la anterior queda en el historial
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel="Usar también su meta de nutrición"
-                value={adoptNutrition}
-                onValueChange={setAdoptNutrition}
-                trackColor={{
-                  true: theme.color.icon.accent,
-                  false: theme.color.background.surfaceMuted,
-                }}
-              />
+              <Switch label={words.adopt} value={adoptNutrition} onChange={setAdoptNutrition} />
+              <Text role="body" size="xs" color="muted">
+                {words.adoptNote}
+              </Text>
             </View>
           ) : null}
-          <Button
-            label="Tomar este programa"
-            icon="check"
-            loading={choosing}
-            disabled={sessionExpired}
-            onPress={() => void take()}
-          />
+          {taken ? (
+            <Button
+              label={words.goTrain}
+              icon="training"
+              // Back to the tab, closing what was opened on top of it: `replace` swapped this
+              // screen alone and left the programme list under the tabs, where Android's
+              // back button found it again from any tab (TECH-407).
+              onPress={() => router.dismissTo('/train')}
+            />
+          ) : (
+            <Button
+              label={words.take}
+              icon="check"
+              loading={choosing}
+              disabled={sessionExpired}
+              onPress={() => void take()}
+            />
+          )}
           <Text role="body" size="sm" color="muted" align="center">
-            Se añade a tu agenda y lo empiezas desde Hoy.
+            {taken ? words.takenNote : words.takeNote}
           </Text>
         </View>
       ) : null}
@@ -383,21 +441,13 @@ const styles = StyleSheet.create({
   bare: { paddingHorizontal: 0 },
   // La barra de acción flota encima, y debajo de la tira de ejercicios va su
   // nombre: con ciento cincuenta, el nombre quedaba detrás del botón.
-  content: { gap: 14, paddingBottom: 190 },
+  content: { gap: 14 },
   gutter: { marginHorizontal: GUTTER },
   hero: { justifyContent: 'flex-end', overflow: 'hidden' },
   // Redondo, que es como vuelve atrás el resto de la aplicación. El lienzo lo dibuja
   // con esquina blanda, pero dos formas para el mismo gesto son dos gestos.
-  back: {
-    position: 'absolute',
-    left: GUTTER,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  back: { position: 'absolute', left: GUTTER },
+  cap: { position: 'absolute', top: 0, left: 0, right: 0 },
   heading: { gap: 4, paddingHorizontal: GUTTER, paddingBottom: 18 },
   figures: { flexDirection: 'row', gap: 22 },
   zones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -419,19 +469,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: GUTTER,
     paddingTop: 14,
-    paddingBottom: 28,
     gap: 10,
   },
   adopt: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    gap: 2,
     borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  adoptText: { flex: 1, gap: 2 },
-  // The footer grows by the switch; the list ends above it, not under it.
-  contentWithAdopt: { paddingBottom: 270 },
 })

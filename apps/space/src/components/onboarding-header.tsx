@@ -30,11 +30,11 @@
  * does.
  */
 
-import { FoundationIcon } from '@allfitone/react-native/icons'
+import { IconButton } from '@allfitone/react-native/icon-button'
 import { useTheme } from '@allfitone/react-native/theme'
-import { useRouter } from 'expo-router'
-import { useEffect } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect } from 'react'
+import { BackHandler, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -45,6 +45,7 @@ import Animated, {
 
 import { durationFor, easingFor } from '../client/motion'
 import { stepPosition, type OnboardingStepRoute } from '../client/onboarding-steps'
+import { useText } from '../i18n/use-text'
 import { WaitingGym } from './gym-ui'
 
 const CURRENT_SEGMENT_OPACITY = 0.6
@@ -57,21 +58,32 @@ export interface OnboardingHeaderProps {
 /**
  * The arrow on its own, for screens that are not steps and so carry no bar.
  * Exported rather than copied: two arrows would drift in size and hit area.
+ *
+ * Android's back button does what the arrow does (TECH-427): a step replaces the one
+ * before it, so there is no earlier screen for the system to return to.
  */
 export function OnboardingBack({ to }: { readonly to: OnboardingStepRoute }) {
-  const theme = useTheme()
   const router = useRouter()
+  const text = useText()
+  const goBack = useCallback(() => {
+    router.replace(to)
+    return true
+  }, [router, to])
+
+  useFocusEffect(
+    useCallback(() => {
+      const pressed = BackHandler.addEventListener('hardwareBackPress', goBack)
+      return () => pressed.remove()
+    }, [goBack]),
+  )
 
   return (
-    <Pressable
-      onPress={() => router.replace(to)}
-      accessibilityRole="button"
-      accessibilityLabel="Volver al paso anterior"
-      hitSlop={12}
-      style={styles.back}
-    >
-      <FoundationIcon name="back" size="lg" color={theme.color.icon.primary} decorative />
-    </Pressable>
+    <IconButton
+      icon="back"
+      variant="plain"
+      accessibilityLabel={text.onboarding.backStep}
+      onPress={goBack}
+    />
   )
 }
 
@@ -141,7 +153,6 @@ export function OnboardingHeader({ step }: OnboardingHeaderProps) {
 const styles = StyleSheet.create({
   header: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 },
-  back: { width: 28, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
   bar: { flex: 1, flexDirection: 'row', gap: 6 },
   segment: { flex: 1, height: 3, borderRadius: 999, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 999 },

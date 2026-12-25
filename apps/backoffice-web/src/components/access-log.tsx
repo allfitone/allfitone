@@ -23,11 +23,18 @@
  * **The record is not the content.** The log says somebody read
  * `nutrition.intake_entries`; it cannot say what they saw. The screen says so, so
  * nobody goes hunting for a detail view that does not and should not exist.
+ *
+ * The answer is one table row per access. A card per access, seven facts each, put
+ * fifty accesses over several screens; an auditor reads them down a column.
  */
 
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
+import { MomentField } from './date-fields'
+import { ScreenFailure, ScreenLoading } from './screen-state'
+import { RecordId } from './record-id'
+
 import {
   Card,
   CardContent,
@@ -37,7 +44,15 @@ import {
 } from '@allfitone/react/components/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
-import { Spinner } from '@allfitone/react/components/spinner'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@allfitone/react/components/table'
 import { useState, type FormEvent } from 'react'
 
 import {
@@ -55,42 +70,68 @@ import {
   filterIssueMessage,
   hasWithheld,
   isExceptional,
-  modeBasis,
+  eventBasis,
   modeLabel,
   modeTone,
   resultLabel,
   toQuery,
   type AccessLogFilters,
+  type FilterIssue,
 } from '@/lib/access-log'
+import { isRefusal } from '@/lib/screen-state'
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'failed'
+type MoreState = 'idle' | 'loading' | 'failed'
 
 export function AccessLog() {
   const [state, setState] = useState<LoadState>('idle')
   const [page, setPage] = useState<AccessEventPage | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [refused, setRefused] = useState(false)
   const [filters, setFilters] = useState<AccessLogFilters>(EMPTY_FILTERS)
-  const [error, setError] = useState<string | null>(null)
+  // Said under the field it is about; a query with no filter at all, at the foot.
+  const [issue, setIssue] = useState<FilterIssue | null>(null)
+  // The question the answer on screen was given for; the next page asks it again.
+  const [asked, setAsked] = useState<ReturnType<typeof toQuery> | null>(null)
+  const [more, setMore] = useState<MoreState>('idle')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const broken = filterIssue(filters)
-    if (broken) {
-      setError(filterIssueMessage(broken))
-      return
-    }
-    setError(null)
+    setIssue(broken ?? null)
+    if (broken) return
     setState('loading')
+    setMore('idle')
+    const query = toQuery(filters)
     try {
-      setPage(await backofficeApi.accessEvents(toQuery(filters)))
+      setPage(await backofficeApi.accessEvents(query))
+      setAsked(query)
       setState('ready')
     } catch (caught) {
       if (caught instanceof BackofficeApiError && caught.status === 401) {
         window.location.assign('/')
         return
       }
+      setRefused(isRefusal(caught))
       setFailure(failureMessage(caught))
       setState('failed')
+    }
+  }
+
+  async function readMore() {
+    const cursor = page?.page.next_cursor
+    if (!asked || !cursor) return
+    setMore('loading')
+    try {
+      const next = await backofficeApi.accessEvents({ ...asked, cursor })
+      setPage((current) => (current ? { ...next, items: [...current.items, ...next.items] } : next))
+      setMore('idle')
+    } catch (caught) {
+      if (caught instanceof BackofficeApiError && caught.status === 401) {
+        window.location.assign('/')
+        return
+      }
+      setMore('failed')
     }
   }
 
@@ -111,10 +152,10 @@ export function AccessLog() {
             no se edita ni se borra.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} data-access-log-filters noValidate>
+        <CardContent data-card-body>
+          <form onSubmit={submit} data-backoffice-form data-access-log-filters noValidate>
             <FieldGroup>
-              <Field orientation="responsive">
+              <Field>
                 <FieldLabel htmlFor="al-actor">Integrante del equipo</FieldLabel>
                 <Input
                   id="al-actor"
@@ -122,10 +163,15 @@ export function AccessLog() {
                   onChange={(event) => update('actorPersonId', event.target.value)}
                   placeholder="019a9000-0000-7000-8000-000000000004"
                   autoComplete="off"
+                  aria-invalid={issue === 'actor' ? true : undefined}
+                  aria-describedby={issue === 'actor' ? 'al-actor-issue' : undefined}
                   disabled={state === 'loading'}
                 />
+                {issue === 'actor' ? (
+                  <FieldError id="al-actor-issue">{filterIssueMessage(issue)}</FieldError>
+                ) : null}
               </Field>
-              <Field orientation="responsive">
+              <Field>
                 <FieldLabel htmlFor="al-subject">Persona afectada</FieldLabel>
                 <Input
                   id="al-subject"
@@ -133,45 +179,52 @@ export function AccessLog() {
                   onChange={(event) => update('subjectPersonId', event.target.value)}
                   placeholder="019a9000-0000-7000-8000-000000000006"
                   autoComplete="off"
+                  aria-invalid={issue === 'subject' ? true : undefined}
+                  aria-describedby={issue === 'subject' ? 'al-subject-issue' : undefined}
                   disabled={state === 'loading'}
                 />
+                {issue === 'subject' ? (
+                  <FieldError id="al-subject-issue">{filterIssueMessage(issue)}</FieldError>
+                ) : null}
               </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="al-from">Desde</FieldLabel>
-                <Input
-                  id="al-from"
-                  type="datetime-local"
-                  value={filters.from}
-                  onChange={(event) => update('from', event.target.value)}
-                  disabled={state === 'loading'}
-                />
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="al-to">Hasta</FieldLabel>
-                <Input
-                  id="al-to"
-                  type="datetime-local"
-                  value={filters.to}
-                  onChange={(event) => update('to', event.target.value)}
-                  disabled={state === 'loading'}
-                />
-              </Field>
-              {error ? <FieldError>{error}</FieldError> : null}
-              <Button type="submit" disabled={state === 'loading'}>
-                Consultar
-              </Button>
+              <MomentField
+                id="al-from"
+                legend="Desde"
+                value={filters.from}
+                onChange={(value) => update('from', value)}
+                defaultTime="00:00"
+                disabled={state === 'loading'}
+              />
+              <MomentField
+                id="al-to"
+                legend="Hasta"
+                value={filters.to}
+                onChange={(value) => update('to', value)}
+                defaultTime="23:59"
+                disabled={state === 'loading'}
+              />
+              {issue === 'range' || issue === 'unfiltered' ? (
+                <FieldError data-access-log-filter-issue>{filterIssueMessage(issue)}</FieldError>
+              ) : null}
+              <div data-form-actions>
+                <Button type="submit" disabled={state === 'loading'}>
+                  Consultar
+                </Button>
+              </div>
             </FieldGroup>
           </form>
         </CardContent>
       </Card>
 
-      {state === 'loading' ? <Spinner /> : null}
+      {state === 'loading' ? <ScreenLoading label="Consultando el registro" /> : null}
 
       {state === 'failed' ? (
-        <Alert live="assertive" variant="danger">
-          <AlertTitle>No se pudo consultar el registro</AlertTitle>
-          <AlertDescription>{failure ?? accessLogMessage('upstream-unavailable')}</AlertDescription>
-        </Alert>
+        <ScreenFailure
+          refused={refused}
+          duties={['audit_platform_access']}
+          title="No se pudo consultar el registro"
+          message={failure ?? accessLogMessage('upstream-unavailable')}
+        />
       ) : null}
 
       {state === 'ready' && page ? (
@@ -188,66 +241,93 @@ export function AccessLog() {
             <AlertDescription>{answerSentence(page)}</AlertDescription>
           </Alert>
 
-          {page.items.map((event) => (
-            <Card
-              key={`${event.occurred_at}-${event.actor_person_id}-${event.resource}`}
-              data-access-log-entry
-              data-exceptional={isExceptional(event) ? 'true' : 'false'}
-            >
-              <CardHeader>
-                <CardTitle role="heading" aria-level={3}>
-                  {event.resource}
-                </CardTitle>
-                <CardDescription>{formatInstant(event.occurred_at)}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FieldGroup>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`al-mode-${event.occurred_at}`}>
-                      Base del acceso
-                    </FieldLabel>
-                    <Badge
-                      id={`al-mode-${event.occurred_at}`}
-                      variant={modeTone(event.access_mode)}
-                    >
-                      {modeLabel(event.access_mode)}
-                    </Badge>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`al-actor-${event.occurred_at}`}>Quién accedió</FieldLabel>
-                    <code id={`al-actor-${event.occurred_at}`}>{event.actor_person_id}</code>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`al-subject-${event.occurred_at}`}>Sobre quién</FieldLabel>
-                    <code id={`al-subject-${event.occurred_at}`}>
-                      {event.subject_person_id ?? 'Sin persona afectada'}
-                    </code>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`al-result-${event.occurred_at}`}>Resultado</FieldLabel>
-                    <span id={`al-result-${event.occurred_at}`}>{resultLabel(event.result)}</span>
-                  </Field>
-                  <Field orientation="responsive">
-                    <FieldLabel htmlFor={`al-purpose-${event.occurred_at}`}>Propósito</FieldLabel>
-                    <span id={`al-purpose-${event.occurred_at}`}>{event.purpose}</span>
-                  </Field>
-                  {event.scope_code ? (
-                    <Field orientation="responsive">
-                      <FieldLabel htmlFor={`al-scope-${event.occurred_at}`}>Permiso</FieldLabel>
-                      <span id={`al-scope-${event.occurred_at}`}>
-                        {event.scope_code} · v{event.scope_version}
-                      </span>
-                    </Field>
-                  ) : null}
-                </FieldGroup>
+          {page.items.length > 0 ? (
+            <Table scrollAreaLabel="Accesos registrados" data-access-log-table>
+              <TableCaption>Accesos registrados</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Cuándo</TableHead>
+                  <TableHead>Qué se leyó</TableHead>
+                  <TableHead>Quién accedió</TableHead>
+                  <TableHead>Sobre quién</TableHead>
+                  <TableHead>Resultado</TableHead>
+                  <TableHead>Qué autorizó la lectura</TableHead>
+                  <TableHead>Propósito y permiso</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.items.map((event, index) => (
+                  <TableRow
+                    key={`${index}-${event.occurred_at}`}
+                    data-access-log-entry
+                    data-exceptional={isExceptional(event) ? 'true' : 'false'}
+                  >
+                    <TableCell>{formatInstant(event.occurred_at)}</TableCell>
+                    <TableCell>
+                      <code>{event.resource}</code>
+                    </TableCell>
+                    <TableCell>
+                      {event.actor_person_id ? (
+                        <RecordId id={event.actor_person_id} />
+                      ) : (
+                        'Asistente'
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {event.subject_person_id ? (
+                        <RecordId id={event.subject_person_id} />
+                      ) : (
+                        'Sin persona afectada'
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <span id={`al-result-${index}`}>{resultLabel(event.result)}</span>
+                    </TableCell>
+                    <TableCell data-access-log-basis>
+                      <Badge id={`al-mode-${index}`} variant={modeTone(event.access_mode)}>
+                        {modeLabel(event.access_mode)}
+                      </Badge>
+                      <p>{eventBasis(event)}</p>
+                    </TableCell>
+                    <TableCell>
+                      <span id={`al-purpose-${index}`}>{event.purpose}</span>
+                      {event.scope_code ? (
+                        <>
+                          <br />
+                          <span id={`al-scope-${index}`}>
+                            {event.scope_code} · v{event.scope_version}
+                          </span>
+                        </>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : null}
 
-                <Alert live="off" variant={isExceptional(event) ? 'warning' : 'info'}>
-                  <AlertTitle>Qué autorizó esta lectura</AlertTitle>
-                  <AlertDescription>{modeBasis(event.access_mode)}</AlertDescription>
-                </Alert>
-              </CardContent>
-            </Card>
-          ))}
+          {more === 'failed' ? (
+            <Alert live="polite" variant="warning" data-access-log-more-failure>
+              <AlertTitle>No se pudieron leer los siguientes accesos</AlertTitle>
+              <AlertDescription>
+                Lo que ves sigue siendo correcto, pero no es todo. Reintenta antes de responder.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {page.page.has_more ? (
+            <div data-form-actions>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void readMore()}
+                disabled={more === 'loading'}
+                data-access-log-more
+              >
+                Ver más accesos
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>

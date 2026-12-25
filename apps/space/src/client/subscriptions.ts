@@ -1,38 +1,31 @@
 /**
- * What I pay a gym, and what it offers — kept loadable by the test runner.
+ * What I pay a gym — kept loadable by the test runner.
  *
  * Same split as the programs flow: this holds what must be true, the transport holds the
  * fetch and the stored session.
  *
- * What has to be true here is one thing, and it is the thing an app gets wrong: **the key
- * is held per intention and never renewed on a retry.** Pressing "Suscribirme" twice on a
- * slow connection must be one subscription, and pressing it on a different plan must be a
- * different command. Cancelling one subscription and then another must not share a key
- * either, or the second cancellation comes back as a replay of the first and the screen
- * says something ended that did not.
+ * **The app never sells a gym plan (ADR-056).** Plans are chosen and paid on the Space web,
+ * so this flow only reads what she already pays and cancels it. Subscribing lives there.
  *
- * **Nothing here touches a card.** The checkout is opened against the organization's own
- * gateway with its own credential, which no client ever receives; what comes back is the
- * price and which provider, so the app knows which flow to open next.
+ * What has to be true here is one thing, and it is the thing an app gets wrong: **the key
+ * is held per intention and never renewed on a retry.** Cancelling one subscription and
+ * then another must not share a key, or the second cancellation comes back as a replay of
+ * the first and the screen says something ended that did not.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 import type { CommandHeaders } from '@allfitone/contracts/commands'
+import { intlLocale, type Dictionary, type Locale } from '../i18n'
 
 export type MyRelationship = AllfitV1Schemas['SpaceRelationship']
 export type RelationshipPage = AllfitV1Schemas['SpaceRelationshipPage']
-export type PlanOffer = AllfitV1Schemas['OrganizationPlanOffer']
-export type PlanOfferPage = AllfitV1Schemas['OrganizationPlanOfferPage']
 export type Subscription = AllfitV1Schemas['Subscription']
 export type SubscriptionList = AllfitV1Schemas['SubscriptionList']
-export type SubscriptionCheckout = AllfitV1Schemas['SubscriptionCheckout']
 export type SubscriptionTransition = AllfitV1Schemas['SubscriptionTransition']
 
 export interface SubscriptionTransport {
   readMyRelationships(): Promise<RelationshipPage>
-  readPlans(organizationId: string): Promise<PlanOfferPage>
   readMySubscriptions(): Promise<SubscriptionList>
-  subscribe(command: CommandHeaders, planVersionId: string): Promise<SubscriptionCheckout>
   cancel(command: CommandHeaders, subscriptionId: string): Promise<SubscriptionTransition>
 }
 
@@ -43,9 +36,7 @@ export interface SubscriptionFlowDependencies {
 
 export interface SubscriptionFlow {
   readMyRelationships(): Promise<readonly MyRelationship[]>
-  readPlans(organizationId: string): Promise<readonly PlanOffer[]>
   readMySubscriptions(): Promise<readonly Subscription[]>
-  subscribe(planVersionId: string): Promise<SubscriptionCheckout>
   cancel(subscriptionId: string): Promise<SubscriptionTransition>
 }
 
@@ -53,40 +44,24 @@ export function createSubscriptionFlow(
   dependencies: SubscriptionFlowDependencies,
 ): SubscriptionFlow {
   /*
-   * Per plan version and per subscription. Pressing one plan and then another is two
-   * intentions and must not share a key; pressing the same one twice is one. The key is
-   * dropped once the command has landed, so coming back to the same screen later is a new
-   * intention rather than a replay of something that already happened.
+   * Per subscription. The key is dropped once the command has landed, so a later attempt
+   * is a new intention rather than a replay of something that already happened.
    */
-  const subscribing = new Map<string, CommandHeaders>()
   const cancelling = new Map<string, CommandHeaders>()
 
-  function keyFor(pending: Map<string, CommandHeaders>, id: string): CommandHeaders {
-    const held = pending.get(id)
+  function keyFor(id: string): CommandHeaders {
+    const held = cancelling.get(id)
     if (held) return held
     const fresh = dependencies.newCommand()
-    pending.set(id, fresh)
+    cancelling.set(id, fresh)
     return fresh
   }
 
   return {
     readMyRelationships: async () => (await dependencies.transport.readMyRelationships()).data,
-    readPlans: async (organizationId) =>
-      (await dependencies.transport.readPlans(organizationId)).data,
     readMySubscriptions: async () => (await dependencies.transport.readMySubscriptions()).data,
-    async subscribe(planVersionId) {
-      const result = await dependencies.transport.subscribe(
-        keyFor(subscribing, planVersionId),
-        planVersionId,
-      )
-      subscribing.delete(planVersionId)
-      return result
-    },
     async cancel(subscriptionId) {
-      const result = await dependencies.transport.cancel(
-        keyFor(cancelling, subscriptionId),
-        subscriptionId,
-      )
+      const result = await dependencies.transport.cancel(keyFor(subscriptionId), subscriptionId)
       cancelling.delete(subscriptionId)
       return result
     },
@@ -116,25 +91,29 @@ export function payableRelationships(
  * The divisor is the ISO 4217 exponent and not what `Intl` would choose: for COP it
  * resolves to 0 decimals because Colombians do not write centavos, while the standard
  * minor unit is still 1/100. Dividing by the display preference shows a $120.000 plan as
- * $12.000.000 on the screen where somebody agrees to pay it.
+ * $12.000.000 on the screen where somebody reads what she pays.
  */
 const MINOR_UNIT_EXPONENT = 2
 
-export function formatPrice(amountMinor: number, currencyCode: string): string {
-  return new Intl.NumberFormat('es-CO', {
+export function formatPrice(amountMinor: number, currencyCode: string, locale: Locale): string {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: 'currency',
     currency: currencyCode,
   }).format(amountMinor / 10 ** MINOR_UNIT_EXPONENT)
 }
 
-export function periodLabel(billingPeriod: PlanOffer['billing_period']): string {
-  return billingPeriod === 'month' ? 'al mes' : 'al año'
+type GymPlansText = Dictionary['plans']['gym']
+
+export function periodLabel(
+  billingPeriod: Subscription['billing_period'],
+  text: GymPlansText,
+): string {
+  return billingPeriod === 'month' ? text.perMonth : text.perYear
 }
 
-export function statusLabel(status: Subscription['status']): string {
-  if (status === 'active') return 'Al día'
-  if (status === 'suspended') return 'En pausa'
-  return 'Terminada'
+/** One word per contract status, so a new status fails the type check here. */
+export function statusLabel(status: Subscription['status'], text: GymPlansText): string {
+  return text.status[status]
 }
 
 /**
@@ -144,8 +123,8 @@ export function statusLabel(status: Subscription['status']): string {
  * still her gym. What stops is the training going forward. Saying only "en pausa" leaves
  * her to guess, and the guess people make is that they lost everything.
  */
-export function pausedExplanation(organizationName: string): string {
-  return `${organizationName} pausó tu plan por un pago pendiente. Tus sesiones futuras con ellos quedan en pausa, pero no se borró nada: tu historial está completo y los permisos que diste siguen en pie. Cuando el pago se resuelva, todo vuelve sin que tengas que aceptar nada otra vez.`
+export function pausedExplanation(organizationName: string, text: GymPlansText): string {
+  return text.paused(organizationName)
 }
 
 /**
@@ -155,45 +134,12 @@ export function pausedExplanation(organizationName: string): string {
  * telling her that cancelling also cuts the gym's access would be telling her something
  * false about her own data.
  */
-export function cancellationExplanation(organizationName: string): string {
-  return `Dejas de pagarle a ${organizationName}. Tu Fitness ID, tu historial y lo que registraste siguen siendo tuyos. Cancelar el pago no termina tu vínculo con el gimnasio ni le retira los permisos que le diste: si además quieres eso, se decide aparte.`
+export function cancellationExplanation(organizationName: string, text: GymPlansText): string {
+  return text.cancellation(organizationName)
 }
 
-export type SubscribeRefusal = 'not-offered' | 'cannot-charge' | 'already-paying' | 'unavailable'
-
-/**
- * Each failure named after what she can do about it.
- *
- * `cannot-charge` is the one worth separating: the gym has not connected a gateway, so
- * there is nowhere for the money to go. It is not her problem to fix and retrying will not
- * help, so the screen says to talk to the gym instead of offering a button.
- */
-export function subscribeRefusalFor(failure: string): SubscribeRefusal {
-  if (failure === 'not-found') return 'not-offered'
-  if (failure === 'conflict') return 'cannot-charge'
-  return 'unavailable'
-}
-
-export function subscribeRefusalMessage(
-  refusal: SubscribeRefusal,
-  organizationName: string,
-): string {
-  if (refusal === 'not-offered') {
-    return 'Este plan ya no está disponible. Vuelve a cargar los planes del gimnasio para ver los que sí.'
-  }
-  if (refusal === 'cannot-charge') {
-    return `${organizationName} todavía no tiene cómo recibir el pago, o ya tienes un plan con ellos. Habla con el gimnasio: no es algo que puedas resolver desde aquí.`
-  }
-  if (refusal === 'already-paying') {
-    return `Ya tienes un plan con ${organizationName}.`
-  }
-  return 'No pudimos crear el plan. No se te cobró nada, así que puedes intentarlo otra vez.'
-}
-
-export function cancelRefusalMessage(failure: string): string {
-  if (failure === 'not-found') {
-    return 'Este plan ya no está. Vuelve a cargar tus planes para ver cómo están ahora.'
-  }
+export function cancelRefusalMessage(failure: string, text: GymPlansText): string {
+  if (failure === 'not-found') return text.cancelRefusal.notFound
   // Nothing was written, which is what makes offering a retry honest.
-  return 'No pudimos cancelar el plan. No se cambió nada, así que puedes intentarlo otra vez.'
+  return text.cancelRefusal.unavailable
 }

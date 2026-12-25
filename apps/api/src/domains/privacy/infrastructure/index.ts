@@ -22,14 +22,22 @@ import type {
   ErasureRequestDatabase,
   LegalHold,
   LegalHoldDatabase,
+  LegalHoldPage,
   ScopeCommandResult,
   ScopeDefinition,
   ScopeDefinitionDatabase,
   AuthorizedScope,
   AuthorizedScopeDatabase,
+  SessionVisibilityCommand,
+  SessionVisibilityDatabase,
+  SessionVisibilityDenial,
+  MyAccessEvent,
+  MyAccessLogDatabase,
 } from '../domain/index.js'
+import { DEFAULT_ACCESS_EVENT_PAGE, encodeAccessEventCursor } from '../domain/index.js'
 
 type CommandRow = { result: ScopeDefinition; replayed: boolean }
+type AccessEventRow = AccessEvent & { access_event_id: string; cursor_at: string }
 
 /**
  * The log and the count of what was withheld are read in **one** transaction. Two
@@ -43,15 +51,25 @@ export function createAccessLogDatabase(): AccessLogDatabase {
   return {
     read: (input) =>
       inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
-        const items = await transaction<AccessEvent[]>`
-          select * from privacy.list_access_events(
+        const limit = input.limit ?? DEFAULT_ACCESS_EVENT_PAGE
+        // One row more than the page answers "is there another" in the same query. The
+        // cursor keeps PostgreSQL's microseconds, which a Date would round away.
+        const rows = await transaction<AccessEventRow[]>`
+          select page.*,
+            to_char(page.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+              as cursor_at
+          from privacy.page_access_events(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
             ${input.filterActorPersonId ?? null}::uuid,
             ${input.filterSubjectPersonId ?? null}::uuid,
             ${input.from ?? null}::timestamptz, ${input.to ?? null}::timestamptz,
-            ${input.limit ?? null}::integer
-          )
+            ${limit + 1}::integer,
+            ${input.cursor?.at ?? null}::timestamptz, ${input.cursor?.id ?? null}::uuid
+          ) as page
         `
+        const hasMore = rows.length > limit
+        const visible = rows.slice(0, limit)
+        const last = visible.at(-1)
         const [withheld] = await transaction<{ count_withheld_access_events: number }[]>`
           select * from privacy.count_withheld_access_events(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
@@ -62,8 +80,27 @@ export function createAccessLogDatabase(): AccessLogDatabase {
         `
         if (!withheld) throw new Error('PostgreSQL did not count the withheld access events')
         return {
-          items,
+          // Named field by field: the record's id is for the cursor and is not shown.
+          items: visible.map((row): AccessEvent => ({
+            actor_person_id: row.actor_person_id,
+            subject_person_id: row.subject_person_id,
+            resource: row.resource,
+            resource_id: row.resource_id,
+            purpose: row.purpose,
+            result: row.result,
+            scope_code: row.scope_code,
+            scope_version: row.scope_version,
+            access_mode: row.access_mode,
+            occurred_at: row.occurred_at,
+          })),
           withheld_from_you: withheld.count_withheld_access_events,
+          page: {
+            has_more: hasMore,
+            next_cursor:
+              hasMore && last
+                ? encodeAccessEventCursor({ at: last.cursor_at, id: last.access_event_id })
+                : null,
+          },
         } satisfies AccessEventPage
       }),
   }
@@ -79,6 +116,18 @@ export function createLegalHoldDatabase(): LegalHoldDatabase {
   const sql = database()
 
   return {
+    list: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ page: LegalHoldPage }[]>`
+          select privacy.list_legal_holds(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
+            ${input.status}, ${input.limit}::integer
+          ) as page
+        `
+        if (!row) throw new Error('PostgreSQL did not list the legal holds')
+        return row.page
+      }),
+
     apply: (input) =>
       inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
         const [row] = await transaction<HoldRow[]>`
@@ -86,7 +135,8 @@ export function createLegalHoldDatabase(): LegalHoldDatabase {
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
             ${input.application.scope_description}, ${input.application.reason_code},
             ${input.application.case_reference}, ${input.application.valid_to}::timestamptz,
-            ${input.application.disposition_item_ids}::uuid[],
+            ${input.application.subject_person_id}::uuid,
+            ${input.application.data_classification_codes}::text[],
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
           )
         `
@@ -283,6 +333,103 @@ export function createMyConsentDatabase(
   }
 }
 
+interface DenialRow {
+  id: string
+  executed_session_id: string
+  relationship_id: string
+  organization_id: string
+  organization_name: string
+  denied_at: Date
+  session_started_at: Date
+  activity_type_name: string
+}
+
+/**
+ * PostgreSQL access for what she hides (`OP-PRV-006`, `OP-PRV-007`, `OP-PRV-017`).
+ *
+ * As the person, like her consents. A page is keyed on the millisecond the cursor can
+ * carry; a finer key would skip denials made within the same millisecond.
+ */
+export function createSessionVisibilityDatabase(
+  sql: ReturnType<typeof database> = database(),
+): SessionVisibilityDatabase {
+  type DecisionRow = { result: SessionVisibilityDenial | null; replayed: boolean }
+  const decide = (
+    command: SessionVisibilityCommand,
+    run: (transaction: postgres.TransactionSql) => Promise<DecisionRow[]>,
+  ) =>
+    measureRequestPhase('business-db', async () => {
+      const result = await sql.begin(async (transaction) => {
+        await asPerson(transaction, command.personId)
+        const [row] = await run(transaction)
+        return { row }
+      })
+      const { row } = result
+      if (!row?.result) throw new Error('PostgreSQL did not return the session visibility')
+      return { resource: row.result, replayed: row.replayed }
+    })
+
+  return {
+    hide: (command) =>
+      decide(
+        command,
+        (transaction) => transaction<DecisionRow[]>`
+          select * from privacy.hide_session(
+            ${command.personId}::uuid, ${command.executionId}::uuid,
+            ${command.relationshipId}::uuid, ${command.idempotencyKey}::uuid,
+            ${command.commandId}::uuid, ${Buffer.from(command.requestHash)}::bytea
+          )
+        `,
+      ),
+    restore: (command) =>
+      decide(
+        command,
+        (transaction) => transaction<DecisionRow[]>`
+          select * from privacy.restore_session(
+            ${command.personId}::uuid, ${command.executionId}::uuid,
+            ${command.relationshipId}::uuid, ${command.idempotencyKey}::uuid,
+            ${command.commandId}::uuid, ${Buffer.from(command.requestHash)}::bytea
+          )
+        `,
+      ),
+    listMine: (input) =>
+      measureRequestPhase('business-db', async () => {
+        const result = await sql.begin(async (transaction) => {
+          await asPerson(transaction, input.personId)
+          return {
+            rows: await transaction<DenialRow[]>`
+              select * from privacy.list_my_session_denials(
+                ${input.personId}::uuid, ${input.limit + 1}::integer,
+                ${input.cursor?.deniedAt ?? null}::timestamptz, ${input.cursor?.id ?? null}::uuid
+              )
+            `,
+          }
+        })
+        const hasMore = result.rows.length > input.limit
+        const visible = result.rows.slice(0, input.limit)
+        const last = visible.at(-1)
+        return {
+          items: visible.map((row) => ({
+            executed_session_id: row.executed_session_id,
+            relationship_id: row.relationship_id,
+            organization: { id: row.organization_id, display_name: row.organization_name },
+            status: 'active' as const,
+            denied_at: row.denied_at.toISOString(),
+            restored_at: null,
+            session: {
+              started_at: row.session_started_at.toISOString(),
+              activity_type_name: row.activity_type_name,
+            },
+          })),
+          hasMore,
+          ...(hasMore && last
+            ? { nextCursor: { deniedAt: last.denied_at.toISOString(), id: last.id } }
+            : {}),
+        }
+      }),
+  }
+}
+
 async function asPerson(transaction: postgres.TransactionSql, personId: string): Promise<void> {
   await transaction`
     select set_config('app.actor_kind', 'person', true),
@@ -354,5 +501,69 @@ function toAuthorizedScope(row: AuthorizedScopeRow): AuthorizedScope {
     purpose: row.purpose,
     granted_at: row.granted_at.toISOString(),
     revoked_at: row.revoked_at ? row.revoked_at.toISOString() : null,
+  }
+}
+
+type MyAccessEventRow = {
+  id: string
+  cursor_at: string
+  occurred_at: string
+  actor_kind: MyAccessEvent['actor']['kind']
+  actor_display_name: string | null
+  organization_id: string | null
+  organization_display_name: string | null
+  attendance: MyAccessEvent['attendance']
+  access_mode: MyAccessEvent['access_mode']
+  scope_code: MyAccessEvent['scope_code']
+  scope_version: number | null
+  resource: string
+  result: MyAccessEvent['result']
+  purpose?: MyAccessEvent['purpose']
+}
+
+/**
+ * OP-PRV-015. One row more than the page answers whether there is another; the cursor
+ * keeps PostgreSQL's microseconds, which a Date would round away and skip records with.
+ */
+export function createMyAccessLogDatabase(sql: postgres.Sql = database()): MyAccessLogDatabase {
+  return {
+    listMine: (query) =>
+      measureRequestPhase('business-db', async () => {
+        const rows = await sql.begin(async (transaction) => {
+          await asPerson(transaction, query.personId)
+          return transaction<MyAccessEventRow[]>`
+            select event.*,
+              to_char(event.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+                as cursor_at
+            from privacy.list_my_access_events(
+              ${query.personId}::uuid, ${query.scopeCode ?? null}::text,
+              ${query.limit + 1}::integer,
+              ${query.cursor?.at ?? null}::timestamptz, ${query.cursor?.id ?? null}::uuid
+            ) as event
+          `
+        })
+        const visible = rows.slice(0, query.limit)
+        const last = visible.at(-1)
+        return {
+          items: visible.map((row): MyAccessEvent => ({
+            occurred_at: row.occurred_at,
+            actor: { kind: row.actor_kind, display_name: row.actor_display_name },
+            organization:
+              row.organization_id && row.organization_display_name
+                ? { id: row.organization_id, display_name: row.organization_display_name }
+                : null,
+            attendance: row.attendance,
+            access_mode: row.access_mode,
+            scope_code: row.scope_code,
+            scope_version: row.scope_version,
+            resource: row.resource,
+            result: row.result,
+            // The API deploys before the migration that adds the column.
+            purpose: row.purpose ?? null,
+          })),
+          hasMore: rows.length > query.limit,
+          last: last ? { at: last.cursor_at, id: last.id } : null,
+        }
+      }),
   }
 }

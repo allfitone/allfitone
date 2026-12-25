@@ -25,7 +25,7 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import { formatAmount } from './platform-plans'
-import { isValidCaseReference } from './support-metadata'
+import { isValidCaseReference, normalizeCaseReference } from './case-reference'
 
 export type OrganizationFile = AllfitV1Schemas['BackofficeOrganizationFile']
 export type FileTeamMember = OrganizationFile['team'][number]
@@ -158,17 +158,53 @@ export const IDENTIFIERS_NOTE =
 /** Only a traceable case opens a person's card; without one there is no link to offer. */
 export function memberCardHref(personId: string, caseReference: string): string | undefined {
   if (!isValidCaseReference(caseReference)) return undefined
-  return `/people/${personId}?case_reference=${encodeURIComponent(caseReference.trim())}`
+  return `/people/${personId}?case_reference=${encodeURIComponent(normalizeCaseReference(caseReference))}`
 }
 
 export function handsOverHere(file: OrganizationFile): boolean {
   return file.organization.status === 'unclaimed' || file.organization.status === 'cancelled'
 }
 
+export const ORGANIZATION_TABS = [
+  'summary',
+  'handover',
+  'team',
+  'invitations',
+  'plan',
+  'suspension',
+] as const
+
+export type OrganizationTab = (typeof ORGANIZATION_TABS)[number]
+
+/**
+ * A gym nobody claimed is about its handover and has no team or clients to invite; a
+ * claimed one is the other way round. Its owner's own gym was never handed over at all.
+ */
+export function organizationTabs(file: OrganizationFile): readonly OrganizationTab[] {
+  const without: OrganizationTab = handsOverHere(file) ? 'invitations' : 'handover'
+  return ORGANIZATION_TABS.filter((tab) => tab !== without)
+}
+
+/** An unknown tab, or one this gym does not have, opens the summary. */
+export function organizationTabFromQuery(
+  value: string | null,
+  tabs: readonly OrganizationTab[],
+): OrganizationTab {
+  return tabs.find((tab) => tab === value) ?? 'summary'
+}
+
+export function organizationFileHref(
+  organizationId: string,
+  tab: OrganizationTab = 'summary',
+): string {
+  const file = `/organizations/${organizationId}`
+  return tab === 'summary' ? file : `${file}?tab=${tab}`
+}
+
 export function fileMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Tu sesión no tiene vigente un deber que permita abrir la ficha: soporte o ciclo de vida de gimnasios. Los deberes vencen por diseño: pide que te lo asignen de nuevo.',
+      'Tu sesión no tiene vigente un deber que permita abrir la ficha: soporte o ciclo de vida de gimnasios. Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     'not-found': 'Ese gimnasio no existe.',
     'invalid-request': 'La dirección de la ficha no se pudo leer. Ábrela desde el directorio.',
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',

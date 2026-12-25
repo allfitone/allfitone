@@ -48,23 +48,28 @@ apply to the database — see [Database](#8-database).
 Do not conflate these:
 
 - **Repository** — where code lives. One monorepo.
-- **Deployable** — what ships as a unit. Six of them.
+- **Deployable** — what ships as a unit. Seven of them.
 
-One repository producing six deployables is the normal case, not a compromise.
+One repository producing seven deployables is the normal case, not a compromise.
 
-| Deployable       | Source                | How it ships                    |
-| ---------------- | --------------------- | ------------------------------- |
-| `api`            | `apps/api`            | Vercel Functions (Node runtime) |
-| `worker`         | `apps/worker`         | Cron-invoked consumers          |
-| `studio-web`     | `apps/studio-web`     | Web build                       |
-| `backoffice-web` | `apps/backoffice-web` | Web build                       |
-| `space`          | `apps/space`          | EAS Build to app stores         |
-| `space-web`      | `apps/space-web`      | Web build                       |
+| Deployable       | Source                | How it ships                                |
+| ---------------- | --------------------- | ------------------------------------------- |
+| `api`            | `apps/api`            | Node container on ECS, behind the ALB       |
+| `worker`         | `apps/worker`         | Node container on ECS with its own schedule |
+| `assistant`      | `apps/assistant`      | Node container on ECS with its own schedule |
+| `studio-web`     | `apps/studio-web`     | Next container on ECS, behind CloudFront    |
+| `backoffice-web` | `apps/backoffice-web` | Next container on ECS, behind CloudFront    |
+| `space`          | `apps/space`          | EAS Build to app stores                     |
+| `space-web`      | `apps/space-web`      | Next container on ECS, behind CloudFront    |
 
 ### One backend, four surfaces
 
 `/space/v1`, `/studio/v1`, `/catalog/v1` and `/backoffice/v1` are different views
 of the same domain, not different backends.
+
+`/catalog/v1` serves Space, which authenticates with a bearer token. A web
+product reads the global catalogue under its own surface, because its session
+cookie is scoped to that path; `application.contract.test.ts` enforces it.
 
 Every product flow crosses products: the professional assigns in Studio, the
 person executes in Space, the result returns to Studio. Splitting the backend by
@@ -81,15 +86,24 @@ If a split is ever needed, it happens **by domain** and only on measured evidenc
 apps/
   api/            Hono + TypeScript · the four REST surfaces
   worker/         Outbox consumers and scheduled jobs
+  assistant/      The assistant's own service, as the role `allfit_assistant`
   studio-web/     Client of /studio/v1
   backoffice-web/ Client of /backoffice/v1
   space/          Expo · client of /space/v1
-  space-web/      Public landing of Allfit Space · no API client
+  space-web/      Public landing of Allfit Space · waitlist relay to /space/v1
 packages/
-  auth-provider/  Port and adapter for the identity provider
-  queue/          Port and adapter for the job queue
-  contracts/      OpenAPI specification and generated DTOs
-  db/             Migrations, schema and types
+  ai-provider/      Port and adapters for the model vendors (AI Gateway, Bedrock)
+  auth-provider/    Port and adapter for the identity provider
+  coaching-proposals/ What the assistant may propose to change in a plan
+  contracts/        OpenAPI specification and generated DTOs
+  db/               Migrations, schema and types
+  food-recognition/ Meal-photo recognition, a task over the model port
+  notifications/    Notification ports and provider adapters
+  object-store/     Port and adapter for private objects
+  queue/            Port and adapter for the job queue
+  store-billing/    Port and adapters for App Store and Google Play
+  telemetry/        Closed telemetry contracts and provider-neutral ports
+  weekly-summary/   The weekly summary of Space, a task over the model port
 ```
 
 `apps/` are things that **run**. `packages/` are things that get **used**. If it
@@ -152,7 +166,7 @@ A monorepo earns its keep only while the projects inside it stay separable; the
 moment one app reaches into another, they are one tangled app that merely looks
 like two, and nothing can be extracted or deployed independently again.
 
-Six rules live in `eslint.config.js`. They fail CI, not code review.
+The boundary rules below live in `eslint.config.js`. They fail CI, not code review.
 
 | #   | Rule                                                                      |
 | --- | ------------------------------------------------------------------------- |
@@ -162,6 +176,9 @@ Six rules live in `eslint.config.js`. They fail CI, not code review.
 | 4   | **An app never imports another app** — by workspace name or relative path |
 | 5   | A domain is reached through its `index.ts`, never into its internals      |
 | 6   | A handler never executes SQL                                              |
+| 7   | Only `packages/object-store` imports the storage SDK                      |
+| 8   | Only `packages/store-billing` imports the App Store and Google Play SDKs  |
+| 9   | Only `packages/ai-provider` imports a model SDK (ADR-045)                 |
 
 Never disable one inline.
 
@@ -227,6 +244,13 @@ would create a second source of truth that silently drifts from the first.
 `VerifiedToken` in `packages/auth-provider` deliberately cannot carry them. If you
 find yourself wanting to widen that type, stop.
 
+**One bounded exception: `auth_time`.** It says when the person last actively
+authenticated, and a refresh never advances it. It is authentication, never
+authorization. It travels as `VerifiedToken.authenticatedAt` and is stored in
+`identity.access_sessions.authenticated_at`, where PostgreSQL decides whether a
+Studio sign-in is recent enough for a step-up (the historical access case,
+STUDIO-54..56). Nothing else in the token may join it.
+
 ### Three applications, one directory
 
 One provider environment per deployment environment, with three applications —
@@ -285,8 +309,11 @@ Consequences you must respect:
 - `infrastructure/` calls database functions directly. Do not build a portable
   repository abstraction to hide the engine — the engine is the point. Thin
   interfaces for test mocking are fine; portability layers are not.
-- **One runtime role.** `allfit_api` is the only runtime database role. There is no
-  per-surface role and no direct client access.
+- **One runtime role for people, and one that only reads for the assistant.**
+  `allfit_api` serves every surface; there is no per-surface role and no direct
+  client access. `allfit_assistant` (ADR-057) has no privilege on any table or
+  command: it executes the `intelligence` functions granted to it by name, and
+  `T-ITL-ACTOR-04` fails when it can execute anything else.
 - Supabase is used **only as PostgreSQL**. No `auth.uid()`, no `anon`/
   `authenticated` roles, no proprietary features. This is what keeps the database
   host replaceable at zero cost.
@@ -306,7 +333,7 @@ Every authorized read follows this sequence. It lives in `platform/db` and
 7. Commit.
 
 Steps 1, 2, 4 and 6 are application code. The database requires them but cannot
-perform them for you. That is precisely why there is one API and one runtime role.
+perform them for you. That is precisely why there is one API and one role that acts for people.
 
 ### Cross-system writes
 
@@ -316,6 +343,10 @@ effective value does not move until the external side confirms.
 
 Never write to an external provider inside an HTTP request that also writes to the
 database.
+
+One bounded exception: changing a password (`OP-IDN-066`, ADR-051 in `allfitone-docs`).
+The outbox would have to hold the password, so the request sets it in the provider and
+only then records the change, without it. Nothing else may follow this path.
 
 ---
 
@@ -354,6 +385,46 @@ await sql`select set_config('app.actor_account_id', ${id}, true)`
 Use the domain vocabulary from `allfitone-docs`. A `service_relationship` is not
 a "subscription" and a `person` is not a "user". Names carry meaning that took
 real analysis to settle.
+
+**A commercial name is never a technical name.** The AI assistant may be marketed
+under a name that can change; that name lives in copy only. Code, packages,
+schemas, tables and enum values, routes and `operationId`s, environment
+variables, telemetry events, AWS resources and consent codes use neutral terms
+(`ai-provider`, `intelligence`). What a model produced records the exact model
+that produced it, never a brand (ADR-018, ADR-045).
+
+### Design tokens
+
+**An `--afo-*` token an app's stylesheet reads must exist in the version that
+app installs.** `bun run check:design-tokens` enforces it, inside `bun run
+lint`, and it fails CI rather than code review.
+
+The reason it needs a gate: a `var()` with no value is invalid at
+computed-value time, which drops the **whole declaration**. The property then
+falls back to its initial value — `border-style: none`, `margin: 0` — so the
+rule silently does nothing. Nothing else catches it. Two invented tokens
+(`--afo-color-border`, which does not exist beside `-subtle`/`-default`/
+`-strong`, and `--afo-space-7`, a rung the scale does not have) left ten Studio
+screens without their separators from the day they were written, through the
+build, the type check, the lint and 2 400 end-to-end tests.
+
+Two consequences worth knowing:
+
+- **Each app is checked against its own copy.** The web apps run different
+  `@allfitone/react` versions, so a token that exists in the newest is not
+  necessarily available where it is used.
+- **`var(--afo-x, fallback)` is legitimate**, and so is a variable the
+  stylesheet defines for itself. A fallback is what makes an absent token
+  harmless.
+- **Outside `--afo-*`, a fallback excuses nothing.** Any other name must be
+  defined by the installed Design System's stylesheets, by the app's own, or by
+  its code (inline, or a `next/font` variable). Backoffice read
+  `--color-warning` and `--spacing-2`, which nothing defines, so their
+  fallbacks always won and the warning stripes were white.
+
+Read a value from the token source before using it, never from memory: the
+Design System's own `Separator` resolves `bg-border` to
+`--afo-color-border-subtle`, which is what a hairline uses.
 
 ---
 

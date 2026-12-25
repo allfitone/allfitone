@@ -14,7 +14,8 @@
  * stays queued for a later sweep and does not undo what the person did.
  *
  * **Recognising a photo stores nothing and invents nothing** (ADR-041). Without the
- * current consent the photo never leaves Allfit. It is sanitised to 1024 px before it
+ * current consent the photo never leaves Allfit, and the current consent is the
+ * recogniser's own: the text that names where it sends a photo. It is sanitised to 1024 px before it
  * does, the recogniser says only what it sees and how much, and every nutrient comes from
  * the catalogue food that name meets. Only when no food matches does the model's own
  * estimate stand in, marked `estimated` for the app to say so (ADR-041 as amended). What
@@ -24,10 +25,11 @@
 
 import { randomUUID } from 'node:crypto'
 import { nutrientValue } from '@allfitone/contracts/nutrients'
-import { DETAIL_CODES, type Estimate, type FoodRecognizer } from '@allfitone/food-recognition'
+import { DETAIL_CODES, type Estimate, type FoodRecognition } from '@allfitone/food-recognition'
 import type { ObjectStore } from '@allfitone/object-store'
 
 import type {
+  MealDeletionHeld,
   MealRow,
   MealRowPage,
   NutritionCommand,
@@ -52,13 +54,19 @@ import type {
 
 /** The longest a phone may hold a read of a private photo (contract, ADR-027). */
 const SIGNED_SECONDS = 300
-/** The consent text a person must have accepted before a photo is recognised. */
-export const CURRENT_CONSENT_VERSION = '2026-10-04'
 /** Enough for a model to see a plate; less to send than what is kept. */
 const RECOGNITION_SIDE = 1024
 const SURE_ENOUGH = 0.6
 
 /** Recognition was asked for before the person accepted its current consent. */
+/** The day's recognitions are used up (TECH-405): the next one frees up in this many seconds. */
+export class RecognitionQuotaExhausted extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super('the recognitions of the last 24 hours are used up')
+    this.name = 'RecognitionQuotaExhausted'
+  }
+}
+
 export class ConsentRequired extends Error {
   constructor() {
     super('recognition consent is required')
@@ -109,7 +117,10 @@ export interface SpaceNutritionService {
       patch: NutritionMealPatch
     },
   ): Promise<NutritionMeal>
-  deleteMeal(input: NutritionCommand & { personId: string; mealId: string }): Promise<void>
+  /** Null once deleted; otherwise why it is not, yet (HU-BO-033 c3). */
+  deleteMeal(
+    input: NutritionCommand & { personId: string; mealId: string },
+  ): Promise<MealDeletionHeld | null>
   readDailySummaries(
     input: Parameters<NutritionDatabase['readDailySummaries']>[0],
   ): Promise<NutritionDailySummaryPage>
@@ -143,7 +154,7 @@ export function createSpaceNutritionService(
   database: NutritionDatabase,
   store: ObjectStore,
   sanitizer: PhotoSanitizer,
-  recognizer: FoodRecognizer,
+  { recognizer, consent: currentConsent }: FoodRecognition,
 ): SpaceNutritionService {
   const consentOf = async (
     personId: string,
@@ -151,7 +162,7 @@ export function createSpaceNutritionService(
   ): Promise<NutritionRecognitionConsent> => {
     const row = await database.readConsent({ personId, requestId })
     return {
-      current_version: CURRENT_CONSENT_VERSION,
+      current_version: currentConsent,
       accepted_version: row?.accepted_version ?? null,
       accepted_at: row?.accepted_at ?? null,
     }
@@ -226,8 +237,12 @@ export function createSpaceNutritionService(
     },
 
     async deleteMeal(input) {
-      const { disposed_media_ref } = await database.deleteMeal(input)
-      await dispose(input.personId, disposed_media_ref)
+      const outcome = await database.deleteMeal(input)
+      if (!outcome.deleted) {
+        return { status: outcome.hold ? 'suspended' : 'pending', hold: outcome.hold }
+      }
+      await dispose(input.personId, outcome.disposed_media_ref)
+      return null
     },
 
     readDailySummaries: (input) => database.readDailySummaries(input),
@@ -247,9 +262,13 @@ export function createSpaceNutritionService(
       // The plan first: without it the photo is not even sanitised.
       await database.requireRecognition({ personId, requestId })
       const consent = await consentOf(personId, requestId)
-      if (consent.accepted_version !== CURRENT_CONSENT_VERSION) throw new ConsentRequired()
+      if (consent.accepted_version !== currentConsent) throw new ConsentRequired()
 
       const clean = await sanitizer.sanitize(Buffer.from(photo.content, 'base64'), RECOGNITION_SIDE)
+      // Claimed just before the model, which is what is paid for: a photo that does not
+      // decode costs nothing and takes nothing from the quota.
+      const wait = await database.claimRecognition({ personId, requestId })
+      if (wait > 0) throw new RecognitionQuotaExhausted(wait)
       const seen = await recognizer.recognize(clean)
       const foods = await database.matchFoods({
         personId,

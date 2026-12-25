@@ -23,6 +23,7 @@ function harness(overrides: Partial<SignOutDependencies> = {}) {
     clearSession: async () => {
       calls.push('clear')
     },
+    unsentWorkouts: async () => [],
     openExecutionId: async () => null,
     ...overrides,
   })
@@ -72,14 +73,14 @@ describe('the phone forgets, whatever else happens', () => {
   })
 })
 
-describe('an unsynced workout stops it once', () => {
+describe('an open workout stops it once', () => {
   const open = { openExecutionId: async () => EXECUTION_ID }
 
   test('T-SP-SIGNOUT-05 refuses the first time and names the workout', async () => {
     const { flow, calls } = harness(open)
 
     expect(await flow.signOut()).toEqual({
-      state: 'unsynced-workout',
+      state: 'open-workout',
       executionId: EXECUTION_ID,
     })
     expect(calls).toEqual([])
@@ -101,5 +102,115 @@ describe('an unsynced workout stops it once', () => {
 
     expect((await flow.signOut()).state).toBe('signed-out')
     expect(calls).toEqual(['revoke', 'clear'])
+  })
+})
+
+describe('what only the phone has is not lost in silence (TECH-426)', () => {
+  const offline = async () => {
+    throw new Error('offline')
+  }
+  const workout = (sets: number, send: () => Promise<void> = offline, executionId = EXECUTION_ID) =>
+    ({ executionId, sets, send }) as const
+
+  test('T-SP-SIGNOUT-08 with no signal it stops, and says how many sets were not sent', async () => {
+    const { flow, calls } = harness({
+      unsentWorkouts: async () => [workout(3)],
+      openExecutionId: offline,
+    })
+
+    expect(await flow.signOut()).toEqual({
+      state: 'unsynced-workout',
+      executionId: EXECUTION_ID,
+      sets: 3,
+    })
+    expect(calls).toEqual([])
+  })
+
+  test('T-SP-SIGNOUT-09 with signal it sends them, and only the open workout is left to say', async () => {
+    let sent = 0
+    const { flow } = harness({
+      unsentWorkouts: async () => [workout(3, async () => void (sent += 1))],
+      openExecutionId: async () => EXECUTION_ID,
+    })
+
+    expect(await flow.signOut()).toEqual({ state: 'open-workout', executionId: EXECUTION_ID })
+    expect(sent).toBe(1)
+  })
+
+  test('T-SP-SIGNOUT-10 counts the sets of every workout that could not go', async () => {
+    const other = '019f9000-0000-7000-8000-000000000098'
+    const { flow } = harness({
+      unsentWorkouts: async () => [
+        workout(4, async () => undefined),
+        workout(1, offline, other),
+        workout(2),
+      ],
+    })
+
+    expect(await flow.signOut()).toEqual({
+      state: 'unsynced-workout',
+      executionId: other,
+      sets: 3,
+    })
+  })
+
+  test('T-SP-SIGNOUT-12 a copy that cannot be read never keeps her signed in', async () => {
+    const { flow, calls } = harness({ unsentWorkouts: offline })
+
+    expect((await flow.signOut()).state).toBe('signed-out')
+    expect(calls).toEqual(['revoke', 'clear'])
+  })
+
+  test('T-SP-SIGNOUT-11 insisting signs out, with the sets still unsent', async () => {
+    const { flow, calls } = harness({ unsentWorkouts: async () => [workout(3)] })
+
+    expect(await flow.signOut({ force: true })).toEqual({ state: 'signed-out' })
+    expect(calls).toEqual(['revoke', 'clear'])
+  })
+})
+
+describe('the phone stops receiving push on the way out (TECH-44)', () => {
+  test('T-SPC-UNIT-760 retires the push device first, while the session still holds', async () => {
+    const calls: string[] = []
+    const { flow } = harness({
+      transport: {
+        revoke: async () => {
+          calls.push('revoke')
+        },
+      },
+      clearSession: async () => {
+        calls.push('clear')
+      },
+      retirePushDevice: async () => {
+        calls.push('push')
+      },
+    })
+
+    expect((await flow.signOut()).state).toBe('signed-out')
+    expect(calls).toEqual(['push', 'revoke', 'clear'])
+  })
+
+  test('T-SPC-UNIT-761 a push retirement that fails never keeps her signed in', async () => {
+    const { flow, calls } = harness({
+      retirePushDevice: async () => {
+        throw new Error('offline')
+      },
+    })
+
+    expect((await flow.signOut()).state).toBe('signed-out')
+    expect(calls).toEqual(['revoke', 'clear'])
+  })
+
+  test('T-SPC-UNIT-762 an open workout stops it before push is touched', async () => {
+    let retired = false
+    const { flow } = harness({
+      openExecutionId: async () => EXECUTION_ID,
+      retirePushDevice: async () => {
+        retired = true
+      },
+    })
+
+    expect((await flow.signOut()).state).toBe('open-workout')
+    expect(retired).toBe(false)
   })
 })

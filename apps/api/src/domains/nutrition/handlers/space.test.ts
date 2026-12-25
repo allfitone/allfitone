@@ -5,7 +5,11 @@ import { ObjectStoreError } from '@allfitone/object-store'
 import { Hono } from 'hono'
 
 import { SpaceActorError, type SpaceActorResolver } from '../../identity/index.js'
-import { ConsentRequired, type SpaceNutritionService } from '../application/index.js'
+import {
+  ConsentRequired,
+  RecognitionQuotaExhausted,
+  type SpaceNutritionService,
+} from '../application/index.js'
 import { PhotoRejected, type NutritionMeal } from '../domain/index.js'
 import { spaceNutritionRoutes } from './space.js'
 
@@ -41,7 +45,7 @@ function harness(overrides: Partial<SpaceNutritionService> = {}, actorFails = fa
     readMeal: async () => meal,
     listMeals: async () => ({ data: [meal], page: { next_cursor: null, has_more: false } }),
     reviseMeal: async () => ({ ...meal, revision_number: 3 }),
-    deleteMeal: async () => undefined,
+    deleteMeal: async () => null,
     readDailySummaries: async () => ({ data: [], streak_days: 4, visible_from: null }),
     readGoals: async () => ({ active: null, proposals: [] }),
     publishGoal: async () => {
@@ -77,7 +81,12 @@ function harness(overrides: Partial<SpaceNutritionService> = {}, actorFails = fa
     '/space/v1',
     spaceNutritionRoutes(
       service,
-      async () => ({ subject: 'sub', sessionId: 'sid', surface: 'space' as const }),
+      async () => ({
+        subject: 'sub',
+        sessionId: 'sid',
+        surface: 'space' as const,
+        authenticatedAt: null,
+      }),
       actors,
     ),
   )
@@ -328,6 +337,21 @@ describe('deleting, the day and the goal', () => {
     expect((await send(harness(), 'DELETE', `/meals/${MEAL}`, commanded)).status).toBe(204)
   })
 
+  test('T-NUT-API-23 a meal a legal hold keeps answers 202 with the ground and the end', async () => {
+    const held = {
+      status: 'suspended' as const,
+      hold: { reason_code: 'judicial_order' as const, valid_to: '2027-02-01T00:00:00.000Z' },
+    }
+    const response = await send(
+      harness({ deleteMeal: async () => held }),
+      'DELETE',
+      `/meals/${MEAL}`,
+      commanded,
+    )
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual(held)
+  })
+
   test('T-NUT-API-13 the days carry the streak, in at most 31 days', async () => {
     const response = await send(
       harness(),
@@ -469,6 +493,17 @@ describe('the catalogue, recognition and its consent (ADR-041)', () => {
         })
       ).status,
     ).toBe(400)
+    // TECH-405: past the quota, a 429 that says how long until the next one frees up.
+    const quota = await send(
+      harness({ recognize: async () => Promise.reject(new RecognitionQuotaExhausted(3600)) }),
+      'POST',
+      '/recognitions',
+      commanded,
+      photoBody,
+    )
+    expect(quota.status).toBe(429)
+    expect(quota.headers.get('retry-after')).toBe('3600')
+    expect(await quota.json()).toEqual({ error: { code: 'rate-limited' } })
   })
 
   test('T-NUT-API-19 the consent is read, and accepted only as a command', async () => {

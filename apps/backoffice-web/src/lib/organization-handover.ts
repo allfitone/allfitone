@@ -18,6 +18,7 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import { formatInstant } from './platform-access'
+import { staffName } from './platform-staff'
 
 export type OrganizationHandover = AllfitV1Schemas['OrganizationHandover']
 export type OrganizationHandoverCreate = AllfitV1Schemas['OrganizationHandoverCreate']
@@ -27,7 +28,7 @@ export type PartyKind = AllfitV1Schemas['OrganizationPartyKind']
 export const ORGANIZATION_TYPES: ReadonlyArray<{ code: OrganizationTypeCode; label: string }> = [
   { code: 'gym', label: 'Gimnasio' },
   { code: 'studio', label: 'Estudio' },
-  { code: 'professional_practice', label: 'Práctica profesional' },
+  { code: 'professional_practice', label: 'Profesional independiente' },
 ]
 
 export const PARTY_KINDS: ReadonlyArray<{ code: PartyKind; label: string }> = [
@@ -38,7 +39,7 @@ export const PARTY_KINDS: ReadonlyArray<{ code: PartyKind; label: string }> = [
 export function partyKindExplanation(kind: PartyKind): string {
   return kind === 'legal_entity'
     ? 'Escribe la razón social tal como figura en su registro.'
-    : 'No escribas su nombre: se toma de su propia cuenta cuando acepte. Allfit no escribe el nombre de alguien que todavía no aceptó nada.'
+    : 'No escribas su nombre: se toma de su propia cuenta cuando acepte. Allfit One no escribe el nombre de alguien que todavía no aceptó nada.'
 }
 
 export interface HandoverDraft {
@@ -182,10 +183,33 @@ export function responsibleSentence(handover: OrganizationHandover): string {
     : 'Una persona natural, nombrada con su propia cuenta al aceptar.'
 }
 
+/** HU-BO-013 c5: a claimed natural person's address is withheld, and the line says so. */
+export function siteLine(handover: OrganizationHandover): string {
+  const site = handover.site
+  if (!site) return 'Sin sede declarada'
+  if (site.address_withheld) {
+    return `${site.name} · dirección reservada: es de la persona natural que responde por el gimnasio`
+  }
+  return [site.name, site.address].filter(Boolean).join(' · ')
+}
+
+/** HU-BO-014 c7: who on Allfit's team created the gym. */
+export function createdBySentence(handover: OrganizationHandover): string {
+  const actor = handover.created_by
+  if (actor === null) return 'No lo creó nadie del equipo de Allfit One.'
+  return `Lo creó ${staffName(actor.name, actor.person_id)}, del equipo de Allfit One.`
+}
+
+/** HU-BO-015 c3: who cancelled it, once somebody did. */
+export function cancelledBySentence(handover: OrganizationHandover): string | undefined {
+  const actor = handover.cancelled_by
+  return actor === null ? undefined : `Lo canceló ${staffName(actor.name, actor.person_id)}.`
+}
+
 export function handoverMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Tu sesión no tiene vigente el deber de ciclo de vida de gimnasios. Los deberes vencen por diseño: pide que te lo asignen de nuevo.',
+      'Tu sesión no tiene vigente el deber de ciclo de vida de gimnasios. Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     conflict:
       'El gimnasio ya no espera a su dueño: puede que lo haya aceptado o que alguien haya cancelado la creación. Se volvió a leer su estado.',
     'not-found':

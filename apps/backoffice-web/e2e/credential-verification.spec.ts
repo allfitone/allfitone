@@ -7,6 +7,7 @@ import {
   renewalDue,
   verificationRequest,
 } from './backoffice-api-mock'
+import { typeInto } from './date-fields'
 
 const PATH = '/verifications'
 
@@ -15,7 +16,10 @@ async function fillSource(page: Page, validTo?: string) {
   await page.getByLabel('Jurisdicción').fill('CO')
   await page.getByLabel('Referencia en la fuente').fill('TP-12345')
   await page.getByLabel('Lo que dijo la fuente').fill('Vigente')
-  if (validTo) await page.getByLabel('La fuente dice que vence').fill(validTo)
+  if (validTo) {
+    const source = page.getByRole('group', { name: 'La fuente dice que vence' })
+    await typeInto(source.getByLabel('Fecha', { exact: true }), validTo)
+  }
 }
 
 function decisions(fixture: ReturnType<typeof createBackofficeFixture>) {
@@ -47,6 +51,41 @@ test('says who asked, what they claim and where to check it', async ({ context, 
   )
 })
 
+test('a name changed after verification comes back to the queue and says why', async ({
+  context,
+  page,
+}) => {
+  // HU-BO-021 c7: she renamed herself in Space while her credential was verified.
+  await mockBackofficeApi(
+    context,
+    createBackofficeFixture({
+      session: activeSession(),
+      verification: {
+        requests: [
+          verificationRequest({
+            kind: 'name_change',
+            holder_family_name: 'Ríos Nueva',
+            previous_result: 'verified',
+            previous_valid_to: '2027-03-01T00:00:00.000Z',
+          }),
+        ],
+        renewals: [],
+      },
+    }),
+  )
+
+  await page.goto(PATH)
+
+  const review = page.locator('[data-verification-request]')
+  await expect(review.getByText('Cambio de nombre')).toBeVisible()
+  await expect(review.locator('[data-verification-kind-hint]')).toContainText(
+    'Cambió su nombre después de verificado',
+  )
+  await expect(review).toContainText('Valentina Ríos Nueva')
+  // The earlier decision is shown as it stands; nothing here rewrites it.
+  await expect(review).toContainText('La verificación anterior quedó «Verificado»')
+})
+
 test('there is no default result, so nothing is sent until one is chosen', async ({
   context,
   page,
@@ -70,7 +109,12 @@ test('there is no default result, so nothing is sent until one is chosen', async
   await fillSource(page)
   await page.getByRole('button', { name: 'Registrar decisión' }).click()
 
-  await expect(page.getByText(/No hay uno por defecto/)).toBeVisible()
+  // Said under the choice it is about, not at the foot of an eight-field form.
+  const choice = page.locator('[data-verification-choice]')
+  await expect(choice).toHaveAccessibleDescription(/No hay uno por defecto/)
+  const issue = page.getByText(/No hay uno por defecto/)
+  const [choiceBox, issueBox] = [await choice.boundingBox(), await issue.boundingBox()]
+  expect((issueBox?.y ?? 0) - ((choiceBox?.y ?? 0) + (choiceBox?.height ?? 0))).toBeLessThan(120)
   expect(decisions(fixture)).toHaveLength(0)
 })
 
@@ -146,7 +190,10 @@ test('insufficient evidence is recorded as an answer, not as a failure', async (
   await page.getByRole('button', { name: 'Registrar decisión' }).click()
 
   await expect(page.getByText(/Quedó registrado como «No verificable»/)).toBeVisible()
-  await expect(page.getByText('Hecho')).toBeVisible()
+  // The outcome pops up as a toast instead of a «Hecho» far above the queue.
+  await expect(page.locator('[data-sonner-toast]')).toContainText(
+    /Quedó registrado como «No verificable»/,
+  )
   await expect(page.getByText('No se aplicó')).toHaveCount(0)
 })
 
@@ -175,10 +222,13 @@ test('a source that says the title lapsed cannot verify it', async ({ context, p
   await page.goto(PATH)
   await page.getByRole('button', { name: 'Decidir' }).click()
   await page.getByRole('button', { name: 'Verificado', exact: true }).click()
-  await fillSource(page, '2020-01-01T00:00')
+  await fillSource(page, '01/01/2020')
   await page.getByRole('button', { name: 'Registrar decisión' }).click()
 
-  await expect(page.getByText(/ya venció, así que no puede quedar verificado/)).toBeVisible()
+  // Under the date it is about.
+  await expect(page.locator('[data-verification-valid-to-issue]')).toContainText(
+    /ya venció, así que no puede quedar verificado/,
+  )
   expect(decisions(fixture)).toHaveLength(0)
 })
 
@@ -245,8 +295,11 @@ test('a withdrawn verification duty is explained as expiry by design', async ({
 
   await page.goto(PATH)
 
-  await expect(page.getByText('No se pudo leer la cola de verificación')).toBeVisible()
-  await expect(page.getByText(/Los deberes vencen por diseño/)).toBeVisible()
+  await expect(page.getByText('Esta pantalla pide un deber vigente')).toBeVisible()
+  await expect(page.getByText(/llegan con el rol de administrador/)).toBeVisible()
+  // Reading decides nothing: the refusal names the duty to ask for, not a decision.
+  await expect(page.getByText(/«Verificar credenciales profesionales»/)).toBeVisible()
+  await expect(page.getByText(/No puedes decidir/)).toHaveCount(0)
 })
 
 test('an empty queue says what will fill it', async ({ context, page }) => {

@@ -15,8 +15,9 @@
  * reads first.
  */
 
-import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
+import { ScreenFailure, ScreenLoading } from './screen-state'
+
 import {
   Card,
   CardContent,
@@ -24,7 +25,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
-import { Spinner } from '@allfitone/react/components/spinner'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -43,16 +43,19 @@ import {
   groupLine,
   needsAction,
   unclaimedSummary,
+  awaitingActivationSummary,
   verificationSummary,
 } from '@/lib/attention-panel'
 import { sourceLabel } from '@/lib/support-diagnosis'
 import { formatInstant } from '@/lib/platform-access'
+import { isRefusal } from '@/lib/screen-state'
 
 type LoadState = 'loading' | 'ready' | 'failed'
 
 export function AttentionPanel() {
   const [state, setState] = useState<LoadState>('loading')
   const [failure, setFailure] = useState<string | null>(null)
+  const [refused, setRefused] = useState(false)
   const [panel, setPanel] = useState<SupportAttentionPanel | null>(null)
 
   useEffect(() => {
@@ -67,6 +70,7 @@ export function AttentionPanel() {
           window.location.assign('/')
           return
         }
+        setRefused(isRefusal(error))
         setFailure(failureMessage(error))
         setState('failed')
       }
@@ -74,20 +78,29 @@ export function AttentionPanel() {
     return () => controller.abort()
   }, [])
 
-  if (state === 'loading') return <Spinner />
+  if (state === 'loading') return <ScreenLoading />
 
   if (state === 'failed' || !panel) {
     return (
-      <Alert live="assertive" variant="danger">
-        <AlertTitle>No se pudo leer lo que necesita atención</AlertTitle>
-        <AlertDescription>{failure ?? attentionMessage('upstream-unavailable')}</AlertDescription>
-      </Alert>
+      <ScreenFailure
+        refused={refused}
+        duties={[
+          'verify_professional_credentials',
+          'manage_organization_lifecycle',
+          'diagnose_support_metadata',
+          'view_billing_metadata',
+        ]}
+        title="No se pudo leer lo que necesita atención"
+        message={failure ?? attentionMessage('upstream-unavailable')}
+      />
     )
   }
 
   const action = needsAction(panel)
   const verifications = panel.credential_verifications
   const unclaimed = panel.unclaimed_organizations
+  // Absent for the minutes between a deploy and its migration, when nothing waits.
+  const awaiting = panel.awaiting_activation as typeof panel.awaiting_activation | undefined
   const failures = panel.repeated_failures
 
   return (
@@ -111,6 +124,11 @@ export function AttentionPanel() {
           title="Cobros fallidos y suscripciones suspendidas"
           summary={billingSummary(panel.billing)}
           urgent={action.billing}
+          destination={
+            panel.billing.availability === 'available'
+              ? { href: ATTENTION_DESTINATIONS.billing, label: 'Ver a quién hacer seguimiento' }
+              : undefined
+          }
         >
           {panel.billing.availability === 'available' ? (
             <p data-attention-detail>{GYM_CHARGES_NOTE}</p>
@@ -157,6 +175,30 @@ export function AttentionPanel() {
             </p>
           ) : null}
         </Notice>
+
+        {awaiting ? (
+          <Notice
+            kind="awaiting-activation"
+            availability={awaiting.availability}
+            title="Gimnasios que esperan activación"
+            summary={awaitingActivationSummary(awaiting)}
+            urgent={action.awaitingActivation}
+            destination={
+              awaiting.availability === 'available'
+                ? {
+                    href: ATTENTION_DESTINATIONS.awaitingActivation,
+                    label: 'Ver los gimnasios por activar',
+                  }
+                : undefined
+            }
+          >
+            {awaiting.oldest_requested_at ? (
+              <p data-attention-detail>
+                El que más lleva esperando se creó: {formatInstant(awaiting.oldest_requested_at)}
+              </p>
+            ) : null}
+          </Notice>
+        ) : null}
 
         <Notice
           kind="failures"
@@ -213,7 +255,8 @@ const AVAILABILITY_BADGES: Record<
   'available' | 'withheld' | 'not_modelled',
   { label: string; variant: 'secondary' | 'warning' | 'success' }
 > = {
-  available: { label: 'Al día', variant: 'success' },
+  // «Al día» beside the billing notice read as «the payments are up to date».
+  available: { label: 'Dato actualizado', variant: 'success' },
   withheld: { label: 'No es de tus deberes', variant: 'secondary' },
   not_modelled: { label: 'Sin datos aún', variant: 'secondary' },
 }
@@ -249,7 +292,7 @@ function Notice({
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent data-card-body>
         <div data-attention-body>
           <p data-attention-summary>{summary}</p>
           {children}

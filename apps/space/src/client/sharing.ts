@@ -5,11 +5,15 @@
  * declined, taken back, or kept by a gym she no longer trains with. Each is its own
  * permission, so the sheet says plainly that taking one back changes nothing else and
  * deletes nothing of hers — and that it cannot be undone.
+ *
+ * Categories are named in her voice here, not in the gym's: the catalogue says
+ * «Entrenamiento con nosotros», and on her own list that would read as the gym talking.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
-import { scopeTitle } from './gym-affiliation'
+import type { Dictionary, Locale } from '../i18n'
+import { accessLevelLabel, scopeName } from './gym-affiliation'
 import { shortDate } from './pro'
 
 export type Consent = AllfitV1Schemas['SpaceConsent']
@@ -72,18 +76,25 @@ export function groupConsents(consents: readonly Consent[]): SharingGroup[] {
   )
 }
 
-const LEVEL: Record<string, string> = { read: 'Lectura', contribute: 'Lectura y propuestas' }
+type SharingText = Dictionary['sharing']
+// Categories and access levels are named by `gyms`, which the invitation shares.
+type SharingWords = Pick<Dictionary, 'sharing' | 'gyms'>
 
-export function consentLine(consent: Consent): string {
+export function consentLine(consent: Consent, text: SharingWords, locale: Locale): string {
+  const date = (instant: string | null) => shortDate(instant ?? consent.decided_at, locale)
+  const line = text.sharing.line
   switch (consent.grant_status) {
     case 'active':
-      return `${LEVEL[consent.access_level ?? 'read'] ?? 'Lectura'} · desde el ${shortDate(consent.granted_at ?? consent.decided_at)}`
+      return line.active(
+        accessLevelLabel(consent.access_level, text.gyms),
+        date(consent.granted_at),
+      )
     case 'frozen':
-      return `Aún pueden ver lo compartido hasta el ${shortDate(consent.frozen_at ?? consent.decided_at)}`
+      return line.frozen(date(consent.frozen_at))
     case 'revoked':
-      return `Dejaste de compartirlo el ${shortDate(consent.revoked_at ?? consent.decided_at)}`
+      return line.revoked(date(consent.revoked_at))
     default:
-      return 'Elegiste no compartirlo'
+      return line.declined
   }
 }
 
@@ -91,28 +102,30 @@ export function consentLine(consent: Consent): string {
 export const canRevoke = (consent: Consent): boolean =>
   consent.grant_status === 'active' || consent.grant_status === 'frozen'
 
-export function groupCaption(group: SharingGroup): string {
+export function groupCaption(group: SharingGroup, text: SharingText, locale: Locale): string {
   if (group.status !== 'active') {
-    return `Terminó el ${shortDate(group.endedAt ?? group.startedAt)} · ya no ven nada nuevo`
+    return text.caption.ended(shortDate(group.endedAt ?? group.startedAt, locale))
   }
   const all = [...group.training, ...group.nutrition]
   const shared = all.filter((item) => item.grant_status === 'active').length
-  return `Activa desde el ${shortDate(group.startedAt)} · ${String(shared)} de ${String(all.length)} categorías`
+  return text.caption.active(shortDate(group.startedAt, locale), shared, all.length)
 }
 
 const inSentence = (title: string) => title.charAt(0).toLowerCase() + title.slice(1)
 
-export function revokeCopy(consent: Consent): { title: string; lines: string[] } {
-  const what = inSentence(scopeTitle(consent))
+export function revokeCopy(
+  consent: Consent,
+  words: SharingWords,
+): { title: string; lines: string[] } {
+  const what = inSentence(scopeName(consent.scope_code, words.gyms))
+  const text = words.sharing
   return {
-    title: `¿Dejar de compartir ${what} con ${consent.organization_name}?`,
+    title: text.revoke.title(what, consent.organization_name),
     lines: [
-      consent.grant_status === 'frozen'
-        ? `Dejan de conservar ${what}, también lo que ya les compartiste.`
-        : `Dejan de ver ${what} ahora mismo.`,
-      'Lo demás que compartes no cambia: cada permiso es aparte.',
-      'No se borra nada tuyo. Sigue en tu Fitness ID.',
-      'No se puede deshacer: para volver a compartir hará falta un permiso nuevo.',
+      consent.grant_status === 'frozen' ? text.revoke.kept(what) : text.revoke.seen(what),
+      text.revoke.apart,
+      text.revoke.nothingDeleted,
+      text.revoke.final,
     ],
   }
 }

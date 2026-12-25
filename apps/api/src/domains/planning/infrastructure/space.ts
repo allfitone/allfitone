@@ -29,6 +29,7 @@ import type {
   SpacePlanningDatabase,
   StoredProgramDetail,
   StoredProgramSummary,
+  TodaySession,
   TrainingProfile,
 } from '../domain/space.js'
 
@@ -72,6 +73,7 @@ interface DetailRow {
   days: StoredProgramDetail['days']
   cover_object_key: string | null
   nutrition: StoredProgramDetail['nutrition']
+  in_force: boolean
 }
 
 interface TodayRow {
@@ -82,6 +84,7 @@ interface TodayRow {
   status: string
   exercise_count: number
   executed_session_id: string | null
+  hold: TodaySession['hold']
 }
 
 interface WeekPlanRow {
@@ -144,9 +147,13 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
     readProgramVersion: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
         const [row] = await transaction<DetailRow[]>`
-          select * from planning.read_program_version(
+          select detail.*,
+                 planning.is_program_in_force(
+                   ${input.personId}::uuid, ${input.programVersionId}::uuid
+                 ) as in_force
+          from planning.read_program_version(
             ${input.personId}::uuid, ${input.programVersionId}::uuid
-          )
+          ) as detail
         `
         return row ? detail(row) : null
       }),
@@ -395,6 +402,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
               status: row.status,
               exercise_count: row.exercise_count,
               executed_session_id: row.executed_session_id,
+              hold: row.hold,
             }
           : null
       }),
@@ -465,6 +473,7 @@ function detail(row: DetailRow): StoredProgramDetail {
     days: row.days,
     cover_object_key: row.cover_object_key,
     nutrition: row.nutrition,
+    in_force: row.in_force,
   }
 }
 

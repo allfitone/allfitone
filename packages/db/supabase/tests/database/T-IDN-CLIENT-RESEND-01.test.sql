@@ -19,13 +19,13 @@
 
 begin;
 
-select plan(38);
+select plan(40);
 
 insert into identity.people (id, given_name, family_name, status)
 values
   ('019b3000-0000-7000-8000-000000000001', 'Owner', 'Uno', 'active'),
   ('019b3000-0000-7000-8000-000000000002', 'Support', 'Dos', 'active'),
-  ('019b3000-0000-7000-8000-000000000003', 'Badged', 'Tres', 'active'),
+  ('019b3000-0000-7000-8000-000000000003', 'Outsider', 'Tres', 'active'),
   ('019b3000-0000-7000-8000-000000000004', 'Admin', 'Cuatro', 'active'),
   ('019b3000-0000-7000-8000-000000000005', 'Admin', 'Cinco', 'active'),
   ('019b3000-0000-7000-8000-000000000006', 'Client', 'Seis', 'active'),
@@ -64,18 +64,16 @@ from (values
     'tres_cr', 'c3')
 ) as session_row(session_id, account_id, suffix, hash_byte);
 
+-- Tres keeps a Backoffice session but is never granted the role: every admin holds every
+-- duty (ADR-046), so a session without the role is the refusal left.
 select support.assign_platform_role(
   '019b3000-0000-7000-8000-000000000004', '019b3000-0000-7000-8000-000000000041',
-  person_id, 'allfit_admin', key, command, decode(repeat(hash_byte, 32), 'hex')
-)
-from (values
-  ('019b3000-0000-7000-8000-000000000002'::uuid, '019b3000-0000-7000-8000-000000000102'::uuid,
-    '019b3000-0000-7000-8000-000000000202'::uuid, '72'),
-  ('019b3000-0000-7000-8000-000000000003'::uuid, '019b3000-0000-7000-8000-000000000103'::uuid,
-    '019b3000-0000-7000-8000-000000000203'::uuid, '73')
-) as grant_row(person_id, key, command, hash_byte);
+  '019b3000-0000-7000-8000-000000000002', 'allfit_admin',
+  '019b3000-0000-7000-8000-000000000102', '019b3000-0000-7000-8000-000000000202',
+  decode(repeat('72', 32), 'hex')
+);
 
--- Only one of the two support people carries the duty that resends.
+-- Converges onto the duty the role already brings.
 select support.assign_platform_duty(
   '019b3000-0000-7000-8000-000000000004', '019b3000-0000-7000-8000-000000000041',
   '019b3000-0000-7000-8000-000000000002', 'diagnose_support_metadata',
@@ -102,10 +100,19 @@ values ('019b3000-0000-7000-8000-000000000311', 'owner');
 -- itself freezes onto the option.
 insert into privacy.scope_definitions (id, scope_code, version_number, status, published_at)
 values
-  ('019b3000-0000-7000-8000-000000000401', 'relationship_training', 1, 'published', clock_timestamp()),
+  ('019b3000-0000-7000-8000-000000000401', 'relationship_training', 1, 'draft', null),
   ('019b3000-0000-7000-8000-000000000402', 'body_progress', 1, 'published', clock_timestamp()),
   ('019b3000-0000-7000-8000-000000000403', 'health_context', 1, 'published', clock_timestamp())
 on conflict do nothing;
+
+-- IX-06: offering contribute needs a published contribute rule, as the real
+-- relationship_training has. A rule is written while its version is a draft.
+insert into privacy.scope_resource_rules (
+  scope_definition_id, resource, field, data_classification_code, max_action
+) values ('019b3000-0000-7000-8000-000000000401', 'planning.program_assignments', '*', 'training', 'contribute');
+update privacy.scope_definitions
+   set status = 'published', published_at = clock_timestamp()
+ where id = '019b3000-0000-7000-8000-000000000401';
 
 create temporary table offered_version on commit drop as
 select scope_code, (
@@ -207,7 +214,7 @@ select throws_ok(
   ) $$,
   '42501',
   null,
-  'the base role alone does not see a gym''s client invitations'
+  'a Backoffice session without the admin role does not see a gym''s client invitations'
 );
 
 -- The same read, by the person the duty belongs to, from a session that is not theirs.
@@ -347,6 +354,34 @@ select is(
 -- ---------------------------------------------------------------------------
 -- A lapsed invitation is reissued, offering exactly what it offered
 -- ---------------------------------------------------------------------------
+
+-- A reissue is a new invitation, so it takes a place (`HU-STUDIO-087`). The gym holds one
+-- live invitation and one client; sold exactly two places, the reissue is refused, and
+-- the same command succeeds below once the quota is lifted.
+update organizations.organizations set guest_quota_seats = 2
+where id = '019b3000-0000-7000-8000-000000000301';
+
+select throws_ok(
+  $$ select * from identity.resend_client_invitation(
+    '019b3000-0000-7000-8000-000000000002', '019b3000-0000-7000-8000-000000000042',
+    '019b3000-0000-7000-8000-000000000301', '019b3000-0000-7000-8000-000000000502',
+    extensions.digest('T-IDN-CLIENT-RESEND-01 r2', 'sha256'), 1::smallint,
+    'a0000000-0000-4000-8000-000000000002', '019b3000-0000-7000-8000-000000000602',
+    decode(repeat('a2', 32), 'hex')
+  ) $$,
+  'AF409',
+  'the organization has no guest places left',
+  'support cannot reissue an invitation into a gym that has no places left'
+);
+
+select is(
+  (select count(*) from identity.invitations where reissues_invitation_id is not null),
+  0::bigint,
+  'and the refusal reissued nothing'
+);
+
+update organizations.organizations set guest_quota_seats = null
+where id = '019b3000-0000-7000-8000-000000000301';
 
 create temporary table reissue on commit drop as
 select * from identity.resend_client_invitation(
@@ -672,7 +707,7 @@ select is_empty(
   $$ select 1 from privacy.invitation_scope_options as option
      join identity.invitation_intents as intent on intent.id = option.invitation_intent_id
     where intent.invitation_id = '019b3000-0000-7000-8000-000000000501' $$,
-  'the base role without that duty reads none of it'
+  'a Backoffice session without the admin role reads none of it'
 );
 
 select set_config('app.actor_kind', 'person', true),

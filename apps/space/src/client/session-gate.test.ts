@@ -13,7 +13,7 @@
 
 import { describe, expect, test } from 'bun:test'
 
-import { introLeftMs, resolveEntryRoute, resolveOnboardingRoute } from './session-gate'
+import { INTRO_MS, introLeftMs, resolveEntryRoute, resolveOnboardingRoute } from './session-gate'
 
 describe('resolveEntryRoute', () => {
   test('sends somebody with no session to the welcome screen', () => {
@@ -47,14 +47,16 @@ describe('resolveEntryRoute', () => {
     ).toBe('/welcome')
   })
 
-  test('an outage lands on the first step rather than assuming progress', () => {
+  test('an outage stays on the opening to retry, instead of asking a registered person their age again', () => {
+    // TECH-396: landing on the first step read as a lost account to somebody who had
+    // finished the onboarding long ago, and outages are frequent enough to matter.
     expect(
       resolveEntryRoute({
         session: { accessToken: 'at_1', refreshToken: 'rt_1' },
         unreachable: true,
         onboarding: { attempt: { eligibility_status: 'pass' } },
       }),
-    ).toBe('/onboarding/age')
+    ).toBe('unreachable')
   })
 
   test('treats a session the API refused as no session at all', () => {
@@ -71,7 +73,7 @@ describe('resolveEntryRoute', () => {
         session: { accessToken: 'at_1', refreshToken: 'rt_1' },
         unreachable: true,
       }),
-    ).toBe('/onboarding/age')
+    ).toBe('unreachable')
   })
 })
 
@@ -105,12 +107,9 @@ describe('resolveOnboardingRoute', () => {
 
 describe('resolveOnboardingRoute past the identity step', () => {
   const PASSED = { eligibility_status: 'pass' as const }
-  const answers = (
-    ...steps: Array<'identity' | 'biological_sex' | 'training_discipline' | 'primary_training_goal'>
-  ) => ({
+  const answers = (...steps: Array<'identity' | 'biological_sex' | 'primary_training_goal'>) => ({
     identity: { answered: steps.includes('identity') },
     biological_sex: { answered: steps.includes('biological_sex') },
-    training_discipline: { answered: steps.includes('training_discipline') },
     primary_training_goal: { answered: steps.includes('primary_training_goal') },
   })
 
@@ -123,7 +122,7 @@ describe('resolveOnboardingRoute past the identity step', () => {
   test('moves past it once the question was answered', () => {
     expect(
       resolveOnboardingRoute({ attempt: PASSED, answers: answers('identity', 'biological_sex') }),
-    ).toBe('/onboarding/discipline')
+    ).toBe('/onboarding/goal')
   })
 
   test('does not send a person who declined back to the same screen', () => {
@@ -131,17 +130,23 @@ describe('resolveOnboardingRoute past the identity step', () => {
     // ask again on every cold start and the onboarding could never advance.
     expect(
       resolveOnboardingRoute({ attempt: PASSED, answers: answers('identity', 'biological_sex') }),
-    ).toBe('/onboarding/discipline')
+    ).toBe('/onboarding/goal')
   })
 })
 
 describe('introLeftMs', () => {
   test('T-SPC-UNIT-261 the session check runs inside the opening, not after it', () => {
-    // Checked in 600 ms: the opening still ends at 2.8 s from launch, not 3.4 s.
-    expect(introLeftMs(600, false)).toBe(2200)
+    // Checked in 600 ms: the opening still ends at 2 s from launch, not 2.6 s.
+    expect(introLeftMs(600, false)).toBe(1400)
     // A check slower than the opening leaves the moment it answers.
     expect(introLeftMs(3500, false)).toBe(0)
     expect(introLeftMs(300, true)).toBe(500)
     expect(introLeftMs(900, true)).toBe(0)
+  })
+
+  test('T-SPC-UNIT-824 the opening never holds a person for more than two seconds', () => {
+    // TestFlight feedback: 2.8 s read as a slow app on every launch.
+    expect(INTRO_MS).toBeLessThanOrEqual(2000)
+    expect(introLeftMs(0, false)).toBeLessThanOrEqual(2000)
   })
 })

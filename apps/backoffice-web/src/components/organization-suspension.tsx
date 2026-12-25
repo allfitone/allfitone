@@ -16,6 +16,10 @@
  * recomputes; it restores nothing. Saying "restore" here would promise a rollback the
  * platform cannot perform and should not.
  *
+ * **It asks before it stops anyone's service, and picks no reason for the operator.**
+ * The reason came preselected as nonpayment and one click on the primary button
+ * suspended the gym; now the reason is chosen, and the question repeats the cost.
+ *
  * **A lost answer never decides twice.** The command is kept until an answer arrives,
  * so retrying after a network failure replays it rather than stopping a gym twice.
  */
@@ -30,7 +34,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
-import { Field, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
 import {
   Select,
   SelectContent,
@@ -57,12 +61,18 @@ import {
   blockedSentence,
   costWarning,
   periodSentence,
+  OUT_OF_CYCLE_NOTE,
+  periodActorsSentence,
   reasonLabel,
+  startedBySentence,
   stateSentence,
+  suspensionAction,
   suspensionMessage,
   suspensionOutcomeMessage,
 } from '@/lib/organization-suspension'
 import { formatInstant } from '@/lib/platform-access'
+
+import { ConfirmAction } from './confirm-action'
 
 export function OrganizationSuspensionPanel({
   suspension: initial,
@@ -72,13 +82,16 @@ export function OrganizationSuspensionPanel({
   peopleServed: number
 }) {
   const [suspension, setSuspension] = useState<Suspension>(initial)
-  const [reason, setReason] = useState<OrganizationSuspensionReason>('nonpayment')
+  const [reason, setReason] = useState<OrganizationSuspensionReason | null>(null)
+  const [reasonMissing, setReasonMissing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<string | null>(null)
   const pending = useRef<BackofficeCommand | null>(null)
+  const action = suspensionAction(suspension.status)
 
   async function run(action: 'suspend' | 'reactivate') {
+    if (action === 'suspend' && !reason) return
     const command = pending.current ?? newBackofficeCommand()
     pending.current = command
     setBusy(true)
@@ -86,7 +99,7 @@ export function OrganizationSuspensionPanel({
     setOutcome(null)
     try {
       const saved =
-        action === 'suspend'
+        action === 'suspend' && reason
           ? await backofficeApi.suspendOrganization(suspension.organization_id, reason, command)
           : await backofficeApi.reactivateOrganization(suspension.organization_id, command)
       pending.current = null
@@ -118,7 +131,7 @@ export function OrganizationSuspensionPanel({
           cancelar.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent data-card-body>
         <p data-suspension-state>
           {stateSentence(suspension)}{' '}
           {suspension.suspended ? <Badge variant="destructive">Suspendido</Badge> : null}
@@ -126,37 +139,51 @@ export function OrganizationSuspensionPanel({
         {suspension.current ? (
           <>
             <p data-suspension-blocked>{blockedSentence(suspension)}</p>
-            <p data-suspension-since>Desde {formatInstant(suspension.current.started_at)}.</p>
+            <p data-suspension-since>
+              Desde {formatInstant(suspension.current.started_at)}.{' '}
+              <span data-suspension-started-by>{startedBySentence(suspension.current)}</span>
+            </p>
           </>
         ) : null}
 
         <p data-suspension-does>{WHAT_SUSPENDING_DOES}</p>
         <p data-suspension-does-not>{WHAT_SUSPENDING_DOES_NOT_DO}</p>
 
-        {suspension.suspended ? (
+        {action === 'none' ? (
+          <p data-suspension-out-of-cycle>{OUT_OF_CYCLE_NOTE}</p>
+        ) : action === 'reactivate' ? (
           <div data-suspension-reactivate-form>
             <p data-suspension-reactivate-note>{WHAT_REACTIVATING_DOES}</p>
-            <Button
-              type="button"
-              disabled={busy}
-              data-suspension-reactivate
-              onClick={() => void run('reactivate')}
-            >
-              {busy ? 'Guardando…' : 'Levantar la suspensión'}
-            </Button>
+            <div data-form-actions>
+              <Button
+                type="button"
+                disabled={busy}
+                data-suspension-reactivate
+                onClick={() => void run('reactivate')}
+              >
+                {busy ? 'Guardando…' : 'Levantar la suspensión'}
+              </Button>
+            </div>
           </div>
         ) : (
           <FieldGroup data-suspension-form>
-            <Field>
+            <Field data-invalid={reasonMissing || undefined}>
               <FieldLabel htmlFor="suspension-reason">Motivo</FieldLabel>
               <Select
                 value={reason}
-                onValueChange={(next) =>
-                  setReason((next ?? reason) as OrganizationSuspensionReason)
-                }
+                onValueChange={(next) => {
+                  if (!next) return
+                  setReason(next as OrganizationSuspensionReason)
+                  setReasonMissing(false)
+                }}
               >
-                <SelectTrigger id="suspension-reason" disabled={busy}>
-                  <SelectValue>{reasonLabel(reason)}</SelectValue>
+                <SelectTrigger
+                  id="suspension-reason"
+                  disabled={busy}
+                  aria-invalid={reasonMissing || undefined}
+                  aria-describedby={reasonMissing ? 'suspension-reason-error' : undefined}
+                >
+                  <SelectValue>{reason ? reasonLabel(reason) : 'Elige un motivo'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {SUSPENSION_REASONS.map((code) => (
@@ -166,19 +193,37 @@ export function OrganizationSuspensionPanel({
                   ))}
                 </SelectContent>
               </Select>
+              {reasonMissing ? (
+                <FieldError id="suspension-reason-error">
+                  Elige el motivo de la suspensión.
+                </FieldError>
+              ) : null}
             </Field>
             <Alert live="polite" variant="warning" data-suspension-cost>
               <AlertTitle>Lo que cuesta esta decisión</AlertTitle>
               <AlertDescription>{costWarning(peopleServed)}</AlertDescription>
             </Alert>
-            <Button
-              type="button"
-              disabled={busy}
-              data-suspension-save
-              onClick={() => void run('suspend')}
-            >
-              {busy ? 'Guardando…' : 'Suspender el gimnasio'}
-            </Button>
+            <div data-form-actions>
+              <ConfirmAction
+                trigger={
+                  <Button type="button" variant="outline" disabled={busy} data-suspension-save />
+                }
+                label="Suspender el gimnasio"
+                title="¿Suspender este gimnasio?"
+                confirmLabel="Suspender"
+                busyLabel="Suspendiendo…"
+                keepLabel="Dejarlo operando"
+                busy={busy}
+                canOpen={() => {
+                  setReasonMissing(!reason)
+                  return reason !== null
+                }}
+                onConfirm={() => run('suspend')}
+              >
+                {costWarning(peopleServed)} Motivo: {reason ? reasonLabel(reason) : ''}. Se puede
+                levantar después.
+              </ConfirmAction>
+            </div>
           </FieldGroup>
         )}
 
@@ -187,7 +232,8 @@ export function OrganizationSuspensionPanel({
             {suspension.history.map((period) => (
               <li key={period.suspension_id} data-suspension-period>
                 {periodSentence(period)} · {formatInstant(period.started_at)}
-                {period.ended_at ? ` – ${formatInstant(period.ended_at)}` : ''}
+                {period.ended_at ? ` – ${formatInstant(period.ended_at)}` : ''} ·{' '}
+                <span data-suspension-period-actors>{periodActorsSentence(period)}</span>
               </li>
             ))}
           </ul>

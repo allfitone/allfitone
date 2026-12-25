@@ -18,9 +18,11 @@
  * one screen earlier — female brings the woman, male and declining bring the man,
  * decided in `bodyVariant` and explained there.
  *
- * Only `maintain` ships a single figure. It is the one goal with no "after": the
- * point of it is that the body stays as it is, and a pair would promise a change
- * the goal explicitly does not make.
+ * Two goals ship a single figure. `maintain` has no "after": the point of it is that
+ * the body stays as it is, and a pair would promise a change the goal does not make.
+ * `lose_weight` has no "before" (TECH-409): the pair set a heavier body labelled
+ * «antes» in front of the person most likely to see themself in it, in their first
+ * minute in the app, and a tester said she almost closed it there.
  *
  * El alto del escenario sale de la pantalla y no de una proporción: ceder alto en un
  * aparato bajo es mejor que empujar el botón fuera. La aritmética vive en `goal-form.ts`.
@@ -47,10 +49,10 @@ import {
   staggerDelays,
 } from '../../src/client/motion'
 import { ApiError } from '../../src/client'
+import { useText } from '../../src/i18n/use-text'
 import { createSpaceOnboardingFlow } from '../../src/client/onboarding-transport'
 import { guardStep, nextRouteAfter } from '../../src/client/onboarding-steps'
 import { goalsFor } from '../../src/client/discipline-form'
-import type { TrainingDiscipline } from '../../src/client/onboarding'
 import {
   bodyVariant,
   canSubmitGoal,
@@ -61,100 +63,31 @@ import {
 } from '../../src/client/goal-form'
 import { GoalRow, GoalStage } from '../../src/components/goal-stage'
 
-import loseWeightMaleBefore from '../../assets/images/goal/goal-lose-weight-male-before.webp'
-import loseWeightMaleAfter from '../../assets/images/goal/goal-lose-weight-male-after.webp'
-import loseWeightFemaleBefore from '../../assets/images/goal/goal-lose-weight-female-before.webp'
-import loseWeightFemaleAfter from '../../assets/images/goal/goal-lose-weight-female-after.webp'
-import buildMuscleMaleBefore from '../../assets/images/goal/goal-build-muscle-male-before.webp'
-import buildMuscleMaleAfter from '../../assets/images/goal/goal-build-muscle-male-after.webp'
-import buildMuscleFemaleBefore from '../../assets/images/goal/goal-build-muscle-female-before.webp'
-import buildMuscleFemaleAfter from '../../assets/images/goal/goal-build-muscle-female-after.webp'
-import getFitMaleBefore from '../../assets/images/goal/goal-get-fit-male-before.webp'
-import getFitMaleAfter from '../../assets/images/goal/goal-get-fit-male-after.webp'
-import getFitFemaleBefore from '../../assets/images/goal/goal-get-fit-female-before.webp'
-import getFitFemaleAfter from '../../assets/images/goal/goal-get-fit-female-after.webp'
-import runARaceMaleBefore from '../../assets/images/goal/goal-run-a-race-male-before.webp'
-import runARaceMaleAfter from '../../assets/images/goal/goal-run-a-race-male-after.webp'
-import runARaceFemaleBefore from '../../assets/images/goal/goal-run-a-race-female-before.webp'
-import runARaceFemaleAfter from '../../assets/images/goal/goal-run-a-race-female-after.webp'
-import maintainMaleSingle from '../../assets/images/goal/goal-maintain-male-single.webp'
-import maintainFemaleSingle from '../../assets/images/goal/goal-maintain-female-single.webp'
+import { GOAL_ARTWORK as GOALS } from '../../src/components/goal-artwork'
 
 /** Keeps the button off the very bottom edge, the same amount on every step. */
 const FOOTER_LIFT = 16
 
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para guardar tu respuesta.'
-const UNREACHABLE = 'No pudimos guardar tu respuesta. Inténtalo otra vez.'
-
-/**
- * Copy and artwork per goal. The icon names come from the design system, whose
- * catalogue owns what an icon means; the app never decides that.
- */
-const GOALS: Record<
-  TrainingGoal,
-  {
-    name: string
-    why: string
-    icon: 'weight' | 'training' | 'activity' | 'race' | 'heart'
-    male: { before: number; after: number | null }
-    female: { before: number; after: number | null }
-  }
-> = {
-  lose_weight: {
-    name: 'Bajar de peso',
-    why: 'Reduce grasa corporal y mejora tu composición.',
-    icon: 'weight',
-    male: { before: loseWeightMaleBefore, after: loseWeightMaleAfter },
-    female: { before: loseWeightFemaleBefore, after: loseWeightFemaleAfter },
-  },
-  build_muscle: {
-    name: 'Construir músculo',
-    why: 'Aumenta tu masa muscular y tu fuerza.',
-    icon: 'training',
-    male: { before: buildMuscleMaleBefore, after: buildMuscleMaleAfter },
-    female: { before: buildMuscleFemaleBefore, after: buildMuscleFemaleAfter },
-  },
-  get_fit: {
-    name: 'Ponerme en forma',
-    why: 'Mejora tu condición física y energía diaria.',
-    icon: 'activity',
-    male: { before: getFitMaleBefore, after: getFitMaleAfter },
-    female: { before: getFitFemaleBefore, after: getFitFemaleAfter },
-  },
-  run_a_race: {
-    name: 'Correr una carrera',
-    why: 'Prepárate para completar tu próxima carrera.',
-    icon: 'race',
-    male: { before: runARaceMaleBefore, after: runARaceMaleAfter },
-    female: { before: runARaceFemaleBefore, after: runARaceFemaleAfter },
-  },
-  maintain: {
-    name: 'Mantenerme',
-    why: 'Mantén tu estado actual y hábitos saludables.',
-    icon: 'heart',
-    male: { before: maintainMaleSingle, after: null },
-    female: { before: maintainFemaleSingle, after: null },
-  },
-}
+type Failure = 'expired' | 'saveFailed'
 
 export default function OnboardingTrainingGoal() {
   const router = useRouter()
   const { height } = useWindowDimensions()
   const flow = useMemo(() => createSpaceOnboardingFlow(), [])
+  const text = useText()
+  const words = text.onboarding
 
   const [rowWidth, setRowWidth] = useState(0)
   const [goal, setGoal] = useState<TrainingGoal | undefined>(undefined)
-  const [discipline, setDiscipline] = useState<TrainingDiscipline | null>(null)
   const [declaredSex, setDeclaredSex] = useState<'male' | 'female' | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<Failure | undefined>(undefined)
   const reduceMotion = useReducedMotion()
   const [entering, setEntering] = useState(false)
 
-  // The discipline decides which goals exist here — with strength there is no point
-  // offering a race — and that is why it is asked one step earlier.
-  const offered = useMemo(() => goalsFor(discipline, TRAINING_GOALS), [discipline])
+  // Strength's goals: nobody is asked for a discipline, and strength does not chase a race.
+  const offered = useMemo(() => goalsFor(TRAINING_GOALS), [])
 
   /**
    * Las figuras de todos los objetivos que se ofrecen, para que el escenario las tenga
@@ -199,7 +132,6 @@ export default function OnboardingTrainingGoal() {
           return
         }
         setDeclaredSex(current.answers.biological_sex.value ?? null)
-        setDiscipline(current.answers.training_discipline.value ?? null)
         const declared = current.answers.primary_training_goal.value
         if (declared) setGoal(declared)
 
@@ -209,10 +141,10 @@ export default function OnboardingTrainingGoal() {
         if (!active) return
         if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
           setSessionExpired(true)
-          setFailure(EXPIRED)
+          setFailure('expired')
           return
         }
-        setFailure(UNREACHABLE)
+        setFailure('saveFailed')
       })
 
     return () => {
@@ -233,13 +165,18 @@ export default function OnboardingTrainingGoal() {
     } catch (cause: unknown) {
       if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
         setSessionExpired(true)
-        setFailure(EXPIRED)
+        setFailure('expired')
       } else {
-        setFailure(UNREACHABLE)
+        setFailure('saveFailed')
       }
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const failures: Record<Failure, string> = {
+    expired: words.expired,
+    saveFailed: words.saveFailed,
   }
 
   return (
@@ -253,10 +190,10 @@ export default function OnboardingTrainingGoal() {
       >
         <Animated.View {...(entering && entrances[0] ? { entering: entrances[0] } : {})}>
           <Text role="display" size="4xl" uppercase accessibilityRole="header">
-            ¿Qué quieres{'\n'}lograr?
+            {words.goal.title}
           </Text>
           <Text role="body" size="md" color="secondary" style={styles.lede}>
-            Elige uno. Es la dirección que toma tu entrenamiento, y puedes cambiarlo cuando quieras.
+            {words.goal.lede}
           </Text>
         </Animated.View>
 
@@ -265,7 +202,7 @@ export default function OnboardingTrainingGoal() {
             <GoalStage
               width={stage.width}
               height={stage.height}
-              entry={goal ? GOALS[goal] : undefined}
+              entry={goal ? text.fitness.goals[goal] : undefined}
               showing={goal}
               gallery={gallery}
               neutral={GOALS.maintain[bodyVariant(declaredSex, 'maintain')].before}
@@ -280,8 +217,8 @@ export default function OnboardingTrainingGoal() {
             {offered.map((option, index) => (
               <GoalRow
                 key={option}
-                name={GOALS[option].name}
-                why={GOALS[option].why}
+                name={text.fitness.goals[option].name}
+                why={text.fitness.goals[option].why}
                 chosen={option === goal}
                 first={index === 0}
                 pressable={pressable}
@@ -297,10 +234,10 @@ export default function OnboardingTrainingGoal() {
           button inside it slid down on every selection, which read as the
           whole screen lurching. */}
       <View style={styles.footer}>
-        {failure ? <InlineAlert message={failure} style={styles.alert} /> : null}
+        {failure ? <InlineAlert message={failures[failure]} style={styles.alert} /> : null}
 
         <Button
-          label="Continuar"
+          label={words.continue}
           disabled={!submittable}
           loading={submitting}
           onPress={submit}
@@ -309,7 +246,7 @@ export default function OnboardingTrainingGoal() {
 
         {sessionExpired ? (
           <Button
-            label="Iniciar sesión"
+            label={words.signIn}
             variant="secondary"
             onPress={() => router.replace('/sign-in')}
             style={styles.signIn}

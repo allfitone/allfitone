@@ -3,11 +3,17 @@ import type postgres from 'postgres'
 import { database } from '../../../platform/db/index.js'
 import { measureStudioRequestPhase } from '../../../platform/observability/index.js'
 import type {
+  AssignmentCancellation,
+  AssignmentPrescription,
   PlanningCommandResult,
   PlanningDatabase,
   Program,
+  ProgramAssignment,
   ProgramDraft,
   ProgramVersion,
+  PrescriptionRevision,
+  RelationshipAssignment,
+  RelationshipAssignmentSession,
   SessionTemplate,
   SessionTemplateDraft,
   SessionTemplateVersion,
@@ -160,6 +166,74 @@ export function createPlanningDatabase(): PlanningDatabase {
           input.limit,
         )
       }),
+    assignProgram: (input) =>
+      command(sql, input.personId, async (transaction) => {
+        const [row] = await transaction<CommandRow<ProgramAssignment>[]>`
+          select * from planning.assign_program_from_relationship(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.relationshipId}::uuid, ${input.programVersionId}::uuid,
+            ${input.startsOn}::date, ${input.timezone ?? null}::text,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return requiredCommand(row, 'assign the program')
+      }),
+    reschedulePlannedSession: (input) =>
+      command(sql, input.personId, async (transaction) => {
+        const [row] = await transaction<CommandRow<RelationshipAssignmentSession>[]>`
+          select * from planning.reschedule_planned_session(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.plannedSessionId}::uuid, ${input.scheduledOn}::date,
+            ${input.expectedRevision}::bigint, ${input.idempotencyKey}::uuid,
+            ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return requiredCommand(row, 'move the planned session')
+      }),
+    revisePrescription: (input) =>
+      command(sql, input.personId, async (transaction) => {
+        const [row] = await transaction<CommandRow<PrescriptionRevision>[]>`
+          select * from planning.revise_prescription(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.assignmentId}::uuid, ${input.plannedStepId}::uuid, ${input.kind}::text,
+            ${transaction.json(input.value)}::jsonb, ${input.unitCode}::text,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return requiredCommand(row, 'revise the prescription')
+      }),
+    cancelAssignment: (input) =>
+      command(sql, input.personId, async (transaction) => {
+        const [row] = await transaction<CommandRow<AssignmentCancellation>[]>`
+          select * from planning.cancel_managed_assignment(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.assignmentId}::uuid, ${input.idempotencyKey}::uuid,
+            ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return requiredCommand(row, 'cancel the assignment')
+      }),
+    listRelationshipAssignments: (input) =>
+      query(sql, input.personId, input.requestId, async (transaction) => {
+        const rows = await transaction<PageRow<RelationshipAssignment>[]>`
+          select * from planning.list_relationship_assignments(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.relationshipId}::uuid, ${input.limit + 1}::integer,
+            ${input.cursor?.updatedAt ?? null}::timestamptz, ${input.cursor?.id ?? null}::uuid
+          )
+        `
+        return page(rows, input.limit)
+      }),
+    readAssignmentPrescription: (input) =>
+      query(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ result: AssignmentPrescription }[]>`
+          select planning.read_assignment_prescription(
+            ${input.personId}::uuid, ${input.organizationId}::uuid, ${input.assignmentId}::uuid
+          ) as result
+        `
+        if (!row) throw new Error('PostgreSQL did not return the assignment prescription')
+        return row.result
+      }),
     readSessionTemplateDraft: (input) =>
       query(sql, input.personId, input.requestId, async (transaction) => {
         const [row] = await transaction<{ draft: SessionTemplateDraft | null }[]>`
@@ -179,6 +253,18 @@ export function createPlanningDatabase(): PlanningDatabase {
           ) as result
         `
         if (!row) throw new Error('PostgreSQL did not return the session template version')
+        return row.result
+      }),
+
+    readProgramVersion: (input) =>
+      query(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ result: ProgramVersion }[]>`
+          select planning.read_organization_program_version(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.programId}::uuid, ${input.versionNumber}::integer
+          ) as result
+        `
+        if (!row) throw new Error('PostgreSQL did not return the program version')
         return row.result
       }),
   }

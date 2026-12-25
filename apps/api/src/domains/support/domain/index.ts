@@ -81,6 +81,8 @@ export interface PlatformAccessDatabase {
   // target state: the caller never chooses which transition it is asking for.
   suspendDuty(input: PlatformDutyClosure): Promise<PlatformCommandResult<PlatformDutyAssignment>>
   revokeDuty(input: PlatformDutyClosure): Promise<PlatformCommandResult<PlatformDutyAssignment>>
+  // HU-BO-028 c4: attests a duty in force is still needed; never extends its window.
+  recertifyDuty(input: PlatformDutyClosure): Promise<PlatformCommandResult<PlatformDutyAssignment>>
   listRoles(input: {
     actorPersonId: string
     actorSessionId: string
@@ -133,24 +135,28 @@ export type PlatformDutyClosure = PlatformCommandContext & {
 }
 
 /**
- * The minimised operational projection: `OP-SUP-005`.
+ * The operational projection: `OP-SUP-005`.
  *
- * What makes it safe is what it cannot say. There is no name, no full contact
- * and no provider subject in the shape, so no handler can leak one by forgetting
- * to filter, and no exploratory search exists because the lookup kinds are a
- * closed set rather than a free query.
+ * An administrator sees her name and full contact (ADR-046 decision 4). What
+ * keeps it safe is that every search and every read is recorded in her own log
+ * before it is answered, and the shape never carries a provider subject.
  */
 export type SupportPersonMetadata = AllfitV1Schemas['SupportPersonMetadata']
 export type SupportPersonPayments = AllfitV1Schemas['SupportPersonPayments']
+export type SupportBillingFollowUp = AllfitV1Schemas['SupportBillingFollowUp']
 export type SupportPeopleSearch = AllfitV1Schemas['SupportPeopleSearch']
+/** What a search may answer for each person, and nothing more. */
+export type SupportPersonMatch = AllfitV1Schemas['SupportPersonMatch']
 
-export type SupportLookupKind = 'identifier' | 'email' | 'phone'
-
-export const SUPPORT_LOOKUP_KINDS: readonly SupportLookupKind[] = ['identifier', 'email', 'phone']
+/** The database's answer to a search, before the outcome is said. */
+export interface SupportPeopleFound {
+  matches: SupportPersonMatch[]
+  has_more: boolean
+}
 
 /**
- * The case reference travels on every read. It is checked here to answer 400
- * rather than a database error; the CHECK in PostgreSQL stays the authority.
+ * A read names a case when there is one. It is checked here to answer 400 rather
+ * than a database error; the CHECK in PostgreSQL stays the authority.
  */
 export const SUPPORT_CASE_REFERENCE = /^[A-Z][A-Z0-9_-]{2,63}$/
 
@@ -163,22 +169,25 @@ export interface SupportMetadataDatabase {
   search(
     input: SupportReader & {
       requestId: string
-      caseReference: string
-      lookupKind: SupportLookupKind
-      lookupValue: string
+      caseReference: string | null
+      query: string
+      limit: number
     },
-  ): Promise<SupportPersonMetadata | undefined>
+  ): Promise<SupportPeopleFound>
   payments(
     input: SupportReader & {
       requestId: string
-      caseReference: string
+      caseReference: string | null
       personId: string
     },
   ): Promise<SupportPersonPayments>
+  billingFollowUp(
+    input: SupportReader & { requestId: string; caseReference: string | null; limit: number },
+  ): Promise<SupportBillingFollowUp>
   read(
     input: SupportReader & {
       requestId: string
-      caseReference: string
+      caseReference: string | null
       personId: string
     },
   ): Promise<SupportPersonMetadata>
@@ -195,10 +204,13 @@ export type SupportOperation = AllfitV1Schemas['SupportOperation']
 export type SupportOperationState = AllfitV1Schemas['SupportOperationState']
 export type SupportOperationSourceKind = AllfitV1Schemas['SupportOperationSourceKind']
 export type SupportDeliveryCircuit = AllfitV1Schemas['SupportDeliveryCircuit']
+export type SupportJobHealth = AllfitV1Schemas['SupportJobHealth']
 
 export const SUPPORT_OPERATION_SOURCES: readonly SupportOperationSourceKind[] = [
   'notification',
   'command',
+  'job',
+  'store_notification',
 ]
 
 export const SUPPORT_OPERATION_STATES: readonly SupportOperationState[] = [
@@ -210,6 +222,7 @@ export const SUPPORT_OPERATION_STATES: readonly SupportOperationState[] = [
   'stalled',
   'succeeded',
   'rejected_final',
+  'failed',
 ]
 
 export interface SupportOperationCursor {
@@ -231,6 +244,7 @@ export interface SupportDiagnosisDatabase {
   listDeliveryCircuits(
     input: SupportReader & { requestId: string },
   ): Promise<SupportDeliveryCircuit[]>
+  jobHealth(input: SupportReader & { requestId: string }): Promise<SupportJobHealth>
 }
 
 /**
@@ -254,8 +268,31 @@ export interface SupportAttentionDatabase {
  */
 export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
 
+/** What the assistant's rules would open: `HU-BO-038`. The same duty, and sums only too. */
+export type SignalCensus = AllfitV1Schemas['SignalCensus']
+
+/** What the assistant did and wrote in shadow: `HU-BO-039`. Each text logs who it is about. */
+export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+export type AssistantShadowText = AllfitV1Schemas['AssistantShadowText']
+
+/** A text as the database keeps it: with references, before its figures are painted. */
+export interface KeptShadowText extends Omit<AssistantShadowText, 'message' | 'for_person'> {
+  message: string
+  for_person: string | null
+  figures: unknown
+  /** Null when the text is about no movement; a null name is one that somebody named. */
+  movement: { name: string | null } | null
+}
+export type KeptAssistantRuns = Omit<AssistantRuns, 'texts'> & { texts: KeptShadowText[] }
+
+/** How the assistant is doing, in five figures: `HU-BO-040`. The same duty, and sums only. */
+export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
+
 export interface SupportBusinessDatabase {
   read(input: SupportReader & { requestId: string }): Promise<SupportBusinessPanel>
+  readSignalCensus(input: SupportReader & { requestId: string }): Promise<SignalCensus>
+  readAssistantRuns(input: SupportReader & { requestId: string }): Promise<KeptAssistantRuns>
+  readAssistantFigures(input: SupportReader & { requestId: string }): Promise<AssistantFigures>
 }
 
 /**
@@ -331,15 +368,6 @@ export interface BreakGlassDatabase {
       publication: BreakGlassRequestCreate
     },
   ): Promise<BreakGlassCommandResult>
-  decide(
-    input: PlatformCommandContext & {
-      actorPersonId: string
-      actorSessionId: string
-      breakGlassRequestId: string
-      decision: 'approved' | 'rejected'
-      reasonCode: string
-    },
-  ): Promise<BreakGlassCommandResult>
   exercise(input: {
     actorPersonId: string
     actorSessionId: string
@@ -347,6 +375,7 @@ export interface BreakGlassDatabase {
     category: BreakGlassCategory
     resourceType: string
     resourceId?: string
+    before?: { startedAt: string; id: string }
     requestTraceId: string
   }): Promise<BreakGlassExerciseOutcome>
   close(

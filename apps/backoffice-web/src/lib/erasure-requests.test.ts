@@ -1,20 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  erasureHref,
+  erasureTabFromQuery,
   categoryLine,
   emptyMessage,
   erasureMessage,
-  holdIssue,
-  holdIssueMessage,
-  holdReasonLabel,
   holdableCategories,
+  appendPage,
+  nextPageCursor,
   panelSummary,
   requestRows,
   urgencyOf,
   type ErasureRequest,
   type ErasureRequestPage,
-  type HoldDraft,
 } from './erasure-requests'
+import { holdReasonLabel } from './legal-holds'
 
 const NOW = Date.parse('2026-09-23T12:00:00.000Z')
 
@@ -76,6 +77,35 @@ describe('erasure request presentation rules', () => {
     })
 
     expect(urgencyOf(closed, NOW)).toBe('resolved')
+  })
+
+  test('a request whose only remainder is held by a legal obligation is waiting, not late', () => {
+    // HU-BO-033: the hold keeps it on purpose, so the thirty days are not the team's to miss.
+    const held = request({
+      due_at: '2026-09-01T12:00:00.000Z',
+      pending_items: 0,
+      suspended_items: 1,
+    })
+    expect(urgencyOf(held, NOW)).toBe('held')
+
+    const [row] = requestRows({ items: [held], has_more: false }, NOW)
+    expect(row?.urgencyLabel).toBe('En espera legal')
+    expect(row?.missing).toBe('1 categoría en espera por una obligación legal')
+
+    // Something still owed beside the held part keeps the clock running.
+    expect(urgencyOf({ ...held, pending_items: 1 }, NOW)).toBe('overdue')
+  })
+
+  test('the summary counts a held request as waiting, never as past the thirty days', () => {
+    const held = request({
+      id: 'held',
+      due_at: '2026-09-01T12:00:00.000Z',
+      pending_items: 0,
+      suspended_items: 1,
+    })
+    expect(panelSummary({ items: [held], has_more: false }, 'open', NOW)).toBe(
+      '1 solicitud abierta, 1 en espera por una obligación legal.',
+    )
   })
 
   test('each row says who asked, since when, and what is still owed', () => {
@@ -183,14 +213,51 @@ describe('erasure request presentation rules', () => {
     ).toContain('Nutrición · en espera por una obligación legal')
   })
 
+  // HU-BO-032: «Hay más» used to say so and never fetch it.
+  test('the next page continues after the last row, in the order the half is read', () => {
+    const open: ErasureRequestPage = { items: [request(), request({ id: 'b' })], has_more: true }
+    expect(nextPageCursor(open, 'open')).toEqual({
+      cursor_at: '2026-08-28T12:00:00.000Z',
+      cursor_id: 'b',
+    })
+    const closed: ErasureRequestPage = {
+      items: [request({ id: 'c', status: 'closed', closed_at: '2026-09-01T12:00:00.000Z' })],
+      has_more: true,
+    }
+    expect(nextPageCursor(closed, 'closed')).toEqual({
+      cursor_at: '2026-09-01T12:00:00.000Z',
+      cursor_id: 'c',
+    })
+    expect(nextPageCursor({ ...open, has_more: false }, 'open')).toBeUndefined()
+  })
+
+  test('a page appended keeps each request once and takes the newer answer about more', () => {
+    const first: ErasureRequestPage = { items: [request(), request({ id: 'b' })], has_more: true }
+    const second: ErasureRequestPage = {
+      items: [request({ id: 'b' }), request({ id: 'c' })],
+      has_more: false,
+    }
+    const merged = appendPage(first, second)
+    expect(merged.items.map((item) => item.id)).toEqual([
+      '019ac000-0000-7000-8000-000000000501',
+      'b',
+      'c',
+    ])
+    expect(merged.has_more).toBe(false)
+  })
+
   test('the panel states what it is showing, including when it is late', () => {
     const page: ErasureRequestPage = {
       items: [request(), request({ id: 'b', due_at: '2026-09-20T12:00:00.000Z' })],
       has_more: false,
     }
 
-    expect(panelSummary(page, 'open', NOW)).toBe('2 solicitudes abiertas, 1 pasada de los 30 días.')
-    expect(panelSummary({ items: [request()], has_more: true }, 'open', NOW)).toContain('Hay más')
+    expect(panelSummary(page, 'open', NOW)).toBe(
+      '2 solicitudes abiertas, 1 pasada de los 30 días, 1 por vencer en 5 días o menos.',
+    )
+    expect(panelSummary({ items: [request()], has_more: true }, 'open', NOW)).toBe(
+      '1 solicitud abierta cargada, 1 por vencer en 5 días o menos. Hay más: «Ver más solicitudes» trae las siguientes.',
+    )
     expect(panelSummary({ items: [], has_more: false }, 'closed', NOW)).toBe(
       'Ninguna solicitud resuelta.',
     )
@@ -279,32 +346,19 @@ describe('erasure request presentation rules', () => {
     ).toEqual(['body'])
   })
 
-  test('the form refuses an open-ended hold, and says which field is missing', () => {
-    const complete: HoldDraft = {
-      scopeDescription: 'Mediciones de la persona en el expediente 2026-114',
-      reasonCode: 'judicial_order',
-      caseReference: 'JUZGADO-2026-114',
-      validTo: '2026-12-22',
-      itemIds: ['019ae000-0000-7000-8000-000000000601'],
-    }
-
-    expect(holdIssue(complete, Date.parse('2026-09-23T12:00:00.000Z'))).toBeUndefined()
-    expect(holdIssue({ ...complete, validTo: '' }, Date.parse('2026-09-23T12:00:00.000Z'))).toBe(
-      'vigency',
-    )
-    expect(
-      holdIssue({ ...complete, validTo: '2026-09-01' }, Date.parse('2026-09-23T12:00:00.000Z')),
-    ).toBe('vigency')
-    expect(holdIssue({ ...complete, scopeDescription: ' ' }, Date.now())).toBe('scope')
-    expect(holdIssue({ ...complete, caseReference: '' }, Date.now())).toBe('case')
-    expect(holdIssue({ ...complete, itemIds: [] }, Date.now())).toBe('categories')
-    expect(holdIssueMessage('vigency')).toContain('hasta cuándo')
-    expect(holdIssueMessage('categories')).toContain('categoría')
-  })
-
   test('a separation conflict is explained as itself, not as a refusal', () => {
     expect(erasureMessage('separation-of-duties')).toContain('acceso excepcional')
     expect(erasureMessage('separation-of-duties')).not.toBe(erasureMessage('forbidden'))
-    expect(erasureMessage('conflict')).toContain('otra suspensión')
+    expect(erasureMessage('conflict')).toContain('ya terminó')
+  })
+})
+
+describe('the erasure screen tabs', () => {
+  test('open on the requests, and name the holds tab in the address', () => {
+    expect(erasureTabFromQuery(null)).toBe('requests')
+    expect(erasureTabFromQuery('retenciones')).toBe('requests')
+    expect(erasureTabFromQuery('holds')).toBe('holds')
+    expect(erasureHref('requests')).toBe('/erasure-requests')
+    expect(erasureHref('holds')).toBe('/erasure-requests?tab=holds')
   })
 })

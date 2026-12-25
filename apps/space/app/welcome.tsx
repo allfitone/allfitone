@@ -39,16 +39,15 @@ import { Scrim } from '@allfitone/react-native/gradient'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import welcomeHero from '../assets/images/welcome-backlit.webp'
-
-// Kept named so the wording is one line to change while the copy is still open.
-const HEADLINE = 'Entrena con plan,\nno con suerte'
-const SUBHEAD =
-  'Entrena por tu cuenta o con tu entrenador, registra lo que comes y lleva todo tu progreso en el mismo sitio.'
+import { erasedNotice } from '../src/client/erasure'
+import { StatusBarOverPhoto } from '../src/components/over-photo'
+import { useText } from '../src/i18n/use-text'
 
 // The asset's own ratio, so the rendered box always matches the file.
 const HERO_ASPECT = 1050 / 1546
@@ -58,18 +57,32 @@ const HERO_ASPECT = 1050 / 1546
 // leave a visible seam.
 const SCRIM_OVERHANG = 1.06
 const SCRIM_COVERAGE = 0.78
+// The bottom inset is the whole navigation bar on Android, so the panel needs air of
+// its own; on iPhone the inset only holds the home indicator and hid the missing lift.
+const FOOTER_LIFT = 16
 
 export default function Welcome() {
   const theme = useTheme()
   const router = useRouter()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
+  const all = useText()
+  const text = all.access
+  // Signing out could not reach the server: the session is gone here, not there (TECH-402).
+  // Or the account is gone, and the notice says what was kept until when (TECH-398).
+  const { signedOut, erased, keptUntil } = useLocalSearchParams<{
+    signedOut?: string
+    erased?: string
+    keptUntil?: string
+  }>()
+  const erasure = erasedNotice({ erased, keptUntil }, all)
 
   const heroHeight = width / HERO_ASPECT
   const scrimHeight = heroHeight * SCRIM_OVERHANG
 
   return (
     <Screen edges={[]} padded={false} ambient={false}>
+      <StatusBarOverPhoto />
       <Image
         source={welcomeHero}
         style={[styles.hero, { width, height: heroHeight }]}
@@ -83,7 +96,7 @@ export default function Welcome() {
           styles.content,
           {
             paddingTop: insets.top + theme.semanticSpacing.screenTop,
-            paddingBottom: insets.bottom,
+            paddingBottom: insets.bottom + FOOTER_LIFT,
             paddingHorizontal: theme.semanticSpacing.panelInset,
           },
         ]}
@@ -104,27 +117,43 @@ export default function Welcome() {
 
         <View style={styles.copy}>
           <Text role="display" size="4xl" uppercase accessibilityRole="header">
-            {HEADLINE}
+            {text.welcome.headline}
           </Text>
           <Text role="body" size="md" color="secondary">
-            {SUBHEAD}
+            {text.welcome.subhead}
           </Text>
         </View>
 
+        {signedOut === 'locally' ? (
+          <InlineAlert
+            tone="warning"
+            message={all.profile.signedOutLocally}
+            style={styles.notice}
+          />
+        ) : null}
+        {erasure ? (
+          <InlineAlert
+            tone="info"
+            title={erasure.title}
+            message={erasure.message}
+            style={styles.notice}
+          />
+        ) : null}
+
         <GlassPanel radius="panel" style={styles.actions}>
-          <Button label="Crear mi cuenta" onPress={() => router.push('/create-account')} />
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/sign-in')}
-            style={styles.signIn}
-          >
-            <Text role="body" size="sm" color="secondary" align="center">
-              ¿Ya tienes cuenta?{' '}
-              <Text role="control" size="sm" color="accent">
-                Iniciar sesión
-              </Text>
+          <Button label={text.welcome.create} onPress={() => router.push('/create-account')} />
+          <View style={styles.signIn}>
+            <Text role="body" size="sm" color="secondary">
+              {text.haveAccount}
             </Text>
-          </Pressable>
+            <Button
+              label={text.signIn}
+              variant="ghost"
+              size="sm"
+              accessibilityLabel={text.signInLabel}
+              onPress={() => router.push('/sign-in')}
+            />
+          </View>
         </GlassPanel>
       </View>
     </Screen>
@@ -152,12 +181,16 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 24,
   },
+  // Without it a notice sits flush on the panel below.
+  notice: { marginBottom: 12 },
   actions: {
     padding: 16,
     gap: 4,
   },
   signIn: {
     minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
   },
 })

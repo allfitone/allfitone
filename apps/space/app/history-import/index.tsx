@@ -10,6 +10,7 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
@@ -28,7 +29,7 @@ import {
 } from '../../src/client/history-import'
 import { historyImports, pickHistoryFile } from '../../src/client/history-import-transport'
 import { deviceTimezone } from '../../src/client/timezone'
-import { GlyphRow, RowCard } from '../../src/components/gym-ui'
+import { RowCard } from '../../src/components/gym-ui'
 
 const STEPS = [
   { icon: 'settings', title: 'En Hevy, abre Ajustes', caption: 'Desde tu perfil' },
@@ -101,7 +102,13 @@ export default function HistoryImportStart() {
 
         <RowCard>
           {STEPS.map((step) => (
-            <GlyphRow key={step.title} icon={step.icon} title={step.title} caption={step.caption} />
+            <ContentRow
+              key={step.title}
+              icon={step.icon}
+              iconTone="quiet"
+              name={step.title}
+              caption={step.caption}
+            />
           ))}
         </RowCard>
 
@@ -131,11 +138,11 @@ export default function HistoryImportStart() {
                   }
                   style={({ pressed }) => pressed && styles.pressed}
                 >
-                  <GlyphRow
+                  <ContentRow
                     icon="history"
-                    title={importTitle(item)}
+                    {...(item.status === 'staged' ? {} : { iconTone: 'quiet' as const })}
+                    name={importTitle(item)}
                     caption={importStatusLine(item)}
-                    accent={item.status === 'staged'}
                   />
                 </Pressable>
               ))}

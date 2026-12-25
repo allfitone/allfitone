@@ -13,6 +13,7 @@ export default {
         // apps
         'api',
         'worker',
+        'assistant',
         'studio-web',
         'backoffice-web',
         'space',
@@ -26,8 +27,12 @@ export default {
         'telemetry',
         'object-store',
         'store-billing',
+        'payment-gateway',
         'food-recognition',
         'history-import',
+        'weekly-summary',
+        'coaching-proposals',
+        'ai-provider',
         // domains inside apps/api
         'identity',
         'organizations',
@@ -39,6 +44,8 @@ export default {
         'nutrition',
         'payments',
         'support',
+        'waitlist',
+        'intelligence',
         'platform',
         // repository-wide
         'repo',

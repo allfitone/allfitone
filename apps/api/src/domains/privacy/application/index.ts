@@ -21,6 +21,8 @@ import type {
   ErasureRequestPage,
   LegalHoldApplication,
   LegalHoldDatabase,
+  LegalHoldFilters,
+  LegalHoldPage,
   LegalHoldResult,
   PrivacyCurator,
   ScopeCommandContext,
@@ -31,6 +33,14 @@ import type {
   AuthorizedScope,
   AuthorizedScopeDatabase,
   AuthorizedScopeQuery,
+  SessionVisibilityCommand,
+  SessionVisibilityCursor,
+  SessionVisibilityDatabase,
+  SessionVisibilityDenial,
+  SessionVisibilityPage,
+  MyAccessLogDatabase,
+  MyAccessLogPage,
+  MyAccessLogQuery,
 } from '../domain/index.js'
 
 export interface ScopeDefinitionService {
@@ -49,6 +59,10 @@ export interface AccessLogService {
 }
 
 export interface LegalHoldService {
+  list(
+    officer: PrivacyCurator,
+    input: { requestId: string } & LegalHoldFilters,
+  ): Promise<LegalHoldPage>
   apply(
     officer: PrivacyCurator,
     input: ScopeCommandContext & { requestId: string; application: LegalHoldApplication },
@@ -61,6 +75,7 @@ export interface LegalHoldService {
 
 export function createLegalHoldService(database: LegalHoldDatabase): LegalHoldService {
   return {
+    list: (officer, input) => database.list({ ...officer, ...input }),
     apply: (officer, input) => database.apply({ ...officer, ...input }),
     release: (officer, input) => database.release({ ...officer, ...input }),
   }
@@ -130,6 +145,34 @@ export function createMyConsentService(database: MyConsentDatabase): MyConsentSe
 }
 
 /*
+ * `OP-PRV-006`, `OP-PRV-007` and `OP-PRV-017` for the person. Whether the session and
+ * the relationship are hers, and whether it may be hidden, is decided in PostgreSQL.
+ */
+export interface SessionVisibilityService {
+  hide(
+    command: SessionVisibilityCommand,
+  ): Promise<{ resource: SessionVisibilityDenial; replayed: boolean }>
+  restore(
+    command: SessionVisibilityCommand,
+  ): Promise<{ resource: SessionVisibilityDenial; replayed: boolean }>
+  listMine(input: {
+    personId: string
+    limit: number
+    cursor?: SessionVisibilityCursor
+  }): Promise<SessionVisibilityPage>
+}
+
+export function createSessionVisibilityService(
+  database: SessionVisibilityDatabase,
+): SessionVisibilityService {
+  return {
+    hide: (command) => database.hide(command),
+    restore: (command) => database.restore(command),
+    listMine: (input) => database.listMine(input),
+  }
+}
+
+/*
  * `OP-PRV-023` for the organization. Which clients the reader may count is
  * decided by the relationship's own row policy inside the transaction, so there
  * is no authorization branch here: this layer carries the reader through and
@@ -148,4 +191,13 @@ export function createAuthorizedScopeService(
   return {
     list: (personId, query) => database.list(personId, query),
   }
+}
+
+export interface MyAccessLogService {
+  listMine(query: MyAccessLogQuery): Promise<MyAccessLogPage>
+}
+
+// Only hers: the function refuses any other person, so nothing here decides whose.
+export function createMyAccessLogService(database: MyAccessLogDatabase): MyAccessLogService {
+  return { listMine: (query) => database.listMine(query) }
 }

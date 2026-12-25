@@ -24,6 +24,7 @@ function fakeProvider(overrides: Partial<AuthProvider> = {}): AuthProvider {
       subject: 'user_01ABC',
       sessionId: 'session_01XYZ',
       surface: 'studio',
+      authenticatedAt: null,
     }),
     verifyWebhookEvent: async () => null,
     authenticateWithPassword: async () => {
@@ -60,6 +61,10 @@ function fakeProvider(overrides: Partial<AuthProvider> = {}): AuthProvider {
 function fakeSessions(overrides: Partial<StudioSessionService> = {}): StudioSessionService {
   return {
     completeCode: async () => ({ opaqueToken: 'opaque-session' }),
+    signInWithPassword: async () => ({ opaqueToken: 'opaque-session' }),
+    register: async () => undefined,
+    verifyRegistration: async () => ({ opaqueToken: 'opaque-session' }),
+    requestPasswordReset: async () => undefined,
     readSession: async () => ({
       authenticated: true,
       registration_status: 'complete',
@@ -103,6 +108,17 @@ beforeEach(() => {
 
 afterEach(() => setAuthProvider(undefined))
 
+function recordingApp() {
+  const requests: Parameters<AuthProvider['getAuthorizationUrl']>[0][] = []
+  const provider = fakeProvider({
+    getAuthorizationUrl: (request) => {
+      requests.push(request)
+      return AUTHORIZE_URL
+    },
+  })
+  return { instance: app(provider), requests }
+}
+
 describe('GET /auth/start', () => {
   test('redirects to WorkOS with a 256-bit state cookie', async () => {
     const response = await app().request('/studio/v1/auth/start')
@@ -112,6 +128,46 @@ describe('GET /auth/start', () => {
     expect(response.headers.get('location')).toBe(AUTHORIZE_URL)
     expect(Buffer.from(cookie.state, 'base64url')).toHaveLength(32)
     expect(cookie.value).toBe(cookie.state)
+  })
+
+  test('asks for no particular freshness on an ordinary sign-in', async () => {
+    const requests: Parameters<AuthProvider['getAuthorizationUrl']>[0][] = []
+    const provider = fakeProvider({
+      getAuthorizationUrl: (request) => {
+        requests.push(request)
+        return AUTHORIZE_URL
+      },
+    })
+    await app(provider).request('/studio/v1/auth/start')
+    expect(requests[0]?.maxAgeSeconds).toBeUndefined()
+  })
+
+  test('forces WorkOS to authenticate again when the step-up asks for it', async () => {
+    const requests: Parameters<AuthProvider['getAuthorizationUrl']>[0][] = []
+    const provider = fakeProvider({
+      getAuthorizationUrl: (request) => {
+        requests.push(request)
+        return AUTHORIZE_URL
+      },
+    })
+    const response = await app(provider).request('/studio/v1/auth/start?reauthenticate=true')
+    expect(response.status).toBe(302)
+    expect(requests[0]?.maxAgeSeconds).toBe(0)
+  })
+
+  test('goes straight to Google only for the one method it knows', async () => {
+    const { instance, requests } = recordingApp()
+    await instance.request('/studio/v1/auth/start?method=google')
+    await instance.request('/studio/v1/auth/start?method=github')
+    expect(requests[0]?.method).toBe('google')
+    expect(requests[1]?.method).toBeUndefined()
+  })
+
+  test('a step-up keeps the hosted flow even when a method is asked for', async () => {
+    const { instance, requests } = recordingApp()
+    await instance.request('/studio/v1/auth/start?reauthenticate=true&method=google')
+    expect(requests[0]?.maxAgeSeconds).toBe(0)
+    expect(requests[0]?.method).toBeUndefined()
   })
 
   test('protects and scopes the state cookie', async () => {
@@ -192,7 +248,16 @@ describe('GET /auth/callback', () => {
   })
 
   test('rejects malformed and replayed states without consuming active flows', async () => {
-    const instance = app()
+    let codesCompleted = 0
+    const instance = app(
+      fakeProvider(),
+      fakeSessions({
+        completeCode: async () => {
+          codesCompleted += 1
+          return { opaqueToken: 'opaque-session' }
+        },
+      }),
+    )
     const active = stateCookieFrom(await instance.request('/studio/v1/auth/start'))
     const malformed = await instance.request('/studio/v1/auth/callback?code=abc&state=not-base64', {
       headers: { cookie: `${active.name}=${active.value}` },
@@ -207,9 +272,13 @@ describe('GET /auth/callback', () => {
       },
     )
     expect(valid.status).toBe(303)
+    expect(valid.headers.get('location')).toBe('http://localhost:3000/app')
 
+    // A replay lands where an expired flow does: no code is used and no session is set.
     const replay = await instance.request(`/studio/v1/auth/callback?code=abc&state=${active.state}`)
-    expect(replay.status).toBe(400)
+    expect(replay.headers.get('location')).toBe('http://localhost:3000/?access=expired')
+    expect(replay.headers.get('set-cookie')).toBeNull()
+    expect(codesCompleted).toBe(1)
   })
 
   test('accepts and consumes the legacy state cookie during rollout', async () => {
@@ -222,14 +291,24 @@ describe('GET /auth/callback', () => {
     expect(response.headers.get('set-cookie')).toContain(`${LEGACY_STATE_COOKIE}=;`)
   })
 
-  test('rejects a missing state cookie as an expired flow', async () => {
-    const response = await app().request(
-      `/studio/v1/auth/callback?code=abc&state=${'C'.repeat(43)}`,
-    )
-    expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'invalid-request', detail: 'missing or expired state cookie' },
-    })
+  // A sign-up that waits on its verification email outlives the ten-minute state.
+  test('returns an expired flow to the landing with a notice, without using its code', async () => {
+    let codesCompleted = 0
+    const response = await app(
+      fakeProvider(),
+      fakeSessions({
+        completeCode: async () => {
+          codesCompleted += 1
+          return { opaqueToken: 'opaque-session' }
+        },
+      }),
+    ).request(`/studio/v1/auth/callback?code=abc&state=${'C'.repeat(43)}`)
+
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('http://localhost:3000/?access=expired')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(codesCompleted).toBe(0)
   })
 })
 
@@ -244,7 +323,27 @@ describe('GET /session', () => {
       authenticated: true,
       registration_status: 'complete',
       identity: { given_name: 'Ada', family_name: 'Lovelace' },
+      recent_authentication_expires_at: null,
       analytics: { distinct_id: null },
+    })
+  })
+
+  test('says until when the sign-in counts as recent, for the step-up screen', async () => {
+    const response = await app(
+      fakeProvider(),
+      fakeSessions({
+        readSession: async () => ({
+          authenticated: true,
+          registration_status: 'complete',
+          identity: { given_name: 'Ada', family_name: 'Lovelace' },
+          recent_authentication_expires_at: '2026-11-08T15:10:00.000Z',
+        }),
+      }),
+    ).request('/studio/v1/session', {
+      headers: { cookie: 'allfit_studio_session=opaque-session' },
+    })
+    await expect(response.json()).resolves.toMatchObject({
+      recent_authentication_expires_at: '2026-11-08T15:10:00.000Z',
     })
   })
 
@@ -410,5 +509,227 @@ describe('Studio CORS', () => {
       headers: { origin: 'https://attacker.test' },
     })
     expect(denied.headers.get('access-control-allow-origin')).not.toBe('https://attacker.test')
+  })
+})
+
+const STUDIO_ORIGIN = 'http://localhost:3000'
+
+function postJson(
+  instance: Hono,
+  path: string,
+  body: unknown,
+  // null sends no Origin header; undefined would fall back to the default.
+  origin: string | null = STUDIO_ORIGIN,
+) {
+  return instance.request(`/studio/v1${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
+    body: JSON.stringify(body),
+  })
+}
+
+function countingSessions() {
+  const calls: string[] = []
+  const sessions = fakeSessions({
+    signInWithPassword: async () => {
+      calls.push('signIn')
+      return { opaqueToken: 'opaque-session' }
+    },
+    register: async () => {
+      calls.push('register')
+    },
+    verifyRegistration: async () => {
+      calls.push('verify')
+      return { opaqueToken: 'opaque-session' }
+    },
+    requestPasswordReset: async () => {
+      calls.push('reset')
+    },
+  })
+  return { sessions, calls }
+}
+
+describe('Studio own sign-in routes (ADR-055)', () => {
+  const routes: Array<[string, unknown]> = [
+    ['/auth/sessions', { email: 'ada@example.test', password: 'Secret123' }],
+    ['/auth/registrations', { email: 'ada@example.test', password: 'Secret123' }],
+    [
+      '/auth/registrations/verification',
+      { email: 'ada@example.test', password: 'Secret123', code: '123456' },
+    ],
+    ['/auth/password-resets', { email: 'ada@example.test' }],
+  ]
+
+  test('each refuses a foreign or missing origin before the provider is called', async () => {
+    for (const [path, body] of routes) {
+      for (const origin of ['https://evil.test', null]) {
+        const { sessions, calls } = countingSessions()
+        const response = await postJson(app(fakeProvider(), sessions), path, body, origin)
+        expect(response.status).toBe(403)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(response.headers.get('set-cookie')).toBeNull()
+        expect(calls).toEqual([])
+      }
+    }
+  })
+
+  test('each answers no-store', async () => {
+    for (const [path, body] of routes) {
+      const response = await postJson(app(), path, body)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
+  })
+})
+
+describe('POST /auth/sessions', () => {
+  test('opens the session cookie with 204 and no body', async () => {
+    const seen: unknown[] = []
+    const sessions = fakeSessions({
+      signInWithPassword: async (email, password) => {
+        seen.push({ email, password })
+        return { opaqueToken: 'opaque-session' }
+      },
+    })
+    const response = await postJson(app(fakeProvider(), sessions), '/auth/sessions', {
+      email: ' ada@example.test ',
+      password: ' Secret123 ',
+    })
+    expect(response.status).toBe(204)
+    expect(await response.text()).toBe('')
+    const cookie = response.headers.get('set-cookie') ?? ''
+    expect(cookie).toContain('allfit_studio_session=opaque-session')
+    expect(cookie.toLowerCase()).toContain('httponly')
+    expect(cookie).toContain('Path=/studio/v1')
+    // The address is trimmed; the password never is.
+    expect(seen).toEqual([{ email: 'ada@example.test', password: ' Secret123 ' }])
+  })
+
+  test('answers one 401 for every wrong credential, without a cookie', async () => {
+    const sessions = fakeSessions({
+      signInWithPassword: async () => {
+        throw new StudioSessionError('unauthenticated')
+      },
+    })
+    const response = await postJson(app(fakeProvider(), sessions), '/auth/sessions', {
+      email: 'ada@example.test',
+      password: 'Wrong1234',
+    })
+    expect(response.status).toBe(401)
+    expect(response.headers.get('set-cookie')).toBeNull()
+  })
+
+  test('rejects a malformed request before the provider is called', async () => {
+    for (const body of [{}, { email: 'nope', password: 'Secret123' }, { email: 'a@b.test' }]) {
+      const { sessions, calls } = countingSessions()
+      const response = await postJson(app(fakeProvider(), sessions), '/auth/sessions', body)
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+    }
+  })
+})
+
+describe('POST /auth/registrations', () => {
+  test('answers 202 whether or not the address had an account', async () => {
+    const { sessions, calls } = countingSessions()
+    const response = await postJson(app(fakeProvider(), sessions), '/auth/registrations', {
+      email: 'ada@example.test',
+      password: 'Secret123',
+    })
+    expect(response.status).toBe(202)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(calls).toEqual(['register'])
+  })
+
+  test('refuses a password without lower case, upper case and a digit before the provider', async () => {
+    for (const password of ['secret123', 'SECRET123', 'Secretabc', 'Sh0rt']) {
+      const { sessions, calls } = countingSessions()
+      const response = await postJson(app(fakeProvider(), sessions), '/auth/registrations', {
+        email: 'ada@example.test',
+        password,
+      })
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+    }
+  })
+
+  test('reports the provider refusing the password as weak-password', async () => {
+    const sessions = fakeSessions({
+      register: async () => {
+        throw new StudioSessionError('weak-password')
+      },
+    })
+    const response = await postJson(app(fakeProvider(), sessions), '/auth/registrations', {
+      email: 'ada@example.test',
+      password: 'Password1',
+    })
+    expect(response.status).toBe(422)
+  })
+})
+
+describe('POST /auth/registrations/verification', () => {
+  test('redeems the code and opens the session cookie', async () => {
+    const response = await postJson(app(), '/auth/registrations/verification', {
+      email: 'ada@example.test',
+      password: 'Secret123',
+      code: '123456',
+    })
+    expect(response.status).toBe(204)
+    expect(response.headers.get('set-cookie') ?? '').toContain(
+      'allfit_studio_session=opaque-session',
+    )
+  })
+
+  test('rejects a code that is not six digits before the provider', async () => {
+    for (const code of ['12345', '1234567', 'abcdef', 123456]) {
+      const { sessions, calls } = countingSessions()
+      const response = await postJson(
+        app(fakeProvider(), sessions),
+        '/auth/registrations/verification',
+        { email: 'ada@example.test', password: 'Secret123', code },
+      )
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+    }
+  })
+
+  test('answers one 401 for a wrong code, without a cookie', async () => {
+    const sessions = fakeSessions({
+      verifyRegistration: async () => {
+        throw new StudioSessionError('unauthenticated')
+      },
+    })
+    const response = await postJson(
+      app(fakeProvider(), sessions),
+      '/auth/registrations/verification',
+      { email: 'ada@example.test', password: 'Secret123', code: '000000' },
+    )
+    expect(response.status).toBe(401)
+    expect(response.headers.get('set-cookie')).toBeNull()
+  })
+})
+
+describe('POST /auth/password-resets', () => {
+  test('answers 202 even when the provider fails', async () => {
+    for (const requestPasswordReset of [
+      async () => undefined,
+      async () => {
+        throw new StudioSessionError('upstream-unavailable')
+      },
+    ]) {
+      const sessions = fakeSessions({ requestPasswordReset })
+      const response = await postJson(app(fakeProvider(), sessions), '/auth/password-resets', {
+        email: 'ada@example.test',
+      })
+      expect(response.status).toBe(202)
+    }
+  })
+
+  test('rejects a malformed address before the provider', async () => {
+    const { sessions, calls } = countingSessions()
+    const response = await postJson(app(fakeProvider(), sessions), '/auth/password-resets', {
+      email: 'nope',
+    })
+    expect(response.status).toBe(400)
+    expect(calls).toEqual([])
   })
 })

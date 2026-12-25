@@ -47,7 +47,6 @@ import { Button } from '@allfitone/react-native/button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import { useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
@@ -62,44 +61,39 @@ import {
   staggerDelays,
 } from '../../src/client/motion'
 import { ApiError } from '../../src/client'
+import { useText } from '../../src/i18n/use-text'
 import { createSpaceOnboardingFlow } from '../../src/client/onboarding-transport'
 import { guardStep, nextRouteAfter } from '../../src/client/onboarding-steps'
 import {
   canSubmitExperience,
-  chooseLevel,
-  EXPERIENCE_LEVELS,
-  experienceStops,
-  NOT_A_LABEL_BODY,
-  NOT_A_LABEL_TITLE,
-  PICK_A_LEVEL,
   readLevel,
+  TRAINING_EXPERIENCE,
   type TrainingExperience,
 } from '../../src/client/experience-form'
-import { LevelStopRow } from '../../src/components/level-stop'
+import { ExperiencePicker } from '../../src/components/experience-picker'
 
 /** Keeps the button off the very bottom edge, the same amount on every step. */
 const FOOTER_LIFT = 16
 
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para guardar tu respuesta.'
-const READ_FAILED = 'No pudimos leer tus respuestas. Inténtalo otra vez.'
-const SAVE_FAILED = 'No pudimos guardar tu respuesta. Inténtalo otra vez.'
+type Failure = 'expired' | 'readFailed' | 'saveFailed'
 
 export default function OnboardingExperience() {
   const router = useRouter()
   const flow = useMemo(() => createSpaceOnboardingFlow(), [])
+  const text = useText()
+  const words = text.onboarding
 
-  const theme = useTheme()
   const [level, setLevel] = useState<TrainingExperience | undefined>(undefined)
   const [submitting, setSubmitting] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [failure, setFailure] = useState<Failure | undefined>(undefined)
   const [entering, setEntering] = useState(false)
   const reduceMotion = useReducedMotion()
 
   // Built outside the JSX: an inline chain rebuilds the builder on every render,
   // and a per-index delay cannot live at module scope.
   const entrances = useMemo(() => {
-    const delays = staggerDelays(EXPERIENCE_LEVELS.length + 2, reduceMotion)
+    const delays = staggerDelays(TRAINING_EXPERIENCE.length + 2, reduceMotion)
     return delays.map((delay) =>
       FadeInDown.duration(durationFor('fast', reduceMotion))
         .delay(delay)
@@ -131,10 +125,10 @@ export default function OnboardingExperience() {
         if (!active) return
         if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
           setSessionExpired(true)
-          setFailure(EXPIRED)
+          setFailure('expired')
           return
         }
-        setFailure(READ_FAILED)
+        setFailure('readFailed')
       })
 
     return () => {
@@ -155,13 +149,19 @@ export default function OnboardingExperience() {
     } catch (cause: unknown) {
       if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
         setSessionExpired(true)
-        setFailure(EXPIRED)
+        setFailure('expired')
       } else {
-        setFailure(SAVE_FAILED)
+        setFailure('saveFailed')
       }
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const failures: Record<Failure, string> = {
+    expired: words.expired,
+    readFailed: words.readFailed,
+    saveFailed: words.saveFailed,
   }
 
   return (
@@ -175,53 +175,28 @@ export default function OnboardingExperience() {
       >
         <Animated.View {...(entering && entrances[0] ? { entering: entrances[0] } : {})}>
           <Text role="display" size="4xl" uppercase accessibilityRole="header">
-            ¿Cuánto has{'\n'}entrenado?
+            {words.experience.title}
           </Text>
           <Text role="body" size="md" color="secondary" style={styles.lede}>
-            {PICK_A_LEVEL}
+            {text.fitness.experience.pickALevel}
           </Text>
         </Animated.View>
 
-        {/* El recorrido entero, frío, desde el primer fotograma. Si apareciera al
-            elegir, la escala sólo la vería quien ya decidió. */}
-        <View style={styles.track}>
-          {experienceStops(level).map((stop, index) => (
-            <LevelStopRow
-              key={stop.entry.level}
-              stop={stop}
-              pressable={pressable}
-              onPress={() => setLevel((current) => chooseLevel(current, stop.entry.level))}
-              {...(entering && entrances[index + 1] ? { entering: entrances[index + 1] } : {})}
-            />
-          ))}
-        </View>
-
-        {/* Fixed rather than revealed: it is what someone worried about being
-            labelled needs before answering, not after. Con filete a la izquierda: deja
-            de ser letra pequeña al pie y pasa a ser una frase sostenida por algo, que
-            es lo que hace que se lea antes de contestar y no después. */}
-        <Animated.View
-          {...(entering && entrances[EXPERIENCE_LEVELS.length + 1]
-            ? { entering: entrances[EXPERIENCE_LEVELS.length + 1] }
-            : {})}
-          style={[styles.notice, { borderLeftColor: theme.color.accent.tonalBorder }]}
-        >
-          <Text role="body" size="xs" color="muted">
-            <Text role="body" size="xs" color="secondary">
-              {NOT_A_LABEL_TITLE}
-            </Text>
-            {NOT_A_LABEL_BODY}
-          </Text>
-        </Animated.View>
+        <ExperiencePicker
+          level={level}
+          onChoose={setLevel}
+          pressable={pressable}
+          entering={entering ? entrances.slice(1) : undefined}
+        />
       </ScrollView>
 
       {/* Outside the scroll so the button sits in the same place on every step of
           the onboarding, whatever the content above it does. */}
       <View style={styles.footer}>
-        {failure ? <InlineAlert message={failure} style={styles.alert} /> : null}
+        {failure ? <InlineAlert message={failures[failure]} style={styles.alert} /> : null}
 
         <Button
-          label="Continuar"
+          label={words.continue}
           disabled={!submittable}
           loading={submitting}
           onPress={submit}
@@ -230,7 +205,7 @@ export default function OnboardingExperience() {
 
         {sessionExpired ? (
           <Button
-            label="Iniciar sesión"
+            label={words.signIn}
             variant="secondary"
             onPress={() => router.replace('/sign-in')}
             style={styles.signIn}
@@ -247,13 +222,6 @@ const styles = StyleSheet.create({
   // cuando el texto del sistema lo estira. Sin esto el recorrido no se reparte.
   scrollContent: { paddingBottom: 4, flexGrow: 1 },
   lede: { marginTop: 9, marginBottom: 18 },
-  // Crece con lo que lleva dentro, y no al revés: ver `stopSlot` en `level-stop`.
-  track: { flexGrow: 1, marginBottom: 4 },
-  notice: {
-    marginTop: 2,
-    paddingLeft: 12,
-    borderLeftWidth: 2,
-  },
   footer: { paddingTop: 4, paddingBottom: FOOTER_LIFT },
   alert: { marginTop: 12 },
   cta: { marginTop: 10 },

@@ -50,6 +50,30 @@ export interface StudioPlanningService {
   ) => infer R
     ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
     : never
+  assignProgram: PlanningDatabase['assignProgram'] extends (input: infer I) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  listRelationshipAssignments: PlanningDatabase['listRelationshipAssignments'] extends (
+    input: infer I,
+  ) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  readAssignmentPrescription: PlanningDatabase['readAssignmentPrescription'] extends (
+    input: infer I,
+  ) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  reschedulePlannedSession: PlanningDatabase['reschedulePlannedSession'] extends (
+    input: infer I,
+  ) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  revisePrescription: PlanningDatabase['revisePrescription'] extends (input: infer I) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  cancelAssignment: PlanningDatabase['cancelAssignment'] extends (input: infer I) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
   listSessionTemplates: PlanningDatabase['listSessionTemplates'] extends (input: infer I) => infer R
     ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
     : never
@@ -64,6 +88,9 @@ export interface StudioPlanningService {
   readSessionTemplateDraft: PlanningDatabase['readSessionTemplateDraft'] extends (
     input: infer I,
   ) => infer R
+    ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
+    : never
+  readProgramVersion: PlanningDatabase['readProgramVersion'] extends (input: infer I) => infer R
     ? (actor: AccountActor, input: Omit<I, 'personId'>) => R
     : never
 }
@@ -92,6 +119,18 @@ export function createStudioPlanningService(database: PlanningDatabase): StudioP
       database.publishProgramVersion({ personId: personId(actor), ...input }),
     deprecateProgramVersion: (actor, input) =>
       database.deprecateProgramVersion({ personId: personId(actor), ...input }),
+    assignProgram: (actor, input) =>
+      database.assignProgram({ personId: personId(actor), ...input }),
+    listRelationshipAssignments: (actor, input) =>
+      database.listRelationshipAssignments({ personId: personId(actor), ...input }),
+    readAssignmentPrescription: (actor, input) =>
+      database.readAssignmentPrescription({ personId: personId(actor), ...input }),
+    reschedulePlannedSession: (actor, input) =>
+      database.reschedulePlannedSession({ personId: personId(actor), ...input }),
+    revisePrescription: (actor, input) =>
+      database.revisePrescription({ personId: personId(actor), ...input }),
+    cancelAssignment: (actor, input) =>
+      database.cancelAssignment({ personId: personId(actor), ...input }),
     listSessionTemplates: (actor, input) =>
       database.listSessionTemplates({ personId: personId(actor), ...input }),
     listPrograms: (actor, input) => database.listPrograms({ personId: personId(actor), ...input }),
@@ -99,5 +138,7 @@ export function createStudioPlanningService(database: PlanningDatabase): StudioP
       database.readSessionTemplateVersion({ personId: personId(actor), ...input }),
     readSessionTemplateDraft: (actor, input) =>
       database.readSessionTemplateDraft({ personId: personId(actor), ...input }),
+    readProgramVersion: (actor, input) =>
+      database.readProgramVersion({ personId: personId(actor), ...input }),
   }
 }

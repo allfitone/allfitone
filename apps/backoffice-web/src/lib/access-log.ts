@@ -31,7 +31,7 @@ const MODE_LABELS: Record<AccessMode, string> = {
   frozen: 'Permiso congelado',
   break_glass: 'Acceso excepcional',
   organization_operational: 'Operación del gimnasio',
-  support_metadata: 'Lectura del equipo de Allfit',
+  support_metadata: 'Lectura del equipo de Allfit One',
 }
 
 export function modeLabel(mode: AccessMode): string {
@@ -47,15 +47,31 @@ const MODE_BASIS: Record<AccessMode, string> = {
   frozen:
     'La persona había revocado el permiso, y la lectura fue del histórico que quedó congelado.',
   break_glass:
-    'No había permiso. Se abrió una ventana excepcional aprobada por otra persona, para un caso concreto.',
+    'No había permiso. Se abrió una ventana excepcional para un caso concreto, y otra persona la revisa después.',
   organization_operational:
     'Fue una operación del gimnasio sobre datos que administra, no una lectura de datos de salud.',
   support_metadata:
-    'No hubo permiso de la persona: la hizo alguien del equipo de Allfit ejerciendo un deber de plataforma.',
+    'No hubo permiso de la persona: la hizo alguien del equipo de Allfit One ejerciendo un deber de plataforma.',
 }
 
 export function modeBasis(mode: AccessMode): string {
   return MODE_BASIS[mode]
+}
+
+/** A line with no person behind it is the assistant's: it reads as itself (ADR-057). */
+export function readByAssistant(event: AccessEvent): boolean {
+  return event.actor_person_id === null
+}
+
+/** What allowed this read. The assistant rests on her consent, and a refusal on nothing. */
+export function eventBasis(event: AccessEvent): string {
+  if (!readByAssistant(event)) return modeBasis(event.access_mode)
+  if (event.result !== 'allowed') {
+    return 'El asistente pidió este dato y no estaba compartido con el profesional para quien leía.'
+  }
+  return event.scope_code === null
+    ? 'La hizo el asistente para la propia persona, que aceptó usarlo.'
+    : 'La hizo el asistente para el profesional que la atiende: la persona aceptó usarlo y tenía un permiso vigente que cubría este dato.'
 }
 
 export type ModeTone = 'destructive' | 'warning' | 'secondary'
@@ -149,11 +165,14 @@ export function toQuery(filters: AccessLogFilters): Record<string, string | unde
 /**
  * What the screen says about the answer as a whole. The withheld count is part of
  * the answer, not a footnote: an auditor who cannot see it will report a finding
- * that is wrong.
+ * that is wrong. Neither is a page the whole answer while older records remain.
  */
 export function answerSentence(page: AccessEventPage): string {
   const shown = page.items.length
   const withheld = page.withheld_from_you
+  const more = page.page.has_more
+    ? ' Hay más accesos que cumplen estos filtros: carga los siguientes antes de dar una respuesta.'
+    : ''
 
   if (shown === 0 && withheld === 0) {
     return 'No hay ningún acceso registrado que cumpla estos filtros.'
@@ -162,9 +181,11 @@ export function answerSentence(page: AccessEventPage): string {
     return `Ninguno de los accesos que cumplen estos filtros te corresponde auditar: hay ${countPhrase(withheld)} de una ventana excepcional que pediste o aprobaste. Esta consulta no responde la pregunta — pásala a otra persona.`
   }
   if (withheld === 0) {
-    return `${countPhrase(shown)} en total.`
+    return more
+      ? `Van ${countPhrase(shown)}, los más recientes.${more}`
+      : `${countPhrase(shown)} en total.`
   }
-  return `${countPhrase(shown)}, y ${countPhrase(withheld)} más que no te corresponde auditar porque pediste o aprobaste su ventana excepcional. Para esos, pásale el caso a otra persona.`
+  return `${countPhrase(shown)}, y ${countPhrase(withheld)} más que no te corresponde auditar porque pediste o aprobaste su ventana excepcional. Para esos, pásale el caso a otra persona.${more}`
 }
 
 function countPhrase(count: number): string {
@@ -178,7 +199,7 @@ export function hasWithheld(page: AccessEventPage): boolean {
 export function accessLogMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Tu sesión no tiene vigente el deber de auditoría que esta consulta exige. Los deberes vencen por diseño: pide que te lo asignen de nuevo.',
+      'Tu sesión no tiene vigente el deber de auditoría que esta consulta exige. Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     'invalid-request':
       'Alguno de los filtros no se pudo leer. Se rechaza en vez de ignorarlo, porque ignorarlo ampliaría la consulta.',
     'validation-failed': 'La consulta no cumple el contrato. Revisa los identificadores y fechas.',

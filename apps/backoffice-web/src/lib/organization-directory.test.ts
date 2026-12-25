@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  directoryAddress,
+  directoryFiltersFromAddress,
   EMPTY_DIRECTORY_FILTERS,
   ORGANIZATION_STATUSES,
   directoryFiltersFromStatus,
@@ -9,6 +11,7 @@ import {
   directoryFilterIssueMessage,
   directoryMessage,
   peopleServedLabel,
+  rowStatus,
   statusFilterLabel,
   statusLabel,
   statusMeaning,
@@ -68,7 +71,7 @@ describe('organization directory presentation', () => {
   })
 
   test('a withdrawn duty is explained as expiry by design', () => {
-    expect(directoryMessage('forbidden')).toContain('vencen por diseño')
+    expect(directoryMessage('forbidden')).toContain('llegan con el rol de administrador')
     expect(directoryMessage('something-new')).toBe('No se pudo leer el directorio.')
   })
 
@@ -77,5 +80,54 @@ describe('organization directory presentation', () => {
     expect(directoryFiltersFromStatus('suspended')).toEqual({ query: '', status: 'suspended' })
     expect(directoryFiltersFromStatus('dormant')).toEqual(EMPTY_DIRECTORY_FILTERS)
     expect(directoryFiltersFromStatus(null)).toEqual(EMPTY_DIRECTORY_FILTERS)
+  })
+
+  // TECH-403: a gym created in Studio is `active` and takes no clients until it is activated.
+  test('a gym waiting for Allfit has its own filter and never reads as operating', () => {
+    expect(directoryFiltersFromStatus('awaiting_activation')).toEqual({
+      query: '',
+      status: 'awaiting_activation',
+    })
+    expect(statusFilterLabel('awaiting_activation')).toBe('Pendiente de activación')
+    expect(toDirectoryQuery({ query: '', status: 'awaiting_activation' })).toEqual({
+      status: 'awaiting_activation',
+    })
+    const waiting = rowStatus({ status: 'active', awaiting_activation: true })
+    expect(waiting.label).toBe('Pendiente de activación')
+    expect(waiting.tone).toBe('warning')
+    expect(waiting.meaning).toContain('no recibe clientes')
+    expect(rowStatus({ status: 'active', awaiting_activation: false }).label).toBe(
+      statusLabel('active'),
+    )
+  })
+})
+
+describe('the directory’s search lives in its address', () => {
+  test('reads the name and the state it was asked', () => {
+    expect(directoryFiltersFromAddress(new URLSearchParams('q=norte&status=unclaimed'))).toEqual({
+      query: 'norte',
+      status: 'unclaimed',
+    })
+  })
+
+  // A link from Inicio, an edited address or an old bookmark is never sent as it came.
+  test('drops a state it does not know and a name too short to search', () => {
+    expect(directoryFiltersFromAddress(new URLSearchParams('q=g&status=closing'))).toEqual({
+      query: '',
+      status: 'any',
+    })
+  })
+
+  test('writes only what narrows, so the plain list keeps its plain address', () => {
+    expect(directoryAddress({ query: '  norte ', status: 'active' })).toBe(
+      '/organizations?q=norte&status=active',
+    )
+    expect(directoryAddress({ query: '', status: 'any' })).toBe('/organizations')
+  })
+
+  test('reads back what it writes', () => {
+    const filters = { query: 'Gimnasio Ñandú & Co', status: 'suspended' } as const
+    const address = new URL(directoryAddress(filters), 'http://backoffice.test')
+    expect(directoryFiltersFromAddress(address.searchParams)).toEqual(filters)
   })
 })

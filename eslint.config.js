@@ -36,16 +36,48 @@ const NO_OBJECT_STORE_SDK = {
   message: 'The storage SDK belongs in packages/object-store. Use its port.',
 }
 
-// Only packages/food-recognition talks to a model (ADR-041).
+// Only packages/notifications sends email (ADR-049).
+const NO_EMAIL_SDK = {
+  group: ['@aws-sdk/client-sesv2', '@aws-sdk/client-ses'],
+  message: 'The email SDK belongs in packages/notifications. Use its port.',
+}
+
+// Only packages/ai-provider talks to a model (ADR-045): the AI SDK, Bedrock, and any
+// vendor's own SDK. A task such as food recognition asks through its port.
 const NO_AI_SDK = {
-  group: ['ai', 'ai/*', '@ai-sdk/*'],
-  message: 'The AI SDK belongs in packages/food-recognition. Use its port.',
+  group: [
+    'ai',
+    'ai/*',
+    '@ai-sdk/*',
+    '@aws-sdk/client-bedrock*',
+    '@anthropic-ai/*',
+    'openai',
+    'openai/*',
+    '@google/genai',
+    '@google/genai/*',
+    '@google/generative-ai',
+    '@google-cloud/vertexai',
+    '@mistralai/*',
+    'cohere-ai',
+    'groq-sdk',
+    'ollama',
+    'langchain',
+    'langchain/*',
+    '@langchain/*',
+  ],
+  message: 'Model SDKs belong in packages/ai-provider. Use its port.',
 }
 
 // Only packages/store-billing talks to the App Store and Google Play (ADR-043).
 const NO_STORE_BILLING_SDK = {
   group: ['@apple/app-store-server-library', 'google-auth-library', 'googleapis', '@googleapis/*'],
   message: 'The store billing SDKs belong in packages/store-billing. Use its port.',
+}
+
+// Only packages/payment-gateway talks to a gym's Mercado Pago account (ADR-048, ADR-056).
+const NO_PAYMENT_GATEWAY_SDK = {
+  group: ['mercadopago', 'mercadopago/*'],
+  message: 'The payment gateway SDK belongs in packages/payment-gateway. Use its port.',
 }
 
 // Product web apps consume visual decisions only through the React platform
@@ -219,8 +251,8 @@ const NO_LOCAL_UI = {
   message: 'Product apps do not own UI primitives. Add the capability to the Design System.',
 }
 
-// Hosting primitives stay out of packages/. This is what lets apps/api move
-// from Vercel to a container untouched.
+// Hosting primitives stay out of packages/, so the apps can change host without
+// touching shared code.
 const NO_HOSTING = {
   group: ['@vercel/*', 'next', 'next/*'],
   message: 'Shared libraries must not depend on the hosting provider.',
@@ -231,11 +263,11 @@ const NO_HOSTING = {
 // An app never imports another app. Shared code goes to packages/, and
 // duplicated logic across apps is exactly what this prevents.
 //
-// Generated per app so each one blocks the OTHER four and never itself: a
+// Generated per app so each one blocks all the OTHERS and never itself: a
 // blanket pattern would reject a legitimate `./space/...` inside apps/space.
 // Both spellings are covered — the workspace name and a relative path that
 // traverses into a sibling app.
-const APPS = ['api', 'worker', 'studio-web', 'backoffice-web', 'space']
+const APPS = ['api', 'worker', 'assistant', 'studio-web', 'backoffice-web', 'space']
 
 const noOtherApps = (self) => ({
   group: APPS.filter((a) => a !== self).flatMap((a) => [
@@ -257,6 +289,7 @@ const DOMAINS = [
   'catalog',
   'execution',
   'identity',
+  'intelligence',
   'nutrition',
   'organizations',
   'payments',
@@ -264,6 +297,7 @@ const DOMAINS = [
   'privacy',
   'relationships',
   'support',
+  'waitlist',
 ]
 
 // Brace expansion is NOT supported here — a `{a,b}` pattern silently matches
@@ -310,7 +344,6 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.turbo/**',
-      '**/.vercel/**',
       '**/.next/**',
       '**/generated/**',
       'packages/db/types/**',
@@ -343,9 +376,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
       ),
     },
@@ -355,9 +390,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         NO_HOSTING,
       ),
@@ -368,8 +405,10 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_QUEUE_SDK,
+        NO_EMAIL_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         NO_HOSTING,
       ),
@@ -380,8 +419,10 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         NO_HOSTING,
       ),
@@ -392,9 +433,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_AI_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_HOSTING,
       ),
     },
@@ -404,6 +447,8 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_AI_SDK,
@@ -412,13 +457,43 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/food-recognition/**/*.ts'],
+    files: ['packages/notifications/**/*.ts'],
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
+        NO_AI_SDK,
+        NO_HOSTING,
+      ),
+    },
+  },
+  {
+    files: ['packages/ai-provider/**/*.ts'],
+    rules: {
+      'no-restricted-imports': restrict(
+        NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
+        NO_QUEUE_SDK,
+        NO_OBJECT_STORE_SDK,
+        NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
+        NO_HOSTING,
+      ),
+    },
+  },
+  {
+    files: ['packages/payment-gateway/**/*.ts'],
+    rules: {
+      'no-restricted-imports': restrict(
+        NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
+        NO_QUEUE_SDK,
+        NO_OBJECT_STORE_SDK,
+        NO_STORE_BILLING_SDK,
+        NO_AI_SDK,
         NO_HOSTING,
       ),
     },
@@ -428,9 +503,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         noOtherApps(app),
         NO_DOMAIN_INTERNALS,
@@ -478,9 +555,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         noOtherApps('api'),
         noOtherDomainInternals(domain),
@@ -492,9 +571,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': restrict(
         NO_PROVIDER_SDK,
+        NO_EMAIL_SDK,
         NO_QUEUE_SDK,
         NO_OBJECT_STORE_SDK,
         NO_STORE_BILLING_SDK,
+        NO_PAYMENT_GATEWAY_SDK,
         NO_AI_SDK,
         noOtherApps('api'),
         noOtherDomainInternals(domain),
@@ -505,9 +586,10 @@ export default tseslint.config(
 
   // Build tooling configuration: CommonJS, runs in Node, not part of the app
   // graph. `**/` is required — a bare `*.config.js` matches only the root, so
-  // metro.config.js inside an app would go unchecked and then fail in CI.
+  // metro.config.js inside an app would go unchecked and then fail in CI. Expo
+  // config plugins are the same kind of file: prebuild loads them with `require`.
   {
-    files: ['**/*.config.js', '**/*.config.mjs', 'scripts/**/*.mjs'],
+    files: ['**/*.config.js', '**/*.config.mjs', 'scripts/**/*.mjs', 'apps/*/plugins/**/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {

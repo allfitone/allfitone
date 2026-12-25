@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import {
   activeSession,
   catalogueEntry,
+  catalogueEquipment,
   createBackofficeFixture,
   globalCatalogueFixture,
   mockBackofficeApi,
@@ -11,6 +12,11 @@ import {
 
 function fixtureWith(globalCatalogue: GlobalCatalogueFixture) {
   return createBackofficeFixture({ session: activeSession(), globalCatalogue })
+}
+
+/** What a command answered, in the toast every workspace screen shares. */
+function outcome(page: Page) {
+  return page.locator('[data-sonner-toast]')
 }
 
 function commands(fixture: ReturnType<typeof fixtureWith>) {
@@ -35,7 +41,7 @@ test('Allfit publishes a discipline and it becomes available to choose from', as
   await disciplines.getByLabel('Nombre').fill('Yoga')
   await disciplines.getByRole('button', { name: 'Publicar disciplina' }).click()
 
-  await expect(page.locator('[data-catalogue-outcome]')).toContainText('gimnasios y personas')
+  await expect(outcome(page)).toContainText('gimnasios y personas')
   await expect(disciplines.locator('[data-catalogue-entry]')).toHaveCount(1)
 
   const sent = commands(fixture)
@@ -45,6 +51,8 @@ test('Allfit publishes a discipline and it becomes available to choose from', as
   expect(sent[0]?.headers['idempotency-key']).toBeTruthy()
 
   // The published discipline is what an activity type can be published under.
+  await page.getByRole('tab', { name: 'Tipos de actividad' }).click()
+  await expect(page).toHaveURL('/catalogue?tab=activity_types')
   const activityTypes = page.locator('[data-catalogue-section="activity_type"]')
   await expect(activityTypes.getByRole('combobox', { name: 'Disciplina' })).toBeEnabled()
 })
@@ -117,22 +125,44 @@ test('archiving says what depends on the entry and asks before withdrawing it', 
   )
   await mockBackofficeApi(context, fixture)
 
-  await page.goto('/catalogue')
+  await page.goto('/catalogue?tab=movements')
   const movements = page.locator('[data-catalogue-section="movement"]')
   await expect(movements.getByText('3 referencias', { exact: false })).toBeVisible()
 
   await movements.getByRole('button', { name: 'Archivar Guerrero II' }).click()
-  await expect(movements.locator('[data-catalogue-confirm]')).toContainText('sigue funcionando')
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('sigue funcionando')
   expect(commands(fixture)).toHaveLength(0)
 
-  await movements.getByRole('button', { name: 'Sí, archivar' }).click()
+  await dialog.getByRole('button', { name: 'Sí, archivar' }).click()
 
-  await expect(page.locator('[data-catalogue-outcome]')).toContainText('Sale de las búsquedas')
+  await expect(outcome(page)).toContainText('Sale de las búsquedas')
   await expect(movements.locator('[data-catalogue-entry][data-status="archived"]')).toBeVisible()
   expect(commands(fixture)[0]?.path).toBe(
     `/backoffice/v1/catalogue/movements/${movement.id}/archival`,
   )
   expect(commands(fixture)[0]?.body).toEqual({})
+})
+
+test('keeping the entry from the archive dialog archives nothing', async ({ context, page }) => {
+  const movement = catalogueEntry({ kind: 'movement', code: null, name: 'Guerrero II' })
+  const fixture = fixtureWith(
+    globalCatalogueFixture({ disciplines: [catalogueEntry()], movements: [movement] }),
+  )
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto('/catalogue?tab=movements')
+  const movements = page.locator('[data-catalogue-section="movement"]')
+  await movements.getByRole('button', { name: 'Archivar Guerrero II' }).click()
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('¿Archivar movimiento «Guerrero II»?')
+  await dialog.getByRole('button', { name: 'Mantener en las búsquedas' }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(movements.locator('[data-catalogue-entry][data-status="published"]')).toBeVisible()
+  await expect(movements.locator('[data-catalogue-entry][data-status="archived"]')).toHaveCount(0)
+  expect(commands(fixture)).toHaveLength(0)
 })
 
 test('a discipline whose content is still published is not archived, and the screen says why', async ({
@@ -154,7 +184,7 @@ test('a discipline whose content is still published is not archived, and the scr
   await page.goto('/catalogue')
   const disciplines = page.locator('[data-catalogue-section="discipline"]')
   await disciplines.getByRole('button', { name: 'Archivar Yoga' }).click()
-  await disciplines.getByRole('button', { name: 'Sí, archivar' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, archivar' }).click()
 
   await expect(page.locator('[data-catalogue-failure]')).toContainText(
     'todavía tiene contenido publicado',
@@ -200,7 +230,7 @@ test('a publication lost to the network is retried with the same command', async
     'No hay conexión con el API.',
   )
   await publish.click()
-  await expect(page.locator('[data-catalogue-outcome]')).toBeVisible()
+  await expect(outcome(page)).toBeVisible()
 
   const attempts = commands(fixture)
   expect(attempts).toHaveLength(2)
@@ -208,15 +238,70 @@ test('a publication lost to the network is retried with the same command', async
   expect(attempts[1]?.headers['command-id']).toBe(attempts[0]?.headers['command-id'])
 })
 
-test('equipment is declared absent instead of shown as an empty catalogue', async ({
+test('Allfit publishes equipment and the list says how many movements use it', async ({
   context,
   page,
 }) => {
-  await mockBackofficeApi(context, fixtureWith(globalCatalogueFixture()))
+  const fixture = fixtureWith(globalCatalogueFixture())
+  await mockBackofficeApi(context, fixture)
 
-  await page.goto('/catalogue')
+  await page.goto('/catalogue?tab=equipment')
+  await page.locator('#equipment-code').fill('test_barbell')
+  await page.locator('#equipment-name').fill('Barra olímpica')
+  await page.getByRole('button', { name: 'Publicar equipamiento' }).click()
 
-  await expect(page.locator('[data-catalogue-equipment]')).toContainText('no existe dónde ponerlo')
+  await expect(outcome(page)).toContainText('«Barra olímpica»')
+  await expect(page.locator('[data-catalogue-equipment-entry]')).toContainText(
+    'Ningún movimiento lo usa todavía.',
+  )
+  expect(commands(fixture).map((request) => [request.path, request.body])).toEqual([
+    ['/backoffice/v1/catalogue/equipment', { code: 'test_barbell', name: 'Barra olímpica' }],
+  ])
+})
+
+test('a movement says what it uses, and its whole list is sent at once', async ({
+  context,
+  page,
+}) => {
+  const movement = catalogueEntry({
+    kind: 'movement',
+    name: 'Press de banca',
+    equipment: [{ code: 'test_bench', name: 'Banco plano', requirement: 'optional' }],
+  })
+  const fixture = fixtureWith(
+    globalCatalogueFixture({
+      disciplines: [catalogueEntry()],
+      movements: [movement],
+      equipment: [
+        catalogueEquipment(),
+        catalogueEquipment({ code: 'test_bench', name: 'Banco plano', in_use_count: 1 }),
+      ],
+    }),
+  )
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto('/catalogue?tab=movements')
+  await expect(page.locator('[data-movement-equipment]')).toHaveText('Opcional: Banco plano.')
+  await page.getByRole('button', { name: 'Editar el equipamiento de Press de banca' }).click()
+  await page.locator('#movement-equipment-test_barbell').click()
+  await page.getByRole('option', { name: 'Lo necesita', exact: true }).click()
+  await page.locator('[data-movement-equipment-save]').click()
+
+  await expect(outcome(page)).toContainText('Necesita: Barra olímpica. Opcional: Banco plano.')
+  await expect(page.locator('[data-movement-equipment]')).toHaveText(
+    'Necesita: Barra olímpica. Opcional: Banco plano.',
+  )
+  expect(commands(fixture).map((request) => [request.path, request.body])).toEqual([
+    [
+      `/backoffice/v1/catalogue/movements/${movement.id}/equipment`,
+      {
+        items: [
+          { code: 'test_barbell', requirement: 'required' },
+          { code: 'test_bench', requirement: 'optional' },
+        ],
+      },
+    ],
+  ])
 })
 
 test('without the curation duty the screen says which duty it needs', async ({ context, page }) => {

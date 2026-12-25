@@ -10,9 +10,7 @@ import {
   terminatedTeamMember,
 } from './studio-api-mock'
 
-test('owner consults the minimum team directory and navigates with real section links', async ({
-  page,
-}) => {
+test('owner consults the minimum team directory and moves between its tabs', async ({ page }) => {
   const fixture = createStudioApiFixture({
     memberships: [activeMembership],
     organizationMemberships: [
@@ -23,21 +21,23 @@ test('owner consults the minimum team directory and navigates with real section 
   await installStudioApiMock(page, fixture)
   await page.goto(`/organizations/${activeMembership.organization_id}/team`)
 
-  await expect(page.getByRole('heading', { name: 'Integrantes', level: 1 })).toBeVisible()
+  // One heading for the three sections, named after the sidebar entry that
+  // leads here; which section is open is the tab strip's job to say.
+  await expect(page.getByRole('heading', { name: 'Equipo', level: 1 })).toBeVisible()
   const sidebar = page.locator('[data-organization-sidebar]')
-  const sectionNavigation = page.getByRole('navigation', { name: 'Secciones del equipo' })
+  const sections = page.getByRole('tablist', { name: 'Secciones del equipo' })
   await expect(sidebar.getByRole('link', { name: 'Inicio', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Equipo', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
   await expect(page.getByRole('navigation', { name: 'Ruta de navegación' })).toHaveCount(0)
-  await expect(sectionNavigation.getByRole('link', { name: 'Integrantes' })).toHaveAttribute(
-    'aria-current',
-    'page',
+  await expect(sections.getByRole('tab', { name: 'Integrantes' })).toHaveAttribute(
+    'aria-selected',
+    'true',
   )
-  await expect(sectionNavigation.getByRole('link', { name: 'Invitaciones' })).toBeVisible()
-  await expect(sectionNavigation.getByRole('link', { name: 'Roles', exact: true })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Invitaciones' })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Roles', exact: true })).toBeVisible()
   await expect(
     page.getByRole('region', { name: 'Tabla de integrantes de la organización' }),
   ).toBeVisible()
@@ -60,12 +60,39 @@ test('owner consults the minimum team directory and navigates with real section 
     ),
   ).toBe(true)
 
-  await sectionNavigation.getByRole('link', { name: 'Roles', exact: true }).focus()
+  // Reached from the keyboard, and the address names the section it opened, so
+  // a reload and a shared link both land back on it.
+  await sections.getByRole('tab', { name: 'Roles', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}/team/roles`)
-  await expect(sectionNavigation.getByRole('link', { name: 'Roles', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
+  await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}/team?tab=roles`)
+  await expect(sections.getByRole('tab', { name: 'Roles', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.locator('[data-role-card]')).toHaveCount(4)
+})
+
+/**
+ * Each section had an address of its own for months — in bookmarks, and in the
+ * links the workspace home still builds — so each one opens its tab rather
+ * than answering that the screen is gone.
+ */
+test('the addresses the sections used to have open their tab', async ({ page }) => {
+  const team = `/organizations/${activeMembership.organization_id}/team`
+  await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))
+
+  await page.goto(`${team}/invitations`)
+  await expect(page).toHaveURL(`${team}?tab=invitations`)
+  await expect(page.getByRole('tab', { name: 'Invitaciones' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  await page.goto(`${team}/roles`)
+  await expect(page).toHaveURL(`${team}?tab=roles`)
+  await expect(page.getByRole('tab', { name: 'Roles', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
   )
 })
 
@@ -83,24 +110,34 @@ test('coach sees only the governed role catalog and never requests the team dire
   // section still doing the opposite, and left a coach who opened an invitation
   // URL on a page with no tab selected. The data itself is still never read.
   await expect(page.getByText('No tienes acceso a este directorio')).toBeVisible()
-  const sectionNavigation = page.getByRole('navigation', { name: 'Secciones del equipo' })
-  await expect(sectionNavigation.getByRole('link', { name: 'Integrantes' })).toBeVisible()
-  await expect(sectionNavigation.getByRole('link', { name: 'Invitaciones' })).toBeVisible()
-  await expect(sectionNavigation.getByRole('link', { name: 'Roles', exact: true })).toBeVisible()
+  const sections = page.getByRole('tablist', { name: 'Secciones del equipo' })
+  await expect(sections.getByRole('tab', { name: 'Integrantes' })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Invitaciones' })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Roles', exact: true })).toBeVisible()
   await expect(
     page.locator('[data-organization-sidebar]').getByRole('link', { name: 'Equipo' }),
   ).toHaveAttribute('href', `/organizations/${coachMembership.organization_id}/team`)
   expect(fixture.requests.filter(isOrganizationMembershipRequest)).toHaveLength(0)
 
   await page.getByRole('link', { name: 'Ver roles y permisos' }).click()
-  await expect(page.getByRole('heading', { name: 'Roles y permisos', level: 1 })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Roles', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   const cards = page.locator('[data-role-card]')
   await expect(cards).toHaveCount(4)
   expect(
     await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-role-card'))),
   ).toEqual(['owner', 'admin', 'coach', 'staff'])
-  await expect(page.locator('[data-role-card="owner"]')).toContainText('15 capacidades')
-  await expect(page.locator('[data-role-card="admin"]')).toContainText('13 capacidades')
+  /*
+   * What `organizations.role_capabilities` holds. `manage_content` went to
+   * owner and admin with the content block's migration, and `archive_movements`
+   * is theirs too; the simulator had left both out at one time, so a test could
+   * not do what production let an owner do. `set_assistant_maximum` is the
+   * owner's alone since `20270105090000`, which is the eighteenth.
+   */
+  await expect(page.locator('[data-role-card="owner"]')).toContainText('18 capacidades')
+  await expect(page.locator('[data-role-card="admin"]')).toContainText('15 capacidades')
   await expect(page.locator('[data-role-card="coach"]')).toContainText('8 capacidades')
   await expect(page.locator('[data-role-card="staff"]')).toContainText('3 capacidades')
   await expect(page.locator('[data-role-card="staff"]')).toContainText(
@@ -143,36 +180,47 @@ test('a solo owner keeps the invitation within reach and is not told about it ag
   await installStudioApiMock(page, fixture)
   await page.goto(`/organizations/${activeMembership.organization_id}/team`)
 
-  await expect(page.getByRole('link', { name: 'Invitar integrante' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Invitar integrante' })).toBeVisible()
   await expect(page.getByText(/sumar equipo/i)).toHaveCount(0)
   await expect(page.getByText('Opcional', { exact: true })).toHaveCount(0)
 })
 
-test('reuses the fresh active-membership query when opening the matching filter', async ({
-  page,
-}) => {
+/**
+ * Each filter is its own query and is asked for once.
+ *
+ * This used to be proved across two screens: the landing read the active
+ * members for its own count, so opening the matching filter on the team screen
+ * found the answer already there. HU-STUDIO-081 replaced that landing with one
+ * read of what needs attention, which carries the team total itself — so the
+ * warm-up disappeared, and with it the only cross-screen version of this. The
+ * invariant did not move: going back to a filter already answered must not ask
+ * again.
+ */
+test('reuses a fresh active-membership query instead of asking for it twice', async ({ page }) => {
   const fixture = createStudioApiFixture({
     memberships: [activeMembership],
     organizationMemberships: [activeTeamMember, terminatedTeamMember],
   })
   await installStudioApiMock(page, fixture)
-  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  const activeRequests = () =>
+    fixture.requests.filter((request) => {
+      if (!isOrganizationMembershipRequest(request)) return false
+      return new URLSearchParams(request.search).get('status') === 'active'
+    }).length
+
+  await page.goto(`/organizations/${activeMembership.organization_id}/team`)
+  await page.getByRole('button', { name: 'Activos' }).click()
   await expect(page.getByText('Ada Lovelace', { exact: true })).toBeVisible()
+  const afterFirstOpen = activeRequests()
+  expect(afterFirstOpen).toBeGreaterThan(0)
 
-  const activeRequestsBeforeNavigation = fixture.requests.filter((request) => {
-    if (!isOrganizationMembershipRequest(request)) return false
-    return new URLSearchParams(request.search).get('status') === 'active'
-  }).length
-
-  await page.getByRole('link', { name: 'Ver equipo', exact: true }).click()
+  await page.getByRole('button', { name: 'Todos' }).click()
+  await expect(page.getByText('Ada Lovelace', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Activos' }).click()
   await expect(page.getByText('Ada Lovelace', { exact: true })).toBeVisible()
 
-  const activeRequestsAfterNavigation = fixture.requests.filter((request) => {
-    if (!isOrganizationMembershipRequest(request)) return false
-    return new URLSearchParams(request.search).get('status') === 'active'
-  }).length
-  expect(activeRequestsAfterNavigation).toBe(activeRequestsBeforeNavigation)
+  expect(activeRequests()).toBe(afterFirstOpen)
 })
 
 test('coach with staff role regains the directory destinations', async ({ page }) => {
@@ -181,9 +229,9 @@ test('coach with staff role regains the directory destinations', async ({ page }
   await installStudioApiMock(page, fixture)
   await page.goto(`/organizations/${combinedMembership.organization_id}/team`)
 
-  const sectionNavigation = page.getByRole('navigation', { name: 'Secciones del equipo' })
-  await expect(sectionNavigation.getByRole('link', { name: 'Integrantes' })).toBeVisible()
-  await expect(sectionNavigation.getByRole('link', { name: 'Invitaciones' })).toBeVisible()
+  const sections = page.getByRole('tablist', { name: 'Secciones del equipo' })
+  await expect(sections.getByRole('tab', { name: 'Integrantes' })).toBeVisible()
+  await expect(sections.getByRole('tab', { name: 'Invitaciones' })).toBeVisible()
   await expect(page.getByText('Ada Lovelace', { exact: true })).toBeVisible()
   expect(fixture.requests.filter(isOrganizationMembershipRequest).length).toBeGreaterThan(0)
 })
@@ -195,9 +243,9 @@ for (const role of ['admin', 'staff'] as const) {
     await installStudioApiMock(page, fixture)
     await page.goto(`/organizations/${membership.organization_id}/team`)
 
-    await expect(page.getByRole('heading', { name: 'Integrantes', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Equipo', level: 1 })).toBeVisible()
     await expect(page.getByText('Ada Lovelace', { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Invitaciones' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Invitaciones' })).toBeVisible()
     expect(fixture.requests.filter(isOrganizationMembershipRequest).length).toBeGreaterThan(0)
   })
 }
@@ -363,7 +411,7 @@ for (const viewport of [
         true,
       )
 
-      await page.getByRole('link', { name: 'Roles', exact: true }).click()
+      await page.getByRole('tab', { name: 'Roles', exact: true }).click()
       await expect(page.locator('[data-role-card]')).toHaveCount(4)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,

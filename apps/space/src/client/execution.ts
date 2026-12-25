@@ -124,18 +124,27 @@ export interface ExecutionFlow {
   repeat(executedSessionId: string, timezone: string): Promise<string>
 }
 
+/** Opening a session: the body is hashed with the key, so a retry must send both. */
+interface Opening {
+  readonly command: CommandHeaders
+  readonly startedAt: string
+}
+
 export function createExecutionFlow(dependencies: ExecutionFlowDependencies): ExecutionFlow {
   // Per planned session, and never renewed: a retry must answer the session already
   // started rather than open a second one against the same day.
-  const starting = new Map<string, CommandHeaders>()
+  const starting = new Map<string, Opening>()
   // Same reason: annulling twice is harmless, opening two repeats is not.
   const annulling = new Map<string, CommandHeaders>()
-  const repeating = new Map<string, CommandHeaders>()
-  // The start time travels with the key: the body is hashed, so a retry must send both.
-  let startingFree: { command: CommandHeaders; startedAt: string } | undefined
-  const held = (keys: Map<string, CommandHeaders>, id: string) => {
-    const found = keys.get(id) ?? dependencies.newCommand()
-    keys.set(id, found)
+  const repeating = new Map<string, Opening>()
+  let startingFree: Opening | undefined
+  const opening = (): Opening => ({
+    command: dependencies.newCommand(),
+    startedAt: new Date().toISOString(),
+  })
+  const held = <T>(kept: Map<string, T>, id: string, issue: () => T): T => {
+    const found = kept.get(id) ?? issue()
+    kept.set(id, found)
     return found
   }
 
@@ -147,15 +156,11 @@ export function createExecutionFlow(dependencies: ExecutionFlowDependencies): Ex
     readHistoryMonth: (month, timezone) => dependencies.transport.readHistoryMonth(month, timezone),
 
     async start(plannedSessionId, timezone) {
-      let command = starting.get(plannedSessionId)
-      if (!command) {
-        command = dependencies.newCommand()
-        starting.set(plannedSessionId, command)
-      }
+      const { command, startedAt } = held(starting, plannedSessionId, opening)
       const started = await dependencies.transport.startAttempt(command, plannedSessionId, {
         // The command's own id is the session's identity, so the moment it was issued
         // is the moment the session began.
-        started_at: new Date().toISOString(),
+        started_at: startedAt,
         timezone,
         requested_level: 'detailed',
         capture_source: 'manual',
@@ -165,7 +170,7 @@ export function createExecutionFlow(dependencies: ExecutionFlowDependencies): Ex
     },
 
     async startFree(timezone) {
-      startingFree ??= { command: dependencies.newCommand(), startedAt: new Date().toISOString() }
+      startingFree ??= opening()
       const started = await dependencies.transport.startFreeSession(startingFree.command, {
         discipline_code: 'strength',
         started_at: startingFree.startedAt,
@@ -212,16 +217,17 @@ export function createExecutionFlow(dependencies: ExecutionFlowDependencies): Ex
     },
 
     async annul(executedSessionId) {
-      await dependencies.transport.annul(held(annulling, executedSessionId), executedSessionId)
+      const command = held(annulling, executedSessionId, dependencies.newCommand)
+      await dependencies.transport.annul(command, executedSessionId)
       annulling.delete(executedSessionId)
     },
 
     async repeat(executedSessionId, timezone) {
-      const repeated = await dependencies.transport.repeat(
-        held(repeating, executedSessionId),
-        executedSessionId,
-        { started_at: new Date().toISOString(), timezone },
-      )
+      const { command, startedAt } = held(repeating, executedSessionId, opening)
+      const repeated = await dependencies.transport.repeat(command, executedSessionId, {
+        started_at: startedAt,
+        timezone,
+      })
       repeating.delete(executedSessionId)
       return repeated.id
     },

@@ -19,9 +19,10 @@
  *
  * An outage is deliberately not a rejection. A refused token means the session is
  * gone and the person signs in again; a network that did not answer means we do
- * not know, and guessing "signed out" would lose their place for nothing. In that
- * case the first onboarding step is the safe landing: it is idempotent, and
- * nothing walks past eligibility on a guess.
+ * not know, and guessing "signed out" would lose their place for nothing. Nor is it
+ * a reason to guess a destination: landing on the first onboarding step asked a
+ * person who finished it long ago to declare their age again (TECH-396), which
+ * reads as a lost account. The opening stays and offers to try again instead.
  */
 
 import {
@@ -33,8 +34,11 @@ import {
 export { resolveOnboardingRoute }
 export type { OnboardingProgress, OnboardingRoute }
 
-/** The onboarding routes plus the front door, where a session that is gone lands. */
-export type EntryRoute = OnboardingRoute | '/welcome'
+/**
+ * The onboarding routes plus the front door, where a session that is gone lands, or
+ * `unreachable`: the API did not answer, so there is no destination to choose yet.
+ */
+export type EntryRoute = OnboardingRoute | '/welcome' | 'unreachable'
 
 export interface EntryState {
   session: { accessToken: string; refreshToken: string } | null
@@ -49,13 +53,13 @@ export interface EntryState {
 export function resolveEntryRoute(state: EntryState): EntryRoute {
   if (!state.session) return '/welcome'
   if (state.rejected) return '/welcome'
-  // Unknown is not progress: land on the first step rather than assume any.
-  if (state.unreachable) return '/onboarding/age'
+  // Unknown is neither progress nor a fresh start: wait for an answer.
+  if (state.unreachable) return 'unreachable'
   return resolveOnboardingRoute(state.onboarding ?? null)
 }
 
 /** How long the opening lasts, from launch, with and without reduced motion. */
-export const INTRO_MS = 2800
+export const INTRO_MS = 2000
 export const REDUCED_INTRO_MS = 800
 
 /**

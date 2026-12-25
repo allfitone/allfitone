@@ -1,4 +1,10 @@
 import type { BrowserContext, Route } from '@playwright/test'
+import type { AllfitV1Schemas } from '@allfitone/contracts'
+
+type SignalCensus = AllfitV1Schemas['SignalCensus']
+type AssistantRuns = AllfitV1Schemas['AssistantRuns']
+type AssistantFigures = AllfitV1Schemas['AssistantFigures']
+type AssistantFiguresLine = AllfitV1Schemas['AssistantFiguresLine']
 
 const BACKOFFICE_ORIGIN = 'http://127.0.0.1:3102'
 
@@ -19,17 +25,25 @@ export interface BackofficeFixture {
   scopes?: ScopeFixture
   accessLog?: AccessLogFixture
   erasureRequests?: ErasureRequestFixture
+  /** The holds the legal hold screen lists; a command moves them as the server would. */
+  legalHolds?: LegalHoldFixture[]
+  legalHoldsRefusal?: { status: number; code: string }
   organizationDirectory?: OrganizationDirectoryFixture
   organizationHandover?: OrganizationHandoverFixture
   organizationFiles?: OrganizationFileFixture
   guestQuota?: { refusal?: { status: number; code: string } }
+  waitlist?: WaitlistFixture
   teamInvitations?: TeamInvitationFixture
   clientInvitations?: ClientInvitationFixture
   accountRecovery?: AccountRecoveryFixture
   globalCatalogue?: GlobalCatalogueFixture
   platformPlans?: PlatformPlansFixture
   attention?: AttentionFixture
+  billingFollowUp?: BillingFollowUpFixture
   business?: BusinessFixture
+  signalCensus?: SignalCensusFixture
+  assistantRuns?: AssistantRunsFixture
+  assistantFigures?: AssistantFiguresFixture
   verification?: VerificationFixture
   breakGlass?: BreakGlassFixture
   requests: MockRequest[]
@@ -95,10 +109,9 @@ export function scopeDefinition(
 /**
  * Break-glass files.
  *
- * This mock reproduces the *command's* rules, not the screen's expectations. A
- * decision appends an approval and the window opens only once the quorum is
- * complete; the requester may never decide on their own file; a rejection is
- * final; and a denied attempt still answers 200 with its reason. A mock more
+ * This mock reproduces the *command's* rules, not the screen's expectations. Asking
+ * opens the window for sixty minutes with no approval (ADR-046); only the requester
+ * exercises it; and a denied attempt still answers 200 with its reason. A mock more
  * permissive than the real command would let the screen pass while production
  * refused — which is the whole failure this file exists to prevent.
  */
@@ -161,12 +174,29 @@ export interface BreakGlassFixture {
   nextExerciseDenial?: string | undefined
   /** What the subject has recorded. Only a body_progress read returns it. */
   bodyProgress?: BodyProgressRecordFixture[]
+  /** The days the subject has body photos, and how many; never a photo. */
+  bodyPhotoDays?: { taken_on: string; photos: number }[]
   /** What the subject has declared. Only a health_context read returns it. */
   healthContext?: HealthContextClaimFixture[]
   /** What the subject has eaten. Only a nutrition_intake read returns it. */
   meals?: BreakGlassMealFixture[]
   /** What the subject has trained. Only a prior_training_history read returns it. */
   sessions?: BreakGlassSessionFixture[]
+  /** What her own programmes plan; a prior_training_history read returns it. */
+  ownAgenda?: BreakGlassAgendaFixture[]
+  /** Sessions and plan under a gym; a relationship_training read returns them. */
+  gymSessions?: BreakGlassSessionFixture[]
+  gymAgenda?: BreakGlassAgendaFixture[]
+  /** HU-BO-008: the sessions older than the first page, answered to a read sent `before`. */
+  olderSessions?: BreakGlassSessionFixture[]
+  /** HU-BO-008 c4: what she hid from a gym, beside the sessions of either training read. */
+  hiddenSessions?: {
+    executed_session_id: string
+    relationship_id: string
+    organization_id: string
+    organization_name: string
+    hidden_at: string
+  }[]
   files: BreakGlassFileFixture[]
 }
 
@@ -175,6 +205,26 @@ export interface ErasureRequestFixture {
   /** The answer the next hold command gets, consumed once. */
   nextHoldRefusal?: { status: number; code: string } | undefined
   requests: ErasureRequestEntryFixture[]
+  /** Rows per page; the real read answers 50. */
+  pageSize?: number
+}
+
+export interface LegalHoldFixture {
+  id: string
+  subject_person_id: string | null
+  data_classification_codes: string[]
+  scope_description: string
+  reason_code: string
+  case_reference: string
+  valid_from: string
+  valid_to: string
+  status: 'active' | 'released' | 'lapsed'
+  applied_by_person_id: string
+  released_at: string | null
+  released_by_person_id: string | null
+  lapsed_at: string | null
+  suspended_items: number
+  items: number
 }
 
 export interface ErasureRequestEntryFixture {
@@ -219,6 +269,15 @@ export interface BreakGlassMealFixture {
   }>
 }
 
+export interface BreakGlassAgendaFixture {
+  scheduled_at: string
+  timezone: string
+  status: 'scheduled' | 'paused' | 'cancelled' | 'completed'
+  program_day: number
+  program_title: string
+  from_gym: boolean
+}
+
 export interface BreakGlassSessionFixture {
   id: string
   activity_type_code: string
@@ -249,6 +308,34 @@ export interface BreakGlassSessionFixture {
     lap_number: number
     distance: { value: number; unit: string }
     duration_seconds: number
+  }>
+  // Optional: a server older than the screen answers without them.
+  interval_results?: Array<{
+    segment_position: number | null
+    interval_number: number
+    work_duration_seconds: number
+    rest_duration_seconds: number | null
+    achieved_repetitions: number | null
+    distance: { value: number; unit: string } | null
+    completed: boolean | null
+  }>
+  round_results?: Array<{
+    segment_position: number | null
+    round_number: number
+    activity_family: 'strength' | 'endurance' | 'interval' | 'mobility'
+    completed_repetitions: number | null
+    duration_seconds: number | null
+    distance: { value: number; unit: string } | null
+    load: { value: number; unit: string } | null
+  }>
+  mobility_results?: Array<{
+    segment_position: number | null
+    sequence_position: number
+    movement_id: string | null
+    movement_name: string | null
+    side: 'left' | 'right' | 'bilateral' | 'not_applicable' | null
+    hold_duration_seconds: number | null
+    completed_repetitions: number | null
   }>
 }
 
@@ -301,12 +388,11 @@ export interface BreakGlassFileFixture {
   }>
   exercise_count: number
   /**
-   * Whether the viewer opened this file. The other two viewer fields are derived
-   * from it on every answer, never set by a test, so a spec cannot grant itself a
-   * button the server would withhold.
+   * Whether the viewer opened this file. `viewer_can_exercise` is derived from it on
+   * every answer, never set by a test, so a spec cannot grant itself a button the
+   * server would withhold.
    */
   viewer_is_requester: boolean
-  viewer_has_decided: boolean
 }
 
 export const BREAK_GLASS_PEER_ID = '019a4000-0000-7000-8000-000000000001'
@@ -319,12 +405,15 @@ function breakGlassTier(categories: string[]): 'standard' | 'restricted' {
     : 'standard'
 }
 
+const BREAK_GLASS_WINDOW_MINUTES = 60
+
+/** A window opened `minutesAgo` minutes ago, the way asking opens one since ADR-046. */
 export function breakGlassFile(
   overrides: Partial<BreakGlassFileFixture> = {},
+  minutesAgo = 1,
 ): BreakGlassFileFixture {
   const categories = overrides.categories ?? ['nutrition_guidance']
-  const tier = breakGlassTier(categories)
-  const now = Date.now()
+  const opened = Date.now() - minutesAgo * 60_000
   return {
     id: nextAssignmentId(),
     requester_person_id: ACTOR_PERSON_ID,
@@ -332,21 +421,20 @@ export function breakGlassFile(
     categories,
     purpose: 'customer_support_request',
     case_reference: 'CASE-2026-001',
-    sensitivity_tier: tier,
-    required_approvals: tier === 'restricted' ? 2 : 1,
-    requested_duration_minutes: tier === 'restricted' ? 15 : 30,
-    requested_at: new Date(now - 120_000).toISOString(),
-    request_expires_at: new Date(now + 1_680_000).toISOString(),
-    status: 'requested',
-    window_starts_at: null,
-    window_ends_at: null,
+    sensitivity_tier: breakGlassTier(categories),
+    required_approvals: 0,
+    requested_duration_minutes: BREAK_GLASS_WINDOW_MINUTES,
+    requested_at: new Date(opened).toISOString(),
+    request_expires_at: new Date(opened + 30 * 60_000).toISOString(),
+    status: 'approved',
+    window_starts_at: new Date(opened).toISOString(),
+    window_ends_at: new Date(opened + BREAK_GLASS_WINDOW_MINUTES * 60_000).toISOString(),
     closed_at: null,
     reviewed_at: null,
     review_outcome: null,
     approvals: [],
     exercise_count: 0,
     viewer_is_requester: true,
-    viewer_has_decided: false,
     ...overrides,
   }
 }
@@ -356,22 +444,24 @@ export function openBreakGlassWindow(
   minutes: number,
   overrides: Partial<BreakGlassFileFixture> = {},
 ): BreakGlassFileFixture {
+  return breakGlassFile(overrides, BREAK_GLASS_WINDOW_MINUTES - minutes)
+}
+
+/** A request asked for before ADR-046 that nobody approved: it can only lapse. */
+export function legacyPendingBreakGlass(
+  overrides: Partial<BreakGlassFileFixture> = {},
+): BreakGlassFileFixture {
   const now = Date.now()
-  const file = breakGlassFile(overrides)
-  return {
-    ...file,
-    status: 'approved',
-    reviewed_at: new Date(now - 60_000).toISOString(),
-    review_outcome: 'approved',
-    window_starts_at: new Date(now - 60_000).toISOString(),
-    window_ends_at: new Date(now + minutes * 60_000).toISOString(),
-    approvals: Array.from({ length: file.required_approvals }, (_unused, index) => ({
-      approver_person_id: `019a4000-0000-7000-8000-00000000000${index + 1}`,
-      decision: 'approved' as const,
-      reason_code: 'REASON-APPROVED',
-      decided_at: new Date(now - 60_000).toISOString(),
-    })),
-  }
+  return breakGlassFile({
+    required_approvals: 1,
+    requested_duration_minutes: 30,
+    requested_at: new Date(now - 120_000).toISOString(),
+    request_expires_at: new Date(now + 1_680_000).toISOString(),
+    status: 'requested',
+    window_starts_at: null,
+    window_ends_at: null,
+    ...overrides,
+  })
 }
 
 /**
@@ -388,7 +478,7 @@ export interface AccessLogFixture {
 }
 
 export interface AccessLogEventFixture {
-  actor_person_id: string
+  actor_person_id: string | null
   subject_person_id: string | null
   resource: string
   resource_id: string | null
@@ -454,9 +544,17 @@ export interface DirectoryOrganizationFixture {
   active_member_count: number
   site_count: number
   people_served: number
+  awaiting_activation: boolean
 }
 
-const DIRECTORY_STATUSES: readonly string[] = ['unclaimed', 'active', 'closed', 'cancelled']
+// `awaiting_activation` is a filter, not a state: those gyms are `active` (TECH-403).
+const DIRECTORY_STATUSES: readonly string[] = [
+  'unclaimed',
+  'active',
+  'closed',
+  'cancelled',
+  'awaiting_activation',
+]
 let directorySequence = 0
 
 /** The lifecycle dates follow the state, the way the table's check constraint requires. */
@@ -479,6 +577,83 @@ export function directoryOrganization(
     active_member_count: status === 'active' ? 1 : 0,
     site_count: 1,
     people_served: 3,
+    awaiting_activation: false,
+    ...overrides,
+  }
+}
+
+/**
+ * The Allfit Space waitlist as the team reviews it.
+ *
+ * The mock answers as the database does: newest first, a search over name, email and
+ * code, and a fraud mark that takes the number away, hands it to the earliest-confirmed
+ * sign-up that waits, and stops counting for the inviter. Taking the mark back returns
+ * the sign-up to what it was and puts it back in line for a number. It refuses a query it
+ * cannot read rather than ignoring it.
+ */
+export interface WaitlistFixture {
+  refusal?: { status: number; code: string }
+  /** Refuses the fraud mark alone, so the list still reads. */
+  markRefusal?: { status: number; code: string }
+  /** Drops the answer of the next mark after applying it, like a connection lost. */
+  loseNextMarkAnswer?: boolean
+  /** Refuses the withdrawal of a mark alone. */
+  withdrawalRefusal?: { status: number; code: string }
+  /** Drops the answer of the next withdrawal after applying it. */
+  loseNextWithdrawalAnswer?: boolean
+  pageSize?: number
+  signups: WaitlistSignupFixture[]
+}
+
+export interface WaitlistSignupFixture {
+  id: string
+  name: string
+  email: string
+  language: 'es' | 'en'
+  referral_code: string
+  joined_at: string
+  confirmed_at: string | null
+  founding_number: number | null
+  /** What the link named, as stored: lower case, or null. */
+  source: string | null
+  invited_by_id: string | null
+  discard_reason: 'self_referral' | 'same_device' | 'fraud' | null
+  fraud: {
+    reason: string
+    marked_at: string
+    previous_discard_reason: 'self_referral' | 'same_device' | null
+    withheld_founding_number: number | null
+  } | null
+  fraud_withdrawal: { reason: string; withdrawn_at: string } | null
+  referrals_sharing_connection: number
+  has_space_account: boolean
+}
+
+let waitlistSequence = 0
+
+/** Sign-ups are created oldest first: each one joins a minute after the one before. */
+export function waitlistSignup(
+  overrides: Partial<WaitlistSignupFixture> = {},
+): WaitlistSignupFixture {
+  waitlistSequence += 1
+  const joinedAt = new Date(Date.UTC(2026, 10, 14, 15, waitlistSequence)).toISOString()
+  const confirmed = overrides.confirmed_at !== null
+  return {
+    id: `019a7700-0000-7000-8000-${String(waitlistSequence).padStart(12, '0')}`,
+    name: `Persona ${waitlistSequence}`,
+    email: `persona${waitlistSequence}@example.com`,
+    language: 'es',
+    referral_code: `CODE${String(waitlistSequence).padStart(4, '0')}`,
+    joined_at: joinedAt,
+    confirmed_at: confirmed ? new Date(Date.parse(joinedAt) + 120_000).toISOString() : null,
+    founding_number: null,
+    source: null,
+    invited_by_id: null,
+    discard_reason: null,
+    fraud: null,
+    fraud_withdrawal: null,
+    referrals_sharing_connection: 0,
+    has_space_account: false,
     ...overrides,
   }
 }
@@ -540,15 +715,39 @@ export interface OrganizationFileRecordFixture {
   payment_method: { connected: boolean; provider: string | null; connected_at: string | null }
   premium: {
     gives_pro: boolean
-    reason: 'no_published_pro_version' | 'organization_not_active' | null
+    reason:
+      | 'no_published_pro_version'
+      | 'organization_not_active'
+      | 'organization_awaiting_activation'
+      | null
   }
   guest_quota: GuestQuotaFixture
   suspension: SuspensionFixture
+  activation: ActivationFixture
+}
+
+/** TECH-403: whether a gym created in Studio still waits for Allfit before it takes clients. */
+export interface ActivationFixture {
+  organization_id: string
+  awaiting_activation: boolean
+  requested_at: string | null
+  activated_at: string | null
+}
+
+/** A gym that never waited: one Allfit created, or one older than the rule. */
+function activationRecord(organizationId: string): ActivationFixture {
+  return {
+    organization_id: organizationId,
+    awaiting_activation: false,
+    requested_at: null,
+    activated_at: null,
+  }
 }
 
 export interface GuestQuotaFixture {
   organization_id: string
   seats: number | null
+  agreement_reference: string | null
   occupied: number
   relationships_active: number
   invitations_pending: number
@@ -557,9 +756,19 @@ export interface GuestQuotaFixture {
   last_change: {
     at: string
     by_person_id: string
+    by_name: string | null
     by_duty_assignment_id: string
     previous_seats: number | null
+    agreement_reference: string | null
   } | null
+  history: Array<{
+    at: string
+    by_person_id: string
+    by_name: string | null
+    seats: number | null
+    previous_seats: number | null
+    agreement_reference: string | null
+  }>
 }
 
 /** A gym nobody has sold a number to: no limit, and no decision behind it. */
@@ -568,8 +777,10 @@ export interface SuspensionPeriodFixture {
   reason_code: string
   started_at: string
   started_by_person_id: string
+  started_by_name: string | null
   ended_at: string | null
   ended_by_person_id: string | null
+  ended_by_name: string | null
 }
 
 export interface SuspensionFixture {
@@ -582,6 +793,7 @@ export interface SuspensionFixture {
     reason_code: string
     started_at: string
     started_by_person_id: string
+    started_by_name: string | null
     people_blocked: number
   } | null
   history: SuspensionPeriodFixture[]
@@ -609,12 +821,14 @@ export function guestQuotaRecord(
   return {
     organization_id: organizationId,
     seats: null,
+    agreement_reference: null,
     occupied: 3,
     relationships_active: 2,
     invitations_pending: 1,
     places_left: null,
     over_quota: false,
     last_change: null,
+    history: [],
     ...overrides,
   }
 }
@@ -666,6 +880,7 @@ export function organizationFileRecord(
     premium: { gives_pro: true, reason: null },
     guest_quota: guestQuotaRecord(`019a9200-0000-7000-8000-${suffix}`),
     suspension: suspensionRecord(`019a9200-0000-7000-8000-${suffix}`),
+    activation: activationRecord(`019a9200-0000-7000-8000-${suffix}`),
     ...overrides,
   }
 }
@@ -700,7 +915,9 @@ export interface HandoverRecordFixture {
   created_at: string
   claimed_at: string | null
   cancelled_at: string | null
-  site: { site_id: string; name: string; address: string | null } | null
+  created_by: { person_id: string; name: string | null } | null
+  cancelled_by: { person_id: string; name: string | null } | null
+  site: { site_id: string; name: string; address: string | null; address_withheld: boolean } | null
   invitation: {
     invitation_id: string
     status: 'pending' | 'completed' | 'revoked' | 'expired'
@@ -728,6 +945,8 @@ export function handoverRecord(
     created_at: new Date(Date.now() - 86_400_000).toISOString(),
     claimed_at: null,
     cancelled_at: null,
+    created_by: { person_id: '019a7000-0000-7000-8000-000000000004', name: 'Mateo Ciclo' },
+    cancelled_by: null,
     site: null,
     invitation: {
       invitation_id: `019a7100-0000-7000-8000-${suffix}`,
@@ -759,7 +978,7 @@ export interface VerificationFixture {
 
 export interface VerificationRequestFixture {
   request_id: string
-  kind: 'initial' | 'renewal'
+  kind: 'initial' | 'renewal' | 'name_change'
   requested_at: string
   credential_id: string
   credential_type_code: string
@@ -931,6 +1150,351 @@ export function clientInvitationRecord(
 export interface BusinessFixture {
   refusal?: { status: number; code: string }
   panel?: BusinessPanelFixture
+}
+
+export interface SignalCensusFixture {
+  refusal?: { status: number; code: string }
+  census?: SignalCensus
+}
+
+/** Fourteen days measured, with one rule over its limit. */
+export function signalCensusRecord(overrides: Partial<SignalCensus> = {}): SignalCensus {
+  const rules: Array<[SignalCensus['rules'][number]['kind'], Record<string, number>, number[]]> = [
+    ['missed-sessions', { sessions_in_a_row: 2, idle_days: 7 }, [11, 0.62, 0.314]],
+    ['stalled-progress', { weeks: 3 }, [6, 0.31, 0.18]],
+    ['performance-drop', { drop: 0.1, abandoned_in_a_row: 2 }, [2, 0.09, 0.06]],
+    ['progress', { kept_weeks: 4 }, [8, 0.54, 0.22]],
+    ['nutrition-gap', { days_not_logged: 3, days_away: 4 }, [7, 0.28, 0.16]],
+    ['plan-ending', { days_left: 7 }, [3, 0.12, 0.08]],
+  ]
+  return {
+    generated_at: new Date().toISOString(),
+    minimum_aggregate: 5,
+    days_needed: 14,
+    signals_per_person_week_limit: 3,
+    people_share_limit: 0.25,
+    summary: { days_counted: 14, signals_per_person_week: 1.96, verdict: 'exceeded' },
+    rules: rules.map(([kind, thresholds, [open = 0, perPerson = 0, most = 0]]) => ({
+      kind,
+      rule_version: 1,
+      thresholds,
+      people_open: open,
+      signals_per_person_week: perPerson,
+      people_share_most: most,
+      verdict: most > 0.25 ? 'exceeded' : 'met',
+    })),
+    days: Array.from({ length: 14 }, (_, back) => ({
+      census_on: new Date(Date.UTC(2026, 11, 22 - back)).toISOString().slice(0, 10),
+      availability: 'available',
+      counts: true,
+      people_evaluated: 50 - back,
+      people_active: 41 - back,
+      people_open: 22 - (back % 4),
+      signals_opened: 12 + (back % 5),
+      people_unread: 0,
+    })),
+    ...overrides,
+  }
+}
+
+export interface AssistantRunsFixture {
+  refusal?: { status: number; code: string }
+  runs?: AssistantRuns
+}
+
+export interface AssistantFiguresFixture {
+  refusal?: { status: number; code: string }
+  figures?: AssistantFigures
+}
+
+/** A line nobody decided anything on: counts at zero, and nothing to divide by. */
+export const NO_FIGURES: AssistantFiguresLine = {
+  availability: 'available',
+  decided: 0,
+  confirmed: 0,
+  dismissed: 0,
+  expired: 0,
+  confirmed_share: null,
+  confirmed_with_values: 0,
+  confirmed_unadjusted: 0,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: 0,
+  improved: 0,
+  improved_share: null,
+  notes_reacted: 0,
+  notes_useful: 0,
+  useful_share: null,
+}
+
+/** A line with too few people behind it: every figure withheld. */
+export const WITHHELD_FIGURES = Object.fromEntries(
+  Object.keys(NO_FIGURES).map((key) => [key, key === 'availability' ? 'below_threshold' : null]),
+) as AssistantFiguresLine
+
+/** Three months of beta: over the goal, professionals decide in a day, one kind too small. */
+export function assistantFiguresRecord(
+  overrides: Partial<AssistantFigures> = {},
+): AssistantFigures {
+  const decided = (
+    confirmed: number,
+    dismissed: number,
+    expired: number,
+    rest: Partial<AssistantFiguresLine>,
+  ): AssistantFiguresLine => ({
+    ...NO_FIGURES,
+    decided: confirmed + dismissed,
+    confirmed,
+    dismissed,
+    expired,
+    confirmed_share: Math.round((confirmed / (confirmed + dismissed)) * 1000) / 1000,
+    ...rest,
+  })
+  return {
+    generated_at: '2026-12-24T12:00:00.000Z',
+    window_days: 90,
+    minimum_aggregate: 5,
+    confirmed_share_goal: 0.5,
+    total: decided(74, 44, 9, {
+      confirmed_with_values: 61,
+      confirmed_unadjusted: 45,
+      unadjusted_share: 0.738,
+      hours_to_decision: 19.5,
+      measured: 38,
+      improved: 24,
+      improved_share: 0.632,
+      notes_reacted: 132,
+      notes_useful: 97,
+      useful_share: 0.735,
+    }),
+    recipients: [
+      {
+        ...decided(21, 17, 5, {
+          confirmed_with_values: 21,
+          confirmed_unadjusted: 18,
+          unadjusted_share: 0.857,
+          hours_to_decision: 52,
+          measured: 11,
+          improved: 6,
+          improved_share: 0.545,
+          notes_reacted: 132,
+          notes_useful: 97,
+          useful_share: 0.735,
+        }),
+        recipient: 'self',
+        signals: [
+          {
+            ...decided(12, 11, 3, {
+              confirmed_with_values: 12,
+              confirmed_unadjusted: 11,
+              unadjusted_share: 0.917,
+              hours_to_decision: 61,
+              measured: 7,
+              improved: 4,
+              improved_share: 0.571,
+            }),
+            signal_kind: 'stalled-progress',
+          },
+          {
+            ...decided(9, 6, 2, {
+              confirmed_with_values: 9,
+              confirmed_unadjusted: 7,
+              unadjusted_share: 0.778,
+              hours_to_decision: 40,
+              measured: 4,
+              improved: 2,
+              improved_share: 0.5,
+            }),
+            signal_kind: 'performance-drop',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 88,
+            notes_useful: 71,
+            useful_share: 0.807,
+            signal_kind: 'progress',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 31,
+            notes_useful: 17,
+            useful_share: 0.548,
+            signal_kind: 'nutrition-gap',
+          },
+          {
+            ...NO_FIGURES,
+            notes_reacted: 13,
+            notes_useful: 9,
+            useful_share: 0.692,
+            signal_kind: 'plan-ending',
+          },
+        ],
+      },
+      {
+        ...decided(53, 27, 4, {
+          confirmed_with_values: 40,
+          confirmed_unadjusted: 27,
+          unadjusted_share: 0.675,
+          hours_to_decision: 14,
+          measured: 27,
+          improved: 18,
+          improved_share: 0.667,
+        }),
+        recipient: 'professional',
+        signals: [
+          { ...WITHHELD_FIGURES, signal_kind: 'missed-sessions' },
+          {
+            ...decided(31, 14, 2, {
+              confirmed_with_values: 31,
+              confirmed_unadjusted: 20,
+              unadjusted_share: 0.645,
+              hours_to_decision: 16.5,
+              measured: 21,
+              improved: 15,
+              improved_share: 0.714,
+            }),
+            signal_kind: 'stalled-progress',
+          },
+          { ...WITHHELD_FIGURES, signal_kind: 'performance-drop' },
+        ],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+/** Nine days in shadow, inside every limit: what is left is time and proposals. */
+export function assistantRunsRecord(overrides: Partial<AssistantRuns> = {}): AssistantRuns {
+  const perDay = [
+    [9, 7, 1, 1],
+    [11, 9, 2, 0],
+    [8, 7, 1, 0],
+    [12, 10, 1, 1],
+    [7, 6, 1, 0],
+    [10, 8, 1, 1],
+    [9, 8, 1, 0],
+    [6, 5, 1, 0],
+    [4, 4, 0, 0],
+  ]
+  const text = (
+    order: number,
+    written: Omit<AssistantRuns['texts'][number], 'id' | 'language'>,
+  ): AssistantRuns['texts'][number] => ({
+    id: `019a5000-0000-7000-8000-${String(200 + order).padStart(12, '0')}`,
+    language: 'es',
+    ...written,
+  })
+  return {
+    generated_at: new Date().toISOString(),
+    days_needed: 14,
+    without_model_limit: 0.2,
+    refused_limit: 0.15,
+    proposals_needed: 30,
+    summary: {
+      days_counted: 9,
+      runs: 76,
+      by_model: 64,
+      by_rule: 9,
+      cancelled: 3,
+      broken: 0,
+      without_model_share: 0.1233,
+      drafts: 71,
+      refused_share: 0.0986,
+      proposals_in_shadow: 21,
+      cost_usd: 0.8742,
+      verdict: 'waiting',
+    },
+    days: Array.from({ length: 14 }, (_, back) => {
+      const [runs = 0, byModel = 0, byRule = 0, cancelled = 0] = perDay[back] ?? []
+      return {
+        day: new Date(Date.UTC(2026, 11, 24 - back)).toISOString().slice(0, 10),
+        runs,
+        by_model: byModel,
+        by_rule: byRule,
+        cancelled,
+        broken: 0,
+        cost_usd: Number((byModel * 0.01366).toFixed(4)),
+      }
+    }),
+    reasons: [
+      { reason: 'not-for-a-model', runs: 5 },
+      { reason: 'answer-refused', runs: 3 },
+      { reason: 'signal-over', runs: 2 },
+      { reason: 'model-unavailable', runs: 1 },
+      { reason: 'no-longer-allowed', runs: 1 },
+    ],
+    texts: [
+      text(1, {
+        kind: 'proposal',
+        written_by: 'model',
+        written_on: '2026-12-24',
+        signal_kind: 'stalled-progress',
+        recipient: 'professional',
+        message:
+          'Tu cliente lleva 3 semanas sin subir en Press de banca: hizo 80 kg las tres veces y las últimas repeticiones le costaron más. Propongo bajar a 75 kg esta semana para que complete todas las series y volver a subir desde ahí.',
+        for_person:
+          'Esta semana bajamos el Press de banca a 75 kg. La idea es que completes todas las series con buena técnica y volvamos a subir la próxima.',
+        changes: [{ kind: 'target_load', from: 80, to: 75, unit: 'kg' }],
+      }),
+      text(2, {
+        kind: 'notice',
+        written_by: 'model',
+        written_on: '2026-12-24',
+        signal_kind: 'progress',
+        recipient: 'self',
+        message:
+          'Hiciste 62,5 kg en Sentadilla, tu mejor marca. Llevas 4 semanas cumpliendo el plan completo.',
+        for_person: null,
+        changes: [],
+      }),
+      text(3, {
+        kind: 'notice',
+        written_by: 'rule',
+        written_on: '2026-12-23',
+        signal_kind: 'missed-sessions',
+        recipient: 'professional',
+        message:
+          'Tu cliente lleva 9 días sin entrenar. Un mensaje tuyo puede ayudar a retomar el ritmo.',
+        for_person: null,
+        changes: [],
+      }),
+      text(4, {
+        kind: 'proposal',
+        written_by: 'model',
+        written_on: '2026-12-23',
+        signal_kind: 'performance-drop',
+        recipient: 'professional',
+        message:
+          'Tu cliente bajó en un ejercicio propio: de 10 repeticiones a 7 con la misma carga en las dos últimas sesiones. Propongo quitar una serie esta semana y ver si recupera.',
+        for_person:
+          'Esta semana hacemos una serie menos en ese ejercicio. Quiero ver cómo te sientes con menos volumen.',
+        changes: [{ kind: 'target_sets', from: 4, to: 3, unit: null }],
+      }),
+      text(5, {
+        kind: 'notice',
+        written_by: 'model',
+        written_on: '2026-12-22',
+        signal_kind: 'nutrition-gap',
+        recipient: 'self',
+        message:
+          'Llevas 4 de los últimos 7 días por debajo de tu meta de proteína: 96 g en promedio, y la meta es 140 g.',
+        for_person: null,
+        changes: [],
+      }),
+      text(6, {
+        kind: 'notice',
+        written_by: 'rule',
+        written_on: '2026-12-22',
+        signal_kind: 'plan-ending',
+        recipient: 'professional',
+        message:
+          'El plan de tu cliente termina el 27 de diciembre y no tiene otro después. Es momento de preparar el siguiente.',
+        for_person: null,
+        changes: [],
+      }),
+    ],
+    ...overrides,
+  }
 }
 
 export interface BusinessMetricFixture {
@@ -1124,6 +1688,11 @@ export interface AttentionPanelFixture {
     oldest_created_at: string | null
     needs_follow_up_count: number | null
   }
+  awaiting_activation: {
+    availability: NoticeAvailability
+    count: number | null
+    oldest_requested_at: string | null
+  }
   repeated_failures: {
     availability: NoticeAvailability
     window_hours: 24
@@ -1143,6 +1712,71 @@ export interface AttentionPanelFixture {
       opened_until: string | null
     }> | null
   }
+}
+
+/**
+ * The charges to follow up (`HU-BO-005`, `HU-BO-020`). The mock refuses a read without a
+ * traceable case, as the database does, and answers the rows in the order given.
+ */
+export interface BillingFollowUpFixture {
+  refusal?: { status: number; code: string }
+  items: BillingFollowUpItemFixture[]
+  hasMore?: boolean
+}
+
+export interface BillingFollowUpItemFixture {
+  person_id: string
+  subscription_status: 'active' | 'grace' | 'suspended' | 'ended' | null
+  plan_name: string | null
+  store: 'app_store' | 'google_play' | null
+  grace_until: string | null
+  suspended_at: string | null
+  failed_charges: number
+  last_failed_charge: {
+    occurred_at: string
+    failure_code: string | null
+    amount_minor: number | null
+    currency_code: string | null
+  } | null
+}
+
+export function billingFollowUpItem(
+  overrides: Partial<BillingFollowUpItemFixture> = {},
+): BillingFollowUpItemFixture {
+  return {
+    person_id: '019b4000-0000-7000-8000-000000000011',
+    subscription_status: 'suspended',
+    plan_name: 'Pro',
+    store: 'google_play',
+    grace_until: null,
+    suspended_at: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+    failed_charges: 0,
+    last_failed_charge: null,
+    ...overrides,
+  }
+}
+
+async function routeBillingFollowUp(
+  route: Route,
+  request: MockRequest,
+  fixture: BackofficeFixture,
+): Promise<void> {
+  const state = fixture.billingFollowUp ?? { items: [] }
+  if (state.refusal) {
+    await fulfillProblem(route, state.refusal.status, state.refusal.code)
+    return
+  }
+  const parameters = new URLSearchParams(request.query)
+  if (untraceableCase(parameters.get('case_reference'))) {
+    await fulfillProblem(route, 400, 'invalid-request')
+    return
+  }
+  await fulfill(route, 200, {
+    generated_at: new Date().toISOString(),
+    window_days: 30,
+    items: state.items,
+    has_more: state.hasMore ?? false,
+  })
 }
 
 /** Support's view: gyms and failures available, verifications withheld. */
@@ -1171,6 +1805,11 @@ export function attentionPanelRecord(
       count: 2,
       oldest_created_at: new Date(Date.now() - 10 * 86_400_000).toISOString(),
       needs_follow_up_count: 1,
+    },
+    awaiting_activation: {
+      availability: 'available',
+      count: 0,
+      oldest_requested_at: null,
     },
     repeated_failures: {
       availability: 'available',
@@ -1205,6 +1844,15 @@ export interface DiagnosisFixture {
   operations: DiagnosisOperationFixture[]
   /** Rows per page, so the feed's cursor can be exercised. */
   pageSize?: number
+  /** When each scheduled job last ran (HU-BO-031 c2). */
+  jobs?: Array<{
+    job_name: string
+    last_run_at: string
+    last_outcome: 'succeeded' | 'failed'
+    last_failure_at: string | null
+    last_error_code: string | null
+    failures_24h: number
+  }>
 }
 
 export interface DiagnosisCircuitFixture {
@@ -1217,7 +1865,7 @@ export interface DiagnosisCircuitFixture {
 }
 
 export interface DiagnosisOperationFixture {
-  source: 'notification' | 'command'
+  source: 'notification' | 'command' | 'job' | 'store_notification'
   reference_id: string
   subject_kind: string | null
   subject_id: string | null
@@ -1389,6 +2037,9 @@ export function personPaymentsRecord(
 
 export interface SupportPersonFixture {
   person_id: string
+  display_name: string
+  contact_email: string | null
+  contact_phone: string | null
   account_status: string
   created_at: string
   activated_at: string | null
@@ -1400,21 +2051,47 @@ export interface SupportPersonFixture {
   access_account_linked_at: string | null
   active_session_count: number
   last_seen_at: string | null
-  has_professional_profile: boolean
   membership_count: number
   active_membership_count: number
-  relationships_availability: 'available' | 'unknown' | 'not_modelled'
-  plan_availability: 'available' | 'unknown' | 'not_modelled'
-  premium_availability: 'available' | 'unknown' | 'not_modelled'
-  permissions_availability: 'available' | 'unknown' | 'not_modelled'
+  // Optional because a database older than the screen answers without them.
+  professional_profile?: { exists: boolean; created_at: string | null } | undefined
+  relationships?:
+    | {
+        active: number
+        ended: number
+        last_started_at: string | null
+        last_ended_at: string | null
+      }
+    | undefined
+  permissions?:
+    | {
+        active: number
+        frozen: number
+        revoked: number
+        last_granted_at: string | null
+        last_revoked_at: string | null
+      }
+    | undefined
+  plan?:
+    | {
+        status: 'active' | 'grace' | 'suspended' | 'ended' | null
+        started_at: string | null
+        current_period_end: string | null
+      }
+    | undefined
+  pro?: { source: 'subscription' | 'organization' | 'none'; until: string | null } | undefined
 }
 
 export const SUPPORT_SUBJECT_ID = '019a5000-0000-7000-8000-000000000005'
 export const SUPPORT_SUBJECT_EMAIL = 'subject.epsilon@example.test'
+export const SUPPORT_SUBJECT_NAME = 'Epsilon Ramírez'
 
 export function supportPerson(overrides: Partial<SupportPersonFixture> = {}): SupportPersonFixture {
   return {
     person_id: SUPPORT_SUBJECT_ID,
+    display_name: SUPPORT_SUBJECT_NAME,
+    contact_email: SUPPORT_SUBJECT_EMAIL,
+    contact_phone: '+573001234567',
     account_status: 'active',
     created_at: '2026-01-04T10:00:00.000Z',
     activated_at: '2026-01-05T10:00:00.000Z',
@@ -1426,28 +2103,44 @@ export function supportPerson(overrides: Partial<SupportPersonFixture> = {}): Su
     access_account_linked_at: '2026-01-05T10:01:00.000Z',
     active_session_count: 1,
     last_seen_at: '2026-09-09T18:00:00.000Z',
-    has_professional_profile: false,
     membership_count: 2,
     active_membership_count: 1,
-    relationships_availability: 'not_modelled',
-    plan_availability: 'not_modelled',
-    premium_availability: 'not_modelled',
-    permissions_availability: 'not_modelled',
+    professional_profile: { exists: false, created_at: null },
+    relationships: {
+      active: 1,
+      ended: 1,
+      last_started_at: '2026-08-01T10:00:00.000Z',
+      last_ended_at: '2026-10-01T10:00:00.000Z',
+    },
+    permissions: {
+      active: 2,
+      frozen: 0,
+      revoked: 1,
+      last_granted_at: '2026-08-01T10:00:00.000Z',
+      last_revoked_at: '2026-09-01T10:00:00.000Z',
+    },
+    plan: { status: null, started_at: null, current_period_end: null },
+    pro: { source: 'organization', until: null },
     ...overrides,
   }
 }
 
 /**
- * `/catalog/v1` is a surface of its own, not a Backoffice route, so the mock
- * answers it separately. The effective associations are derived from what the
- * curation commands published: two sources would let the screen show a state the
- * server never had.
+ * The published catalogue Backoffice reads under `/backoffice/v1/catalog`. The
+ * effective associations are derived from what the curation commands published:
+ * two sources would let the screen show a state the server never had.
  */
 export interface CatalogueFixture {
   /** Every catalogue read is refused, as it is once the session ends. */
   refusal?: { status: number; code: string }
   disciplines: Array<{ code: string; name: string }>
-  activityTypes: Array<{ id: string; discipline_code: string; code: string; name: string }>
+  activityTypes: Array<{
+    id: string
+    discipline_code: string
+    code: string
+    name: string
+    activity_family: 'strength' | 'endurance' | 'interval' | 'mobility' | null
+  }>
 }
 
 export const CATALOGUE_ACTIVITY_TYPE_ID = '019a5000-0000-7000-8000-000000000301'
@@ -1464,12 +2157,14 @@ export function publishedCatalogue(): CatalogueFixture {
         discipline_code: 'test_strength',
         code: 'test_strength_session',
         name: 'Sesión de fuerza de prueba',
+        activity_family: 'strength',
       },
       {
         id: '019a5000-0000-7000-8000-000000000302',
         discipline_code: 'test_endurance',
         code: 'test_endurance_session',
         name: 'Sesión de resistencia de prueba',
+        activity_family: 'endurance',
       },
     ],
   }
@@ -1527,9 +2222,11 @@ export interface PlatformAccessFixture {
 export interface PlatformRoleFixture {
   id: string
   person_id: string
+  person_name: string | null
   platform_role: 'allfit_admin'
   status: 'active' | 'revoked'
   granted_by_person_id: string
+  granted_by_name: string | null
   granted_at: string
   revoked_by_person_id: string | null
   revoked_at: string | null
@@ -1538,13 +2235,16 @@ export interface PlatformRoleFixture {
 export interface PlatformDutyFixture {
   id: string
   person_id: string
+  person_name: string | null
   duty_code: string
   actor_mode: 'A10' | 'A11' | 'A12'
   status: 'scheduled' | 'active' | 'suspended' | 'expired' | 'revoked'
+  basis: 'granted' | 'admin_role'
   valid_from: string
   valid_to: string
   required_aal: 2
   granted_by_person_id: string
+  granted_by_name: string | null
   recertified_by_person_id: string | null
   recertified_at: string | null
   suspended_by_person_id: string | null
@@ -1594,21 +2294,6 @@ export async function mockBackofficeApi(
   context: BrowserContext,
   fixture: BackofficeFixture,
 ): Promise<void> {
-  await context.addInitScript(() => {
-    localStorage.setItem(
-      'allfit.analytics-v1',
-      JSON.stringify({ decision: 'denied', notice_version: 'analytics-v1' }),
-    )
-  })
-  await context.route('http://127.0.0.1:8080/catalog/v1/**', async (route) => {
-    const request = toMockRequest(route)
-    fixture.requests.push(request)
-    if (request.method === 'OPTIONS') {
-      await fulfill(route, 204)
-      return
-    }
-    await routeCatalogue(route, request, fixture)
-  })
   await context.route('http://127.0.0.1:8080/backoffice/v1/**', async (route) => {
     const request = toMockRequest(route)
     fixture.requests.push(request)
@@ -1748,6 +2433,10 @@ export async function mockBackofficeApi(
       await routeSuspension(route, request, fixture)
       return
     }
+    if (request.method === 'POST' && ACTIVATION_PATH.test(request.path)) {
+      await routeActivation(route, request, fixture)
+      return
+    }
     if (request.method === 'GET' && /^\/backoffice\/v1\/organizations\/[^/]+$/.test(request.path)) {
       await routeOrganizationFile(route, request, fixture)
       return
@@ -1758,6 +2447,10 @@ export async function mockBackofficeApi(
     }
     if (request.path.startsWith('/backoffice/v1/organizations')) {
       await routeOrganizationHandover(route, request, fixture)
+      return
+    }
+    if (request.path.startsWith('/backoffice/v1/waitlist/')) {
+      await routeWaitlist(route, request, fixture)
       return
     }
     if (request.path.startsWith('/backoffice/v1/break-glass/')) {
@@ -1772,13 +2465,36 @@ export async function mockBackofficeApi(
       await routeAttention(route, fixture)
       return
     }
+    if (request.path === '/backoffice/v1/support/billing-follow-up') {
+      await routeBillingFollowUp(route, request, fixture)
+      return
+    }
     if (request.path === '/backoffice/v1/support/business') {
       await routeBusiness(route, fixture)
       return
     }
+    if (request.path === '/backoffice/v1/support/signal-census') {
+      const { refusal, census } = fixture.signalCensus ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, census ?? signalCensusRecord())
+      return
+    }
+    if (request.path === '/backoffice/v1/support/assistant-runs') {
+      const { refusal, runs } = fixture.assistantRuns ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, runs ?? assistantRunsRecord())
+      return
+    }
+    if (request.path === '/backoffice/v1/support/assistant-figures') {
+      const { refusal, figures } = fixture.assistantFigures ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, figures ?? assistantFiguresRecord())
+      return
+    }
     if (
       request.path === '/backoffice/v1/support/operations' ||
-      request.path === '/backoffice/v1/support/delivery-circuits'
+      request.path === '/backoffice/v1/support/delivery-circuits' ||
+      request.path === '/backoffice/v1/support/job-health'
     ) {
       await routeDiagnosis(route, request, fixture)
       return
@@ -1791,7 +2507,13 @@ export async function mockBackofficeApi(
       await routeAccountRecovery(route, request, fixture)
       return
     }
-    if (/^\/backoffice\/v1\/catalogue(\/[^/]+(\/[^/]+\/archival)?)?$/.test(request.path)) {
+    if (request.path.startsWith('/backoffice/v1/catalog/')) {
+      await routeCatalogue(route, request, fixture)
+      return
+    }
+    if (
+      /^\/backoffice\/v1\/catalogue(\/[^/]+(\/[^/]+\/(archival|equipment))?)?$/.test(request.path)
+    ) {
       await routeGlobalCatalogue(route, request, fixture)
       return
     }
@@ -1842,8 +2564,17 @@ async function routePlatformAccess(
     return
   }
   if (request.method === 'GET') {
+    // The duty filters are the API's, so the mock applies them rather than the screen.
+    const filters = new URLSearchParams(request.query)
     const rows: Array<PlatformRoleFixture | PlatformDutyFixture> =
-      request.path === '/backoffice/v1/platform/role-assignments' ? access.roles : access.duties
+      request.path === '/backoffice/v1/platform/role-assignments'
+        ? access.roles
+        : access.duties.filter(
+            (duty) =>
+              (filters.get('status') === null || duty.status === filters.get('status')) &&
+              (filters.get('duty_code') === null || duty.duty_code === filters.get('duty_code')) &&
+              (filters.get('person_id') === null || duty.person_id === filters.get('person_id')),
+          )
     await fulfill(route, 200, paginate(rows, access.pageSize, cursorOf(request)))
     return
   }
@@ -1876,6 +2607,15 @@ async function routePlatformAccess(
     await fulfill(route, 200, target ?? {})
     return
   }
+  if (resource === 'duty-assignments' && action === 'recertification') {
+    const target = access.duties.find((duty) => duty.id === segments[4])
+    if (target) {
+      target.recertified_at = now
+      target.recertified_by_person_id = ACTOR_PERSON_ID
+    }
+    await fulfill(route, 200, target ?? {})
+    return
+  }
   if (resource === 'duty-assignments' && (action === 'suspension' || action === 'revocation')) {
     const target = access.duties.find((duty) => duty.id === segments[4])
     if (target) {
@@ -1894,22 +2634,24 @@ async function routePlatformAccess(
   }
   if (resource === 'role-assignments') {
     const body = request.body as { person_id?: string } | undefined
-    const created = platformRole({ person_id: body?.person_id ?? SUBJECT_PERSON_ID })
-    access.roles.push(created)
-    await fulfill(route, 201, created)
-    return
-  }
-  if (resource === 'duty-assignments') {
-    const body = request.body as
-      | { person_id?: string; duty_code?: string; valid_to?: string; reason_code?: string }
-      | undefined
-    const created = platformDuty({
-      person_id: body?.person_id ?? SUBJECT_PERSON_ID,
-      duty_code: body?.duty_code ?? 'diagnose_support_metadata',
-      valid_to: body?.valid_to ?? new Date(Date.now() + 30 * 86400000).toISOString(),
-      reason_code: body?.reason_code ?? 'CASE-000',
+    const personId = body?.person_id ?? SUBJECT_PERSON_ID
+    // The projection names the holder from `identity.people`, as the database does.
+    const holder = fixture.support?.people.find((person) => person.person_id === personId)
+    const created = platformRole({
+      person_id: personId,
+      person_name: holder?.display_name ?? platformPersonName(personId),
     })
-    access.duties.push(created)
+    access.roles.push(created)
+    // The role brings every duty with it, as the database's trigger does.
+    for (const dutyCode of STANDING_DUTY_CODES) {
+      access.duties.push(
+        standingDuty({
+          person_id: created.person_id,
+          person_name: created.person_name,
+          duty_code: dutyCode,
+        }),
+      )
+    }
     await fulfill(route, 201, created)
     return
   }
@@ -1928,6 +2670,20 @@ async function routeResultContracts(
 ): Promise<void> {
   const contracts = fixture.resultContracts ?? { versions: {}, published: [] }
   fixture.resultContracts = contracts
+  if (request.method === 'GET') {
+    // Every version bound to the type, newest first, as the curator's read answers.
+    const activityTypeId = new URLSearchParams(request.query).get('activity_type_id') ?? ''
+    const items = contracts.published
+      .filter((contract) =>
+        contract.activity_type_bindings.some(
+          (binding) => binding.activity_type_id === activityTypeId,
+        ),
+      )
+      .sort((left, right) => right.version_number - left.version_number)
+    await fulfill(route, 200, { activity_type_id: activityTypeId, items })
+    return
+  }
+  // A command failure is for the next command; the versions read never spends it.
   const failure = contracts.nextCommandFailure
   if (failure) {
     contracts.nextCommandFailure = undefined
@@ -2018,21 +2774,22 @@ async function routeCatalogue(
     await fulfillProblem(route, catalogue.refusal.status, catalogue.refusal.code)
     return
   }
+  // ['backoffice', 'v1', 'catalog', resource, activityTypeId?, 'result-contracts'?]
   const segments = request.path.split('/').filter(Boolean)
-  if (segments[2] === 'disciplines') {
+  if (segments[3] === 'disciplines') {
     await fulfill(route, 200, { items: catalogue.disciplines })
     return
   }
-  if (segments[2] !== 'activity-types') {
+  if (segments[3] !== 'activity-types') {
     await fulfillProblem(route, 404, 'not-found')
     return
   }
-  if (segments.length === 3) {
+  if (segments.length === 4) {
     await fulfill(route, 200, { items: catalogue.activityTypes })
     return
   }
 
-  const activityTypeId = segments[3]
+  const activityTypeId = segments[4]
   if (activityTypeId === undefined) {
     await fulfillProblem(route, 404, 'not-found')
     return
@@ -2094,20 +2851,17 @@ function paginate<T>(rows: T[], pageSize: number | undefined, offset: number) {
  * happens to render.
  */
 /**
- * The two derived viewer fields. Deriving them here rather than letting a test set
- * them is what keeps the mock honest: the rule is the one the database trigger
- * enforces — an approver is never the requester and never decides twice.
+ * The derived viewer field. Deriving it here rather than letting a test set it is
+ * what keeps the mock honest: only the requester exercises an open window.
  */
 function breakGlassProjection(file: BreakGlassFileFixture) {
-  const { viewer_has_decided, ...row } = file
   // The status is effective, not stored: a window whose end has passed and a
-  // request nobody decided in time both read as expired, the way
+  // request from before that never opened both read as expired, the way
   // `support.effective_break_glass_status` computes them.
   const status = breakGlassEffectiveStatus(file)
   return {
-    ...row,
+    ...file,
     status,
-    viewer_can_decide: status === 'requested' && !file.viewer_is_requester && !viewer_has_decided,
     viewer_can_exercise: status === 'approved' && file.viewer_is_requester,
   }
 }
@@ -2195,15 +2949,18 @@ async function routeBreakGlass(
           case_reference?: string
         }
       | undefined
-    // Tier, quorum and duration are derived from the categories here exactly as the
-    // server derives them, so a body that tried to set them would be ignored.
-    const created = breakGlassFile({
-      ...(body?.subject_person_id ? { subject_person_id: body.subject_person_id } : {}),
-      ...(body?.categories ? { categories: body.categories } : {}),
-      ...(body?.purpose ? { purpose: body.purpose } : {}),
-      ...(body?.case_reference ? { case_reference: body.case_reference } : {}),
-      viewer_is_requester: true,
-    })
+    // Tier and duration are derived from the categories here exactly as the server
+    // derives them, and asking opens the window, so a body cannot set any of it.
+    const created = breakGlassFile(
+      {
+        ...(body?.subject_person_id ? { subject_person_id: body.subject_person_id } : {}),
+        ...(body?.categories ? { categories: body.categories } : {}),
+        ...(body?.purpose ? { purpose: body.purpose } : {}),
+        ...(body?.case_reference ? { case_reference: body.case_reference } : {}),
+        viewer_is_requester: true,
+      },
+      0,
+    )
     glass.files.push(created)
     await fulfill(route, 201, breakGlassProjection(created))
     return
@@ -2217,42 +2974,6 @@ async function routeBreakGlass(
   const action = segments[5]
   const now = new Date().toISOString()
 
-  if (action === 'decisions') {
-    if (file.viewer_is_requester || file.viewer_has_decided) {
-      await fulfillProblem(route, 403, 'forbidden')
-      return
-    }
-    if (breakGlassEffectiveStatus(file) !== 'requested') {
-      await fulfillProblem(route, 409, 'conflict')
-      return
-    }
-    const body = request.body as
-      { decision?: 'approved' | 'rejected'; reason_code?: string } | undefined
-    const decision = body?.decision === 'rejected' ? 'rejected' : 'approved'
-    file.approvals.push({
-      approver_person_id: ACTOR_PERSON_ID,
-      decision,
-      reason_code: body?.reason_code ?? 'REASON-UNSTATED',
-      decided_at: now,
-    })
-    file.viewer_has_decided = true
-    file.reviewed_at = now
-    file.review_outcome = decision
-    const approved = file.approvals.filter((approval) => approval.decision === 'approved').length
-    if (decision === 'rejected') {
-      // One rejection is final. No later approval reopens the file.
-      file.status = 'rejected'
-    } else if (approved >= file.required_approvals) {
-      file.status = 'approved'
-      file.window_starts_at = now
-      file.window_ends_at = new Date(
-        Date.now() + file.requested_duration_minutes * 60_000,
-      ).toISOString()
-    }
-    await fulfill(route, 200, breakGlassProjection(file))
-    return
-  }
-
   if (action === 'reads') {
     const body = request.body as { category?: string; resource_type?: string } | undefined
     const category = body?.category ?? ''
@@ -2262,6 +2983,7 @@ async function routeBreakGlass(
       health_context: 'identity.health_context_claims',
       nutrition_intake: 'nutrition.meals',
       prior_training_history: 'execution.executed_sessions',
+      relationship_training: 'execution.executed_sessions',
     }
     const ownTable = readable[category]
     const forced = glass.nextExerciseDenial
@@ -2292,7 +3014,10 @@ async function routeBreakGlass(
         outcome: 'allowed',
         reason_code: 'authorized_exercise',
         ...event,
-        content: { body_progress: glass.bodyProgress ?? [] },
+        content: {
+          body_progress: glass.bodyProgress ?? [],
+          body_photo_days: glass.bodyPhotoDays ?? [],
+        },
       })
     } else if (category === 'health_context') {
       await fulfill(route, 200, {
@@ -2309,11 +3034,29 @@ async function routeBreakGlass(
         content: { nutrition_intake: glass.meals ?? [] },
       })
     } else if (category === 'prior_training_history') {
+      // HU-BO-008: a read sent `before` answers the older page, and nothing remains past it.
+      const paging = (request.body as { before?: unknown } | undefined)?.before !== undefined
       await fulfill(route, 200, {
         outcome: 'allowed',
         reason_code: 'authorized_exercise',
         ...event,
-        content: { prior_training_history: glass.sessions ?? [] },
+        content: {
+          prior_training_history: paging ? (glass.olderSessions ?? []) : (glass.sessions ?? []),
+          has_older_sessions: !paging && (glass.olderSessions?.length ?? 0) > 0,
+          agenda: glass.ownAgenda ?? [],
+          hidden_sessions: paging ? [] : (glass.hiddenSessions ?? []),
+        },
+      })
+    } else if (category === 'relationship_training') {
+      await fulfill(route, 200, {
+        outcome: 'allowed',
+        reason_code: 'authorized_exercise',
+        ...event,
+        content: {
+          relationship_training: glass.gymSessions ?? [],
+          agenda: glass.gymAgenda ?? [],
+          hidden_sessions: glass.hiddenSessions ?? [],
+        },
       })
     } else {
       await fulfill(route, 200, {
@@ -2344,6 +3087,34 @@ async function routeLegalHolds(
   request: MockRequest,
   fixture: BackofficeFixture,
 ): Promise<void> {
+  const holds = fixture.legalHolds ?? []
+  fixture.legalHolds = holds
+
+  if (request.method === 'GET') {
+    if (fixture.legalHoldsRefusal) {
+      await fulfillProblem(route, fixture.legalHoldsRefusal.status, fixture.legalHoldsRefusal.code)
+      return
+    }
+    // In force, the one ending soonest first; ended, the latest first. A hold past its
+    // date already counts as ended, as the server answers it.
+    const wanted = new URLSearchParams(request.query).get('status') ?? 'active'
+    const inForce = (hold: LegalHoldFixture) =>
+      hold.status === 'active' && Date.parse(hold.valid_to) > Date.now()
+    const items = holds
+      .filter((hold) => (wanted === 'active' ? inForce(hold) : !inForce(hold)))
+      .map((hold) =>
+        hold.status === 'active' && !inForce(hold) ? { ...hold, status: 'lapsed' } : hold,
+      )
+      .sort((left, right) =>
+        wanted === 'active'
+          ? Date.parse(left.valid_to) - Date.parse(right.valid_to)
+          : Date.parse(right.released_at ?? right.lapsed_at ?? right.valid_to) -
+            Date.parse(left.released_at ?? left.lapsed_at ?? left.valid_to),
+      )
+    await fulfill(route, 200, { items, has_more: false })
+    return
+  }
+
   const panel = fixture.erasureRequests ?? { requests: [] }
   fixture.erasureRequests = panel
   const refusal = panel.nextHoldRefusal
@@ -2356,9 +3127,18 @@ async function routeLegalHolds(
   const release = /^\/backoffice\/v1\/legal-holds\/([^/]+)\/release$/.exec(request.path)
   const holdId = release?.[1] ?? nextAssignmentId()
   const body = request.body as
-    { reason_code?: string; valid_to?: string; disposition_item_ids?: string[] } | undefined
+    | {
+        subject_person_id?: string
+        data_classification_codes?: string[]
+        scope_description?: string
+        reason_code?: string
+        case_reference?: string
+        valid_to?: string
+      }
+    | undefined
 
   // The panel is what the officer sees next, so the fixture moves with the command.
+  let stopped = 0
   for (const entry of panel.requests) {
     for (const category of entry.categories) {
       if (release && category.hold?.id === holdId) {
@@ -2367,33 +3147,81 @@ async function routeLegalHolds(
         entry.pending_items += category.items
         entry.suspended_items = Math.max(0, entry.suspended_items - category.items)
       }
-      if (!release && category.item_ids.some((id) => body?.disposition_item_ids?.includes(id))) {
+      if (
+        !release &&
+        entry.subject_person_id === body?.subject_person_id &&
+        body.data_classification_codes?.includes(category.data_classification_code) &&
+        category.status === 'pending'
+      ) {
         category.status = 'suspended'
         category.hold = {
           id: holdId,
-          reason_code: body?.reason_code ?? 'judicial_order',
-          valid_to: body?.valid_to ?? new Date().toISOString(),
+          reason_code: body.reason_code ?? 'judicial_order',
+          valid_to: body.valid_to ?? new Date().toISOString(),
         }
         entry.pending_items = Math.max(0, entry.pending_items - category.items)
         entry.suspended_items += category.items
+        stopped += category.items
       }
     }
   }
 
-  await fulfill(route, release ? 200 : 201, {
-    id: holdId,
-    scope_description: 'Alcance declarado',
+  if (release) {
+    const held = holds.find((hold) => hold.id === holdId)
+    if (held) {
+      held.status = 'released'
+      held.released_at = new Date().toISOString()
+      held.released_by_person_id = SUPPORT_SUBJECT_ID
+      held.suspended_items = 0
+    }
+    await fulfill(
+      route,
+      200,
+      held ?? {
+        ...appliedHold(holdId, body, 0),
+        status: 'released',
+        released_at: new Date().toISOString(),
+      },
+    )
+    return
+  }
+
+  const applied = appliedHold(holdId, body, stopped)
+  holds.push(applied)
+  await fulfill(route, 201, applied)
+}
+
+function appliedHold(
+  id: string,
+  body:
+    | {
+        subject_person_id?: string
+        data_classification_codes?: string[]
+        scope_description?: string
+        reason_code?: string
+        case_reference?: string
+        valid_to?: string
+      }
+    | undefined,
+  stopped: number,
+): LegalHoldFixture {
+  return {
+    id,
+    subject_person_id: body?.subject_person_id ?? null,
+    data_classification_codes: [...(body?.data_classification_codes ?? [])].sort(),
+    scope_description: body?.scope_description ?? 'Alcance declarado',
     reason_code: body?.reason_code ?? 'judicial_order',
-    case_reference: 'JUZGADO-2026-114',
+    case_reference: body?.case_reference ?? 'JUZGADO-2026-114',
     valid_from: new Date().toISOString(),
     valid_to: body?.valid_to ?? new Date().toISOString(),
-    status: release ? 'released' : 'active',
+    status: 'active',
     applied_by_person_id: SUPPORT_SUBJECT_ID,
-    released_at: release ? new Date().toISOString() : null,
-    released_by_person_id: release ? SUPPORT_SUBJECT_ID : null,
-    suspended_items: release ? 0 : (body?.disposition_item_ids?.length ?? 0),
-    items: body?.disposition_item_ids?.length ?? 1,
-  })
+    released_at: null,
+    released_by_person_id: null,
+    lapsed_at: null,
+    suspended_items: stopped,
+    items: stopped,
+  }
 }
 
 async function routeErasureRequests(
@@ -2408,7 +3236,8 @@ async function routeErasureRequests(
     return
   }
 
-  const status = new URLSearchParams(request.query).get('status') ?? 'open'
+  const parameters = new URLSearchParams(request.query)
+  const status = parameters.get('status') ?? 'open'
   const matching = panel.requests.filter((entry) => entry.status === status)
   // Open requests oldest first; a resolved one is read newest first.
   const ordered = [...matching].sort((left, right) =>
@@ -2418,7 +3247,15 @@ async function routeErasureRequests(
         Date.parse(left.closed_at ?? left.opened_at),
   )
 
-  await fulfill(route, 200, { items: ordered, has_more: false })
+  // The page continues after the row the cursor names, as the real keyset read does.
+  const after = parameters.get('cursor_id')
+  const start = after === null ? 0 : ordered.findIndex((entry) => entry.id === after) + 1
+  const size = panel.pageSize ?? 50
+  const remaining = ordered.slice(start)
+  await fulfill(route, 200, {
+    items: remaining.slice(0, size),
+    has_more: remaining.length > size,
+  })
 }
 
 async function routeAccessLog(
@@ -2447,13 +3284,27 @@ async function routeAccessLog(
       (to === null || Date.parse(event.occurred_at) < Date.parse(to)),
   )
 
+  // Newest first, a page at a time, like the real read. The mock's cursor is the next
+  // offset; the screen treats every cursor as opaque, so it cannot tell.
+  const visible = matching
+    .filter((event) => event.withheld_from_viewer !== true)
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))
+  const limit = Number(parameters.get('limit') ?? 50)
+  const cursor = parameters.get('cursor')
+  const offset = cursor === null ? 0 : Number(Buffer.from(cursor, 'base64url').toString('utf8'))
+  const items = visible.slice(offset, offset + limit)
+  const hasMore = offset + limit < visible.length
   // The count describes the same filtered set as the list, which is the whole
   // reason the real queries share one predicate.
   await fulfill(route, 200, {
-    items: matching
-      .filter((event) => event.withheld_from_viewer !== true)
-      .map(({ withheld_from_viewer: _withheld, ...row }) => row),
+    items: items.map(({ withheld_from_viewer: _withheld, ...row }) => row),
     withheld_from_you: matching.filter((event) => event.withheld_from_viewer === true).length,
+    page: {
+      has_more: hasMore,
+      next_cursor: hasMore
+        ? Buffer.from(String(offset + limit).padStart(16, '0'), 'utf8').toString('base64url')
+        : null,
+    },
   })
 }
 
@@ -2503,7 +3354,9 @@ async function routeOrganizationDirectory(
     .filter(
       (row) =>
         (search === null || sortKey(row).includes(search.toLowerCase())) &&
-        (status === null || row.status === status),
+        (status === null ||
+          row.status === status ||
+          (status === 'awaiting_activation' && row.awaiting_activation)),
     )
     .sort((left, right) =>
       sortKey(left) === sortKey(right)
@@ -2538,6 +3391,274 @@ async function routeOrganizationDirectory(
   })
 }
 
+function waitlistChannel(row: WaitlistSignupFixture): {
+  kind: 'source' | 'referral' | 'direct'
+  source: string | null
+} {
+  if (row.source) return { kind: 'source', source: row.source }
+  return { kind: row.invited_by_id ? 'referral' : 'direct', source: null }
+}
+
+function waitlistProjection(row: WaitlistSignupFixture, all: WaitlistSignupFixture[]) {
+  const inviter = all.find((candidate) => candidate.id === row.invited_by_id)
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    language: row.language,
+    referral_code: row.referral_code,
+    joined_at: row.joined_at,
+    confirmed_at: row.confirmed_at,
+    founding_number: row.founding_number,
+    channel: waitlistChannel(row),
+    invited_by: inviter ? { name: inviter.name, referral_code: inviter.referral_code } : null,
+    discard_reason: row.discard_reason,
+    fraud: row.fraud,
+    fraud_withdrawal: row.fraud_withdrawal,
+    referrals: all.filter(
+      (candidate) =>
+        candidate.invited_by_id === row.id &&
+        candidate.confirmed_at !== null &&
+        candidate.discard_reason === null,
+    ).length,
+    referrals_sharing_connection: row.referrals_sharing_connection,
+    has_space_account: row.has_space_account,
+  }
+}
+
+const WAITLIST_FILTERS: readonly string[] = [
+  'confirmed',
+  'unconfirmed',
+  'founding_members',
+  'discarded',
+]
+
+async function routeWaitlist(
+  route: Route,
+  request: MockRequest,
+  fixture: BackofficeFixture,
+): Promise<void> {
+  const waitlist = fixture.waitlist ?? { signups: [] }
+  fixture.waitlist = waitlist
+  if (waitlist.refusal) {
+    await fulfillProblem(route, waitlist.refusal.status, waitlist.refusal.code)
+    return
+  }
+  const all = waitlist.signups
+
+  if (request.method === 'GET' && request.path === '/backoffice/v1/waitlist/totals') {
+    const channels = new Map<string, { signups: number; confirmed: number }>()
+    for (const row of all) {
+      const channel = waitlistChannel(row)
+      const key = JSON.stringify(channel)
+      const counted = channels.get(key) ?? { signups: 0, confirmed: 0 }
+      counted.signups += 1
+      if (row.confirmed_at !== null) counted.confirmed += 1
+      channels.set(key, counted)
+    }
+    await fulfill(route, 200, {
+      signups: all.length,
+      confirmed: all.filter((row) => row.confirmed_at !== null).length,
+      founding_members: all.filter((row) => row.founding_number !== null).length,
+      marked_as_fraud: all.filter((row) => row.discard_reason === 'fraud').length,
+      with_account: all.filter((row) => row.has_space_account).length,
+      channels: [...channels.entries()]
+        .map(([key, counted]) => ({ channel: JSON.parse(key) as unknown, ...counted }))
+        .sort((left, right) => right.signups - left.signups),
+    })
+    return
+  }
+
+  if (request.method === 'GET' && request.path === '/backoffice/v1/waitlist/signups') {
+    const parameters = new URLSearchParams(request.query)
+    const search = parameters.get('q')?.trim().toLowerCase() ?? null
+    const filter = parameters.get('filter')
+    const cursor = parameters.get('cursor')
+    if (search !== null && (search.length < 2 || search.length > 254)) {
+      await fulfillProblem(route, 400, 'invalid-request')
+      return
+    }
+    if (filter !== null && !WAITLIST_FILTERS.includes(filter)) {
+      await fulfillProblem(route, 400, 'invalid-request')
+      return
+    }
+    let before: string | undefined
+    if (cursor !== null) {
+      try {
+        before = (JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { id: string })
+          .id
+      } catch {
+        await fulfillProblem(route, 400, 'invalid-request')
+        return
+      }
+    }
+    const ordered = all
+      .filter(
+        (row) =>
+          (search === null ||
+            row.name.toLowerCase().includes(search) ||
+            row.email.toLowerCase().includes(search) ||
+            row.referral_code.toLowerCase().includes(search)) &&
+          (filter === null ||
+            (filter === 'confirmed' && row.confirmed_at !== null) ||
+            (filter === 'unconfirmed' && row.confirmed_at === null) ||
+            (filter === 'founding_members' && row.founding_number !== null) ||
+            (filter === 'discarded' && row.discard_reason !== null)) &&
+          (before === undefined || row.id < before),
+      )
+      .sort((left, right) => (left.id < right.id ? 1 : -1))
+    const size = waitlist.pageSize ?? 25
+    const visible = ordered.slice(0, size)
+    const last = visible.at(-1)
+    const hasMore = ordered.length > size
+    await fulfill(route, 200, {
+      data: visible.map((row) => waitlistProjection(row, all)),
+      page: {
+        has_more: hasMore,
+        next_cursor:
+          hasMore && last
+            ? Buffer.from(JSON.stringify({ id: last.id }), 'utf8').toString('base64url')
+            : null,
+      },
+    })
+    return
+  }
+
+  const marked = /^\/backoffice\/v1\/waitlist\/signups\/([^/]+)\/fraud$/.exec(request.path)
+  if (request.method === 'POST' && marked) {
+    if (waitlist.markRefusal) {
+      await fulfillProblem(route, waitlist.markRefusal.status, waitlist.markRefusal.code)
+      return
+    }
+    const row = all.find((candidate) => candidate.id === marked[1])
+    if (!row) {
+      await fulfillProblem(route, 404, 'not-found')
+      return
+    }
+    const body = (request.body ?? {}) as { reason?: unknown }
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
+    if (reason.length < 4 || reason.length > 200) {
+      await fulfillProblem(route, 422, 'validation-failed')
+      return
+    }
+    // The same command sent again answers what the first one did.
+    const key = request.headers['idempotency-key'] ?? ''
+    const replay = row.fraud !== null && waitlistMarkKeys.get(row.id) === key
+    if (row.discard_reason === 'fraud' && !replay) {
+      await fulfillProblem(route, 409, 'conflict')
+      return
+    }
+    if (!replay) {
+      // With an account the number is withheld: nobody inherits it.
+      const released = row.has_space_account ? null : row.founding_number
+      row.fraud = {
+        reason,
+        marked_at: '2026-11-14T18:00:00.000Z',
+        previous_discard_reason: row.discard_reason === 'fraud' ? null : row.discard_reason,
+        withheld_founding_number: row.has_space_account ? row.founding_number : null,
+      }
+      row.fraud_withdrawal = null
+      row.discard_reason = 'fraud'
+      row.founding_number = null
+      waitlistMarkKeys.set(row.id, key)
+      if (released !== null) {
+        const next = nextInLineForNumber(all)
+        if (next) next.founding_number = released
+      }
+    }
+    if (waitlist.loseNextMarkAnswer) {
+      waitlist.loseNextMarkAnswer = false
+      await route.abort('failed')
+      return
+    }
+    await fulfill(
+      route,
+      200,
+      waitlistProjection(row, all),
+      replay ? { 'Idempotent-Replay': 'true' } : {},
+    )
+    return
+  }
+
+  const withdrawn = /^\/backoffice\/v1\/waitlist\/signups\/([^/]+)\/fraud\/withdrawal$/.exec(
+    request.path,
+  )
+  if (request.method === 'POST' && withdrawn) {
+    if (waitlist.withdrawalRefusal) {
+      await fulfillProblem(
+        route,
+        waitlist.withdrawalRefusal.status,
+        waitlist.withdrawalRefusal.code,
+      )
+      return
+    }
+    const row = all.find((candidate) => candidate.id === withdrawn[1])
+    if (!row) {
+      await fulfillProblem(route, 404, 'not-found')
+      return
+    }
+    const body = (request.body ?? {}) as { reason?: unknown }
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
+    if (reason.length < 4 || reason.length > 200) {
+      await fulfillProblem(route, 422, 'validation-failed')
+      return
+    }
+    const key = request.headers['idempotency-key'] ?? ''
+    const replay = row.fraud_withdrawal !== null && waitlistWithdrawalKeys.get(row.id) === key
+    if (row.discard_reason !== 'fraud' && !replay) {
+      await fulfillProblem(route, 409, 'conflict')
+      return
+    }
+    if (!replay) {
+      row.discard_reason = row.fraud?.previous_discard_reason ?? null
+      const returned = row.fraud?.withheld_founding_number ?? null
+      row.fraud = null
+      row.fraud_withdrawal = { reason, withdrawn_at: '2026-11-14T19:00:00.000Z' }
+      waitlistWithdrawalKeys.set(row.id, key)
+      // Back in line: the lowest number nobody holds goes to whoever confirmed first.
+      const held = new Set(all.map((candidate) => candidate.founding_number))
+      const free = Array.from({ length: 100 }, (_, index) => index + 1).find(
+        (number) => !held.has(number),
+      )
+      const next = nextInLineForNumber(all)
+      if (returned !== null) row.founding_number = returned
+      else if (free !== undefined && next) next.founding_number = free
+    }
+    if (waitlist.loseNextWithdrawalAnswer) {
+      waitlist.loseNextWithdrawalAnswer = false
+      await route.abort('failed')
+      return
+    }
+    await fulfill(
+      route,
+      200,
+      waitlistProjection(row, all),
+      replay ? { 'Idempotent-Replay': 'true' } : {},
+    )
+    return
+  }
+
+  await fulfillProblem(route, 404, 'not-found')
+}
+
+/** The earliest-confirmed sign-up that waits for a Founding Member number, if any. */
+function nextInLineForNumber(all: WaitlistSignupFixture[]): WaitlistSignupFixture | undefined {
+  return all
+    .filter(
+      (candidate) =>
+        candidate.confirmed_at !== null &&
+        candidate.founding_number === null &&
+        candidate.discard_reason !== 'fraud',
+    )
+    .sort((left, right) => (left.confirmed_at ?? '').localeCompare(right.confirmed_at ?? ''))
+    .at(0)
+}
+
+/** The idempotency key each sign-up was marked with, to tell a replay from a second mark. */
+const waitlistMarkKeys = new Map<string, string>()
+/** The same for the key each mark was taken back with. */
+const waitlistWithdrawalKeys = new Map<string, string>()
+
 function maskedContact(email: string): string {
   const [local = '', domain = ''] = email.split('@')
   return `${local.slice(0, 1)}***@${domain}`
@@ -2556,6 +3677,30 @@ export interface GlobalCatalogueFixture {
   disciplines: CatalogueEntryFixture[]
   activityTypes: CatalogueEntryFixture[]
   movements: CatalogueEntryFixture[]
+  equipment: CatalogueEquipmentFixture[]
+}
+
+export interface CatalogueEquipmentFixture {
+  id: string
+  code: string
+  name: string
+  status: 'draft' | 'published' | 'deprecated' | 'archived'
+  created_at: string
+  in_use_count: number
+}
+
+export function catalogueEquipment(
+  overrides: Partial<CatalogueEquipmentFixture> = {},
+): CatalogueEquipmentFixture {
+  return {
+    id: nextAssignmentId(),
+    code: 'test_barbell',
+    name: 'Barra olímpica',
+    status: 'published',
+    created_at: '2026-11-04T12:00:00.000Z',
+    in_use_count: 0,
+    ...overrides,
+  }
 }
 
 export interface CatalogueEntryFixture {
@@ -2567,6 +3712,7 @@ export interface CatalogueEntryFixture {
   status: 'draft' | 'published' | 'deprecated' | 'archived'
   created_at: string
   in_use_count: number
+  equipment?: Array<{ code: string; name: string; requirement: 'required' | 'optional' }>
 }
 
 export function catalogueEntry(
@@ -2589,7 +3735,7 @@ export function catalogueEntry(
 export function globalCatalogueFixture(
   overrides: Partial<GlobalCatalogueFixture> = {},
 ): GlobalCatalogueFixture {
-  return { disciplines: [], activityTypes: [], movements: [], ...overrides }
+  return { disciplines: [], activityTypes: [], movements: [], equipment: [], ...overrides }
 }
 
 /**
@@ -2875,8 +4021,9 @@ async function routeGlobalCatalogue(
     await fulfill(route, 200, {
       disciplines: state.disciplines,
       activity_types: state.activityTypes,
-      movements: state.movements,
-      equipment_availability: 'not_modelled',
+      movements: state.movements.map((entry) => ({ ...entry, equipment: entry.equipment ?? [] })),
+      equipment: state.equipment,
+      equipment_availability: 'available',
     })
     return
   }
@@ -2892,6 +4039,14 @@ async function routeGlobalCatalogue(
   }
 
   const body = (request.body ?? {}) as Record<string, unknown>
+  if (segments[3] === 'equipment') {
+    await routeCatalogueEquipment(route, state, segments, body)
+    return
+  }
+  if (segments[3] === 'movements' && segments[5] === 'equipment') {
+    await routeMovementEquipment(route, state, segments[4] ?? '', body)
+    return
+  }
   const kind =
     segments[3] === 'disciplines'
       ? 'discipline'
@@ -2966,6 +4121,82 @@ async function routeGlobalCatalogue(
   await fulfill(route, 200, target)
 }
 
+/** Equipment: a published code is refused, an archived one returns only under its name. */
+async function routeCatalogueEquipment(
+  route: Route,
+  state: GlobalCatalogueFixture,
+  segments: string[],
+  body: Record<string, unknown>,
+): Promise<void> {
+  if (segments.length === 4) {
+    const code = typeof body.code === 'string' ? body.code : ''
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (code === '' || name === '') {
+      await fulfillProblem(route, 422, 'validation-failed')
+      return
+    }
+    const existing = state.equipment.find((item) => item.code === code)
+    if (existing && (existing.status === 'published' || existing.name !== name)) {
+      await fulfillProblem(route, 409, 'conflict')
+      return
+    }
+    if (existing) {
+      existing.status = 'published'
+      await fulfill(route, 200, existing)
+      return
+    }
+    const published = catalogueEquipment({ code, name })
+    state.equipment.push(published)
+    await fulfill(route, 200, published)
+    return
+  }
+  const target = state.equipment.find((item) => item.code === segments[4])
+  if (!target) {
+    await fulfillProblem(route, 404, 'not-found')
+    return
+  }
+  if (target.status !== 'published') {
+    await fulfillProblem(route, 409, 'conflict')
+    return
+  }
+  target.status = 'archived'
+  await fulfill(route, 200, target)
+}
+
+/** A published movement's whole list, naming only published equipment. */
+async function routeMovementEquipment(
+  route: Route,
+  state: GlobalCatalogueFixture,
+  movementId: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const movement = state.movements.find((entry) => entry.id === movementId)
+  if (!movement) {
+    await fulfillProblem(route, 404, 'not-found')
+    return
+  }
+  const items = Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>) : []
+  const named = items.map((item) => ({
+    item: state.equipment.find(
+      (equipment) => equipment.code === item.code && equipment.status === 'published',
+    ),
+    requirement: item.requirement === 'required' ? ('required' as const) : ('optional' as const),
+  }))
+  if (named.some(({ item }) => item === undefined)) {
+    await fulfillProblem(route, 422, 'validation-failed')
+    return
+  }
+  movement.equipment = named.flatMap(({ item, requirement }) =>
+    item ? [{ code: item.code, name: item.name, requirement }] : [],
+  )
+  for (const equipment of state.equipment) {
+    equipment.in_use_count = state.movements.filter((entry) =>
+      (entry.equipment ?? []).some((link) => link.code === equipment.code),
+    ).length
+  }
+  await fulfill(route, 200, movement)
+}
+
 async function routeOrganizationFile(
   route: Route,
   request: MockRequest,
@@ -2982,12 +4213,51 @@ async function routeOrganizationFile(
     return
   }
   const organizationId = request.path.split('/').filter(Boolean)[3]
-  const record = state.files.find((file) => file.organization.organization_id === organizationId)
+  const handover = fixture.organizationHandover?.handovers.find(
+    (row) => row.organization_id === organizationId,
+  )
+  const record =
+    state.files.find((file) => file.organization.organization_id === organizationId) ??
+    (handover ? fileFromHandover(handover) : undefined)
   if (!record) {
     await fulfillProblem(route, 404, 'not-found')
     return
   }
   await fulfill(route, 200, record)
+}
+
+/**
+ * One organization, two reads: a gym created for a sale has a file as well as a
+ * handover, read from the same rows, so its file follows a cancellation.
+ */
+function fileFromHandover(handover: HandoverRecordFixture): OrganizationFileRecordFixture {
+  const id = handover.organization_id
+  return organizationFileRecord({
+    organization: {
+      organization_id: id,
+      display_name: handover.display_name,
+      type_code: handover.type_code,
+      type_name: handover.type_name,
+      status: handover.status,
+      party_kind: handover.party_kind,
+      legal_name: handover.legal_name,
+      created_at: handover.created_at,
+      claimed_at: handover.claimed_at,
+      cancelled_at: handover.cancelled_at,
+    },
+    sites: handover.site ? [{ ...handover.site, status: 'active' }] : [],
+    people_served: 0,
+    relationship_counts: { active: 0, terminated: 0 },
+    plans: [],
+    payment_method: { connected: false, provider: null, connected_at: null },
+    premium: {
+      gives_pro: false,
+      reason: handover.status === 'active' ? null : 'organization_not_active',
+    },
+    guest_quota: guestQuotaRecord(id),
+    suspension: suspensionRecord(id),
+    activation: activationRecord(id),
+  })
 }
 
 const SUSPENSION_PATH = new RegExp('^/backoffice/v1/organizations/[^/]+/(suspension|reactivation)$')
@@ -3027,6 +4297,7 @@ async function routeSuspension(
         reason_code: reason ?? 'nonpayment',
         started_at: startedAt,
         started_by_person_id: '019a9200-0000-7000-8000-000000000003',
+        started_by_name: 'Mateo Ciclo',
         people_blocked: record.relationship_counts.active,
       },
     }
@@ -3046,8 +4317,10 @@ async function routeSuspension(
               reason_code: open.reason_code,
               started_at: open.started_at,
               started_by_person_id: open.started_by_person_id,
+              started_by_name: open.started_by_name,
               ended_at: new Date().toISOString(),
-              ended_by_person_id: '019a9200-0000-7000-8000-000000000003',
+              ended_by_person_id: '019a9200-0000-7000-8000-000000000006',
+              ended_by_name: 'Sara Ciclo',
             },
             ...record.suspension.history,
           ]
@@ -3056,6 +4329,32 @@ async function routeSuspension(
     record.organization.status = 'active'
   }
   await fulfill(route, 200, record.suspension)
+}
+
+const ACTIVATION_PATH = new RegExp('^/backoffice/v1/organizations/[^/]+/activation$')
+
+/** Activating lets the gym take clients from then on; a gym that never waited stays as it is. */
+async function routeActivation(
+  route: Route,
+  request: MockRequest,
+  fixture: BackofficeFixture,
+): Promise<void> {
+  const organizationId = request.path.split('/').filter(Boolean)[3]
+  const files = fixture.organizationFiles ?? { files: [] }
+  const record = files.files.find((file) => file.organization.organization_id === organizationId)
+  if (!record) {
+    await fulfillProblem(route, 404, 'not-found')
+    return
+  }
+  if (record.activation.awaiting_activation) {
+    record.activation = {
+      ...record.activation,
+      awaiting_activation: false,
+      activated_at: new Date().toISOString(),
+    }
+    record.premium = { gives_pro: true, reason: null }
+  }
+  await fulfill(route, 200, record.activation)
 }
 
 async function routeGuestQuota(
@@ -3078,20 +4377,41 @@ async function routeGuestQuota(
     return
   }
 
-  const body = (request.body ?? {}) as { seats?: number | null }
+  const body = (request.body ?? {}) as { seats?: number | null; agreement_reference?: unknown }
+  // As the API: no number without the agreement that sold it.
+  const reference =
+    typeof body.agreement_reference === 'string' ? body.agreement_reference.trim() : ''
+  if (reference === '') {
+    await fulfillProblem(route, 422, 'validation-failed')
+    return
+  }
   const seats = body.seats === undefined ? null : body.seats
   const quota = record.guest_quota
   const next: GuestQuotaFixture = {
     ...quota,
     seats,
+    agreement_reference: reference,
     places_left: seats === null ? null : Math.max(seats - quota.occupied, 0),
     over_quota: seats !== null && quota.occupied > seats,
     last_change: {
       at: '2026-10-15T15:00:00.000Z',
       by_person_id: '019a9000-0000-7000-8000-000000000003',
+      by_name: 'Lucía Comercial',
       by_duty_assignment_id: '019a9000-0000-7000-8000-000000000703',
       previous_seats: quota.seats,
+      agreement_reference: reference,
     },
+    history: [
+      {
+        at: '2026-10-15T15:00:00.000Z',
+        by_person_id: '019a9000-0000-7000-8000-000000000003',
+        by_name: 'Lucía Comercial',
+        seats,
+        previous_seats: quota.seats,
+        agreement_reference: reference,
+      },
+      ...quota.history,
+    ],
   }
   record.guest_quota = next
   await fulfill(route, 200, next)
@@ -3322,8 +4642,7 @@ async function routeAccountRecovery(
       await fulfillProblem(route, state.refusal.status, state.refusal.code)
       return
     }
-    const caseReference = new URLSearchParams(request.query).get('case_reference') ?? ''
-    if (!/^[A-Z][A-Z0-9_-]{2,63}$/.test(caseReference)) {
+    if (untraceableCase(new URLSearchParams(request.query).get('case_reference'))) {
       await fulfillProblem(route, 400, 'invalid-request')
       return
     }
@@ -3456,7 +4775,7 @@ async function routeOrganizationHandover(
           ? 'Estudio'
           : body.type_code === 'gym'
             ? 'Gimnasio'
-            : 'Práctica profesional',
+            : 'Profesional independiente',
       party_kind: partyKind,
       legal_name: partyKind === 'legal_entity' ? legalName : null,
       created_at: new Date().toISOString(),
@@ -3465,6 +4784,7 @@ async function routeOrganizationHandover(
             site_id: '019a7200-0000-7000-8000-000000000001',
             name: site.name,
             address: site.address ?? null,
+            address_withheld: false,
           }
         : null,
     })
@@ -3520,6 +4840,10 @@ async function routeOrganizationHandover(
       record.invitation.status = 'completed'
       record.invitation.intent_status = 'accepted'
     }
+    // As the API does: once a natural person claims it, the address is theirs and withheld.
+    if (record.party_kind === 'natural_person' && record.site) {
+      record.site = { ...record.site, address: null, address_withheld: true }
+    }
   }
 
   if (isCancel && record.status === 'cancelled') {
@@ -3534,6 +4858,7 @@ async function routeOrganizationHandover(
   if (isCancel) {
     record.status = 'cancelled'
     record.cancelled_at = new Date().toISOString()
+    record.cancelled_by = { person_id: '019a7000-0000-7000-8000-000000000006', name: 'Sara Ciclo' }
     if (record.invitation?.status === 'pending') {
       record.invitation.status = 'revoked'
       record.invitation.intent_status = 'revoked'
@@ -3743,14 +5068,23 @@ async function routeDiagnosis(
     await fulfill(route, 200, { items: diagnosis.circuits })
     return
   }
+  if (request.path.endsWith('/job-health')) {
+    await fulfill(route, 200, {
+      generated_at: new Date().toISOString(),
+      items: diagnosis.jobs ?? [],
+    })
+    return
+  }
 
   const parameters = new URLSearchParams(request.query)
   const source = parameters.get('source')
   const state = parameters.get('state')
+  const aggregate = parameters.get('aggregate_id')
   const matching = diagnosis.operations.filter(
     (operation) =>
       (source === null || operation.source === source) &&
-      (state === null || operation.state === state),
+      (state === null || operation.state === state) &&
+      (aggregate === null || operation.subject_id === aggregate),
   )
   const offset = Number(parameters.get('cursor') ?? 0)
   const size = diagnosis.pageSize ?? matching.length
@@ -3769,6 +5103,11 @@ async function routeDiagnosis(
  * The real surface refuses without a traceable case reference, so the mock does
  * too: a screen that forgot to send one would otherwise pass its own E2E.
  */
+function untraceableCase(value: string | null): boolean {
+  // Optional since ADR-046; one given in free text is still refused.
+  return value !== null && !/^[A-Z][A-Z0-9_-]{2,63}$/.test(value)
+}
+
 async function routeSupport(
   route: Route,
   request: MockRequest,
@@ -3781,8 +5120,7 @@ async function routeSupport(
   }
 
   const parameters = new URLSearchParams(request.query)
-  const caseReference = parameters.get('case_reference') ?? ''
-  if (!/^[A-Z][A-Z0-9_-]{2,63}$/.test(caseReference)) {
+  if (untraceableCase(parameters.get('case_reference'))) {
     await fulfillProblem(route, 400, 'invalid-request')
     return
   }
@@ -3808,23 +5146,36 @@ async function routeSupport(
     return
   }
 
-  const lookups = (['identifier', 'email', 'phone'] as const).filter((kind) => parameters.has(kind))
-  if (lookups.length !== 1) {
+  // Part of a name, an email or a phone, or the identifier, matched as text the way
+  // `support.search_people` does; the old exact lookups are refused, as the API does.
+  const term = (parameters.get('q') ?? '').trim().toLowerCase()
+  const limit = Number(parameters.get('limit') ?? 25)
+  const known = new Set(['q', 'case_reference', 'limit'])
+  if (term.length < 2 || [...parameters.keys()].some((key) => !known.has(key))) {
     await fulfillProblem(route, 400, 'invalid-request')
     return
   }
-  const [kind] = lookups
-  const value = parameters.get(kind ?? 'email') ?? ''
-  const found = support.people.find((person) =>
-    kind === 'identifier'
-      ? person.person_id === value
-      : kind === 'email'
-        ? value === SUPPORT_SUBJECT_EMAIL
-        : value === '+573001234567',
-  )
+  const matches = support.people
+    .filter(
+      (person) =>
+        person.person_id === term ||
+        person.display_name.toLowerCase().includes(term) ||
+        (person.contact_email ?? '').toLowerCase().includes(term) ||
+        (person.contact_phone ?? '').includes(term),
+    )
+    .sort((left, right) => left.display_name.localeCompare(right.display_name))
+  const page = matches.slice(0, limit)
   await fulfill(route, 200, {
-    outcome: found ? 'found' : 'not_found',
-    items: found ? [found] : [],
+    outcome: page.length > 0 ? 'found' : 'not_found',
+    // A match is five fields, as the API answers it.
+    items: page.map((person) => ({
+      person_id: person.person_id,
+      display_name: person.display_name,
+      contact_email: person.contact_email,
+      contact_phone: person.contact_phone,
+      account_status: person.account_status,
+    })),
+    has_more: matches.length > limit,
   })
 }
 
@@ -3842,17 +5193,32 @@ function nextAssignmentId(): string {
   return `019a3000-0000-7000-8000-${String(identifierSequence).padStart(12, '0')}`
 }
 
+export const ACTOR_PERSON_NAME = 'Ada Lovelace'
+export const SUBJECT_PERSON_NAME = 'Grace Hopper'
+
+/** The two administrators the platform fixtures know, named as `identity.people` would. */
+export function platformPersonName(personId: string): string | null {
+  if (personId === ACTOR_PERSON_ID) return ACTOR_PERSON_NAME
+  if (personId === SUBJECT_PERSON_ID) return SUBJECT_PERSON_NAME
+  return null
+}
+
 export function platformRole(overrides: Partial<PlatformRoleFixture> = {}): PlatformRoleFixture {
-  return {
+  const role = {
     id: nextAssignmentId(),
     person_id: SUBJECT_PERSON_ID,
-    platform_role: 'allfit_admin',
-    status: 'active',
+    platform_role: 'allfit_admin' as const,
+    status: 'active' as const,
     granted_by_person_id: ACTOR_PERSON_ID,
     granted_at: new Date().toISOString(),
     revoked_by_person_id: null,
     revoked_at: null,
     ...overrides,
+  }
+  return {
+    ...role,
+    person_name: overrides.person_name ?? platformPersonName(role.person_id),
+    granted_by_name: overrides.granted_by_name ?? platformPersonName(role.granted_by_person_id),
   }
 }
 
@@ -3881,15 +5247,47 @@ export function actorModeFor(dutyCode: string): PlatformDutyFixture['actor_mode'
   return 'A10'
 }
 
+// The closed catalogue the role brings, as the database's role trigger writes it.
+const STANDING_DUTY_CODES = [
+  'view_platform_metrics',
+  'diagnose_support_metadata',
+  'view_billing_metadata',
+  'manage_organization_lifecycle',
+  'request_break_glass',
+  'verify_professional_credentials',
+  'curate_global_catalog',
+  'manage_platform_commercial',
+  'manage_platform_access',
+  'audit_platform_access',
+  'approve_break_glass',
+  'audit_break_glass',
+  'manage_privacy_requests',
+] as const
+
+/** ADR-046: a duty brought by the admin role, with no end of its own. */
+export function standingDuty(overrides: Partial<PlatformDutyFixture> = {}): PlatformDutyFixture {
+  return platformDuty({
+    basis: 'admin_role',
+    valid_to: '9999-12-31T00:00:00.000Z',
+    reason_code: 'admin_role',
+    ...overrides,
+  })
+}
+
 export function platformDuty(overrides: Partial<PlatformDutyFixture> = {}): PlatformDutyFixture {
   const now = Date.now()
   const dutyCode = overrides.duty_code ?? 'diagnose_support_metadata'
+  const personId = overrides.person_id ?? SUBJECT_PERSON_ID
+  const grantorId = overrides.granted_by_person_id ?? ACTOR_PERSON_ID
   return {
     id: nextAssignmentId(),
-    person_id: SUBJECT_PERSON_ID,
+    person_id: personId,
+    person_name: platformPersonName(personId),
+    granted_by_name: platformPersonName(grantorId),
     duty_code: dutyCode,
     actor_mode: actorModeFor(dutyCode),
     status: 'active',
+    basis: 'granted',
     valid_from: new Date(now).toISOString(),
     valid_to: new Date(now + 30 * 86400000).toISOString(),
     required_aal: 2,
@@ -3913,8 +5311,8 @@ export function activeSession(): SessionFixture {
     authentication_method: 'password_totp',
     operator: { given_name: 'Ada', family_name: 'Lovelace' },
     assurance_verified_at: new Date(now).toISOString(),
-    inactivity_expires_at: new Date(now + 15 * 60_000).toISOString(),
-    absolute_expires_at: new Date(now + 8 * 60 * 60_000).toISOString(),
+    inactivity_expires_at: new Date(now + 60 * 60_000).toISOString(),
+    absolute_expires_at: new Date(now + 12 * 60 * 60_000).toISOString(),
   }
 }
 

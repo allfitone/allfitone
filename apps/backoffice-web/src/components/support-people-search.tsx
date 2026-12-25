@@ -3,114 +3,175 @@
 /**
  * `HU-BO-006` — finding a person to help them.
  *
- * Three things about this screen are rules rather than layout.
+ * Four things about this screen are rules rather than layout.
  *
- * The case reference is asked for first and lives in the URL, so a reload does
- * not lose it and the operator can see exactly what is being recorded next to
- * every query they run. It is not a formality: the server records the search
- * against it, and a read nobody can trace back to a case is what `PR-22` exists
- * to prevent.
+ * One field takes part of a name, an email or a phone (ADR-046 decision 4): an
+ * administrator searches by what the person told them, not by an exact value
+ * they would have to ask for again. The answer names each person and how to
+ * reach them, so two people with similar names can be told apart.
  *
- * There is no free text field. The lookup kind is chosen from a closed list,
- * because searching by name does not exist — not as a disabled option, not as a
- * feature waiting for permission.
+ * The case reference is optional. When there is one it lives in the URL, so a
+ * reload keeps it and the file opens under the same case; one written in free
+ * text is refused, because it would look traceable and not be.
  *
- * A search that finds nobody says so. The API answers an outcome beside the
- * items precisely so this screen cannot show an unexplained empty list.
+ * A search that finds nobody says so, and every search is recorded, with each
+ * person it answered seeing it in her own history. The API answers an outcome
+ * beside the items precisely so this screen cannot show an unexplained empty list.
+ *
+ * Coming back from a file shows the list the operator left without searching
+ * again, which would record a second look on everyone in it. The list is kept in
+ * memory (`PeopleSearchMemory`), never in the address, and only offered again
+ * under the case it was recorded under.
  */
 
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@allfitone/react/components/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
+import { FieldError } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@allfitone/react/components/select'
-import { Spinner } from '@allfitone/react/components/spinner'
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@allfitone/react/components/table'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
+import { BackofficeApiError, BackofficeNetworkError, backofficeApi } from '@/lib/backoffice-api'
+import { isValidOptionalCaseReference, normalizeCaseReference } from '@/lib/case-reference'
+import { personFileHref } from '@/lib/person-file'
 import {
-  BackofficeApiError,
-  BackofficeNetworkError,
-  backofficeApi,
-  type SupportPeopleSearch,
-} from '@/lib/backoffice-api'
-import { formatInstant } from '@/lib/platform-access'
-import {
-  SUPPORT_LOOKUP_KINDS,
-  isValidCaseReference,
-  isValidLookup,
-  lookupIssueMessage,
-  lookupLabel,
-  lookupPlaceholder,
+  accountStatusLabel,
+  accountStatusTone,
+  isSearchable,
   supportMetadataMessage,
-  verificationLabel,
-  type SupportLookupKind,
 } from '@/lib/support-metadata'
 
+import { PageHeader } from './page-header'
+import { usePeopleSearchMemory, type RememberedSearch } from './people-search-memory'
+import { ScreenEmpty, ScreenLoading } from './screen-state'
+
+interface Issues {
+  term: string | null
+  caseReference: string | null
+}
+
+const NO_ISSUES: Issues = { term: null, caseReference: null }
+
 export function SupportPeopleSearch() {
+  const addressCase = useSearchParams().get('case_reference') ?? ''
+  // A new case in the address is a new search, which starts from what is remembered for it.
+  return <PeopleSearch key={addressCase} addressCase={addressCase} />
+}
+
+function PeopleSearch({ addressCase }: { addressCase: string }) {
   const router = useRouter()
-  const parameters = useSearchParams()
-  const [caseReference, setCaseReference] = useState(parameters.get('case_reference') ?? '')
-  const [kind, setKind] = useState<SupportLookupKind>('email')
-  const [value, setValue] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const memory = usePeopleSearchMemory()
+  // A list recorded under one case is not offered under another, nor under none.
+  const restored =
+    memory.last?.caseReference === normalizeCaseReference(addressCase) ? memory.last : null
+  const [term, setTerm] = useState(restored?.term ?? '')
+  const [caseReference, setCaseReference] = useState(restored?.caseReference ?? addressCase)
+  const [issues, setIssues] = useState<Issues>(NO_ISSUES)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<SupportPeopleSearch | null>(null)
-  const [searched, setSearched] = useState<{ kind: SupportLookupKind } | null>(null)
+  const [shown, setShown] = useState<RememberedSearch | null>(restored)
   const [notice, setNotice] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    const reference = caseReference.trim()
-    if (!isValidCaseReference(reference)) {
-      setError('La referencia del caso va en mayúsculas, como CASE-2026-001.')
-      return
+    const wanted = term.trim()
+    const reference = normalizeCaseReference(caseReference)
+    const found: Issues = {
+      term: isSearchable(wanted)
+        ? null
+        : 'Escribe al menos dos caracteres del nombre, el correo o el teléfono.',
+      caseReference: isValidOptionalCaseReference(reference)
+        ? null
+        : 'La referencia del caso va como CASE-2026-001, o se deja vacía.',
     }
-    if (!isValidLookup(kind, value)) {
-      setError(lookupIssueMessage(kind))
-      return
-    }
+    setIssues(found)
+    if (found.term || found.caseReference) return
 
-    setError(null)
     setNotice(null)
     setBusy(true)
     try {
-      const found = await backofficeApi.searchSupportPeople({
+      const result = await backofficeApi.searchSupportPeople({
+        query: wanted,
         caseReference: reference,
-        kind,
-        value: value.trim(),
       })
-      setResult(found)
-      setSearched({ kind })
-      // The reference survives a reload and travels to the card, which needs it.
-      router.replace(`/people?case_reference=${encodeURIComponent(reference)}`)
+      const search = { term: wanted, caseReference: reference, result }
+      setShown(search)
+      memory.remember(search)
+      // The reference survives a reload and travels to the file, which records it too.
+      router.replace(
+        reference ? `/people?case_reference=${encodeURIComponent(reference)}` : '/people',
+      )
     } catch (failure) {
-      setResult(null)
+      setShown(null)
       setNotice(failureMessage(failure))
     } finally {
       setBusy(false)
     }
   }
 
-  const person = result?.items[0]
-
   return (
     <div data-support-search>
+      <PageHeader
+        description="Por parte del nombre, del correo o del teléfono, o por su identificador. Cada búsqueda queda registrada, y cada persona que aparece la ve en su historial."
+        actions={
+          // Only a notice on Inicio led here, though it is a list of people to follow up.
+          <Button variant="outline" render={<Link href="/people/billing" />} nativeButton={false}>
+            Cobros por seguir
+          </Button>
+        }
+      />
+
+      <form
+        onSubmit={(event) => void submit(event)}
+        role="search"
+        aria-label="Buscar personas"
+        data-list-toolbar
+
+        noValidate
+      >
+        <div data-list-search>
+          <Input
+            type="search"
+            aria-label="Nombre, correo o teléfono"
+            aria-invalid={issues.term ? true : undefined}
+            aria-describedby={issues.term ? 'support-term-issue' : undefined}
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="Nombre, correo o teléfono"
+            autoComplete="off"
+            disabled={busy}
+          />
+          {issues.term ? <FieldError id="support-term-issue">{issues.term}</FieldError> : null}
+        </div>
+        <div data-list-filter>
+          <Input
+            aria-label="Referencia del caso (opcional)"
+            aria-invalid={issues.caseReference ? true : undefined}
+            aria-describedby={issues.caseReference ? 'support-case-issue' : undefined}
+            value={caseReference}
+            onChange={(event) => setCaseReference(event.target.value)}
+            placeholder="Caso (opcional)"
+            autoComplete="off"
+            disabled={busy}
+          />
+          {issues.caseReference ? (
+            <FieldError id="support-case-issue">{issues.caseReference}</FieldError>
+          ) : null}
+        </div>
+        <Button type="submit" disabled={busy}>
+          Buscar
+        </Button>
+      </form>
+
       {notice ? (
         <Alert live="polite" variant="danger">
           <AlertTitle>No se pudo buscar</AlertTitle>
@@ -118,135 +179,59 @@ export function SupportPeopleSearch() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Buscar a una persona
-          </CardTitle>
-          <CardDescription>
-            Sólo por coincidencia exacta de algo que la persona entregó en su caso. No existe
-            búsqueda por nombre. Toda búsqueda queda registrada contra la referencia del caso,
-            encuentre o no a alguien.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} data-support-search-form noValidate>
-            <FieldGroup>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-case">Referencia del caso</FieldLabel>
-                <Input
-                  id="support-case"
-                  value={caseReference}
-                  onChange={(event) => setCaseReference(event.target.value)}
-                  placeholder="CASE-2026-001"
-                  autoComplete="off"
-                  disabled={busy}
-                />
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-kind">Buscar por</FieldLabel>
-                <Select
-                  value={kind}
-                  onValueChange={(next) => {
-                    setKind((next ?? 'email') as SupportLookupKind)
-                    setValue('')
-                  }}
-                >
-                  <SelectTrigger id="support-kind" disabled={busy}>
-                    <SelectValue>{lookupLabel(kind)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPORT_LOOKUP_KINDS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {lookupLabel(option)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-value">Dato exacto</FieldLabel>
-                <Input
-                  id="support-value"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  placeholder={lookupPlaceholder(kind)}
-                  autoComplete="off"
-                  disabled={busy}
-                />
-              </Field>
-              {error ? <FieldError>{error}</FieldError> : null}
-              <Button type="submit" disabled={busy}>
-                Buscar
-              </Button>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
+      {busy ? <ScreenLoading label="Buscando" /> : null}
 
-      {busy ? <Spinner /> : null}
-
-      {result && result.outcome === 'not_found' && searched ? (
-        <Alert live="polite" variant="info">
-          <AlertTitle>No hay ninguna persona con ese dato</AlertTitle>
-          <AlertDescription>
-            La coincidencia es exacta: si la persona escribió el{' '}
-            {lookupLabel(searched.kind).toLowerCase().replace(' exacto', '')} de otra forma, no
-            aparece. La búsqueda quedó registrada de todos modos.
-          </AlertDescription>
-        </Alert>
+      {shown && shown.result.outcome === 'not_found' ? (
+        <ScreenEmpty icon="search" title={`Nadie coincide con «${shown.term}»`} role="status">
+          Prueba con otra parte del nombre, el correo o el teléfono. La búsqueda quedó registrada de
+          todos modos.
+        </ScreenEmpty>
       ) : null}
 
-      {person ? (
-        <Card>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Persona encontrada
-            </CardTitle>
-            <CardDescription>
-              Sólo estado operativo. Para ver el resto, abre su ficha: la consulta queda registrada
-              contra el mismo caso.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-found-id">Identificador</FieldLabel>
-                <code id="support-found-id">{person.person_id}</code>
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-found-status">Estado de la cuenta</FieldLabel>
-                <Badge
-                  id="support-found-status"
-                  variant={person.account_status === 'active' ? 'success' : 'secondary'}
-                >
-                  {person.account_status}
-                </Badge>
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-found-email">Correo</FieldLabel>
-                <code id="support-found-email">{person.contact_email_masked ?? 'sin correo'}</code>
-              </Field>
-              <Field orientation="responsive">
-                <FieldLabel htmlFor="support-found-verified">Verificación del correo</FieldLabel>
-                <span id="support-found-verified">
-                  {verificationLabel(person.email_verified_at)}
-                  {person.email_verified_at ? ` · ${formatInstant(person.email_verified_at)}` : ''}
-                </span>
-              </Field>
-              <Button
-                render={
-                  <Link
-                    href={`/people/${person.person_id}?case_reference=${encodeURIComponent(caseReference.trim())}`}
-                  />
-                }
-                nativeButton={false}
-              >
-                Abrir estado operativo
-              </Button>
-            </FieldGroup>
-          </CardContent>
-        </Card>
+      {shown && shown.result.outcome === 'found' ? (
+        <div data-list-results data-support-results>
+          <p data-list-count role="status">
+            {shown.result.items.length === 1
+              ? '1 persona encontrada'
+              : `${String(shown.result.items.length)} personas encontradas`}
+          </p>
+          {shown.result.has_more ? (
+            <p data-list-note>
+              Hay más personas que coinciden. Escribe algo más preciso para encontrarla.
+            </p>
+          ) : null}
+          <Table scrollAreaLabel="Personas encontradas">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Correo</TableHead>
+                <TableHead>Teléfono</TableHead>
+                <TableHead>Cuenta</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.result.items.map((person) => (
+                <TableRow key={person.person_id} data-support-result>
+                  <TableCell>
+                    <Link
+                      href={personFileHref(person.person_id, shown.caseReference)}
+                      data-support-result-link
+                    >
+                      {person.display_name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{person.contact_email ?? 'Sin correo'}</TableCell>
+                  <TableCell>{person.contact_phone ?? 'Sin teléfono'}</TableCell>
+                  <TableCell>
+                    <Badge variant={accountStatusTone(person.account_status)}>
+                      {accountStatusLabel(person.account_status)}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       ) : null}
     </div>
   )

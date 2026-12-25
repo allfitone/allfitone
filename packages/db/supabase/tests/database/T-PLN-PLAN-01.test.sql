@@ -108,17 +108,22 @@ exception when others then
 end
 $fn$;
 
--- Two of Allfit's programmes: one in the free selection and one that the full catalogue opens.
+-- Three of Allfit's programmes: two in the free selection and one that the full catalogue
+-- opens. The second free one is what the limit refuses: taking the same one twice is
+-- refused anyway, because it is already in force.
 insert into planning.programs (id, content_scope, status)
 values ('019ef800-0000-7000-8000-0000000000c1', 'global', 'published'),
-       ('019ef800-0000-7000-8000-0000000000c2', 'global', 'published');
+       ('019ef800-0000-7000-8000-0000000000c2', 'global', 'published'),
+       ('019ef800-0000-7000-8000-0000000000c3', 'global', 'published');
 update planning.programs set unlock_feature_code = 'full_program_catalogue'
 where id = '019ef800-0000-7000-8000-0000000000c2';
 insert into planning.program_versions (id, program_id, version_number, title, status, published_at, content_hash)
 values ('019ef800-0000-7000-8000-0000000000d1', '019ef800-0000-7000-8000-0000000000c1', 1,
         'Básico', 'published', now(), decode(repeat('c1', 32), 'hex')),
        ('019ef800-0000-7000-8000-0000000000d2', '019ef800-0000-7000-8000-0000000000c2', 1,
-        'Avanzado', 'published', now(), decode(repeat('c2', 32), 'hex'));
+        'Avanzado', 'published', now(), decode(repeat('c2', 32), 'hex')),
+       ('019ef800-0000-7000-8000-0000000000d3', '019ef800-0000-7000-8000-0000000000c3', 1,
+        'Ligero', 'published', now(), decode(repeat('c3', 32), 'hex'));
 insert into planning.session_templates (id, discipline_code, content_scope, status)
 values ('019ef800-0000-7000-8000-0000000000e1', 'test_strength', 'global', 'published'),
        ('019ef800-0000-7000-8000-0000000000e2', 'test_strength', 'global', 'published');
@@ -130,7 +135,8 @@ values ('019ef800-0000-7000-8000-0000000000e3', '019ef800-0000-7000-8000-0000000
         'test_strength', '019c0000-0000-7000-8000-000000000011', 'published', now(), decode(repeat('b2', 32), 'hex'));
 insert into planning.program_version_sessions (program_version_id, week, day, position, template_version_id)
 values ('019ef800-0000-7000-8000-0000000000d1', 1, 1, 1, '019ef800-0000-7000-8000-0000000000e3'),
-       ('019ef800-0000-7000-8000-0000000000d2', 1, 1, 1, '019ef800-0000-7000-8000-0000000000e4');
+       ('019ef800-0000-7000-8000-0000000000d2', 1, 1, 1, '019ef800-0000-7000-8000-0000000000e4'),
+       ('019ef800-0000-7000-8000-0000000000d3', 1, 1, 1, '019ef800-0000-7000-8000-0000000000e3');
 
 select pg_temp.free_plan('{"active_personal_programs":{"enabled":true,"limit_value":1},
   "own_routines":{"enabled":true,"limit_value":3},
@@ -164,7 +170,7 @@ select is(
   (select array_agg(entry.title || ':' || entry.locked::text || ':' || coalesce(entry.unlock_feature, '-')
                     order by entry.title)
    from planning.read_program_catalogue('019ef800-0000-7000-8000-000000000001') as entry),
-  array['Avanzado:true:full_program_catalogue', 'Básico:false:-'],
+  array['Avanzado:true:full_program_catalogue', 'Básico:false:-', 'Ligero:false:-'],
   'T-PLN-PLAN-01 the catalogue says which programmes Pro opens'
 );
 
@@ -178,7 +184,7 @@ select isnt(pg_temp.take('019ef800-0000-7000-8000-0000000000d1'), null,
   'T-PLN-PLAN-03 and takes one from it');
 
 select is(
-  pg_temp.refusal($$ select pg_temp.take('019ef800-0000-7000-8000-0000000000d1') $$),
+  pg_temp.refusal($$ select pg_temp.take('019ef800-0000-7000-8000-0000000000d3') $$),
   'AF402:active_personal_programs',
   'T-PLN-PLAN-04 one programme of one''s own at a time'
 );

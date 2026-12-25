@@ -21,6 +21,18 @@ import type postgres from 'postgres'
 import { database } from '../../../platform/db/index.js'
 import { measureStudioRequestPhase } from '../../../platform/observability/index.js'
 import type {
+  AuthorizedExecution,
+  AuthorizedExecutionRead,
+  AuthorizedExecutionSummary,
+  ClientProgress,
+  ClientProgressRead,
+  CorrectionCommandResult,
+  CorrectionPage,
+  CorrectionProposal,
+  ExecutionReviewDatabase,
+  ObservationCommandResult,
+  ProfessionalObservation,
+  ProposedCorrection,
   Abandoned,
   Attempt,
   FreeSession,
@@ -36,6 +48,12 @@ import type {
   SummaryRow,
   WeekSummary,
 } from '../domain/index.js'
+
+interface OpenSessionRow {
+  id: string
+  title: string | null
+  started_at: Date
+}
 
 interface ExecutionRow {
   executed_session_id: string
@@ -140,12 +158,16 @@ export function createExecutionDatabase(): ExecutionDatabase {
         return freeSession(row)
       }),
 
-    readOpenFreeSession: (input) =>
+    readOpenSessions: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
-        const [row] = await transaction<{ id: string | null }[]>`
-          select execution.read_open_free_session(${input.personId}::uuid) as id
+        const rows = await transaction<OpenSessionRow[]>`
+          select id, title, started_at from execution.read_open_sessions(${input.personId}::uuid)
         `
-        return row?.id ?? null
+        return rows.map((row) => ({
+          executed_session_id: row.id,
+          title: row.title,
+          started_at: row.started_at.toISOString(),
+        }))
       }),
 
     replaceResults: (input) =>
@@ -332,6 +354,31 @@ export function createExecutionDatabase(): ExecutionDatabase {
         if (!row) throw new Error('PostgreSQL did not compare the periods')
         return row.comparison
       }),
+
+    // Her own proposals: nobody else's data, so no access is recorded.
+    listCorrectionProposals: (input) =>
+      transact(sql, input.personId, '', async (transaction) =>
+        correctionPage(
+          await transaction<{ proposal: CorrectionProposal }[]>`
+            select proposal from execution.list_my_correction_proposals(
+              ${input.personId}::uuid, ${input.status}::text, ${input.limit + 1}::integer,
+              ${input.cursor?.expiresAt ?? null}::timestamptz, ${input.cursor?.id ?? null}::uuid
+            )
+          `,
+          input.limit,
+        ),
+      ),
+
+    decideCorrectionProposal: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<CorrectionRow<CorrectionProposal>[]>`
+          select * from execution.decide_correction_proposal(
+            ${input.personId}::uuid, ${input.proposalId}::uuid, ${input.decision}::text,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return commandResult(row, 'decide the correction proposal')
+      }),
   }
 }
 
@@ -468,6 +515,224 @@ function week(row: WeekRow | undefined): WeekSummary {
     history: row.history ?? [],
     work_sets: row.work_sets ?? 0,
   }
+}
+
+interface AuthorizedRow {
+  id: string
+  started_at: Date
+  ended_at: Date | null
+  timezone: string
+  activity_type_code: string
+  activity_type_name: string
+  discipline_code: string
+  achieved_level: AuthorizedExecutionSummary['achieved_level']
+  origin: AuthorizedExecutionSummary['origin']
+  planned_session_id: string | null
+  scope_code: AuthorizedExecutionSummary['applied_scope']['code']
+  scope_version: number
+}
+
+type AuthorizedDocument =
+  | { outcome: 'found'; execution: AuthorizedExecution }
+  | { outcome: 'not_found' }
+  | { outcome: 'scope_required'; required_scope: { code: string; level: 'read' | 'contribute' } }
+
+type ProgressDocument =
+  | ({ outcome: 'found' } & ClientProgress)
+  | { outcome: 'scope_required'; required_scope: { code: string; level: 'read' | 'contribute' } }
+
+interface ObservationRow {
+  result: ProfessionalObservation
+  replayed: boolean
+}
+
+interface CorrectionRow<T> {
+  result: T
+  replayed: boolean
+}
+
+/**
+ * PostgreSQL access for the coach's review of a client (`OP-EXE-017`, `OP-EXE-018`).
+ *
+ * Both reads record the access themselves, inside this transaction and before they
+ * answer, so the request id travels with the actor. A page is keyed on the millisecond
+ * the cursor can carry; a finer key would skip sessions between pages.
+ */
+export function createExecutionReviewDatabase(
+  sql: ReturnType<typeof database> = database(),
+): ExecutionReviewDatabase {
+  return {
+    listAuthorized: (input) =>
+      transact(sql, input.personId, input.requestId, async (transaction) => {
+        const rows = await transaction<AuthorizedRow[]>`
+          select * from execution.list_authorized_executions(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid, ${input.limit + 1}::integer,
+            ${input.cursor?.startedAt ?? null}::timestamptz, ${input.cursor?.id ?? null}::uuid
+          )
+        `
+        const hasMore = rows.length > input.limit
+        const visible = rows.slice(0, input.limit)
+        const last = visible.at(-1)
+        return {
+          items: visible.map((row) => ({
+            id: row.id,
+            started_at: row.started_at.toISOString(),
+            ended_at: row.ended_at ? row.ended_at.toISOString() : null,
+            timezone: row.timezone,
+            activity_type_code: row.activity_type_code,
+            activity_type_name: row.activity_type_name,
+            discipline_code: row.discipline_code,
+            achieved_level: row.achieved_level,
+            origin: row.origin,
+            planned_session_id: row.planned_session_id,
+            applied_scope: { code: row.scope_code, version: row.scope_version },
+          })),
+          hasMore,
+          ...(hasMore && last
+            ? { nextCursor: { startedAt: last.started_at.toISOString(), id: last.id } }
+            : {}),
+        }
+      }),
+
+    readAuthorized: (input) =>
+      transact(
+        sql,
+        input.personId,
+        input.requestId,
+        async (transaction): Promise<AuthorizedExecutionRead> => {
+          const [row] = await transaction<{ document: AuthorizedDocument | null }[]>`
+          select execution.read_authorized_execution(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid, ${input.executionId}::uuid
+          ) as document
+        `
+          const document = row?.document
+          if (!document) throw new Error('PostgreSQL did not answer the authorized execution')
+          if (document.outcome === 'scope_required') {
+            return { outcome: 'scope_required', requiredScope: document.required_scope }
+          }
+          return document
+        },
+      ),
+
+    readProgress: (input) =>
+      transact(
+        sql,
+        input.personId,
+        input.requestId,
+        async (transaction): Promise<ClientProgressRead> => {
+          const [row] = await transaction<{ document: ProgressDocument | null }[]>`
+            select execution.read_client_progress(
+              ${input.personId}::uuid, ${input.organizationId}::uuid,
+              ${input.subjectPersonId}::uuid, ${input.timezone}::text, ${input.period}::text,
+              ${input.count}::integer
+            ) as document
+          `
+          const document = row?.document
+          if (!document) throw new Error('PostgreSQL did not answer the client progress')
+          if (document.outcome === 'scope_required') {
+            return { outcome: 'scope_required', requiredScope: document.required_scope }
+          }
+          return {
+            outcome: 'found',
+            progress: {
+              period: document.period,
+              sources: document.sources,
+              algorithm: document.algorithm,
+              periods: document.periods,
+              movements: document.movements,
+            },
+          }
+        },
+      ),
+
+    // A write records no read: no request id travels with it.
+    recordObservation: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<ObservationRow[]>`
+          select * from execution.record_observation(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid, ${input.executionId}::uuid, ${input.category}::text,
+            ${input.provenance}::text, ${input.content}::text, ${input.idempotencyKey}::uuid,
+            ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return observationResult(row, 'record the observation')
+      }),
+
+    reviseObservation: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<ObservationRow[]>`
+          select * from execution.revise_observation(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.observationId}::uuid, ${input.expectedRevision}::integer,
+            ${input.content}::text, ${input.reason}::text, ${input.idempotencyKey}::uuid,
+            ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return observationResult(row, 'revise the observation')
+      }),
+
+    proposeCorrection: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<CorrectionRow<ProposedCorrection>[]>`
+          select * from execution.propose_correction(
+            ${input.personId}::uuid, ${input.organizationId}::uuid,
+            ${input.subjectPersonId}::uuid, ${input.executionId}::uuid, ${input.setOrder}::integer,
+            ${input.field}::text, ${input.value}::numeric, ${input.unit}::text,
+            ${input.reason}::text, ${input.idempotencyKey}::uuid, ${input.commandId}::uuid,
+            ${input.requestHash}
+          )
+        `
+        return commandResult(row, 'propose the correction')
+      }),
+
+    listProposedCorrections: (input) =>
+      transact(sql, input.personId, '', async (transaction) =>
+        correctionPage(
+          await transaction<{ proposal: ProposedCorrection }[]>`
+            select proposal from execution.list_proposed_corrections(
+              ${input.personId}::uuid, ${input.organizationId}::uuid, ${input.status}::text,
+              ${input.limit + 1}::integer, ${input.cursor?.expiresAt ?? null}::timestamptz,
+              ${input.cursor?.id ?? null}::uuid
+            )
+          `,
+          input.limit,
+        ),
+      ),
+  }
+}
+
+function commandResult<T>(
+  row: CorrectionRow<T> | undefined,
+  operation: string,
+): CorrectionCommandResult<T> {
+  if (!row) throw new Error(`PostgreSQL did not ${operation}`)
+  return { resource: row.result, replayed: row.replayed }
+}
+
+/** One row past the page says there is another; its key is the last one shown. */
+function correctionPage<T extends { id: string; expires_at: string }>(
+  rows: ReadonlyArray<{ proposal: T }>,
+  limit: number,
+): CorrectionPage<T> {
+  const items = rows.slice(0, limit).map((row) => row.proposal)
+  const last = items.at(-1)
+  const hasMore = rows.length > limit
+  return {
+    items,
+    hasMore,
+    ...(hasMore && last ? { nextCursor: { expiresAt: last.expires_at, id: last.id } } : {}),
+  }
+}
+
+function observationResult(
+  row: ObservationRow | undefined,
+  operation: string,
+): ObservationCommandResult {
+  if (!row) throw new Error(`PostgreSQL did not ${operation}`)
+  return { resource: row.result, replayed: row.replayed }
 }
 
 /** Actor context is transaction-local, so it survives the pooler; shared with imports. */

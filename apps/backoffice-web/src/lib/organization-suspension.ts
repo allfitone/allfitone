@@ -21,9 +21,13 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { staffName } from './platform-staff'
+
 export type OrganizationSuspension = AllfitV1Schemas['OrganizationSuspension']
 export type OrganizationSuspensionReason = AllfitV1Schemas['OrganizationSuspensionReason']
 export type OrganizationSuspensionPeriod = AllfitV1Schemas['OrganizationSuspensionPeriod']
+export type OrganizationLifecycleStatus = AllfitV1Schemas['OrganizationLifecycleStatus']
+type OpenSuspension = NonNullable<OrganizationSuspension['current']>
 
 export const SUSPENSION_REASONS: readonly OrganizationSuspensionReason[] = [
   'nonpayment',
@@ -42,7 +46,7 @@ export const WHAT_REACTIVATING_DOES =
   'Levantar la suspensión cierra solo el bloqueo de este gimnasio y vuelve a calcular con el estado de hoy. No restaura una copia anterior: lo que se revocó, terminó, venció o se canceló durante la suspensión no revive, y cualquier otro bloqueo vigente —una suscripción sin pagar, por ejemplo— sigue aplicando.'
 
 const REASON_LABELS: Record<OrganizationSuspensionReason, string> = {
-  nonpayment: 'No le está pagando a Allfit',
+  nonpayment: 'No le está pagando a Allfit One',
   terms_breach: 'Incumplió los términos',
   security_incident: 'Incidente de seguridad',
   legal_requirement: 'Obligación legal',
@@ -50,6 +54,11 @@ const REASON_LABELS: Record<OrganizationSuspensionReason, string> = {
 
 export function reasonLabel(reason: OrganizationSuspensionReason): string {
   return REASON_LABELS[reason]
+}
+
+// Inside a sentence only the label's first letter drops: a name in it keeps its capitals.
+function inSentence(label: string): string {
+  return label.charAt(0).toLowerCase() + label.slice(1)
 }
 
 /** What is true right now, in one sentence, before anything else on the panel. */
@@ -60,7 +69,7 @@ export function stateSentence(suspension: OrganizationSuspension): string {
       : 'Este gimnasio opera con normalidad. Estuvo suspendido antes.'
   }
   const reason = suspension.current ? reasonLabel(suspension.current.reason_code) : 'Sin motivo'
-  return `Suspendido: ${reason.toLowerCase()}.`
+  return `Suspendido: ${inSentence(reason)}.`
 }
 
 /** The cost of the decision, counted from the causes it opened. */
@@ -85,15 +94,42 @@ export function costWarning(peopleServed: number): string {
   return `Suspenderlo deja de atender a ${people}. Nadie sale del gimnasio y nadie pierde datos: dejan de recibir servicio hasta que se levante.`
 }
 
+/** HU-BO-016 c8: who stopped the gym, said beside when. */
+export function startedBySentence(current: OpenSuspension): string {
+  return `Lo suspendió ${staffName(current.started_by_name, current.started_by_person_id)}.`
+}
+
+/** Who decided a period and, once it closed, who lifted it. */
+export function periodActorsSentence(period: OrganizationSuspensionPeriod): string {
+  const decided = staffName(period.started_by_name, period.started_by_person_id)
+  if (period.ended_by_person_id === null) return `La decidió ${decided}.`
+  return `La decidió ${decided} y la levantó ${staffName(period.ended_by_name, period.ended_by_person_id)}.`
+}
+
+/**
+ * What the panel offers. Only an operating gym is suspended and only a suspended one is
+ * reactivated; the server refuses anything else, so the panel does not offer it.
+ */
+export function suspensionAction(
+  status: OrganizationLifecycleStatus,
+): 'suspend' | 'reactivate' | 'none' {
+  if (status === 'active') return 'suspend'
+  if (status === 'suspended') return 'reactivate'
+  return 'none'
+}
+
+export const OUT_OF_CYCLE_NOTE =
+  'Un gimnasio sin reclamar, cancelado o cerrado no opera, así que no se suspende ni se reactiva desde aquí.'
+
 export function periodSentence(period: OrganizationSuspensionPeriod): string {
-  const reason = reasonLabel(period.reason_code).toLowerCase()
+  const reason = inSentence(reasonLabel(period.reason_code))
   return period.ended_at === null ? `${reason}, todavía abierta` : `${reason}, levantada`
 }
 
 export function suspensionMessage(code: string): string {
   const messages: Record<string, string> = {
     forbidden:
-      'Suspender o reactivar un gimnasio pide el deber «manage_organization_lifecycle». Los deberes vencen por diseño.',
+      'Suspender o reactivar un gimnasio pide el deber «manage_organization_lifecycle». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
     conflict:
       'Solo se suspende un gimnasio que esté operando, y solo se reactiva uno suspendido. Un gimnasio sin reclamar, cancelado o cerrado no entra en este ciclo.',
     'not-found': 'Ese gimnasio no existe.',

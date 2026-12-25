@@ -18,6 +18,8 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 import type { CommandHeaders } from '@allfitone/contracts/commands'
 
+import type { Dictionary } from '../i18n'
+
 export type Movement = AllfitV1Schemas['Movement']
 export type CatalogueTerm = AllfitV1Schemas['CatalogueTerm']
 export type MuscleTerm = AllfitV1Schemas['MuscleTerm']
@@ -141,6 +143,16 @@ export interface ContentFlow {
   saveProgramDraft(programId: string, content: ProgramDraftContent): Promise<ProgramDraft>
   /** Publishing leaves the author following it; the server takes or restates, never both. */
   publishProgram(programId: string, timezone: string): Promise<ProgramVersion>
+  /**
+   * Moves a programme onto the version of a routine just published, on every day it is on.
+   * `versions` are all the ones the routine has had: a programme may hold any of them.
+   */
+  adoptRoutine(
+    programId: string,
+    versions: readonly string[],
+    published: string,
+    timezone: string,
+  ): Promise<void>
   /** What the flow will send as `If-Match`, for a screen that needs to say so. */
   etagFor(id: string): string | undefined
   remember(id: string, etag: string): void
@@ -174,7 +186,7 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
     return command
   }
 
-  return {
+  const flow: ContentFlow = {
     searchMovements: (discipline, query, muscles, equipment) =>
       dependencies.transport.searchMovements(discipline, query, muscles, equipment),
     readEquipment: () => dependencies.transport.readEquipment(),
@@ -310,7 +322,21 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
       creating.delete(key)
       return version
     },
+
+    async adoptRoutine(programId, versions, published, timezone) {
+      const { content } = await flow.openProgram(programId)
+      await flow.saveProgramDraft(programId, {
+        ...content,
+        sessions: content.sessions.map((session) =>
+          versions.includes(session.template_version_id)
+            ? { ...session, template_version_id: published }
+            : session,
+        ),
+      })
+      await flow.publishProgram(programId, timezone)
+    },
   }
+  return flow
 }
 
 /**
@@ -386,9 +412,8 @@ export function collapseBaseWeek(
 }
 
 /** «8 semanas», «1 semana» when there is only one, and the one with no end. */
-export function weeksLabel(weeks: number | null): string {
-  if (weeks === null) return 'Sin fecha de fin'
-  return weeks === 1 ? '1 semana' : `${weeks} semanas`
+export function weeksLabel(weeks: number | null, text: Dictionary['training']['load']): string {
+  return weeks === null ? text.noEnd : text.weeks(weeks)
 }
 
 /**
@@ -402,15 +427,14 @@ export function weeksLabel(weeks: number | null): string {
 export function programLoad(
   weeks: number | null,
   summary: { daysPerWeek: number; sessions: number | null },
+  text: Dictionary['training']['load'],
 ): string {
-  if (summary.daysPerWeek === 0) return `${weeksLabel(weeks)} · sin días puestos todavía`
-  const perWeek =
-    summary.daysPerWeek === 1 ? '1 día por semana' : `${summary.daysPerWeek} días por semana`
+  if (summary.daysPerWeek === 0) return `${weeksLabel(weeks, text)} · ${text.noDays}`
+  const perWeek = text.daysPerWeek(summary.daysPerWeek)
   // Sin fecha de fin no hay un total de sesiones que decir, y decir el de una vuelta
   // sería contar la primera semana como si fuera el programa entero.
-  if (summary.sessions === null) return `${weeksLabel(weeks)} · ${perWeek}`
-  const sessions = summary.sessions === 1 ? '1 sesión' : `${summary.sessions} sesiones`
-  return `${weeksLabel(weeks)} · ${perWeek} · ${sessions}`
+  if (summary.sessions === null) return `${weeksLabel(weeks, text)} · ${perWeek}`
+  return `${weeksLabel(weeks, text)} · ${perWeek} · ${text.sessions(summary.sessions)}`
 }
 
 /** What `PR-1` shows under the week: how much of it there actually is. */
@@ -422,18 +446,21 @@ export function programLoad(
  * no day and no row, so it disappeared from the programme somebody was in the middle of
  * building. This is the swap that keeps it there.
  *
- * Publishing content that did not change answers the version that already exists, so the
- * two ids being equal is the ordinary case and leaves the week untouched.
+ * `versions` are all the ones the routine has had, not the newest: a week may hold an older
+ * one, and matching only the newest left the day with the old exercises (TECH-423). The same
+ * week comes back when there is nothing to swap.
  */
 export function revisedWeek(
   week: readonly BaseWeekDay[],
-  replaced: string,
+  versions: readonly string[],
   published: string,
 ): readonly BaseWeekDay[] {
-  if (replaced === published || replaced === '') return week
-  return week.map((day) =>
-    day.templateVersionId === replaced ? { ...day, templateVersionId: published } : day,
-  )
+  const outdated = (day: BaseWeekDay) =>
+    day.templateVersionId !== null &&
+    day.templateVersionId !== published &&
+    versions.includes(day.templateVersionId)
+  if (!week.some(outdated)) return week
+  return week.map((day) => (outdated(day) ? { ...day, templateVersionId: published } : day))
 }
 
 export function summarizeBaseWeek(

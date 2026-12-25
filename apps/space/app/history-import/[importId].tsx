@@ -16,6 +16,7 @@
  */
 
 import { Button } from '@allfitone/react-native/button'
+import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
@@ -24,7 +25,7 @@ import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
@@ -53,7 +54,7 @@ import {
   type ReviewEntry,
 } from '../../src/client/history-import'
 import { historyImports } from '../../src/client/history-import-transport'
-import { GlyphRow, RowCard } from '../../src/components/gym-ui'
+import { RowCard } from '../../src/components/gym-ui'
 
 export default function HistoryImportDetail() {
   const router = useRouter()
@@ -321,7 +322,6 @@ function Section({
   readonly onPick: (entry: ReviewEntry) => void
   readonly onClear: (entry: ReviewEntry) => void
 }) {
-  const theme = useTheme()
   return (
     <View style={styles.section}>
       <Text role="control" size="xs" color="muted">
@@ -334,38 +334,25 @@ function Section({
       ) : null}
       <RowCard>
         {entries.map((entry) => (
-          <Pressable
+          <ContentRow
             key={entry.external_name}
-            accessibilityRole="button"
+            icon={entry.movement ? 'check' : 'warning'}
+            name={entry.source_name}
+            caption={`${entryState(entry)}\n${entryCaption(entry)}`}
             accessibilityLabel={`${entry.source_name}: ${entryState(entry)}. Cambiar`}
             onPress={() => onPick(entry)}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <GlyphRow
-              icon={entry.movement ? 'check' : 'warning'}
-              title={entry.source_name}
-              caption={`${entryState(entry)}\n${entryCaption(entry)}`}
-              accent={entry.movement !== null}
-            >
-              {entry.movement ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Dejar ${entry.source_name} sin ejercicio`}
-                  hitSlop={8}
-                  onPress={() => onClear(entry)}
-                  style={({ pressed }) => [
-                    styles.clear,
-                    { borderColor: theme.color.border.subtle },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text role="control" size="xs" color="muted">
-                    Ninguno
-                  </Text>
-                </Pressable>
-              ) : null}
-            </GlyphRow>
-          </Pressable>
+            {...(entry.movement
+              ? {
+                  trailing: {
+                    kind: 'button' as const,
+                    label: 'Ninguno',
+                    variant: 'secondary' as const,
+                    accessibilityLabel: `Dejar ${entry.source_name} sin ejercicio`,
+                    onPress: () => onClear(entry),
+                  },
+                }
+              : { iconTone: 'quiet' as const })}
+          />
         ))}
       </RowCard>
     </View>
@@ -388,9 +375,7 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   actions: { gap: 12 },
   sheet: { gap: 14 },
-  clear: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   progress: { gap: 8, paddingTop: 4 },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
-  pressed: { opacity: 0.6 },
 })

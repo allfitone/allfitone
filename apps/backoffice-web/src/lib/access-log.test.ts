@@ -4,6 +4,7 @@ import {
   EMPTY_FILTERS,
   accessLogMessage,
   answerSentence,
+  eventBasis,
   filterIssue,
   filterIssueMessage,
   hasWithheld,
@@ -37,7 +38,12 @@ function event(overrides: Partial<AccessEvent> = {}): AccessEvent {
 }
 
 function page(overrides: Partial<AccessEventPage> = {}): AccessEventPage {
-  return { items: [event()], withheld_from_you: 0, ...overrides }
+  return {
+    items: [event()],
+    withheld_from_you: 0,
+    page: { has_more: false, next_cursor: null },
+    ...overrides,
+  }
 }
 
 describe('access log presentation rules', () => {
@@ -88,6 +94,30 @@ describe('access log presentation rules', () => {
     expect(hasWithheld(page({ withheld_from_you: 2 }))).toBe(true)
   })
 
+  test('a first page never reads as the whole answer (HU-BO-030)', () => {
+    // The log used to stop at fifty and say «en total»; an auditor would answer from it.
+    const more = { has_more: true, next_cursor: 'eyJhdCI6IjIwMjYtMDktMTAifQ' }
+    const first = answerSentence(page({ items: [event(), event()], page: more }))
+    expect(first).toContain('2 accesos, los más recientes')
+    expect(first).toContain('Hay más accesos que cumplen estos filtros')
+    expect(first).not.toContain('en total')
+
+    const partial = answerSentence(page({ withheld_from_you: 2, page: more }))
+    expect(partial).toContain('2 accesos más que no te corresponde auditar')
+    expect(partial).toContain('Hay más accesos que cumplen estos filtros')
+  })
+
+  test('a read by the assistant is told apart, with what allowed it', () => {
+    const reading = { actor_person_id: null, access_mode: 'live' as const }
+    expect(eventBasis(event({ access_mode: 'live' }))).toBe(modeBasis('live'))
+    expect(eventBasis(event({ ...reading, scope_code: 'relationship_training' }))).toContain(
+      'para el profesional que la atiende',
+    )
+    expect(eventBasis(event(reading))).toContain('para la propia persona')
+    // A refusal must never read as a permission that was in force.
+    expect(eventBasis(event({ ...reading, result: 'denied' }))).toContain('no estaba compartido')
+  })
+
   test('an empty list with withheld records never reads as "nobody looked"', () => {
     // The failure this exists to prevent: an auditor filters down to a window they
     // requested themselves, sees nothing, and reports that nobody accessed the data.
@@ -112,14 +142,15 @@ describe('access log presentation rules', () => {
   test("sets a read by Allfit staff apart from the person's own permissions", () => {
     // A verifier or a support operator reads under a duty, not a grant. Shown as a
     // live permission, the log would tell an auditor the person consented.
-    expect(modeLabel('support_metadata')).toBe('Lectura del equipo de Allfit')
+    expect(modeLabel('support_metadata')).toBe('Lectura del equipo de Allfit One')
     expect(modeTone('support_metadata')).toBe('warning')
     expect(modeBasis('support_metadata')).toContain('No hubo permiso de la persona')
     expect(modeBasis('support_metadata')).not.toContain('permiso vigente')
   })
 
   test('explains the basis for the read rather than naming the mode', () => {
-    expect(modeBasis('break_glass')).toContain('ventana excepcional aprobada por otra persona')
+    expect(modeBasis('break_glass')).toContain('otra persona la revisa después')
+    expect(modeBasis('break_glass')).not.toContain('aprobada')
     expect(modeBasis('frozen')).toContain('histórico que quedó congelado')
     expect(modeBasis('live')).toContain('permiso vigente')
     expect(modeBasis('organization_operational')).toContain('no una lectura de datos de salud')
@@ -131,7 +162,7 @@ describe('access log presentation rules', () => {
   })
 
   test('explains a refusal as an expired duty rather than a mistake', () => {
-    expect(accessLogMessage('forbidden')).toContain('vencen por diseño')
+    expect(accessLogMessage('forbidden')).toContain('llegan con el rol de administrador')
     // A rejected filter is explained by what ignoring it would have done.
     expect(accessLogMessage('invalid-request')).toContain('ampliaría la consulta')
     expect(accessLogMessage('anything-else')).toBe('No se pudo completar la consulta.')

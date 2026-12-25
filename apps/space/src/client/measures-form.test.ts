@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
+import { kilogramsFrom, massIn } from '../units/units'
 import {
   CANONICAL_LENGTH,
   CANONICAL_MASS,
   canSubmitMeasure,
+  missingMeasure,
   declarationFor,
   displayIn,
   formatInches,
@@ -32,6 +34,16 @@ describe('the factors agree with the catalogue', () => {
     // people. The database is the authority; this only draws.
     for (const [unit, factor] of Object.entries(CATALOGUE_FACTORS)) {
       expect(toCanonical(1, unit as MeasureUnit)).toBeCloseTo(factor, 10)
+    }
+  })
+
+  test('kilos and pounds convert as every other screen converts them', () => {
+    // One home for the mass factor: the ruler and the units preference cannot disagree.
+    for (const pounds of [77, 163, 397]) {
+      expect(toCanonical(pounds, 'lb')).toBe(kilogramsFrom(pounds, 'lb'))
+      expect(displayIn(toCanonical(pounds, 'lb'), 'lb')).toBe(
+        Math.round(massIn(kilogramsFrom(pounds, 'lb'), 'lb')),
+      )
     }
   })
 
@@ -176,6 +188,17 @@ describe('canSubmitMeasure', () => {
 
   test('refuses once the session is gone, because pressing could only fail', () => {
     expect(canSubmitMeasure({ touched: true, submitting: false, sessionExpired: true })).toBe(false)
+  })
+})
+
+describe('missingMeasure', () => {
+  test.each([
+    { weight: false, height: false, missing: 'both' },
+    { weight: true, height: false, missing: 'height' },
+    { weight: false, height: true, missing: 'weight' },
+    { weight: true, height: true, missing: undefined },
+  ] as const)('T-SP-MEASURE-MISSING names what is left: $missing', ({ missing, ...touched }) => {
+    expect(missingMeasure(touched)).toBe(missing)
   })
 })
 

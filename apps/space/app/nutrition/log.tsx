@@ -1,14 +1,9 @@
 /**
- * Registrar o corregir una comida (N-2c, N-4d, N-4e, HU-SP-067, HU-SP-069, ADR-040).
+ * Correcting a saved meal (N-4d, N-4e, HU-SP-069, ADR-040).
  *
- * **The total adds up as it is typed.** Each item takes its grams and whatever nutrients
- * the person knows; a nutrient left blank stays blank, never zero, and the caption says
- * so. Fibre and water are offered on demand because most meals record neither.
- *
- * **Recording and the photo are two writes**, as the contract fixes: the meal is
- * recorded first, then its photo is attached as a correction, so a photo that fails to
- * upload never loses the meal. A record keeps its command until it lands, so a retry
- * logs it once.
+ * **It is recorded and corrected with the same pieces** (TECH-425): each food is a row that
+ * opens to adjust its amount or its values, and one more comes from the catalogue. What the
+ * person does not touch goes back exactly as it was saved.
  *
  * **A correction keeps the hour and the day** (OP-NUT-001 froze them) and names the
  * revision it read. If the meal changed on another device meanwhile, nothing is
@@ -24,13 +19,14 @@ import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { getNativeFontFamily } from '@allfitone/react-native/fonts'
-import { typography } from '@allfitone/react-native/tokens'
+import { typography, withAlpha } from '@allfitone/react-native/tokens'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -43,48 +39,30 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
-import { clockLabel, clockOf, withClock } from '../../src/client/finished'
+import { captureTotals, withKnownFood, type Food } from '../../src/client/capture'
+import { clockLabel } from '../../src/client/finished'
+import { correctionOf, foodsNamedBy, itemsOf } from '../../src/client/meal-correction'
 import {
-  emptyItem,
-  formFromMeal,
-  formTotals,
-  itemsFromForm,
-  MEAL_NAMES,
   MEAL_TYPES,
-  type Extra,
-  type FormItem,
+  type GoalTarget,
+  type MealPatch,
   type MealType,
-  type NutrientCode,
   type NutritionMeal,
 } from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { deviceTimezone } from '../../src/client/timezone'
+import { bottomClearance } from '../../src/client/dock'
 import { FIGURE_TRACKING, macroColor, MacroDots } from '../../src/components/nutrition-ui'
+import { MealItemRow } from '../../src/components/meal-items'
 import { SheetChoice } from '../../src/components/sheet-choice'
-import { ClockWheels } from '../../src/components/time-wheels'
+import { useMealItems } from '../../src/components/use-meal-items'
+import { useText } from '../../src/i18n/use-text'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useRetry } from '../../src/components/use-retry'
 
-const SAVE_FAILED = 'No pudimos guardar la comida. Inténtalo otra vez.'
-const PHOTO_FAILED =
-  'La comida quedó guardada, pero la foto no subió. Puedes añadirla desde su detalle.'
-const READ_FAILED = 'No pudimos abrir esta comida. Inténtalo otra vez.'
 const HEADER_HEIGHT = 330
+const MACROS = ['protein', 'carbohydrates', 'fat'] as const
 
-const CELLS: readonly {
-  readonly code: NutrientCode
-  readonly label: string
-  readonly unit: string
-}[] = [
-  { code: 'energy', label: 'KCAL', unit: '' },
-  { code: 'protein', label: 'PROT.', unit: 'g' },
-  { code: 'carbohydrates', label: 'CARBOS', unit: 'g' },
-  { code: 'fat', label: 'GRASA', unit: 'g' },
-]
-const EXTRAS: readonly { readonly code: Extra; readonly label: string; readonly unit: string }[] = [
-  { code: 'fiber', label: 'FIBRA', unit: 'g' },
-  { code: 'water', label: 'AGUA', unit: 'ml' },
-]
-
-const two = (value: number) => String(value).padStart(2, '0')
 const localDay = (timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
 
@@ -94,33 +72,23 @@ type Photo = {
   readonly type: 'image/jpeg' | 'image/png' | 'image/webp'
 }
 
-export default function LogMealScreen() {
-  const {
-    mealId,
-    day: dayParam,
-    type,
-  } = useLocalSearchParams<{ mealId?: string; day?: string; type?: string }>()
+export default function CorrectMealScreen() {
+  const { mealId } = useLocalSearchParams<{ mealId: string }>()
   const router = useRouter()
   const theme = useTheme()
+  const { nutrition: text, session } = useText()
   const insets = useSafeAreaInsets()
   const timeZone = useMemo(() => deviceTimezone(), [])
   const flow = useMemo(() => createSpaceNutritionFlow(), [])
-  const correcting = typeof mealId === 'string' && mealId.length > 0
-  const today = localDay(timeZone)
-  const day = dayParam ?? today
 
   const [read, setRead] = useState<NutritionMeal | undefined>(undefined)
-  const [mealType, setMealType] = useState<MealType>(
-    MEAL_TYPES.find((one) => one === type) ?? 'lunch',
-  )
-  // A new meal on today is now; on an earlier day, its midday until the person says.
-  const [occurredAt, setOccurredAt] = useState(() =>
-    day === today
-      ? new Date().toISOString()
-      : (withClock(`${day}T17:00:00Z`, '12:00', timeZone) ?? new Date().toISOString()),
-  )
-  const [items, setItems] = useState<readonly FormItem[]>([emptyItem('item-1')])
-  const [openKey, setOpenKey] = useState<string | undefined>('item-1')
+  const [mealType, setMealType] = useState<MealType>('lunch')
+  const [targets, setTargets] = useState<readonly GoalTarget[]>([])
+  const [foods, setFoods] = useState<readonly Food[]>([])
+  const list = useMealItems({ mealType, targets })
+  const { setItems } = list
+  // The meal shows at once; the measures of its foods arrive after, and change no figure.
+  const items = list.items.map((item) => (item.food ? item : withKnownFood(item, foods)))
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState<Photo | 'remove' | undefined>(undefined)
   const [saving, setSaving] = useState(false)
@@ -136,57 +104,57 @@ export default function LogMealScreen() {
     }
   }, [])
   const [failure, setFailure] = useState<string | undefined>(undefined)
-  const [asking, setAsking] = useState<'photo' | 'time' | 'conflict' | undefined>(undefined)
-  const [clock, setClock] = useState({ hour: 12, minute: 0 })
-  const draft = useRef(`draft-${String(Date.now())}`)
-  const nextKey = useRef(2)
+  // The meal being corrected that did not load: apart from `failure`, and it retries.
+  const [readFailed, setReadFailed] = useState(false)
+  const { attempt, retrying, retry, settled } = useRetry()
+  const [asking, setAsking] = useState<'photo' | 'conflict' | undefined>(undefined)
 
-  const fill = (meal: NutritionMeal) => {
-    setRead(meal)
-    setMealType(meal.meal_type)
-    setOccurredAt(meal.occurred_at)
-    const form = formFromMeal(meal)
-    setItems(form.items)
-    setOpenKey(form.items[0]?.key)
-    setNote(meal.note ?? '')
-    setPhoto(undefined)
-  }
+  const fill = useCallback(
+    (meal: NutritionMeal) => {
+      setRead(meal)
+      setMealType(meal.meal_type)
+      setNote(meal.note ?? '')
+      setPhoto(undefined)
+      const saved = itemsOf(meal)
+      setItems(saved)
+      void foodsNamedBy(saved, (name) => flow.searchFoods(name)).then(setFoods)
+    },
+    [flow, setItems],
+  )
 
   useEffect(() => {
-    if (!correcting) return
     let active = true
     flow
       .readMeal(mealId)
-      .then((meal) => active && fill(meal))
-      .catch(() => active && setFailure(READ_FAILED))
+      .then((meal) => {
+        if (!active) return
+        fill(meal)
+        setReadFailed(false)
+      })
+      .catch(() => active && setReadFailed(true))
+      .finally(settled)
     return () => {
       active = false
     }
-  }, [flow, correcting, mealId])
+    // `attempt` is only here so that «Reintentar» asks again.
+  }, [flow, fill, mealId, attempt, settled])
 
-  const totals = formTotals(items)
-  const named = itemsFromForm(items)
+  // The label of a food measures against the person's goal; without one, against the norm.
+  useEffect(() => {
+    let active = true
+    flow
+      .readGoals()
+      .then((goals) => active && setTargets(goals.active?.targets ?? []))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [flow])
+
+  const totals = captureTotals(items)
   const shownPhoto = photo === 'remove' ? null : photo ? photo.uri : (read?.photo?.url ?? null)
-  const grams = (['protein', 'carbohydrates', 'fat'] as const).map((code) => totals[code] ?? 0)
+  const grams = MACROS.map((code) => totals[code] ?? 0)
   const gramsTotal = grams.reduce((sum, value) => sum + value, 0)
-
-  const editItem = (key: string, change: Partial<FormItem>) =>
-    setItems((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
-  const setValue = (key: string, code: NutrientCode, value: string) =>
-    setItems((current) =>
-      current.map((item) =>
-        item.key === key ? { ...item, values: { ...item.values, [code]: value } } : item,
-      ),
-    )
-  const addItem = () => {
-    const key = `item-${String((nextKey.current += 1))}`
-    setItems((current) => [...current, emptyItem(key)])
-    setOpenKey(key)
-  }
-  const removeItem = (key: string) =>
-    setItems((current) =>
-      current.length === 1 ? current : current.filter((item) => item.key !== key),
-    )
 
   const pick = async (from: 'camera' | 'library') => {
     setAsking(undefined)
@@ -208,7 +176,7 @@ export default function LogMealScreen() {
     setPhoto({ uri: asset.uri, base64: asset.base64, type: mime })
   }
 
-  const photoPatch =
+  const photoPatch: MealPatch =
     photo === 'remove'
       ? { remove_photo: true }
       : photo
@@ -216,56 +184,47 @@ export default function LogMealScreen() {
         : {}
 
   const save = async () => {
-    if (named.length === 0) return
+    if (!read) return
     setSaving(true)
     setFailure(undefined)
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     try {
-      if (read) {
-        await flow.reviseMeal(read, {
-          meal_type: mealType,
-          note: note.trim() === '' ? null : note.trim(),
-          items: named,
-          ...photoPatch,
-        })
-      } else {
-        const recorded = await flow.recordMeal(draft.current, {
-          occurred_at: occurredAt,
-          timezone: timeZone,
-          meal_type: mealType,
-          note: note.trim() === '' ? null : note.trim(),
-          items: named,
-        })
-        if (photo && photo !== 'remove') {
-          try {
-            await flow.reviseMeal(recorded, {
-              photo: { content_type: photo.type, content: photo.base64 },
-            })
-          } catch {
-            setFailure(PHOTO_FAILED)
-            setSaving(false)
-            return
-          }
-        }
-      }
+      await flow.reviseMeal(read, (from) => {
+        const patch = { ...correctionOf(from, { mealType, note, items }), ...photoPatch }
+        return Object.keys(patch).length > 0 ? patch : null
+      })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       router.back()
     } catch (cause) {
       setSaving(false)
-      if (cause instanceof ApiError && cause.failure === 'conflict' && read) {
-        setAsking('conflict')
-        return
-      }
-      setFailure(SAVE_FAILED)
+      if (cause instanceof ApiError && cause.failure === 'conflict') setAsking('conflict')
+      else setFailure(text.mealSaveFailed)
     }
   }
 
-  const time = clockOf(occurredAt, timeZone)
-  const timeShown = clockLabel(occurredAt, timeZone)
+  const close = (
+    <IconButton icon="close" accessibilityLabel={text.closeUnsaved} onPress={() => router.back()} />
+  )
+  if (!read) {
+    return (
+      <Screen edges={['top']}>
+        <View style={styles.waitingTop}>{close}</View>
+        <View style={styles.waiting}>
+          {readFailed ? (
+            <RetryAlert message={text.mealReadFailed} onRetry={retry} retrying={retrying} />
+          ) : (
+            <ActivityIndicator color={theme.color.icon.accent} />
+          )}
+        </View>
+      </Screen>
+    )
+  }
+
+  const timeShown = clockLabel(read.occurred_at, timeZone, session.time)
   const dayLabel =
-    (read?.local_date ?? day) === today
-      ? 'Hoy'
-      : (read?.local_date ?? day).slice(5).split('-').reverse().join('/')
+    read.local_date === localDay(timeZone)
+      ? text.today
+      : text.log.shortDate(read.local_date.slice(8), read.local_date.slice(5, 7))
 
   return (
     <Screen edges={[]} padded={false}>
@@ -304,25 +263,21 @@ export default function LogMealScreen() {
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: `${theme.color.background.canvas}66` },
+                { backgroundColor: withAlpha(theme.color.background.canvas, 0.4) },
               ]}
             />
 
-            {correcting ? (
-              <View
-                style={[styles.lockNote, { backgroundColor: `${theme.color.background.canvas}CC` }]}
-              >
-                <FoundationIcon
-                  name="info"
-                  size="xs"
-                  color={theme.color.icon.secondary}
-                  decorative
-                />
-                <Text role="body" size="xs" color="secondary">
-                  La hora y el día no cambian al corregir
-                </Text>
-              </View>
-            ) : null}
+            <View
+              style={[
+                styles.lockNote,
+                { backgroundColor: withAlpha(theme.color.background.canvas, 0.8) },
+              ]}
+            >
+              <FoundationIcon name="info" size="xs" color={theme.color.icon.secondary} decorative />
+              <Text role="body" size="xs" color="secondary">
+                {text.log.timeLocked}
+              </Text>
+            </View>
 
             <View style={styles.heroBottom}>
               <View style={styles.total}>
@@ -334,17 +289,12 @@ export default function LogMealScreen() {
                 >
                   {String(Math.round(totals.energy ?? 0))}
                 </Text>
-                <View style={styles.totalUnit}>
-                  <Text role="control" size="lg">
-                    kcal
-                  </Text>
-                  <Text role="body" size="xs" color="secondary">
-                    se suman a medida que escribes
-                  </Text>
-                </View>
+                <Text role="control" size="lg" style={styles.totalUnit}>
+                  kcal
+                </Text>
               </View>
               <View style={styles.bar}>
-                {(['protein', 'carbohydrates', 'fat'] as const).map((code, index) =>
+                {MACROS.map((code, index) =>
                   (grams[index] ?? 0) > 0 ? (
                     <View
                       key={code}
@@ -384,7 +334,7 @@ export default function LogMealScreen() {
                   ]}
                 >
                   <Text role="control" size="sm" color={one === mealType ? 'inverse' : 'secondary'}>
-                    {MEAL_NAMES[one]}
+                    {text.meals[one]}
                   </Text>
                 </Pressable>
               ))}
@@ -392,167 +342,28 @@ export default function LogMealScreen() {
 
             <View style={styles.sectionHead}>
               <Text role="control" size="lg">
-                Qué comiste
+                {text.whatYouAte}
               </Text>
               <Text role="body" size="sm" color="muted">
-                {`${String(named.length)} ${named.length === 1 ? 'ítem' : 'ítems'}`}
+                {text.items(items.length)}
               </Text>
             </View>
 
+            {readFailed ? (
+              <RetryAlert message={text.mealReadFailed} onRetry={retry} retrying={retrying} />
+            ) : null}
             {failure ? <InlineAlert message={failure} /> : null}
 
-            {items.map((item) =>
-              item.key === openKey ? (
-                <View
-                  key={item.key}
-                  style={[
-                    styles.item,
-                    {
-                      backgroundColor: theme.color.background.surface,
-                      borderColor: theme.color.border.subtle,
-                    },
-                  ]}
-                >
-                  <View style={styles.itemHead}>
-                    <TextInput
-                      accessibilityLabel="Nombre del alimento"
-                      testID="item-name"
-                      value={item.name}
-                      onChangeText={(name) => editItem(item.key, { name })}
-                      placeholder="Pechuga de pollo"
-                      placeholderTextColor={theme.color.text.muted}
-                      style={[styles.name, { color: theme.color.text.primary }]}
-                    />
-                    <View
-                      style={[
-                        styles.grams,
-                        { backgroundColor: theme.color.background.surfaceMuted },
-                      ]}
-                    >
-                      <TextInput
-                        accessibilityLabel="Gramos"
-                        testID="item-grams"
-                        maxLength={6}
-                        value={item.quantity}
-                        onChangeText={(quantity) => editItem(item.key, { quantity })}
-                        keyboardType="decimal-pad"
-                        placeholder="0"
-                        placeholderTextColor={theme.color.text.muted}
-                        style={[styles.gramsInput, { color: theme.color.text.primary }]}
-                      />
-                      <Text role="body" size="sm" color="muted">
-                        g
-                      </Text>
-                    </View>
-                    {items.length > 1 ? (
-                      <IconButton
-                        icon="remove"
-                        accessibilityLabel="Quitar el alimento"
-                        onPress={() => removeItem(item.key)}
-                      />
-                    ) : null}
-                  </View>
-                  <View style={styles.cells}>
-                    {[...CELLS, ...EXTRAS.filter((extra) => item.extras.includes(extra.code))].map(
-                      (cell) => (
-                        <View
-                          key={cell.code}
-                          style={[
-                            styles.cell,
-                            { backgroundColor: theme.color.background.surfaceMuted },
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.cellRule,
-                              {
-                                backgroundColor:
-                                  cell.code === 'energy'
-                                    ? theme.color.text.primary
-                                    : macroColor(theme, cell.code),
-                              },
-                            ]}
-                          />
-                          <View style={styles.cellValue}>
-                            <TextInput
-                              accessibilityLabel={cell.label}
-                              testID={`cell-${cell.code}`}
-                              maxLength={6}
-                              value={item.values[cell.code] ?? ''}
-                              onChangeText={(value) => setValue(item.key, cell.code, value)}
-                              keyboardType="decimal-pad"
-                              placeholder="—"
-                              placeholderTextColor={theme.color.text.muted}
-                              style={[styles.cellInput, { color: theme.color.text.primary }]}
-                            />
-                            {cell.unit ? (
-                              <Text role="body" size="xs" color="muted">
-                                {cell.unit}
-                              </Text>
-                            ) : null}
-                          </View>
-                          <Text role="eyebrow" size="2xs" color="muted">
-                            {cell.label}
-                          </Text>
-                        </View>
-                      ),
-                    )}
-                  </View>
-                  <View style={styles.extras}>
-                    {EXTRAS.filter((extra) => !item.extras.includes(extra.code)).map((extra) => (
-                      <Pressable
-                        key={extra.code}
-                        accessibilityRole="button"
-                        onPress={() => editItem(item.key, { extras: [...item.extras, extra.code] })}
-                        style={[styles.extra, { borderColor: theme.color.border.default }]}
-                      >
-                        <FoundationIcon
-                          name="add"
-                          size="xs"
-                          color={theme.color.icon.secondary}
-                          decorative
-                        />
-                        <Text role="control" size="sm" color="secondary">
-                          {extra.code === 'fiber' ? 'Fibra' : 'Agua'}
-                        </Text>
-                      </Pressable>
-                    ))}
-                    <Text role="body" size="xs" color="muted" style={styles.grow}>
-                      lo que no escribas queda vacío, no en cero
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <Pressable
-                  key={item.key}
-                  accessibilityRole="button"
-                  onPress={() => setOpenKey(item.key)}
-                  style={[
-                    styles.itemShut,
-                    {
-                      backgroundColor: theme.color.background.surface,
-                      borderColor: theme.color.border.subtle,
-                    },
-                  ]}
-                >
-                  <Text role="control" size="md" numberOfLines={1} style={styles.grow}>
-                    {item.name.trim() || 'Alimento sin nombre'}
-                    {item.quantity ? (
-                      <Text role="body" size="sm" color="muted">{`  ${item.quantity} g`}</Text>
-                    ) : null}
-                  </Text>
-                  <MacroDots totals={formTotals([item])} />
-                  {formTotals([item]).energy !== undefined ? (
-                    <Text
-                      role="control"
-                      size="sm"
-                    >{`${String(Math.round(formTotals([item]).energy ?? 0))} kcal`}</Text>
-                  ) : null}
-                </Pressable>
-              ),
-            )}
+            {items.map((item) => (
+              <MealItemRow key={item.key} item={item} onPress={() => list.openEditing(item)} />
+            ))}
 
-            <Button label="Añadir alimento" icon="add" variant="secondary" onPress={addItem} />
+            <Button
+              label={text.log.addFood}
+              icon="add"
+              variant="secondary"
+              onPress={list.searchToAdd}
+            />
 
             <View
               style={[
@@ -566,14 +377,14 @@ export default function LogMealScreen() {
               <FoundationIcon name="edit" size="sm" color={theme.color.icon.secondary} decorative />
               <View style={styles.grow}>
                 <Text role="eyebrow" size="2xs" color="muted" uppercase>
-                  Nota · opcional
+                  {text.log.note}
                 </Text>
                 <TextInput
-                  accessibilityLabel="Nota"
+                  accessibilityLabel={text.log.noteLabel}
                   testID="note"
                   value={note}
                   onChangeText={setNote}
-                  placeholder="Después del entreno, con más arroz"
+                  placeholder={text.log.noteExample}
                   placeholderTextColor={theme.color.text.muted}
                   maxLength={1000}
                   multiline
@@ -589,55 +400,37 @@ export default function LogMealScreen() {
             style={[
               styles.foot,
               {
-                paddingBottom: Math.max(insets.bottom, 12),
+                paddingBottom: bottomClearance(insets.bottom, Platform.OS),
                 backgroundColor: theme.color.background.canvas,
               },
             ]}
           >
             <Button
-              label={
-                correcting ? 'Guardar corrección' : `Guardar ${MEAL_NAMES[mealType].toLowerCase()}`
-              }
+              label={text.log.saveCorrection}
               icon="check"
               loading={saving}
-              disabled={named.length === 0}
+              disabled={items.length === 0}
               onPress={() => void save()}
             />
           </View>
         )}
       </KeyboardAvoidingView>
       <View style={[styles.heroTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
-        <IconButton
-          icon="close"
-          accessibilityLabel="Cerrar sin guardar"
-          onPress={() => router.back()}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            correcting
-              ? `${dayLabel} ${timeShown}, no cambia al corregir`
-              : `Hora: ${dayLabel} ${timeShown}. Cambiar`
-          }
-          disabled={correcting}
-          onPress={() => {
-            const [hour = 12, minute = 0] = time.split(':').map(Number)
-            setClock({ hour, minute })
-            setAsking('time')
-          }}
-          style={[styles.timeChip, { backgroundColor: `${theme.color.background.canvas}CC` }]}
+        {close}
+        <View
+          accessible
+          accessibilityLabel={text.log.timeLockedLabel(dayLabel, timeShown)}
+          style={[
+            styles.timeChip,
+            { backgroundColor: withAlpha(theme.color.background.canvas, 0.8) },
+          ]}
         >
-          <FoundationIcon
-            name={correcting ? 'locked' : 'time'}
-            size="xs"
-            color={theme.color.icon.primary}
-            decorative
-          />
+          <FoundationIcon name="locked" size="xs" color={theme.color.icon.primary} decorative />
           <Text role="control" size="sm">{`${dayLabel} · ${timeShown}`}</Text>
-        </Pressable>
+        </View>
         <IconButton
           icon="camera"
-          accessibilityLabel="Foto de la comida"
+          accessibilityLabel={text.log.photo}
           onPress={() => setAsking('photo')}
         />
       </View>
@@ -645,17 +438,17 @@ export default function LogMealScreen() {
       <Sheet
         visible={asking === 'photo'}
         onDismiss={() => setAsking(undefined)}
-        title="Foto de la comida"
+        title={text.log.photo}
       >
         <View style={styles.sheet}>
-          <SheetChoice name="Tomar foto" onPress={() => void pick('camera')} />
-          <SheetChoice name="Elegir de la galería" onPress={() => void pick('library')} />
+          <SheetChoice name={text.log.takePhoto} onPress={() => void pick('camera')} />
+          <SheetChoice name={text.log.fromLibrary} onPress={() => void pick('library')} />
           {shownPhoto ? (
             <SheetChoice
-              name="Quitar la foto"
+              name={text.log.removePhoto}
               destructive
               onPress={() => {
-                setPhoto(read?.photo ? 'remove' : undefined)
+                setPhoto(read.photo ? 'remove' : undefined)
                 setAsking(undefined)
               }}
             />
@@ -664,40 +457,17 @@ export default function LogMealScreen() {
       </Sheet>
 
       <Sheet
-        visible={asking === 'time'}
-        onDismiss={() => setAsking(undefined)}
-        title="Hora de la comida"
-      >
-        <View style={styles.sheet}>
-          <ClockWheels
-            clock={clock}
-            onChange={setClock}
-            label={{ hour: 'Hora', minute: 'Minutos', period: 'Mañana o tarde' }}
-          />
-          <Button
-            label="Listo"
-            onPress={() => {
-              const next = withClock(
-                occurredAt,
-                `${two(clock.hour)}:${two(clock.minute)}`,
-                timeZone,
-              )
-              if (next) setOccurredAt(next)
-              setAsking(undefined)
-            }}
-          />
-        </View>
-      </Sheet>
-
-      <Sheet
         visible={asking === 'conflict'}
         onDismiss={() => setAsking(undefined)}
-        title="Esta comida cambió en otro dispositivo"
+        title={text.log.conflictTitle}
         hideTitle
       >
         <View style={styles.sheet}>
           <View
-            style={[styles.conflictIcon, { backgroundColor: `${theme.color.status.warning}26` }]}
+            style={[
+              styles.conflictIcon,
+              { backgroundColor: withAlpha(theme.color.status.warning, 0.15) },
+            ]}
           >
             <FoundationIcon
               name="warning"
@@ -707,34 +477,32 @@ export default function LogMealScreen() {
             />
           </View>
           <Text role="control" size="xl" align="center" accessibilityRole="header">
-            Esta comida cambió en otro dispositivo
+            {text.log.conflictTitle}
           </Text>
           <Text role="body" size="md" color="secondary" align="center">
-            Mientras corregías, se guardó otra versión. No la sobrescribimos: revísala y vuelve a
-            aplicar tu corrección si sigue haciendo falta.
+            {text.log.conflictBody}
           </Text>
           <Button
-            label="Ver la versión guardada"
+            label={text.log.seeSaved}
             onPress={() => {
               setAsking(undefined)
-              if (correcting)
-                void flow
-                  .readMeal(mealId)
-                  .then(fill)
-                  .catch(() => setFailure(READ_FAILED))
+              void flow
+                .readMeal(mealId)
+                .then(fill)
+                .catch(() => setReadFailed(true))
             }}
           />
-          <Button label="Descartar mi corrección" variant="ghost" onPress={() => router.back()} />
+          <Button label={text.log.discard} variant="quietDanger" onPress={() => router.back()} />
         </View>
       </Sheet>
     </Screen>
   )
 }
 
-const figureFont = { fontFamily: getNativeFontFamily('poster'), fontSize: typography.size['2xl'] }
-
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  waitingTop: { flexDirection: 'row', paddingTop: 8 },
+  waiting: { flex: 1, justifyContent: 'center' },
   scroll: { paddingBottom: 24 },
   hero: { justifyContent: 'space-between' },
   heroEmpty: { alignItems: 'center', justifyContent: 'center' },
@@ -768,7 +536,7 @@ const styles = StyleSheet.create({
   heroBottom: { marginTop: 'auto', paddingHorizontal: 20, paddingBottom: 18, gap: 10 },
   total: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   totalNumber: { paddingRight: 4 },
-  totalUnit: { paddingBottom: 10, gap: 2 },
+  totalUnit: { paddingBottom: 10 },
   bar: { flexDirection: 'row', gap: 4 },
   barEmpty: { flex: 1, height: 8, borderRadius: 4 },
   body: {
@@ -792,53 +560,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'baseline',
     paddingTop: 4,
-  },
-  item: { borderRadius: 22, borderWidth: 1, padding: 14, gap: 12 },
-  itemHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: {
-    flex: 1,
-    fontFamily: getNativeFontFamily('control'),
-    fontSize: typography.size.lg,
-    paddingVertical: 4,
-  },
-  grams: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  gramsInput: {
-    ...figureFont,
-    fontSize: typography.size.xl,
-    minWidth: 40,
-    textAlign: 'right',
-    paddingVertical: 0,
-  },
-  cells: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { flexGrow: 1, flexBasis: '22%', borderRadius: 14, padding: 10, gap: 4 },
-  cellRule: { width: 18, height: 3, borderRadius: 2 },
-  cellValue: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  cellInput: { ...figureFont, flexGrow: 1, flexShrink: 1, minWidth: 30, paddingVertical: 0 },
-  extras: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  extra: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  itemShut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 16,
   },
   note: {
     flexDirection: 'row',

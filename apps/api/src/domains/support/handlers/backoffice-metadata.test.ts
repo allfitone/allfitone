@@ -24,6 +24,9 @@ const CASE = 'CASE-2026-101'
 
 const metadata: AllfitV1Schemas['SupportPersonMetadata'] = {
   person_id: SUBJECT_ID,
+  display_name: 'Epsilon Ramírez',
+  contact_email: 'subject.epsilon@example.test',
+  contact_phone: '+573001234567',
   account_status: 'active',
   created_at: '2026-01-04T10:00:00.000Z',
   activated_at: '2026-01-05T10:00:00.000Z',
@@ -35,13 +38,32 @@ const metadata: AllfitV1Schemas['SupportPersonMetadata'] = {
   access_account_linked_at: '2026-01-05T10:01:00.000Z',
   active_session_count: 1,
   last_seen_at: '2026-09-09T18:00:00.000Z',
-  has_professional_profile: false,
+  professional_profile: { exists: false, created_at: null },
   membership_count: 2,
   active_membership_count: 1,
-  relationships_availability: 'not_modelled',
-  plan_availability: 'not_modelled',
-  premium_availability: 'not_modelled',
-  permissions_availability: 'not_modelled',
+  relationships: {
+    active: 1,
+    ended: 1,
+    last_started_at: '2026-08-01T10:00:00.000Z',
+    last_ended_at: '2026-10-01T10:00:00.000Z',
+  },
+  permissions: {
+    active: 2,
+    frozen: 0,
+    revoked: 1,
+    last_granted_at: '2026-08-01T10:00:00.000Z',
+    last_revoked_at: '2026-09-01T10:00:00.000Z',
+  },
+  plan: { status: null, started_at: null, current_period_end: null },
+  pro: { source: 'organization', until: null },
+}
+
+const match: AllfitV1Schemas['SupportPersonMatch'] = {
+  person_id: SUBJECT_ID,
+  display_name: 'Epsilon Ramírez',
+  contact_email: 'subject.epsilon@example.test',
+  contact_phone: '+573001234567',
+  account_status: 'active',
 }
 
 interface CapturedCall {
@@ -90,11 +112,34 @@ const personPayments: AllfitV1Schemas['SupportPersonPayments'] = {
 
 let captured: CapturedCall[] = []
 
+const followUp: AllfitV1Schemas['SupportBillingFollowUp'] = {
+  generated_at: '2026-11-04T12:00:00.000Z',
+  window_days: 30,
+  items: [
+    {
+      person_id: SUBJECT_ID,
+      subscription_status: 'suspended',
+      plan_name: 'Pro',
+      store: 'google_play',
+      grace_until: null,
+      suspended_at: '2026-10-31T12:00:00.000Z',
+      failed_charges: 1,
+      last_failed_charge: {
+        occurred_at: '2026-10-30T12:00:00.000Z',
+        failure_code: 'billing_retry',
+        amount_minor: 1990000,
+        currency_code: 'COP',
+      },
+    },
+  ],
+  has_more: false,
+}
+
 function metadataService(overrides: Partial<SupportMetadataService> = {}): SupportMetadataService {
   return {
     search: (reader, input) => {
       captured.push({ operation: 'search', reader, input })
-      return Promise.resolve({ outcome: 'found', items: [metadata] })
+      return Promise.resolve({ outcome: 'found', items: [match], has_more: false })
     },
     read: (reader, input) => {
       captured.push({ operation: 'read', reader, input })
@@ -103,6 +148,10 @@ function metadataService(overrides: Partial<SupportMetadataService> = {}): Suppo
     payments: (reader, input) => {
       captured.push({ operation: 'payments', reader, input })
       return Promise.resolve(personPayments)
+    },
+    billingFollowUp: (reader, input) => {
+      captured.push({ operation: 'billingFollowUp', reader, input })
+      return Promise.resolve(followUp)
     },
     ...overrides,
   }
@@ -153,6 +202,22 @@ function diagnosisService(
         },
       ])
     },
+    jobHealth: (_reader, input) => {
+      diagnosisCalls.push(input)
+      return Promise.resolve({
+        generated_at: '2026-11-04T12:00:00.000Z',
+        items: [
+          {
+            job_name: 'privacy_disposition',
+            last_run_at: '2026-11-04T11:59:00.000Z',
+            last_outcome: 'failed',
+            last_failure_at: '2026-11-04T11:59:00.000Z',
+            last_error_code: 'privacy_disposition_failed',
+            failures_24h: 3,
+          },
+        ],
+      })
+    },
     ...overrides,
   }
 }
@@ -179,6 +244,11 @@ const panel: AllfitV1Schemas['SupportAttentionPanel'] = {
     count: 3,
     oldest_created_at: '2026-09-01T12:00:00.000Z',
     needs_follow_up_count: 1,
+  },
+  awaiting_activation: {
+    availability: 'available',
+    count: 0,
+    oldest_requested_at: null,
   },
   repeated_failures: {
     availability: 'available',
@@ -257,6 +327,156 @@ const business: AllfitV1Schemas['SupportBusinessPanel'] = {
   ],
 }
 
+const census: AllfitV1Schemas['SignalCensus'] = {
+  generated_at: '2026-09-17T18:00:00.000Z',
+  minimum_aggregate: 5,
+  days_needed: 14,
+  signals_per_person_week_limit: 3,
+  people_share_limit: 0.25,
+  summary: { days_counted: 0, signals_per_person_week: null, verdict: 'waiting' },
+  rules: [
+    {
+      kind: 'plan-ending',
+      rule_version: 1,
+      thresholds: { days_left: 7 },
+      people_open: null,
+      signals_per_person_week: null,
+      people_share_most: null,
+      verdict: 'waiting',
+    },
+  ],
+  days: [
+    {
+      census_on: '2026-09-16',
+      availability: 'below_threshold',
+      counts: false,
+      people_evaluated: null,
+      people_active: null,
+      people_open: null,
+      signals_opened: null,
+      people_unread: 0,
+    },
+  ],
+}
+
+const assistantRuns: AllfitV1Schemas['AssistantRuns'] = {
+  generated_at: '2026-12-24T18:00:00.000Z',
+  days_needed: 14,
+  without_model_limit: 0.2,
+  refused_limit: 0.15,
+  proposals_needed: 30,
+  summary: {
+    days_counted: 1,
+    runs: 1,
+    by_model: 1,
+    by_rule: 0,
+    cancelled: 0,
+    broken: 0,
+    without_model_share: 0,
+    drafts: 1,
+    refused_share: 0,
+    proposals_in_shadow: 1,
+    cost_usd: 0.012,
+    verdict: 'waiting',
+  },
+  days: [
+    {
+      day: '2026-12-24',
+      runs: 1,
+      by_model: 1,
+      by_rule: 0,
+      cancelled: 0,
+      broken: 0,
+      cost_usd: 0.012,
+    },
+  ],
+  reasons: [],
+  texts: [
+    {
+      id: '019a5000-0000-7000-8000-000000000201',
+      kind: 'proposal',
+      written_by: 'model',
+      written_on: '2026-12-24',
+      signal_kind: 'stalled-progress',
+      recipient: 'professional',
+      language: 'es',
+      message: 'Tu cliente no mejora en Press de banca. Propongo 75 kg esta semana.',
+      for_person: 'Esta semana bajamos la carga en Press de banca.',
+      changes: [{ kind: 'target_load', from: 80, to: 75, unit: 'kg' }],
+    },
+  ],
+}
+
+const zeroFigures = {
+  availability: 'available',
+  decided: 0,
+  confirmed: 0,
+  dismissed: 0,
+  expired: 0,
+  confirmed_share: null,
+  confirmed_with_values: 0,
+  confirmed_unadjusted: 0,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: 0,
+  improved: 0,
+  improved_share: null,
+  notes_reacted: 0,
+  notes_useful: 0,
+  useful_share: null,
+} as const satisfies AllfitV1Schemas['AssistantFiguresLine']
+
+const withheldFigures: AllfitV1Schemas['AssistantFiguresLine'] = {
+  availability: 'below_threshold',
+  decided: null,
+  confirmed: null,
+  dismissed: null,
+  expired: null,
+  confirmed_share: null,
+  confirmed_with_values: null,
+  confirmed_unadjusted: null,
+  unadjusted_share: null,
+  hours_to_decision: null,
+  measured: null,
+  improved: null,
+  improved_share: null,
+  notes_reacted: null,
+  notes_useful: null,
+  useful_share: null,
+}
+
+const assistantFigures: AllfitV1Schemas['AssistantFigures'] = {
+  generated_at: '2026-09-17T18:00:00.000Z',
+  window_days: 90,
+  minimum_aggregate: 5,
+  confirmed_share_goal: 0.5,
+  total: {
+    ...zeroFigures,
+    decided: 12,
+    confirmed: 7,
+    dismissed: 5,
+    expired: 2,
+    confirmed_share: 0.583,
+    confirmed_with_values: 6,
+    confirmed_unadjusted: 4,
+    unadjusted_share: 0.667,
+    hours_to_decision: 9.5,
+  },
+  recipients: [
+    { ...zeroFigures, recipient: 'self', signals: [] },
+    {
+      ...zeroFigures,
+      recipient: 'professional',
+      decided: 12,
+      confirmed: 7,
+      dismissed: 5,
+      expired: 2,
+      confirmed_share: 0.583,
+      signals: [{ ...withheldFigures, signal_kind: 'missed-sessions' }],
+    },
+  ],
+}
+
 let businessCalls: CapturedCall[] = []
 
 function businessService(overrides: Partial<SupportBusinessService> = {}): SupportBusinessService {
@@ -264,6 +484,18 @@ function businessService(overrides: Partial<SupportBusinessService> = {}): Suppo
     read: (reader, input) => {
       businessCalls.push({ operation: 'read', reader, input })
       return Promise.resolve(business)
+    },
+    readSignalCensus: (reader, input) => {
+      businessCalls.push({ operation: 'readSignalCensus', reader, input })
+      return Promise.resolve(census)
+    },
+    readAssistantRuns: (reader, input) => {
+      businessCalls.push({ operation: 'readAssistantRuns', reader, input })
+      return Promise.resolve(assistantRuns)
+    },
+    readAssistantFigures: (reader, input) => {
+      businessCalls.push({ operation: 'readAssistantFigures', reader, input })
+      return Promise.resolve(assistantFigures)
     },
     ...overrides,
   }
@@ -311,6 +543,11 @@ describe('Backoffice support metadata API contract', () => {
           'NEW-SUP-ATTENTION',
           'NEW-SUP-DASHBOARD',
           'NEW-SUP-PERSON-PAYMENTS',
+          'NEW-SUP-BILLING-FOLLOW-UP',
+          'NEW-SUP-JOB-HEALTH',
+          'OP-ITL-021',
+          'OP-ITL-022',
+          'OP-ITL-027',
         ].includes(operation.allfitOperation),
       )
       .map((operation) => `${operation.method} ${colonPath(operation.path)}`)
@@ -320,7 +557,7 @@ describe('Backoffice support metadata API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(7)
+    expect(contract).toHaveLength(12)
     expect(mounted).toEqual(contract)
   })
 
@@ -337,30 +574,68 @@ describe('Backoffice support metadata API contract', () => {
     expect(mounted).toContain('GET /backoffice/v1/support/delivery-circuits')
     expect(mounted).toContain('GET /backoffice/v1/support/attention')
     expect(mounted).toContain('GET /backoffice/v1/support/business')
+    expect(mounted).toContain('GET /backoffice/v1/support/signal-census')
+    expect(mounted).toContain('GET /backoffice/v1/support/assistant-runs')
+    expect(mounted).toContain('GET /backoffice/v1/support/assistant-figures')
+    expect(mounted).toContain('GET /backoffice/v1/support/billing-follow-up')
+    expect(mounted).toContain('GET /backoffice/v1/support/job-health')
   })
 
-  test('T-SUP-API-23 finds a person by an exact contact and carries the case through', async () => {
-    const response = await routes().fetch(
-      request(`/support/people?case_reference=${CASE}&email=subject.epsilon%40example.test`),
-    )
+  test('T-SUP-API-50 reads the job health without a case reference, and refuses a filter', async () => {
+    const response = await routes().fetch(request('/support/job-health'))
+    const filtered = await routes().fetch(request('/support/job-health?job=privacy_disposition'))
 
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ outcome: 'found', items: [metadata] })
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const body = (await response.json()) as { items: { last_outcome: string }[] }
+    expect(body.items[0]?.last_outcome).toBe('failed')
+    expect(filtered.status).toBe(400)
+  })
+
+  test('T-SUP-API-51 filters the feed by the two new sources and the failed state', async () => {
+    const answers = await Promise.all(
+      ['source=job', 'source=store_notification', 'state=failed'].map((query) =>
+        routes().fetch(request(`/support/operations?${query}`)),
+      ),
+    )
+
+    expect(answers.map((response) => response.status)).toEqual([200, 200, 200])
+    expect(diagnosisCalls).toMatchObject([
+      { source: 'job' },
+      { source: 'store_notification' },
+      { state: 'failed' },
+    ])
+  })
+
+  test('T-SUP-API-23 finds people by part of a name, with the case and page carried through', async () => {
+    const response = await routes().fetch(
+      request(`/support/people?q=%20Epsi%20&case_reference=${CASE}&limit=10`),
+    )
+    const plain = await routes().fetch(request('/support/people?q=ramírez'))
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({
+      outcome: 'found',
+      items: [match],
+      has_more: false,
+    })
+    expect(plain.status).toBe(200)
     expect(captured[0]?.reader).toEqual({
       actorPersonId: ACTOR_PERSON_ID,
       actorSessionId: ACTOR_SESSION_ID,
     })
-    expect(captured[0]?.input).toMatchObject({
-      caseReference: CASE,
-      lookupKind: 'email',
-      lookupValue: 'subject.epsilon@example.test',
-    })
+    expect(captured.map((call) => call.input)).toMatchObject([
+      { caseReference: CASE, query: 'Epsi', limit: 10 },
+      { caseReference: null, query: 'ramírez', limit: 25 },
+    ])
   })
 
   test('T-SUP-API-24 says nothing was found instead of answering a bare empty list', async () => {
     const response = await routes(
-      metadataService({ search: async () => ({ outcome: 'not_found', items: [] }) }),
-    ).fetch(request(`/support/people?case_reference=${CASE}&identifier=${SUBJECT_ID}`))
+      metadataService({
+        search: async () => ({ outcome: 'not_found', items: [], has_more: false }),
+      }),
+    ).fetch(request(`/support/people?q=${SUBJECT_ID}`))
 
     expect(response.status).toBe(200)
     const body = (await response.json()) as { outcome: string; items: unknown[] }
@@ -368,22 +643,27 @@ describe('Backoffice support metadata API contract', () => {
     expect(body.items).toEqual([])
   })
 
-  test('T-SUP-API-25 accepts exactly one lookup parameter, never two and never none', async () => {
-    const two = await routes().fetch(
-      request(
-        `/support/people?case_reference=${CASE}&identifier=${SUBJECT_ID}&phone=%2B573001234567`,
-      ),
+  test('T-SUP-API-25 refuses a search too short, too long or with a page outside the contract', async () => {
+    const answers = await Promise.all(
+      [
+        '/support/people',
+        '/support/people?q=e',
+        '/support/people?q=%20e%20',
+        `/support/people?q=${'e'.repeat(101)}`,
+        '/support/people?q=epsi&limit=0',
+        '/support/people?q=epsi&limit=26',
+        '/support/people?q=epsi&limit=diez',
+      ].map((path) => routes().fetch(request(path))),
     )
-    const none = await routes().fetch(request(`/support/people?case_reference=${CASE}`))
 
-    expect([two.status, none.status]).toEqual([400, 400])
+    expect(answers.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400, 400])
     expect(captured).toEqual([])
   })
 
-  test('T-SUP-API-26 refuses a malformed lookup before it becomes a recorded search', async () => {
+  test('T-SUP-API-26 refuses the exact lookups the search no longer takes', async () => {
     const answers = await Promise.all(
-      [`identifier=not-a-uuid`, `email=subject.epsilon`, `phone=573001234567`].map((lookup) =>
-        routes().fetch(request(`/support/people?case_reference=${CASE}&${lookup}`)),
+      [`identifier=${SUBJECT_ID}`, 'email=subject.epsilon%40example.test', 'phone=%2B57300'].map(
+        (lookup) => routes().fetch(request(`/support/people?q=epsi&${lookup}`)),
       ),
     )
 
@@ -391,18 +671,23 @@ describe('Backoffice support metadata API contract', () => {
     expect(captured).toEqual([])
   })
 
-  test('T-SUP-API-27 requires a traceable case reference on both reads', async () => {
-    const searchWithout = await routes().fetch(request(`/support/people?identifier=${SUBJECT_ID}`))
+  test('T-SUP-API-27 takes a case reference when there is one, and refuses one in free text', async () => {
     const searchProse = await routes().fetch(
-      request(`/support/people?case_reference=el%20usuario%20no%20entra&identifier=${SUBJECT_ID}`),
+      request('/support/people?q=epsi&case_reference=el%20usuario%20no%20entra'),
     )
+    const readEmpty = await routes().fetch(request(`/support/people/${SUBJECT_ID}?case_reference=`))
     const readWithout = await routes().fetch(request(`/support/people/${SUBJECT_ID}`))
 
-    expect([searchWithout.status, searchProse.status, readWithout.status]).toEqual([400, 400, 400])
-    expect(captured).toEqual([])
+    expect([searchProse.status, readEmpty.status, readWithout.status]).toEqual([400, 400, 200])
+    expect(captured).toEqual([
+      expect.objectContaining({
+        operation: 'read',
+        input: expect.objectContaining({ caseReference: null }),
+      }),
+    ])
   })
 
-  test('T-SUP-API-28 opens the operational state without a name or a full contact', async () => {
+  test('T-SUP-API-28 opens her file with her name and full contact, and no provider subject', async () => {
     const response = await routes().fetch(
       request(`/support/people/${SUBJECT_ID}?case_reference=${CASE}`),
     )
@@ -411,10 +696,18 @@ describe('Backoffice support metadata API contract', () => {
     expect(response.headers.get('cache-control')).toBe('no-store')
     const body = (await response.json()) as Record<string, unknown>
     expect(body.person_id).toBe(SUBJECT_ID)
-    expect(body.relationships_availability).toBe('not_modelled')
-    for (const forbidden of ['given_name', 'family_name', 'display_name', 'username', 'subject']) {
+    expect(body).toMatchObject({
+      display_name: 'Epsilon Ramírez',
+      contact_email: 'subject.epsilon@example.test',
+      contact_phone: '+573001234567',
+    })
+    // HU-BO-007 criterion 2: what exists, with states and dates, never which gym or scope.
+    expect(body.relationships).toEqual(metadata.relationships)
+    expect(body.pro).toEqual({ source: 'organization', until: null })
+    for (const forbidden of ['given_name', 'family_name', 'username', 'subject']) {
       expect(body).not.toHaveProperty(forbidden)
     }
+    expect(captured[0]?.input).toMatchObject({ caseReference: CASE, personId: SUBJECT_ID })
   })
 
   test('T-SUP-API-45 opens what a person pays, with her case reference carried through', async () => {
@@ -429,11 +722,17 @@ describe('Backoffice support metadata API contract', () => {
     expect(call?.input).toMatchObject({ caseReference: CASE, personId: SUBJECT_ID })
   })
 
-  test('T-SUP-API-46 refuses the read without a case reference, before the database', async () => {
-    const response = await routes().fetch(request(`/support/people/${SUBJECT_ID}/payments`))
+  test('T-SUP-API-46 opens what she pays without a case, and refuses one in free text', async () => {
+    const without = await routes().fetch(request(`/support/people/${SUBJECT_ID}/payments`))
+    const prose = await routes().fetch(
+      request(`/support/people/${SUBJECT_ID}/payments?case_reference=sin%20caso`),
+    )
 
-    expect(response.status).toBe(400)
-    expect(captured.some((entry) => entry.operation === 'payments')).toBe(false)
+    expect([without.status, prose.status]).toEqual([200, 400])
+    const calls = captured.filter((entry) => entry.operation === 'payments')
+    expect(calls.map((call) => call.input)).toMatchObject([
+      { caseReference: null, personId: SUBJECT_ID },
+    ])
   })
 
   test('T-SUP-API-47 refuses a person identifier that is not one', async () => {
@@ -443,6 +742,38 @@ describe('Backoffice support metadata API contract', () => {
 
     expect(response.status).toBe(400)
     expect(captured.some((entry) => entry.operation === 'payments')).toBe(false)
+  })
+
+  test('T-SUP-API-48 lists the charges to follow up under the case, with its page size', async () => {
+    const response = await routes().fetch(
+      request(`/support/billing-follow-up?case_reference=${CASE}&limit=20`),
+    )
+    const defaulted = await routes().fetch(request('/support/billing-follow-up'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual(followUp)
+    expect(defaulted.status).toBe(200)
+    const calls = captured.filter((entry) => entry.operation === 'billingFollowUp')
+    expect(calls.map((call) => call.input)).toMatchObject([
+      { caseReference: CASE, limit: 20 },
+      { caseReference: null, limit: 50 },
+    ])
+  })
+
+  test('T-SUP-API-49 refuses a case in free text or a page outside the contract', async () => {
+    const answers = await Promise.all(
+      [
+        '/support/billing-follow-up?case_reference=sin%20caso',
+        `/support/billing-follow-up?case_reference=${CASE}&limit=0`,
+        `/support/billing-follow-up?case_reference=${CASE}&limit=201`,
+        `/support/billing-follow-up?case_reference=${CASE}&limit=diez`,
+        `/support/billing-follow-up?case_reference=${CASE}&status=suspended`,
+      ].map((path) => routes().fetch(request(path))),
+    )
+
+    expect(answers.map((response) => response.status)).toEqual([400, 400, 400, 400, 400])
+    expect(captured.some((entry) => entry.operation === 'billingFollowUp')).toBe(false)
   })
 
   test('T-SUP-API-29 rejects a malformed person before reaching the database', async () => {
@@ -698,5 +1029,104 @@ describe('Backoffice support metadata API contract', () => {
 
     expect([missing.status, ended.status]).toEqual([401, 401])
     expect(businessCalls).toEqual([])
+  })
+
+  test('T-SUP-API-52 reads the signal census as it is, withheld days included', async () => {
+    const response = await routes().fetch(request('/support/signal-census'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(census)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readSignalCensus'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-53 refuses the census without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/signal-census', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readSignalCensus: () => Promise.reject(error) }),
+          ).fetch(request('/support/signal-census')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
+  })
+
+  test('T-SUP-API-54 reads the runs of the assistant and its texts in shadow, never cached', async () => {
+    const response = await routes().fetch(request('/support/assistant-runs'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(assistantRuns)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readAssistantRuns'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-55 refuses the runs without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/assistant-runs', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readAssistantRuns: () => Promise.reject(error) }),
+          ).fetch(request('/support/assistant-runs')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
+  })
+
+  test('T-SUP-API-56 reads the figures of the assistant as they are, withheld lines included', async () => {
+    const response = await routes().fetch(request('/support/assistant-figures'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(assistantFigures)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readAssistantFigures'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-57 refuses the figures without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/assistant-figures', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readAssistantFigures: () => Promise.reject(error) }),
+          ).fetch(request('/support/assistant-figures')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
   })
 })

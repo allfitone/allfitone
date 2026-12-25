@@ -7,6 +7,7 @@ import {
   decisionIssueMessage,
   decisionSuccess,
   draftFor,
+  kindHint,
   kindLabel,
   methodLabel,
   previousSentence,
@@ -17,6 +18,7 @@ import {
   toDecision,
   validitySentence,
   verificationMessage,
+  verificationQueueMessage,
   type CredentialVerificationRequest,
   type VerificationDraft,
 } from './credential-verification'
@@ -146,7 +148,16 @@ describe('credential verification presentation rules', () => {
 
   test('explains a conflict and a renewal in words', () => {
     expect(conflictSentence()).toContain('compartes un gimnasio activo')
+    expect(conflictSentence()).toContain('su profesional asignado o esa persona es el tuyo')
     expect(kindLabel('renewal')).toBe('Renovación')
+    expect(kindLabel('initial')).toBe('Primera verificación')
+    // HU-BO-021 c7: she changed her name while the credential was verified.
+    expect(kindLabel('name_change')).toBe('Cambio de nombre')
+    expect(kindHint('name_change')).toBe(
+      'Cambió su nombre después de verificado. Confirma que el título sigue siendo suyo; la verificación anterior sigue vigente mientras decides.',
+    )
+    expect(kindHint('initial')).toBeNull()
+    expect(kindHint('renewal')).toBeNull()
     expect(methodLabel('issuer_confirmation')).toBe('Confirmación con quien lo emitió')
     expect(
       previousSentence(
@@ -176,9 +187,18 @@ describe('credential verification presentation rules', () => {
     )
   })
 
+  // Reading the queue decides nothing, so its refusal names the duty to ask for.
+  test('explains a refused read of the queue apart from a refused decision', () => {
+    expect(verificationQueueMessage('forbidden')).toContain('Verificar credenciales profesionales')
+    expect(verificationQueueMessage('forbidden')).not.toContain('decidir')
+    expect(verificationQueueMessage('upstream-unavailable')).toBe(
+      verificationMessage('upstream-unavailable'),
+    )
+  })
+
   test('explains a request decided elsewhere and an expired duty', () => {
     expect(verificationMessage('conflict')).toContain('ya no está pendiente')
-    expect(verificationMessage('forbidden')).toContain('vencen por diseño')
+    expect(verificationMessage('forbidden')).toContain('llegan con el rol de administrador')
     expect(verificationMessage('anything-else')).toBe('No se pudo completar la operación.')
   })
 })

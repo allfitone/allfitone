@@ -6,19 +6,16 @@ import {
   type PasswordCredentials,
   type SessionTokens,
 } from '@allfitone/auth-provider'
-import {
-  analyticsIdentityForSurfaceFromEnvironment,
-  type AnalyticsIdentity,
-} from '@allfitone/telemetry/node'
 import { measureRequestPhase } from '../../../platform/observability/index.js'
 
-import type {
-  BackofficeActor,
-  BackofficeAuthenticationDatabase,
-  SessionCipherContext,
-  SessionTokenVault,
-  StoredBackofficeSession,
-  StoredSessionSecret,
+import {
+  BACKOFFICE_IDLE_LIMIT_MS,
+  type BackofficeActor,
+  type BackofficeAuthenticationDatabase,
+  type SessionCipherContext,
+  type SessionTokenVault,
+  type StoredBackofficeSession,
+  type StoredSessionSecret,
 } from '../domain/index.js'
 
 const ATTEMPT_TTL_MS = 10 * 60 * 1000
@@ -51,8 +48,6 @@ export interface BackofficeSessionPresentation {
   assurance_verified_at: string
   inactivity_expires_at: string
   absolute_expires_at: string
-  /** Optional only for injected test seams; production session resolution always sets it. */
-  analytics?: AnalyticsIdentity
 }
 
 export interface BackofficeAuthenticationService {
@@ -292,14 +287,9 @@ export function createBackofficeAuthenticationService(dependencies: {
         },
         assurance_verified_at: resolved.session.assuranceVerifiedAt.toISOString(),
         inactivity_expires_at: new Date(
-          resolved.session.lastActivityAt.getTime() + 15 * 60 * 1000,
+          resolved.session.lastActivityAt.getTime() + BACKOFFICE_IDLE_LIMIT_MS,
         ).toISOString(),
         absolute_expires_at: resolved.session.absoluteExpiresAt.toISOString(),
-        analytics: analyticsIdentityForSurfaceFromEnvironment(
-          'backoffice',
-          dependencies.issuer,
-          resolved.session.externalSubject,
-        ),
       }
     },
 

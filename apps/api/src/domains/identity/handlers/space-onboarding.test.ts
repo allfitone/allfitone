@@ -19,6 +19,7 @@ import {
 } from '../application/onboarding.js'
 import { spaceOnboardingRoutes } from './space-onboarding.js'
 import type { ProfileClaim, ProfileClaimDeclaration } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 
 /**
  * Echoes a declaration back as the claim it would become, keeping the attribute
@@ -110,7 +111,12 @@ function appWith(overrides: Partial<SpaceOnboardingService> = {}): Hono {
   return app
 }
 
-const VERIFIED = { subject: 'user_01', sessionId: 'sid_01', surface: 'space' as const }
+const VERIFIED = {
+  subject: 'user_01',
+  sessionId: 'sid_01',
+  surface: 'space' as const,
+  authenticatedAt: null,
+}
 
 function post(app: Hono, path: string, init: { headers?: Record<string, string>; body?: unknown }) {
   return app.request(path, {
@@ -612,6 +618,20 @@ describe('GET /space/v1/onboarding-attempts/current', () => {
     expect((await get(app)).status).toBe(401)
   })
 
+  test('answers that the account is closed when it was erased (TECH-410)', async () => {
+    // The first thing the app asks after signing in: an erased account must not start over.
+    const app = appWith({
+      readCurrentAttempt: async () => {
+        throw new ErasedAccountError()
+      },
+    })
+
+    const response = await get(app)
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'account-closed' } })
+  })
+
   test('is never cached', async () => {
     expect((await get(appWith())).headers.get('Cache-Control')).toBe('no-store')
   })
@@ -816,6 +836,47 @@ describe('POST /space/v1/profile/claims — the training discipline variant', ()
     })
 
     expect(response.status).toBe(400)
+  })
+})
+
+describe('POST /space/v1/profile/claims — availability and place (TECH-43)', () => {
+  const claims = () => '/space/v1/profile/claims'
+
+  test('records days a week, time per session and place, each in its own vocabulary', async () => {
+    const app = appWith({ declareProfileClaim: async (_token, input) => echoClaim(input) })
+    const bodies = [
+      { attribute_code: 'training_days_per_week', value_text: '4' },
+      { attribute_code: 'session_duration', value_text: '45_to_60_min' },
+      { attribute_code: 'training_place', value_text: 'home' },
+    ]
+
+    for (const body of bodies) {
+      const response = await post(app, claims(), { body })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ ...body, superseded_claim_id: null })
+    }
+  })
+
+  test('refuses a value outside each vocabulary before the database sees it', async () => {
+    let called = false
+    const app = appWith({
+      declareProfileClaim: async (_token, input) => {
+        called = true
+        return echoClaim(input)
+      },
+    })
+
+    for (const body of [
+      { attribute_code: 'training_days_per_week', value_text: '0' },
+      { attribute_code: 'training_days_per_week', value_text: '8' },
+      { attribute_code: 'session_duration', value_text: '90_min' },
+      { attribute_code: 'training_place', value_text: 'office' },
+      { attribute_code: 'training_place', value_text: '4' },
+    ]) {
+      const response = await post(app, claims(), { body })
+      expect(response.status).toBe(400)
+    }
+    expect(called).toBe(false)
   })
 })
 
@@ -1071,6 +1132,25 @@ describe('POST /space/v1/onboarding-attempts/{id}/completion', () => {
     expect(await response.json()).toEqual({ person_id: '019ff100-0000-7000-8000-0000000000aa' })
   })
 
+  test('T-WL-API-03 carries the store the app names, and none when it names none', async () => {
+    const stores: unknown[] = []
+    const app = appWith({
+      complete: async (_token, input) => {
+        stores.push('store' in input ? input.store : 'absent')
+        return '019ff100-0000-7000-8000-0000000000ac'
+      },
+    })
+
+    const answers = [
+      await post(app, route(), { body: { ...body, store: 'app_store' } }),
+      await post(app, route(), { body: { ...body, store: 'google_play' } }),
+      await post(app, route(), { body }),
+    ]
+
+    expect(answers.map((response) => response.status)).toEqual([200, 200, 200])
+    expect(stores).toEqual(['app_store', 'google_play', 'absent'])
+  })
+
   test('refuses an acceptance that is not true, without reaching the service', async () => {
     let called = false
     const app = appWith({
@@ -1090,6 +1170,10 @@ describe('POST /space/v1/onboarding-attempts/{id}/completion', () => {
       { ...body, family_name: '' },
       { given_name: 'Ada', family_name: 'Lovelace', terms_accepted: true },
       { ...body, extra: 1 },
+      // A store is one of the two, or it is not sent at all.
+      { ...body, store: 'galaxy_store' },
+      { ...body, store: null },
+      { ...body, store: '' },
     ]
 
     for (const invalid of bodies) {

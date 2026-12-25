@@ -26,7 +26,9 @@ import { Button } from '@allfitone/react-native/button'
 import { Chip } from '@allfitone/react-native/chip'
 import { ContentRow } from '@allfitone/react-native/content-row'
 import { FoundationIcon } from '@allfitone/react-native/icons'
+import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
+import { Monogram } from '@allfitone/react-native/monogram'
 import { Scrim } from '@allfitone/react-native/gradient'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
@@ -36,16 +38,17 @@ import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '../../src/client'
 import { discardFailure } from '../../src/client/save-failure'
 import { keepIfSame } from '../../src/client/same-answer'
+import { knownEmpty } from '../../src/client/list-state'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
-import { readExerciseLibrary, type ExerciseLibrary } from '../../src/client/exercise-library'
-import type { MyRoutine } from '../../src/client/content'
+import { readMuscleTerms } from '../../src/client/exercise-library'
+import type { MuscleTerm, MyRoutine } from '../../src/client/content'
 import type { MyProgram, WeekPlan } from '../../src/client/programs'
 import {
   dayName,
@@ -60,24 +63,25 @@ import {
 } from '../../src/client/library'
 import {
   cardsFor,
+  heldNotice,
   programDayOf,
+  startLabel,
   weekPlanFailure,
   type RoutineCard,
 } from '../../src/client/week-plan'
 import { deviceTimezone } from '../../src/client/timezone'
+import { ActionRow } from '../../src/components/action-row'
+import { RecentPlanChange } from '../../src/components/assistant-in-place'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
+import { RetryAlert } from '../../src/components/retry-alert'
+import { useSessionEnded } from '../../src/components/session-ended-frame'
+import { ListLoading, TrainLoading } from '../../src/components/loading-shapes'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
-
-const EXPIRED = 'Tu sesión venció. Vuelve a entrar para continuar.'
-const READ_FAILED = 'No pudimos cargar tu biblioteca. Inténtalo otra vez.'
-const START_FAILED = 'No pudimos empezar la sesión. Inténtalo otra vez.'
-const ORDER_FAILED = 'No pudimos cambiar de programa. Inténtalo otra vez.'
-const REMOVE_FAILED = 'No pudimos eliminar el programa. Inténtalo otra vez.'
-const DUPLICATE_FAILED = 'No pudimos duplicar el programa. Inténtalo otra vez.'
-const DUPLICATE_ROUTINE_FAILED = 'No pudimos duplicar la rutina. Inténtalo otra vez.'
+import type { Dictionary } from '../../src/i18n'
+import { useText } from '../../src/i18n/use-text'
 
 /**
  * Lo que la hoja puede estar enseñando. Sólo uno a la vez, que es la regla que la
@@ -87,26 +91,26 @@ type Sheeted =
   | { kind: 'routine'; routine: MyRoutine }
   | { kind: 'program'; program: MyProgram }
   | { kind: 'removing'; program: MyProgram }
+  | { kind: 'removingRoutine'; routine: MyRoutine }
 
-type Segment = 'programas' | 'rutinas'
+type Segment = 'programs' | 'routines'
 
 /** Lo que ocupa la fotografía de un programa. Alta para que la imagen se vea, no se intuya. */
 const HERO = 190
 
-const SEGMENTS = [
-  { value: 'programas' as const, label: 'Programas' },
-  { value: 'rutinas' as const, label: 'Rutinas' },
-]
+const SEGMENTS: readonly Segment[] = ['programs', 'routines']
 
-const FILTERS: readonly { value: RoutineFilter; label: string }[] = [
-  { value: 'todas', label: 'Todas' },
-  { value: 'en-programa', label: 'En programa' },
-  { value: 'sueltas', label: 'Sueltas' },
-]
+const FILTERS: readonly RoutineFilter[] = ['all', 'in-program', 'standalone']
+
+/** The reads that can fail on their own and be retried. */
+type LoadedPart = 'week' | 'programs' | 'routines'
 
 export default function Train() {
   const router = useRouter()
   const theme = useTheme()
+  const text = useText()
+  const words = text.training.train
+  const libraryWords = text.training.library
   const programs = useMemo(() => createSpaceProgramFlow(), [])
   const content = useMemo(() => createSpaceContentFlow(), [])
   const features = usePlan()
@@ -114,12 +118,18 @@ export default function Train() {
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
 
-  const [segment, setSegment] = useState<Segment>('programas')
-  const [filter, setFilter] = useState<RoutineFilter>('todas')
+  const [segment, setSegment] = useState<Segment>('programs')
+  const [filter, setFilter] = useState<RoutineFilter>('all')
   const [plan, setPlan] = useState<WeekPlan | undefined>(undefined)
-  const [mine, setMine] = useState<readonly MyProgram[]>([])
-  const [routines, setRoutines] = useState<readonly MyRoutine[]>([])
-  const [library, setLibrary] = useState<ExerciseLibrary | undefined>(undefined)
+  /**
+   * The week has answered, with a plan or with «no programme». Until it does, nothing
+   * can say which programme is current, and listing them all as «otros» was a guess.
+   */
+  const [weekRead, setWeekRead] = useState(false)
+  // Undefined until read: «nothing yet» and «nothing there» must not look alike (TECH-395).
+  const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
+  const [routines, setRoutines] = useState<readonly MyRoutine[] | undefined>(undefined)
+  const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   /**
    * Qué está enseñando la única hoja de esta pantalla.
    *
@@ -134,47 +144,111 @@ export default function Train() {
   const [removing, setRemoving] = useState(false)
   const [starting, setStarting] = useState<string | undefined>(undefined)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // Kept apart from `failure`, which the person dismisses: an expired session stops the reads.
+  const [expired, setExpired] = useState(false)
+  const ended = useSessionEnded()
+  /** Which reads failed. Each stays until its own retry succeeds; the rest still draw. */
+  const [failed, setFailed] = useState<ReadonlySet<LoadedPart>>(new Set())
+  const [retrying, setRetrying] = useState(false)
+  // Why a session of a suspended gym does not start. Not a failure, so not shown as one.
+  const [held, setHeld] = useState<string | undefined>(undefined)
 
   /**
-   * Todo de una vez, porque las dos mitades del segmentado se dibujan de lo mismo y
-   * cambiar de solapa no puede costar una espera.
+   * Cada parte por su lado, porque las dos mitades del segmentado se dibujan de lo mismo
+   * y cambiar de solapa no puede costar una espera.
+   *
+   * **Por separado y no en un `Promise.all`.** Juntas, las rutinas —la lectura lenta—
+   * se llevaban los programas cuando fallaban, y el programa que la persona sigue no
+   * aparecía en ninguna parte (TECH-395). La biblioteca sólo pone portadas: si falla,
+   * las filas se dibujan sin ellas y no hay aviso.
    *
    * La semana falla con 404 cuando no hay programa, y eso no es un error: es el estante
-   * vacío. Se recoge aparte para que no apague el resto de la pantalla.
+   * vacío.
    */
   const load = useCallback(() => {
-    programs
-      .readWeekPlan(timezone)
-      .then((week) => setPlan((held) => keepIfSame(held, week)))
-      .catch((cause: unknown) => {
-        const meaning = weekPlanFailure(cause instanceof ApiError ? cause.failure : undefined)
-        if (meaning === 'unassigned') setPlan(undefined)
-        else setFailure(meaning === 'expired' ? EXPIRED : READ_FAILED)
+    const settle = (part: LoadedPart, ok: boolean) =>
+      setFailed((held) => {
+        if (held.has(part) !== ok) return held
+        const next = new Set(held)
+        if (ok) next.delete(part)
+        else next.add(part)
+        return next
       })
-    Promise.all([programs.readMyPrograms(), content.readMyRoutines(), readExerciseLibrary(content)])
-      .then(([programmes, mineRoutines, read]) => {
-        setMine((held) => keepIfSame(held, programmes))
-        setRoutines((held) => keepIfSame(held, mineRoutines))
-        setLibrary(read)
-      })
-      .catch((cause: unknown) => {
-        setFailure(
-          cause instanceof ApiError && cause.failure === 'unauthenticated' ? EXPIRED : READ_FAILED,
-        )
-      })
-  }, [content, programs, timezone])
+    const expire = () => {
+      setExpired(true)
+      setFailure(text.training.expired)
+    }
+    const expiredOr = (part: LoadedPart) => (cause: unknown) => {
+      if (cause instanceof ApiError && cause.failure === 'unauthenticated') expire()
+      else settle(part, false)
+    }
+    setExpired(false)
+    return Promise.allSettled([
+      programs
+        .readWeekPlan(timezone)
+        .then((week) => {
+          setPlan((held) => keepIfSame(held, week))
+          setWeekRead(true)
+          settle('week', true)
+        })
+        .catch((cause: unknown) => {
+          const meaning = weekPlanFailure(cause instanceof ApiError ? cause.failure : undefined)
+          if (meaning === 'unassigned') {
+            setPlan(undefined)
+            setWeekRead(true)
+            settle('week', true)
+          } else if (meaning === 'expired') expire()
+          else settle('week', false)
+        }),
+      programs
+        .readMyPrograms()
+        .then((programmes) => {
+          setMine((held) => keepIfSame(held, programmes))
+          settle('programs', true)
+        })
+        .catch(expiredOr('programs')),
+      content
+        .readMyRoutines()
+        .then((list) => {
+          setRoutines((held) => keepIfSame(held, list))
+          settle('routines', true)
+        })
+        .catch(expiredOr('routines')),
+      readMuscleTerms(content)
+        .then(setMuscles)
+        .catch(() => undefined),
+    ])
+  }, [content, programs, timezone, text])
 
   // En foco y no al montar: la pestaña se queda montada, así que montar ocurre una vez y
   // no vería una rutina escrita ni una sesión cerrada en otro sitio.
-  useFocusEffect(load)
+  useFocusEffect(
+    useCallback(() => {
+      void load()
+    }, [load]),
+  )
+
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    void load().finally(() => setRetrying(false))
+  }
 
   const cards = cardsFor(plan, programDayOf(new Date()))
-  const current = mine.find((one) => one.program_version_id === plan?.program_version_id)
-  const others = mine.filter((one) => one.program_version_id !== plan?.program_version_id)
-  const counts = routineCounts(routines)
-  const shown = filteredRoutines(routines, filter)
+  const programmes = mine ?? []
+  const current = programmes.find((one) => one.program_version_id === plan?.program_version_id)
+  const others = programmes.filter((one) => one.program_version_id !== plan?.program_version_id)
+  const counts = routineCounts(routines ?? [])
+  const programsPending = (!weekRead || mine === undefined) && !expired
+  const routinesPending = routines === undefined && !expired
+  const shown = filteredRoutines(routines ?? [], filter)
 
   const start = (card: RoutineCard) => {
+    const notice = heldNotice(card, text.training.week)
+    if (notice) {
+      setHeld(notice)
+      return
+    }
     const open = card.routine.open_execution_id
     if (open) {
       router.push(`/session/${open}`)
@@ -184,7 +258,7 @@ export default function Train() {
     training
       .start(card.routine.planned_session_id, timezone)
       .then((id) => router.push(`/session/${id}`))
-      .catch(() => setFailure(START_FAILED))
+      .catch(() => setFailure(words.failure.start))
       .finally(() => setStarting(undefined))
   }
 
@@ -199,11 +273,13 @@ export default function Train() {
   const select = (assignmentId: string) => {
     const order = [
       assignmentId,
-      ...mine.filter((one) => one.assignment_id !== assignmentId).map((one) => one.assignment_id),
+      ...programmes
+        .filter((one) => one.assignment_id !== assignmentId)
+        .map((one) => one.assignment_id),
     ]
     setMine((held) =>
       order
-        .map((id) => held.find((one) => one.assignment_id === id))
+        .map((id) => held?.find((one) => one.assignment_id === id))
         .filter((one): one is MyProgram => one !== undefined),
     )
     programs
@@ -213,7 +289,7 @@ export default function Train() {
         return programs.readWeekPlan(timezone)
       })
       .then(setPlan)
-      .catch(() => setFailure(ORDER_FAILED))
+      .catch(() => setFailure(words.failure.order))
   }
 
   /**
@@ -228,13 +304,13 @@ export default function Train() {
       .removeProgram(program.program_id, true)
       .then(() => {
         setSheet(undefined)
-        setMine((held) => held.filter((one) => one.program_id !== program.program_id))
+        setMine((held) => held?.filter((one) => one.program_id !== program.program_id))
         return programs
           .readWeekPlan(timezone)
           .then(setPlan)
           .catch(() => undefined)
       })
-      .catch(() => setFailure(REMOVE_FAILED))
+      .catch(() => setFailure(words.failure.remove))
       .finally(() => setRemoving(false))
   }
 
@@ -250,7 +326,7 @@ export default function Train() {
     content
       .duplicateProgram(program.program_id)
       .then((copy) => router.push(`/programs/new?programId=${copy.id}`))
-      .catch(() => setFailure(DUPLICATE_FAILED))
+      .catch(() => setFailure(words.failure.duplicateProgram))
   }
 
   // Pro opens it; on the free plan the sheet explains instead of a refusal.
@@ -264,7 +340,7 @@ export default function Train() {
       .duplicateTemplate(routine.template_id)
       .then((copy) => router.push(`/routines/${copy.id}`))
       .catch((cause: unknown) => {
-        if (!upgrade.handled(cause)) setFailure(DUPLICATE_ROUTINE_FAILED)
+        if (!upgrade.handled(cause)) setFailure(words.failure.duplicateRoutine)
       })
   }
 
@@ -272,10 +348,14 @@ export default function Train() {
     setSheet(undefined)
     content
       .discardTemplate(routine.template_id)
-      .then(() =>
-        setRoutines((held) => held.filter((one) => one.template_id !== routine.template_id)),
+      .then(() => {
+        setRoutines((held) => held?.filter((one) => one.template_id !== routine.template_id))
+        // Its programmes were republished without it, so the week on screen is an old one.
+        if (routine.programs.length > 0) void load()
+      })
+      .catch((cause: unknown) =>
+        setFailure(discardFailure(cause, routine.programs, text.training.save)),
       )
-      .catch((cause: unknown) => setFailure(discardFailure(cause, routine.programs)))
   }
 
   return (
@@ -285,22 +365,22 @@ export default function Train() {
       <View style={styles.frame}>
         <View style={styles.header}>
           <Text role="control" size="2xl" accessibilityRole="header">
-            Entrenamiento
+            {words.title}
           </Text>
           {/* Sin preguntar qué: el segmentado ya lo dijo. Una hoja que vuelve a
               preguntar entre dos cosas, con una de ellas abierta delante, es un paso
               que sólo existe porque la pantalla no se fía de lo que muestra. */}
           <Button
-            label="Crear"
+            label={words.create}
             icon="create"
             size="sm"
             variant="secondary"
-            accessibilityLabel={segment === 'programas' ? 'Crear un programa' : 'Crear una rutina'}
-            onPress={() => router.push(segment === 'programas' ? '/programs/new' : '/routines/new')}
+            accessibilityLabel={segment === 'programs' ? words.createProgram : words.createRoutine}
+            onPress={() => router.push(segment === 'programs' ? '/programs/new' : '/routines/new')}
           />
         </View>
         <SegmentedControl
-          items={SEGMENTS}
+          items={SEGMENTS.map((value) => ({ value, label: words.segments[value] }))}
           value={segment}
           // Cambiar de mitad se lleva el aviso: hablaba de lo que estabas mirando, y
           // dejarlo colgando sobre la otra lista lo convierte en un cartel sin dueño.
@@ -308,19 +388,20 @@ export default function Train() {
             setFailure(undefined)
             setSegment(next)
           }}
-          accessibilityLabel="Qué parte de tu biblioteca ver"
+          accessibilityLabel={words.segmentsLabel}
         />
         {/* Los filtros son cabecera, no lista: filtran lo que hay debajo, y uno que se
             va con el desplazamiento obliga a subir para cambiar de filtro. */}
-        {segment === 'rutinas' ? (
+        {segment === 'routines' ? (
           <View style={styles.filters}>
             {FILTERS.map((one) => (
               <Chip
-                key={one.value}
-                label={one.label}
-                count={counts[one.value]}
-                selected={filter === one.value}
-                onPress={() => setFilter(one.value)}
+                key={one}
+                label={words.filters[one]}
+                // No count until the routines arrive: «0» while loading is a claim.
+                {...(routines === undefined ? {} : { count: counts[one] })}
+                selected={filter === one}
+                onPress={() => setFilter(one)}
               />
             ))}
           </View>
@@ -331,10 +412,27 @@ export default function Train() {
         contentContainerStyle={[styles.content, { paddingBottom: DOCK_HEIGHT + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {failure ? <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} /> : null}
+        {/* Quiet while the app-wide notice says the session is over: it says the same. */}
+        {failure && !(expired && ended) ? (
+          <InlineAlert message={failure} onDismiss={() => setFailure(undefined)} />
+        ) : null}
+        {held ? (
+          <InlineAlert tone="info" message={held} onDismiss={() => setHeld(undefined)} />
+        ) : null}
 
-        {segment === 'programas' ? (
+        {segment === 'programs' ? (
           <>
+            {failed.has('week') || failed.has('programs') ? (
+              <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : programsPending ? (
+              <TrainLoading label={text.training.programs.loading} />
+            ) : null}
+
+            {/* A change her professional confirmed in one of these plans, while it is recent. */}
+            {mine && mine.length > 0 ? (
+              <RecentPlanChange assignmentIds={mine.map((one) => one.assignment_id)} />
+            ) : null}
+
             {current && cards.length > 0 ? (
               <CurrentProgram
                 program={current}
@@ -347,11 +445,11 @@ export default function Train() {
               />
             ) : null}
 
-            {others.length > 0 ? (
+            {weekRead && others.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
                   <Text role="control" size="lg">
-                    Tus otros programas
+                    {words.otherPrograms}
                   </Text>
                   <Text role="control" size="sm" color="accent">
                     {String(others.length)}
@@ -361,7 +459,7 @@ export default function Train() {
                   <ContentRow
                     key={program.assignment_id}
                     name={program.title}
-                    caption={programCaption(program)}
+                    caption={programCaption(program, libraryWords)}
                     preview={
                       program.cover_url === null ? (
                         <FoundationIcon
@@ -381,13 +479,13 @@ export default function Train() {
                       )
                     }
                     onPress={() => select(program.assignment_id)}
-                    accessibilityLabel={`Entrenar ${program.title}`}
+                    accessibilityLabel={words.trainProgram(program.title)}
                     /* Los tres puntos y no el lápiz: editar es una de las tres cosas
                        que se pueden hacer, y las otras dos no tenían dónde vivir. */
                     trailing={{
                       kind: 'action',
                       icon: 'more',
-                      accessibilityLabel: `Más opciones de ${program.title}`,
+                      accessibilityLabel: words.more(program.title),
                       onPress: () => setSheet({ kind: 'program', program }),
                     }}
                   />
@@ -399,8 +497,8 @@ export default function Train() {
                 hace con seis ya tomados, y esconderlo entonces es esconderlo justo
                 cuando alguien sabe lo que busca. */}
             <ContentRow
-              name="Programas de Allfit"
-              caption="Planes armados por el equipo"
+              name={text.training.programs.title}
+              caption={text.training.programs.rowCaption}
               tone="plain"
               preview={
                 <FoundationIcon
@@ -416,36 +514,42 @@ export default function Train() {
           </>
         ) : (
           <>
+            {failed.has('routines') ? (
+              <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
+            ) : routinesPending ? (
+              <ListLoading rows={4} label={words.loadingRoutines} />
+            ) : null}
+
             {shown.map((routine) => {
-              const used = whereUsed(routine)
+              const used = whereUsed(routine, libraryWords)
               return (
                 <ContentRow
                   key={routine.template_id}
                   name={routine.title}
-                  caption={routineFigures(routine)}
+                  caption={routineFigures(routine, libraryWords)}
                   note={used.text}
                   noteTone={used.loose ? 'quiet' : 'accent'}
-                  preview={<RoutineMark routine={routine} library={library} />}
+                  preview={<RoutineMark routine={routine} muscles={muscles} />}
                   onPress={() => router.push(`/routines/${routine.template_id}`)}
                   trailing={{
                     kind: 'action',
                     icon: 'more',
-                    accessibilityLabel: `Más opciones de ${routine.title}`,
+                    accessibilityLabel: words.more(routine.title),
                     onPress: () => setSheet({ kind: 'routine', routine }),
                   }}
                 />
               )
             })}
 
-            {shown.length === 0 ? (
+            {shown.length === 0 && knownEmpty(routines, failed.has('routines')) ? (
               <Text role="body" size="sm" color="muted" style={styles.empty}>
-                {emptyReason(filter)}
+                {emptyReason(filter, libraryWords)}
               </Text>
             ) : null}
 
             <ContentRow
-              name="Crear rutina"
-              caption="Elige ejercicios, series y repeticiones"
+              name={words.newRoutine}
+              caption={words.newRoutineCaption}
               tone="plain"
               preview={
                 <FoundationIcon
@@ -465,38 +569,57 @@ export default function Train() {
       <Sheet
         visible={sheet !== undefined}
         onDismiss={() => setSheet(undefined)}
-        title={sheetTitle(sheet)}
+        title={sheetTitle(sheet, words)}
       >
         {sheet?.kind === 'routine' ? (
           <View style={styles.sheetActions}>
-            <Button
-              label="Editar"
-              variant="secondary"
+            <ActionRow
               icon="edit"
+              name={words.menu.editRoutine}
+              detail={words.menu.editRoutineDetail}
               onPress={() => {
                 const chosen = sheet.routine
                 setSheet(undefined)
                 router.push(`/routines/${chosen.template_id}`)
               }}
             />
-            <Button
-              label="Duplicar"
-              variant="secondary"
+            <ActionRow
               icon={opens(features, 'routine_duplication') ? 'duplicate' : 'locked'}
+              name={words.menu.duplicateRoutine}
+              detail={
+                opens(features, 'routine_duplication')
+                  ? words.menu.duplicateDetail
+                  : words.menu.duplicatePro
+              }
               onPress={() => duplicateRoutine(sheet.routine)}
             />
-            {/* Lo que se pierde, dicho antes de perderlo. Una rutina que está en un
-                programa se archiva igual, pero los programas que la usan se quedan con la
-                versión que congelaron, y eso hay que decirlo en vez de dejar que se
-                descubra. */}
-            <Text role="body" size="xs" color="muted">
-              {discardWarning(sheet.routine)}
+            <ActionRow
+              icon="remove"
+              name={words.menu.removeRoutine}
+              detail={words.menu.removeRoutineDetail}
+              danger
+              onPress={() => setSheet({ kind: 'removingRoutine', routine: sheet.routine })}
+            />
+          </View>
+        ) : null}
+
+        {sheet?.kind === 'removingRoutine' ? (
+          <View style={styles.sheetActions}>
+            {/* Lo que se pierde, dicho antes de perderlo: los programas que la usan se
+                quedan con la versión que congelaron. */}
+            <Text role="body" size="md" color="secondary">
+              {discardWarning(sheet.routine, libraryWords)}
             </Text>
             <Button
-              label="Descartar"
-              variant="ghost"
+              label={words.menu.removeRoutine}
+              variant="danger"
               icon="remove"
               onPress={() => discard(sheet.routine)}
+            />
+            <Button
+              label={text.common.cancel}
+              variant="secondary"
+              onPress={() => setSheet({ kind: 'routine', routine: sheet.routine })}
             />
           </View>
         ) : null}
@@ -517,7 +640,7 @@ export default function Train() {
         {sheet?.kind === 'removing' ? (
           <ProgramRemovalBody
             program={sheet.program}
-            routines={routines}
+            routines={routines ?? []}
             removing={removing}
             onConfirm={() => remove(sheet.program)}
             onCancel={() => setSheet({ kind: 'program', program: sheet.program })}
@@ -539,9 +662,10 @@ export default function Train() {
 /**
  * Qué dice la cabecera de la hoja. La confirmación pregunta; las otras dos nombran.
  */
-function sheetTitle(sheet: Sheeted | undefined): string {
+function sheetTitle(sheet: Sheeted | undefined, words: Dictionary['training']['train']): string {
   if (sheet === undefined) return ''
-  if (sheet.kind === 'removing') return `¿Eliminar «${sheet.program.title}»?`
+  if (sheet.kind === 'removing') return words.removeTitle(sheet.program.title)
+  if (sheet.kind === 'removingRoutine') return words.removeTitle(sheet.routine.title)
   return sheet.kind === 'routine' ? sheet.routine.title : sheet.program.title
 }
 
@@ -563,6 +687,7 @@ function CurrentProgram({
   readonly onMenu: () => void
 }) {
   const theme = useTheme()
+  const text = useText()
 
   return (
     <View style={[styles.current, { backgroundColor: theme.color.background.surface }]}>
@@ -596,19 +721,16 @@ function CurrentProgram({
         )}
 
         <View style={styles.currentHead}>
-          <Badge label="En curso" tone="accent" variant="quiet" />
+          <Badge label={text.training.train.current} tone="accent" variant="quiet" />
           {/* Siempre, se pueda editar o no: el que estás entrenando también se duplica
               y también se elimina, y esconderlo dejaba sin salida justo al que más
               ocupa la pantalla. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Más opciones de ${program.title}`}
+          <IconButton
+            icon="more"
+            size="sm"
+            accessibilityLabel={text.training.train.more(program.title)}
             onPress={onMenu}
-            hitSlop={8}
-            style={[styles.round, { backgroundColor: theme.color.background.surfaceMuted }]}
-          >
-            <FoundationIcon name="more" size="xs" color={theme.color.icon.secondary} decorative />
-          </Pressable>
+          />
         </View>
 
         <View style={styles.currentText}>
@@ -616,7 +738,7 @@ function CurrentProgram({
             {program.title}
           </Text>
           <Text role="body" size="sm" color="muted">
-            {programCaption(program, week)}
+            {programCaption(program, text.training.library, week)}
           </Text>
         </View>
       </View>
@@ -649,48 +771,36 @@ function WeekRow({
   readonly busy: boolean
   readonly onPress: () => void
 }) {
-  const theme = useTheme()
-  const day = dayName(card.routine.program_day)
+  const text = useText()
+  const words = text.training.train
+  const day = dayName(card.routine.program_day, text.training.library)
+  const tag =
+    card.state === 'suggested'
+      ? words.next
+      : card.state === 'open'
+        ? words.halfway
+        : card.state === 'paused' || card.state === 'missed'
+          ? startLabel(card.state, text.training.week)
+          : card.state === 'done'
+            ? words.done
+            : undefined
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${card.state === 'done' ? 'Repetir' : 'Empezar'} ${card.routine.title}`}
-      accessibilityHint={day}
+    <ContentRow
+      tone="plain"
+      preview={<Monogram name={card.routine.title} size="sm" />}
+      name={card.routine.title}
+      {...(tag === undefined ? {} : { tag })}
+      {...(card.state === 'paused' || card.state === 'missed'
+        ? { tagTone: 'neutral' as const }
+        : {})}
+      {...(card.state === 'done' ? { tagTone: 'success' as const } : { value: day })}
+      caption={routineFigures(card.routine, text.training.library)}
+      accessibilityLabel={`${startLabel(card.state, text.training.week)} ${card.routine.title}, ${day}`}
       disabled={busy}
       onPress={onPress}
-      style={({ pressed }) => [styles.weekRow, { opacity: pressed || busy ? 0.7 : 1 }]}
-    >
-      <View style={[styles.letter, { backgroundColor: theme.color.background.surfaceMuted }]}>
-        <Text role="control" size="xs" color="accent">
-          {(card.routine.title.trim()[0] ?? '·').toUpperCase()}
-        </Text>
-      </View>
-
-      <View style={styles.weekText}>
-        <View style={styles.weekName}>
-          <Text role="control" size="sm" numberOfLines={1}>
-            {card.routine.title}
-          </Text>
-          {card.state === 'suggested' ? (
-            <Badge label="Sigue esta" tone="accent" variant="quiet" />
-          ) : null}
-          {card.state === 'open' ? <Badge label="A medias" tone="accent" variant="quiet" /> : null}
-        </View>
-        <Text role="body" size="xs" color="muted">
-          {routineFigures(card.routine)}
-        </Text>
-      </View>
-
-      {card.state === 'done' ? (
-        <FoundationIcon name="success" size="xs" color={theme.color.icon.accent} decorative />
-      ) : (
-        <Text role="control" size="xs" color="accent">
-          {day}
-        </Text>
-      )}
-      <FoundationIcon name="next" size="xs" color={theme.color.icon.secondary} decorative />
-    </Pressable>
+      style={styles.weekRow}
+    />
   )
 }
 
@@ -716,25 +826,9 @@ const styles = StyleSheet.create({
   hero: { justifyContent: 'space-between' },
   heroTall: { height: HERO },
   heroPhoto: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  round: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   week: { paddingHorizontal: 16, paddingBottom: 14 },
-  weekRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8 },
-  weekText: { flex: 1, gap: 1 },
-  weekName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  letter: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  weekRow: { paddingHorizontal: 0, paddingVertical: 8 },
   hairline: { height: 1 },
   thumbnail: { width: '100%', height: '100%' },
 })

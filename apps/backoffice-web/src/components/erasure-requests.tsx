@@ -20,10 +20,12 @@
  * The person is an identifier here. This screen tracks the request; reading what
  * the person recorded is a break-glass window, and a different screen.
  *
- * Suspending is offered on the categories that are still waiting, and only those.
- * The form will not let a hold leave without an end date, because there are no
- * indefinite holds and finding that out from the server is finding it out late.
- * Releasing says what it will do before it does it: the erasure continues.
+ * Holding — «Retener», one verb for one thing — is offered where something of a kind
+ * the platform deletes still waits. It opens the hold dialog on that person, with
+ * those kinds marked: a hold keeps the person's data of those kinds, this request's
+ * and whatever they ask to delete while it lasts. The dialog is `legal-hold-form.tsx`,
+ * shared with «Retenciones legales», the screen's second tab. Releasing asks first and
+ * says what it will do: the erasure continues.
  *
  * Applying a hold opens no view of anything. The refusal for whoever already asked
  * to read that person's file is its own message and not a generic "no": being told
@@ -34,24 +36,15 @@
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
-import { Checkbox } from '@allfitone/react/components/checkbox'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@allfitone/react/components/select'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@allfitone/react/components/card'
-import { Spinner } from '@allfitone/react/components/spinner'
+import { toast } from '@allfitone/react/components/sonner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
+import { LegalHoldForm } from './legal-hold-form'
+import { HOLD_APPLIED, LegalHolds, ReleaseHold } from './legal-holds'
+import { PageHeader } from './page-header'
+import { RecordId } from './record-id'
+import { ScreenEmpty, ScreenLoading, ScreenRefusal } from './screen-state'
+
 import {
   Table,
   TableBody,
@@ -61,6 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -71,23 +65,29 @@ import {
   type ErasureRequestPage,
 } from '@/lib/backoffice-api'
 import {
-  EMPTY_HOLD,
-  HOLD_REASONS,
   emptyMessage,
+  erasureHref,
   erasureMessage,
-  holdIssue,
-  holdIssueMessage,
-  holdReasonLabel,
+  erasureTabFromQuery,
   holdableCategories,
+  holdableKinds,
+  appendPage,
+  nextPageCursor,
   panelSummary,
   requestRows,
   urgencyTone,
   type ErasureRequest,
   type ErasureRequestState,
+} from '@/lib/erasure-requests'
+import {
+  emptyHold,
+  holdApplication,
+  holdIssue,
   type HoldDraft,
   type HoldIssue,
-  type LegalHoldReason,
-} from '@/lib/erasure-requests'
+} from '@/lib/legal-holds'
+import { isRefusal } from '@/lib/screen-state'
+import { useOpenedTabs } from '@/lib/use-opened-tabs'
 
 type LoadState = 'loading' | 'ready' | 'failed'
 
@@ -97,15 +97,23 @@ const HALVES: readonly { status: ErasureRequestState; label: string }[] = [
 ]
 
 export function ErasureRequests() {
+  const tab = erasureTabFromQuery(useSearchParams().get('tab'))
+  // The holds are read, and recorded on everyone they name, only once their tab opens.
+  const opened = useOpenedTabs(tab)
   const [status, setStatus] = useState<ErasureRequestState>('open')
   const [state, setState] = useState<LoadState>('loading')
   const [page, setPage] = useState<ErasureRequestPage | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [refused, setRefused] = useState(false)
   const [holding, setHolding] = useState<ErasureRequest | null>(null)
-  const [draft, setDraft] = useState<HoldDraft>(EMPTY_HOLD)
+  const [draft, setDraft] = useState<HoldDraft>(emptyHold())
   const [issue, setIssue] = useState<HoldIssue | null>(null)
-  const [releasing, setReleasing] = useState<string | null>(null)
+  const [holdFailure, setHoldFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreFailure, setMoreFailure] = useState<string | null>(null)
+  // Remounts the holds section when a hold applied from a request changes it.
+  const [holdsVersion, setHoldsVersion] = useState(0)
 
   const load = useCallback(async (half: ErasureRequestState) => {
     setState('loading')
@@ -117,6 +125,7 @@ export function ErasureRequests() {
         window.location.assign('/')
         return
       }
+      setRefused(isRefusal(caught))
       setFailure(failureMessage(caught))
       setState('failed')
     }
@@ -126,34 +135,49 @@ export function ErasureRequests() {
     void load(status)
   }, [load, status])
 
+  // HU-BO-032: the next page continues after the last row and is appended, not swapped in.
+  async function loadMore() {
+    if (!page) return
+    const cursor = nextPageCursor(page, status)
+    if (!cursor) return
+    setLoadingMore(true)
+    setMoreFailure(null)
+    try {
+      const next = await backofficeApi.erasureRequests({ status, ...cursor })
+      setPage((current) => (current ? appendPage(current, next) : next))
+    } catch (caught) {
+      if (caught instanceof BackofficeApiError && caught.status === 401) {
+        window.location.assign('/')
+        return
+      }
+      setMoreFailure(failureMessage(caught))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
   const rows = page ? requestRows(page) : []
   const byId = new Map((page?.items ?? []).map((request) => [request.id, request]))
 
-  async function suspend() {
+  async function hold() {
     const broken = holdIssue(draft)
     if (broken) {
       setIssue(broken)
       return
     }
     setIssue(null)
+    setHoldFailure(null)
     setBusy(true)
     try {
-      await backofficeApi.applyLegalHold(
-        {
-          scope_description: draft.scopeDescription.trim(),
-          reason_code: draft.reasonCode,
-          case_reference: draft.caseReference.trim(),
-          valid_to: new Date(`${draft.validTo}T23:59:59`).toISOString(),
-          disposition_item_ids: draft.itemIds,
-        },
-        newBackofficeCommand(),
-      )
+      await backofficeApi.applyLegalHold(holdApplication(draft), newBackofficeCommand())
       setHolding(null)
-      setDraft(EMPTY_HOLD)
+      setDraft(emptyHold())
+      setHoldsVersion((version) => version + 1)
       setFailure(null)
+      toast.success(HOLD_APPLIED)
       await load(status)
     } catch (caught) {
-      setFailure(failureMessage(caught))
+      setHoldFailure(failureMessage(caught))
     } finally {
       setBusy(false)
     }
@@ -163,8 +187,9 @@ export function ErasureRequests() {
     setBusy(true)
     try {
       await backofficeApi.releaseLegalHold(holdId, newBackofficeCommand())
-      setReleasing(null)
+      setHoldsVersion((version) => version + 1)
       setFailure(null)
+      toast.success('Retención liberada. La eliminación sigue su curso.')
       await load(status)
     } catch (caught) {
       setFailure(failureMessage(caught))
@@ -173,284 +198,201 @@ export function ErasureRequests() {
     }
   }
 
-  function toggle(itemIds: readonly string[], checked: boolean) {
-    setDraft((current) => ({
-      ...current,
-      itemIds: checked
-        ? [...new Set([...current.itemIds, ...itemIds])]
-        : current.itemIds.filter((id) => !itemIds.includes(id)),
-    }))
-  }
-
   return (
     <div data-erasure-requests>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Solicitudes de eliminación de datos
-          </CardTitle>
-          <CardDescription>
-            Qué pidió borrar cada persona, qué falta para cerrarlo y cómo se resolvió, categoría por
-            categoría. El plazo objetivo es de 30 días desde que llegó la solicitud. La persona
-            aparece por identificador: esta pantalla sigue la solicitud, no abre sus datos.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div data-erasure-halves>
-            {HALVES.map((half) => (
-              <Button
-                key={half.status}
-                type="button"
-                variant={half.status === status ? 'default' : 'outline'}
-                aria-pressed={half.status === status}
-                onClick={() => setStatus(half.status)}
-              >
-                {half.label}
-              </Button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <PageHeader description="Qué pidió borrar cada persona, qué falta para cerrarlo y cómo se resolvió, categoría por categoría, y qué se conserva por una obligación legal. El plazo objetivo es de 30 días desde que llegó la solicitud. La persona aparece por identificador: esta pantalla no abre sus datos." />
 
-      {state === 'loading' ? (
-        <Alert live="polite" variant="info">
-          <AlertTitle>Leyendo el seguimiento</AlertTitle>
-          <AlertDescription>
-            <Spinner /> Cada lectura queda registrada antes de mostrarse.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {/* Same duty: an officer refused the requests is refused the holds, and told once. */}
+      {state === 'failed' && failure && refused ? (
+        <ScreenRefusal duties={['manage_privacy_requests']} data-erasure-failure>
+          {failure}
+        </ScreenRefusal>
+      ) : (
+        // Next keeps `useSearchParams` in step with the history API: no navigation, no reload.
+        <Tabs
+          value={tab}
+          onValueChange={(value) =>
+            window.history.replaceState(
+              null,
+              '',
+              erasureHref(erasureTabFromQuery(typeof value === 'string' ? value : null)),
+            )
+          }
+          data-erasure-tabs
+        >
+          <TabsList variant="line" aria-label="Secciones de la privacidad">
+            <TabsTrigger value="requests">Solicitudes</TabsTrigger>
+            <TabsTrigger value="holds">Retenciones legales</TabsTrigger>
+          </TabsList>
+          <TabsContent value="requests" keepMounted data-record-tab>
+            <ToggleGroup
+              value={[status]}
+              onValueChange={(values) => {
+                const next = values[0]
+                if (next && next !== status) setStatus(next)
+              }}
+              aria-label="Qué mitad del seguimiento ver"
+              data-erasure-halves
+            >
+              {HALVES.map((half) => (
+                <ToggleGroupItem key={half.status} value={half.status}>
+                  {half.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
 
-      {failure ? (
-        <Alert live="assertive" variant="danger" data-erasure-failure>
-          <AlertTitle>
-            {state === 'failed' ? 'No se pudo leer el seguimiento' : 'No se pudo completar'}
-          </AlertTitle>
-          <AlertDescription>{failure}</AlertDescription>
-        </Alert>
-      ) : null}
+            {state === 'loading' ? <ScreenLoading label="Leyendo el seguimiento" /> : null}
 
-      {state === 'ready' && page ? (
-        <>
-          {/* The whole answer, late requests counted, before any row. */}
-          <Alert live="polite" variant={hasLate(rows) ? 'warning' : 'info'} data-erasure-summary>
-            <AlertTitle>
-              {hasLate(rows) ? 'Hay solicitudes fuera de plazo' : 'Estado del seguimiento'}
-            </AlertTitle>
-            <AlertDescription>{panelSummary(page, status)}</AlertDescription>
-          </Alert>
+            {failure ? (
+              <Alert live="assertive" variant="danger" data-erasure-failure>
+                <AlertTitle>
+                  {state === 'failed' ? 'No se pudo leer el seguimiento' : 'No se pudo completar'}
+                </AlertTitle>
+                <AlertDescription>{failure}</AlertDescription>
+              </Alert>
+            ) : null}
 
-          {rows.length === 0 ? (
-            <Alert live="polite" variant="info" data-erasure-empty>
-              <AlertTitle>Nada que seguir aquí</AlertTitle>
-              <AlertDescription>{emptyMessage(status)}</AlertDescription>
-            </Alert>
-          ) : (
-            <Table scrollAreaLabel="Solicitudes de eliminación" data-erasure-table>
-              <TableCaption>Solicitudes de eliminación</TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Persona</TableHead>
-                  <TableHead>Solicitada</TableHead>
-                  <TableHead>Fecha objetivo</TableHead>
-                  <TableHead>Plazo</TableHead>
-                  <TableHead>Falta</TableHead>
-                  <TableHead>Resolución</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id} data-erasure-row data-urgency={row.urgency}>
-                    <TableCell data-erasure-subject>
-                      <code>{row.subject}</code>
-                    </TableCell>
-                    <TableCell>{row.opened}</TableCell>
-                    <TableCell>{row.due}</TableCell>
-                    <TableCell>
-                      <Badge variant={urgencyTone(row.urgency)}>{row.urgencyLabel}</Badge>
-                    </TableCell>
-                    <TableCell data-erasure-missing>{row.missing}</TableCell>
-                    <TableCell data-erasure-resolution>
-                      <ul>
-                        {row.resolution.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                      <div data-erasure-actions>
-                        {holdableCategories(byId.get(row.id) ?? emptyRequest).length > 0 ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => {
-                              setHolding(byId.get(row.id) ?? null)
-                              setDraft(EMPTY_HOLD)
-                              setIssue(null)
-                            }}
-                          >
-                            Suspender
-                          </Button>
-                        ) : null}
-                        {heldBy(byId.get(row.id) ?? emptyRequest).map((held) => (
-                          <Button
-                            key={held}
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            data-erasure-release
-                            onClick={() => setReleasing(held)}
-                          >
-                            Liberar
-                          </Button>
-                        ))}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </>
-      ) : null}
-
-      {releasing ? (
-        <Alert live="polite" variant="warning" data-erasure-release-confirm>
-          <AlertTitle>Al liberar, la eliminación sigue su curso</AlertTitle>
-          <AlertDescription>
-            La disposición vuelve a quedar pendiente y se ejecutará como estaba previsto. Liberar no
-            borra nada por sí solo, y la suspensión queda registrada.
-            <div data-erasure-confirm-actions>
-              <Button type="button" disabled={busy} onClick={() => void release(releasing)}>
-                Confirmar liberación
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setReleasing(null)}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {holding ? (
-        <Card data-erasure-hold-form>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Suspender por una obligación legal
-            </CardTitle>
-            <CardDescription>
-              Detiene la eliminación de las categorías que marques, y de ninguna otra. No da acceso
-              a nada: para leer lo que la persona registró hace falta una ventana excepcional. No
-              existen suspensiones indefinidas.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="hold-scope">Alcance</FieldLabel>
-                <Input
-                  id="hold-scope"
-                  value={draft.scopeDescription}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, scopeDescription: event.target.value }))
-                  }
-                />
-                {issue === 'scope' ? <FieldError>{holdIssueMessage(issue)}</FieldError> : null}
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hold-reason">Motivo</FieldLabel>
-                <Select
-                  value={draft.reasonCode}
-                  onValueChange={(next) =>
-                    setDraft((current) => ({
-                      ...current,
-                      reasonCode: (next ?? 'judicial_order') as LegalHoldReason,
-                    }))
-                  }
+            {state === 'ready' && page ? (
+              <>
+                {/* The whole answer, late requests counted, before any row. */}
+                <Alert
+                  live="polite"
+                  variant={hasLate(rows) ? 'warning' : 'info'}
+                  data-erasure-summary
                 >
-                  <SelectTrigger id="hold-reason" disabled={busy}>
-                    <SelectValue>{holdReasonLabel(draft.reasonCode)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {HOLD_REASONS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {holdReasonLabel(option)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+                  <AlertTitle>
+                    {hasLate(rows) ? 'Hay solicitudes fuera de plazo' : 'Estado del seguimiento'}
+                  </AlertTitle>
+                  <AlertDescription>{panelSummary(page, status)}</AlertDescription>
+                </Alert>
 
-              <Field>
-                <FieldLabel htmlFor="hold-case">Referencia del requerimiento</FieldLabel>
-                <Input
-                  id="hold-case"
-                  value={draft.caseReference}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, caseReference: event.target.value }))
-                  }
-                />
-                {issue === 'case' ? <FieldError>{holdIssueMessage(issue)}</FieldError> : null}
-              </Field>
+                {rows.length === 0 ? (
+                  <ScreenEmpty
+                    icon="remove"
+                    title="Nada que seguir aquí"
+                    role="status"
+                    data-erasure-empty
+                  >
+                    {emptyMessage(status)}
+                  </ScreenEmpty>
+                ) : (
+                  <Table scrollAreaLabel="Solicitudes de eliminación" data-erasure-table>
+                    <TableCaption>Solicitudes de eliminación</TableCaption>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Persona</TableHead>
+                        <TableHead>Solicitada</TableHead>
+                        <TableHead>Fecha objetivo</TableHead>
+                        <TableHead>Plazo</TableHead>
+                        <TableHead>Falta</TableHead>
+                        <TableHead>Resolución</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((row) => (
+                        <TableRow key={row.id} data-erasure-row data-urgency={row.urgency}>
+                          <TableCell data-erasure-subject>
+                            <RecordId id={row.subject} />
+                          </TableCell>
+                          <TableCell>{row.opened}</TableCell>
+                          <TableCell>{row.due}</TableCell>
+                          <TableCell>
+                            <Badge variant={urgencyTone(row.urgency)}>{row.urgencyLabel}</Badge>
+                          </TableCell>
+                          <TableCell data-erasure-missing>{row.missing}</TableCell>
+                          <TableCell data-erasure-resolution>
+                            <ul>
+                              {row.resolution.map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                            <div data-erasure-actions>
+                              {holdableCategories(byId.get(row.id) ?? emptyRequest).length > 0 ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    const request = byId.get(row.id) ?? null
+                                    setHolding(request)
+                                    setDraft(
+                                      request
+                                        ? emptyHold(
+                                            request.subject_person_id,
+                                            holdableKinds(request),
+                                          )
+                                        : emptyHold(),
+                                    )
+                                    setIssue(null)
+                                    setHoldFailure(null)
+                                  }}
+                                >
+                                  Retener
+                                </Button>
+                              ) : null}
+                              {heldBy(byId.get(row.id) ?? emptyRequest).map((held) => (
+                                <ReleaseHold
+                                  key={held}
+                                  busy={busy}
+                                  onRelease={() => release(held)}
+                                />
+                              ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
 
-              <Field>
-                <FieldLabel htmlFor="hold-until">Vigente hasta</FieldLabel>
-                <Input
-                  id="hold-until"
-                  type="date"
-                  value={draft.validTo}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, validTo: event.target.value }))
-                  }
-                />
-                {issue === 'vigency' ? <FieldError>{holdIssueMessage(issue)}</FieldError> : null}
-              </Field>
+                {page.has_more ? (
+                  <div data-form-actions>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loadingMore}
+                      onClick={() => void loadMore()}
+                      data-erasure-more
+                    >
+                      {loadingMore ? 'Cargando…' : 'Ver más solicitudes'}
+                    </Button>
+                  </div>
+                ) : null}
 
-              <Field>
-                <FieldLabel htmlFor="hold-categories">Categorías por suspender</FieldLabel>
-                <div id="hold-categories" data-erasure-hold-categories>
-                  {holdableCategories(holding).map((category) => (
-                    <label key={category.data_classification_code + category.action}>
-                      <Checkbox
-                        disabled={busy}
-                        checked={category.item_ids.every((id) => draft.itemIds.includes(id))}
-                        onCheckedChange={(checked) => toggle(category.item_ids, checked === true)}
-                      />
-                      {categoryChoice(category.data_classification_code, category.items)}
-                    </label>
-                  ))}
-                </div>
-                {issue === 'categories' ? <FieldError>{holdIssueMessage(issue)}</FieldError> : null}
-              </Field>
-            </FieldGroup>
+                {moreFailure ? (
+                  <Alert live="assertive" variant="danger" data-erasure-more-failure>
+                    <AlertTitle>No se cargaron más</AlertTitle>
+                    <AlertDescription>{moreFailure}</AlertDescription>
+                  </Alert>
+                ) : null}
+              </>
+            ) : null}
+          </TabsContent>
 
-            <div data-erasure-hold-actions>
-              <Button type="button" disabled={busy} onClick={() => void suspend()}>
-                Suspender
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  setHolding(null)
-                  setIssue(null)
-                }}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
+          <TabsContent value="holds" keepMounted data-record-tab>
+            {opened.has('holds') ? (
+              <LegalHolds key={holdsVersion} onChange={() => void load(status)} />
+            ) : null}
+          </TabsContent>
+        </Tabs>
+      )}
+
+      <LegalHoldForm
+        open={holding !== null}
+        draft={draft}
+        onChange={setDraft}
+        issue={issue}
+        busy={busy}
+        subjectFixed
+        submitLabel="Retener"
+        failure={holdFailure}
+        onSubmit={() => void hold()}
+        onCancel={() => {
+          setHolding(null)
+          setIssue(null)
+          setHoldFailure(null)
+        }}
+      />
     </div>
   )
 }
@@ -464,19 +406,6 @@ function heldBy(request: ErasureRequest): string[] {
     if (category.hold) holds.add(category.hold.id)
   }
   return [...holds]
-}
-
-function categoryChoice(code: string, items: number): string {
-  const labels: Record<string, string> = {
-    operational: 'Operación',
-    audit: 'Auditoría',
-    identity_pii: 'Identidad',
-    training: 'Entrenamiento',
-    body: 'Cuerpo',
-    nutrition: 'Nutrición',
-    health: 'Salud',
-  }
-  return `${labels[code] ?? code} (${items})`
 }
 
 function hasLate(rows: readonly { urgency: string }[]): boolean {

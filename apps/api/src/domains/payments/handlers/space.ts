@@ -59,7 +59,9 @@ export function spaceProRoutes(
     try {
       return { personId: await actors().personFor(token.subject), requestId: crypto.randomUUID() }
     } catch (error) {
-      if (error instanceof SpaceActorError) return problem(c, 'forbidden')
+      if (error instanceof SpaceActorError) {
+        return problem(c, error.code === 'account-closed' ? error.code : 'forbidden')
+      }
       return spaceFailure(c, error, OPERATION)
     }
   }

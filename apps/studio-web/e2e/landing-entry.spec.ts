@@ -8,7 +8,7 @@
  * somebody asks to enter.
  *
  * "Entrar" decides on click, because only the browser knows whether it holds a
- * Studio session. None, and it goes straight to the provider. Possibly one,
+ * Studio session. None, and it goes to the sign-in screen. Possibly one,
  * and it goes through `/app`, whose guard verifies before it trusts. Until the
  * page hydrates the anchor points at `/app`, so an early click is a safe one.
  *
@@ -20,36 +20,92 @@ import { expect, test } from '@playwright/test'
 import { activeMembership, createStudioApiFixture, installStudioApiMock } from './studio-api-mock'
 
 const SESSION_KEY = 'allfit-studio-session:v1'
-const AUTH_START = 'http://127.0.0.1:8080/studio/v1/auth/start'
 
 test('an anonymous visit reads nothing from the API', async ({ page }) => {
   const fixture = createStudioApiFixture({ signedOut: true })
   await installStudioApiMock(page, fixture)
 
   await page.goto('/es')
-  await expect(page.getByRole('heading', { level: 1, name: /Tu plan/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Tus clientes/ })).toBeVisible()
   // A late bootstrap would show up here; idle is when its absence means something.
   await page.waitForLoadState('networkidle')
 
   expect(fixture.requests.map((request) => `${request.method} ${request.path}`)).toEqual([])
 })
 
-test('a browser without a Studio session goes straight to the provider', async ({ page }) => {
-  const fixture = createStudioApiFixture({
-    signedOut: true,
-    intercept: (request) =>
-      request.method === 'GET' && request.path === '/studio/v1/auth/start'
-        ? { status: 200, body: { hosted: 'sign-in' } }
-        : undefined,
-  })
+// The main action is for someone new, so it opens account creation; whoever has
+// an account signs in beside it. `sign-up.spec.ts` and `sign-in.spec.ts` follow
+// each screen from there.
+test('without a Studio session, the main action creates an account', async ({ page }) => {
+  const fixture = createStudioApiFixture({ signedOut: true })
+  await installStudioApiMock(page, fixture)
+  await page.goto('/en')
+
+  await page.getByRole('link', { name: 'Start with Studio' }).first().click()
+
+  await expect(page).toHaveURL('/en/sign-up')
+  expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
+})
+
+test('without a Studio session, «Entra» beside it opens the sign-in screen', async ({ page }) => {
+  const fixture = createStudioApiFixture({ signedOut: true })
   await installStudioApiMock(page, fixture)
   await page.goto('/es')
 
-  await page.getByRole('link', { name: 'Entrar a Studio' }).click()
+  await page.locator('[data-studio-actions]').getByRole('link', { name: 'Entra' }).click()
 
-  await expect(page).toHaveURL(AUTH_START)
-  expect(fixture.requests.map((request) => request.path)).toEqual(['/studio/v1/auth/start'])
+  await expect(page).toHaveURL('/es/sign-in')
+  expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
 })
+
+test('the sign-in screen leads back to the landing', async ({ page }) => {
+  await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+  await page.goto('/es/sign-in')
+
+  await page.getByRole('link', { name: 'Allfit Studio, inicio' }).click()
+
+  await expect(page).toHaveURL('/es')
+})
+
+test('the first Tab offers to skip to the content', async ({ page }) => {
+  await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+  await page.goto('/es')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+  await page.keyboard.press('Tab')
+
+  const skip = page.getByRole('link', { name: 'Saltar al contenido' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport()
+  await expect(skip).toHaveAttribute('href', '#content')
+})
+
+/**
+ * The header follows the scroll, so it is where someone who comes back every
+ * day looks for the way in. From 390px it holds the language switch too; below
+ * that the switch moves to the footer rather than push «Entrar» off the screen.
+ */
+for (const { width, switchIn } of [
+  { width: 360, switchIn: 'footer' },
+  { width: 390, switchIn: 'header' },
+] as const) {
+  test(`at ${String(width)}px the header keeps «Entrar» and one language switch shows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+    await page.goto('/es')
+
+    const enter = page.getByRole('banner').getByRole('link', { name: 'Entrar', exact: true })
+    await expect(enter).toBeInViewport({ ratio: 1 })
+    const languages = page.getByRole('navigation', { name: 'Idioma' })
+    await expect(languages).toHaveCount(1)
+    await expect(languages).toHaveAttribute('data-studio-language', switchIn)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0)
+  })
+}
 
 test('a signed-in browser enters its workspace without the provider', async ({ page }) => {
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
@@ -63,10 +119,10 @@ test('a signed-in browser enters its workspace without the provider', async ({ p
 
   await page.goto('/es')
   // Holding a session does not move anybody off the landing on its own.
-  await expect(page.getByRole('heading', { level: 1, name: /Tu plan/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Tus clientes/ })).toBeVisible()
   await expect(page).toHaveURL('/es')
 
-  await page.getByRole('link', { name: 'Entrar a Studio' }).click()
+  await page.getByRole('link', { name: 'Empezar con Studio' }).first().click()
 
   await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}`)
   expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
@@ -88,7 +144,7 @@ test('a session ended here but still open is closed before anyone can enter', as
 
   await expect(page.getByRole('heading', { name: 'Tu sesión está protegida' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Completar cierre' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Entrar a Studio' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toHaveCount(0)
 })
 
 test('the workspace entry without a session returns to the landing', async ({ page }) => {
@@ -98,7 +154,7 @@ test('the workspace entry without a session returns to the landing', async ({ pa
   await page.goto('/app')
 
   await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Entrar a Studio' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
 })
 
 test('a tab holding an invitation is taken back to it from the landing', async ({ page }) => {
@@ -114,36 +170,154 @@ test('a tab holding an invitation is taken back to it from the landing', async (
 })
 
 /**
- * The landing has a footer, so its privacy entry lives there, as on the Space
- * landing, and nothing floats over the page once a visitor has decided.
+ * The landing keeps nothing over the page. The consent bar waits for the first
+ * scroll, because on a phone it covered the way in on arrival; it asks once,
+ * then leaves, and the footer is where an answer can be changed.
  */
 test.describe('privacy', () => {
-  test('is a footer entry that opens the analytics preferences', async ({ page }) => {
-    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+  test('the consent bar asks after the first scroll and leaves once answered', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
+      consent: 'undecided',
+    })
     await page.goto('/es')
-
-    const entry = page.getByRole('contentinfo').getByRole('button', { name: 'Privacidad' })
-    await expect(entry).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // The decision is read after hydration; idle is when the bar's absence means something.
+    await page.waitForLoadState('networkidle')
     await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
 
-    // The panel opens far from the footer, so focus travels to it and back.
-    await entry.focus()
-    await page.keyboard.press('Enter')
+    await page.mouse.wheel(0, 400)
+
+    const panel = page.locator('[data-analytics-panel]')
+    await expect(panel.getByText('Analítica opcional')).toBeVisible()
+    await panel.getByRole('button', { name: 'No permitir' }).click()
+
+    await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
+  })
+
+  // A link to a section, or a reload halfway down, scrolls before any listener
+  // exists and sends no scroll event afterwards.
+  test('a visitor who arrives already scrolled is asked too', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
+      consent: 'undecided',
+    })
+
+    await page.goto('/es#privacy')
+
+    await expect(
+      page.locator('[data-analytics-panel]').getByText('Analítica opcional'),
+    ).toBeVisible()
+  })
+
+  // A «Permitir» that outshines «No permitir» leans on the answer it only asks for.
+  test('both answers carry the same weight', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
+      consent: 'undecided',
+    })
+    await page.goto('/es')
+    await page.waitForLoadState('networkidle')
+    await page.mouse.wheel(0, 400)
+    const panel = page.locator('[data-analytics-panel]')
+    await expect(panel).toBeVisible()
+
+    const looks = await panel.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button)
+        return [style.backgroundColor, style.color, style.borderColor, style.fontWeight].join()
+      }),
+    )
+    expect(looks).toHaveLength(2)
+    expect(looks[0]).toBe(looks[1])
+  })
+
+  test('the footer reopens the question for a visitor who answered', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+    await page.goto('/es')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
+
+    await page
+      .getByRole('contentinfo')
+      .getByRole('button', { name: 'Preferencias de analítica' })
+      .click()
+
     const panel = page.locator('[data-analytics-panel]')
     await expect(panel.getByText('Analítica opcional')).toBeVisible()
     await expect(panel).toBeFocused()
-
     await panel.getByRole('button', { name: 'No permitir' }).click()
     await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
-    await expect(entry).toBeFocused()
   })
 
-  test('speaks English on the English landing', async ({ page }) => {
+  test('a decided visitor finds nothing floating over the landing', async ({ page }) => {
     await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
     await page.goto('/en')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.waitForLoadState('networkidle')
 
-    await page.getByRole('contentinfo').getByRole('button', { name: 'Privacy' }).click()
-    await expect(page.getByText('Optional analytics')).toBeVisible()
+    await expect(page.locator('[data-analytics-controls]')).toHaveCount(0)
+  })
+})
+
+// Fragments are part of the address, so they are named in English like every route.
+test('every section link in the header lands on its section, named in English', async ({
+  page,
+}) => {
+  await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+  for (const path of ['/es', '/en']) {
+    await page.goto(path)
+    const hrefs = await page
+      .locator('header a[href^="#"]')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+    expect(hrefs).toEqual(['#how-it-works', '#privacy', '#modules'])
+    for (const href of hrefs) await expect(page.locator(`section${href ?? ''}`)).toHaveCount(1)
+    await expect(page.locator('main#content')).toHaveCount(1)
+  }
+})
+
+/**
+ * Like the Space landing's footer: the company and the sibling product side by
+ * side, then the three legal documents on www.allfit.one, every one of them in
+ * a new tab because each leaves the landing.
+ */
+test.describe('footer', () => {
+  test('opens Allfit One and Allfit Space side by side, in new tabs', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+    await page.goto('/es')
+
+    const family = page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: /^Allfit (One|Space)\b/ })
+    await expect(family).toHaveCount(2)
+    await expect(family.nth(0)).toHaveAttribute('href', 'https://www.allfit.one/es')
+    await expect(family.nth(1)).toHaveAttribute('href', 'https://space.allfit.one/es')
+    for (const link of await family.all()) {
+      await expect(link).toHaveAttribute('target', '_blank')
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+    const [one, space] = await Promise.all([
+      family.nth(0).boundingBox(),
+      family.nth(1).boundingBox(),
+    ])
+    expect(Math.abs((one?.y ?? 0) - (space?.y ?? -100))).toBeLessThan(4)
+  })
+
+  test('opens the three legal documents in the page’s language, in new tabs', async ({ page }) => {
+    await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+    for (const [locale, names, newTab] of [
+      ['es', ['Términos', 'Privacidad', 'Analítica'], '(se abre en una pestaña nueva)'],
+      ['en', ['Terms', 'Privacy', 'Analytics'], '(opens in a new tab)'],
+    ] as const) {
+      await page.goto(`/${locale}`)
+      const footer = page.getByRole('contentinfo')
+      for (const [index, document] of (['terms', 'privacy', 'analytics'] as const).entries()) {
+        const link = footer.getByRole('link', { name: `${names[index]} ${newTab}`, exact: true })
+        await expect(link).toHaveAttribute(
+          'href',
+          `https://www.allfit.one/${locale}/legal/${document}`,
+        )
+        await expect(link).toHaveAttribute('target', '_blank')
+        await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      }
+    }
   })
 })
 
@@ -160,20 +334,29 @@ test.describe('languages', () => {
   test.describe('an English browser', () => {
     test.use({ locale: 'en-US' })
 
-    test('is taken to the English landing, consent panel included', async ({ page }) => {
+    test('is taken to the Spanish landing too', async ({ page }) => {
+      await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+
+      await page.goto('/')
+
+      await expect(page).toHaveURL('/es')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+    })
+
+    test('still finds the English landing at /en, consent panel included', async ({ page }) => {
       await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }), {
         consent: 'undecided',
       })
 
-      await page.goto('/')
+      await page.goto('/en')
 
-      await expect(page).toHaveURL('/en')
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-      await expect(page.getByRole('heading', { level: 1, name: /Your plan/ })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Sign in to Studio' })).toHaveAttribute(
+      await expect(page.getByRole('heading', { level: 1, name: /Your clients/ })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Start with Studio' }).first()).toHaveAttribute(
         'href',
         '/app',
       )
+      await page.mouse.wheel(0, 400)
       await expect(page.getByText('Optional analytics')).toBeVisible()
     })
   })
@@ -191,7 +374,7 @@ test.describe('languages', () => {
 
     await expect(page).toHaveURL('/en')
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    await expect(page.getByRole('heading', { level: 1, name: /Your plan/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /Your clients/ })).toBeVisible()
   })
 
   // The API knows no language: it returns every close to `/`.
@@ -204,6 +387,24 @@ test.describe('languages', () => {
     await expect(page).toHaveURL('/es')
   })
 
+  // A sign-up that waited on its email past the ten-minute state comes back here.
+  // A fresh start now opens the sign-in screen rather than the provider itself.
+  test('an expired sign-in explains itself and starts a fresh one', async ({ page }) => {
+    const fixture = createStudioApiFixture({ signedOut: true })
+    await installStudioApiMock(page, fixture)
+
+    await page.goto('/?access=expired')
+
+    const notice = page.getByRole('status').filter({ hasText: 'El acceso tardó demasiado' })
+    await expect(notice).toBeVisible()
+    await expect(page).toHaveURL('/es')
+
+    await notice.getByRole('link', { name: 'Entrar de nuevo' }).click()
+
+    await expect(page).toHaveURL('/es/sign-in')
+    expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
+  })
+
   test('the workspace has no language prefix', async ({ page }) => {
     await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
 
@@ -214,4 +415,15 @@ test.describe('languages', () => {
       page.getByRole('heading', { level: 1, name: 'Esta página no existe' }),
     ).toBeVisible()
   })
+})
+
+// A Mercado Pago connection that outlived its state cookie lands here, not on Cobros.
+test('an expired Mercado Pago connection explains itself on the landing', async ({ page }) => {
+  await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
+
+  await page.goto('/?gateway=expired')
+
+  const notice = page.locator('[data-gateway-notice="expired"]')
+  await expect(notice).toContainText('La conexión con Mercado Pago tardó demasiado')
+  await expect(page).not.toHaveURL(/gateway=/)
 })

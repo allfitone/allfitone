@@ -8,8 +8,13 @@
  * that matters is the database's.
  */
 
+import { figuresFrom, render } from '@allfitone/coaching-proposals'
+
 import type { BackofficeActor } from '../../identity/index.js'
 import type {
+  AssistantFigures,
+  AssistantRuns,
+  AssistantShadowText,
   BreakGlassCategory,
   BreakGlassCommandResult,
   BreakGlassReview,
@@ -22,9 +27,12 @@ import type {
   BreakGlassStatus,
   SupportAttentionDatabase,
   SupportAttentionPanel,
+  KeptShadowText,
   SupportBusinessDatabase,
+  SignalCensus,
   SupportBusinessPanel,
   SupportDeliveryCircuit,
+  SupportJobHealth,
   SupportDiagnosisDatabase,
   SupportOperation,
   SupportOperationCursor,
@@ -32,9 +40,10 @@ import type {
   SupportOperationState,
   SupportMetadataDatabase,
   SupportPersonPayments,
+  SupportBillingFollowUp,
   SupportPeopleSearch,
+  SupportPersonMatch,
   SupportPersonMetadata,
-  SupportLookupKind,
   SupportReader,
   PlatformAccessDatabase,
   PlatformCommandContext,
@@ -75,6 +84,10 @@ export interface PlatformAccessService {
     actor: BackofficeActor,
     input: PlatformCommandContext & { assignmentId: string },
   ): Promise<PlatformCommandResult<PlatformDutyAssignment>>
+  recertifyDuty(
+    actor: BackofficeActor,
+    input: PlatformCommandContext & { assignmentId: string },
+  ): Promise<PlatformCommandResult<PlatformDutyAssignment>>
   listRoles(
     actor: BackofficeActor,
     input: { requestId: string; limit: number; cursor?: PlatformRoleCursor },
@@ -106,6 +119,7 @@ export function createPlatformAccessService(
     grantDuty: (actor, input) => database.grantDuty({ ...from(actor), ...input }),
     suspendDuty: (actor, input) => database.suspendDuty({ ...from(actor), ...input }),
     revokeDuty: (actor, input) => database.revokeDuty({ ...from(actor), ...input }),
+    recertifyDuty: (actor, input) => database.recertifyDuty({ ...from(actor), ...input }),
     listRoles: (actor, input) => database.listRoles({ ...from(actor), ...input }),
     listDuties: (actor, input) => database.listDuties({ ...from(actor), ...input }),
   }
@@ -124,16 +138,11 @@ export function createPlatformAccessService(
 export interface SupportMetadataService {
   search(
     reader: SupportReader,
-    input: {
-      requestId: string
-      caseReference: string
-      lookupKind: SupportLookupKind
-      lookupValue: string
-    },
+    input: { requestId: string; caseReference: string | null; query: string; limit: number },
   ): Promise<SupportPeopleSearch>
   read(
     reader: SupportReader,
-    input: { requestId: string; caseReference: string; personId: string },
+    input: { requestId: string; caseReference: string | null; personId: string },
   ): Promise<SupportPersonMetadata>
   /**
    * What she pays. Nothing is decided here: the duty, the case reference and what
@@ -142,8 +151,13 @@ export interface SupportMetadataService {
    */
   payments(
     reader: SupportReader,
-    input: { requestId: string; caseReference: string; personId: string },
+    input: { requestId: string; caseReference: string | null; personId: string },
   ): Promise<SupportPersonPayments>
+  /** Who needs following up for what they pay; the duty, case and record are the database's. */
+  billingFollowUp(
+    reader: SupportReader,
+    input: { requestId: string; caseReference: string | null; limit: number },
+  ): Promise<SupportBillingFollowUp>
 }
 
 export function createSupportMetadataService(
@@ -152,10 +166,23 @@ export function createSupportMetadataService(
   return {
     search: async (reader, input) => {
       const found = await database.search({ ...reader, ...input })
-      return found ? { outcome: 'found', items: [found] } : { outcome: 'not_found', items: [] }
+      // Named field by field: whatever else a database answers never travels.
+      const items = found.matches.map((match): SupportPersonMatch => ({
+        person_id: match.person_id,
+        display_name: match.display_name,
+        contact_email: match.contact_email,
+        contact_phone: match.contact_phone,
+        account_status: match.account_status,
+      }))
+      return {
+        outcome: items.length > 0 ? 'found' : 'not_found',
+        items,
+        has_more: found.has_more,
+      }
     },
     read: (reader, input) => database.read({ ...reader, ...input }),
     payments: (reader, input) => database.payments({ ...reader, ...input }),
+    billingFollowUp: (reader, input) => database.billingFollowUp({ ...reader, ...input }),
   }
 }
 
@@ -180,6 +207,8 @@ export interface SupportDiagnosisService {
     reader: SupportReader,
     input: { requestId: string },
   ): Promise<SupportDeliveryCircuit[]>
+  /** When each scheduled job last ran, so a stopped worker is noticed. */
+  jobHealth(reader: SupportReader, input: { requestId: string }): Promise<SupportJobHealth>
 }
 
 export function createSupportDiagnosisService(
@@ -188,6 +217,7 @@ export function createSupportDiagnosisService(
   return {
     listOperations: (reader, input) => database.listOperations({ ...reader, ...input }),
     listDeliveryCircuits: (reader, input) => database.listDeliveryCircuits({ ...reader, ...input }),
+    jobHealth: (reader, input) => database.jobHealth({ ...reader, ...input }),
   }
 }
 
@@ -214,6 +244,48 @@ export function createSupportAttentionService(
  */
 export interface SupportBusinessService {
   read(reader: SupportReader, input: { requestId: string }): Promise<SupportBusinessPanel>
+  readSignalCensus(reader: SupportReader, input: { requestId: string }): Promise<SignalCensus>
+  readAssistantRuns(reader: SupportReader, input: { requestId: string }): Promise<AssistantRuns>
+  readAssistantFigures(
+    reader: SupportReader,
+    input: { requestId: string },
+  ): Promise<AssistantFigures>
+}
+
+/** Who a text names, for a reader who must not learn who she is. */
+const PERSON = { es: 'tu cliente', en: 'your client' } as const
+const OWN_MOVEMENT = { es: 'un ejercicio propio', en: 'an exercise of their own' } as const
+
+/** `{person}` as a common noun: it takes a capital only where a sentence starts. */
+function named(text: string, language: 'es' | 'en'): string {
+  const person = PERSON[language]
+  const opening = `${person.charAt(0).toUpperCase()}${person.slice(1)}`
+  return text.replace(/([.!?]\s+|[¿¡])?\{person\}/g, (_, before: string | undefined, at: number) =>
+    before === undefined && at > 0 ? person : `${before ?? ''}${opening}`,
+  )
+}
+
+/** A text of the assistant as its recipient would read it, with nobody named. */
+export function shadowTextAsRead(kept: KeptShadowText): AssistantShadowText {
+  const shown = {
+    figures: figuresFrom(kept.figures),
+    language: kept.language,
+    movement: kept.movement && (kept.movement.name ?? OWN_MOVEMENT[kept.language]),
+    person: PERSON[kept.language],
+  }
+  const read = (text: string): string => render(named(text, kept.language), shown)
+  return {
+    id: kept.id,
+    kind: kept.kind,
+    written_by: kept.written_by,
+    written_on: kept.written_on,
+    signal_kind: kept.signal_kind,
+    recipient: kept.recipient,
+    language: kept.language,
+    message: read(kept.message),
+    for_person: kept.for_person === null ? null : read(kept.for_person),
+    changes: kept.changes,
+  }
 }
 
 export function createSupportBusinessService(
@@ -221,6 +293,12 @@ export function createSupportBusinessService(
 ): SupportBusinessService {
   return {
     read: (reader, input) => database.read({ ...reader, ...input }),
+    readSignalCensus: (reader, input) => database.readSignalCensus({ ...reader, ...input }),
+    async readAssistantRuns(reader, input) {
+      const kept = await database.readAssistantRuns({ ...reader, ...input })
+      return { ...kept, texts: kept.texts.map(shadowTextAsRead) }
+    },
+    readAssistantFigures: (reader, input) => database.readAssistantFigures({ ...reader, ...input }),
   }
 }
 
@@ -240,14 +318,6 @@ export interface BreakGlassService {
     actor: BackofficeActor,
     input: PlatformCommandContext & { publication: BreakGlassRequestCreate },
   ): Promise<BreakGlassCommandResult>
-  decide(
-    actor: BackofficeActor,
-    input: PlatformCommandContext & {
-      breakGlassRequestId: string
-      decision: 'approved' | 'rejected'
-      reasonCode: string
-    },
-  ): Promise<BreakGlassCommandResult>
   exercise(
     actor: BackofficeActor,
     input: {
@@ -255,6 +325,7 @@ export interface BreakGlassService {
       category: BreakGlassCategory
       resourceType: string
       resourceId?: string
+      before?: { startedAt: string; id: string }
       requestTraceId: string
     },
   ): Promise<BreakGlassExerciseOutcome>
@@ -286,7 +357,6 @@ export function createBreakGlassService(database: BreakGlassDatabase): BreakGlas
   })
   return {
     request: (actor, input) => database.request({ ...from(actor), ...input }),
-    decide: (actor, input) => database.decide({ ...from(actor), ...input }),
     exercise: (actor, input) => database.exercise({ ...from(actor), ...input }),
     close: (actor, input) => database.close({ ...from(actor), ...input }),
     review: (actor, input) => database.review({ ...from(actor), ...input }),

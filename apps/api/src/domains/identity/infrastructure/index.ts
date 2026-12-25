@@ -34,6 +34,7 @@ import type {
   TeamInvitationIntentStatus,
   TeamInvitationStatus,
 } from '../domain/index.js'
+import { ErasedAccountError } from '../domain/index.js'
 
 /**
  * The `answers` object exactly as PostgreSQL builds it. Snake case because it is
@@ -142,6 +143,7 @@ type SessionRow = {
   access_token_expires_at: Date
   token_version: number
   person_status: 'active' | 'closed' | null
+  recent_authentication_expires_at: Date | null
 }
 
 type BackofficeAttemptRow = {
@@ -512,19 +514,41 @@ export function createIdentityOnboardingDatabase(): IdentityOnboardingDatabase {
     async activatePerson(input) {
       return sql.begin(async (transaction) => {
         await setAccountActor(transaction, input.accountId)
-        const [row] = await transaction<{ person_id: string }[]>`
-          select identity.activate_person(
-            ${input.accountId}::uuid,
-            ${input.attemptId}::uuid,
-            ${input.givenName},
-            ${input.familyName},
-            ${input.termsAccepted},
-            ${input.privacyNoticeAccepted},
-            ${input.idempotencyKey}::uuid,
-            ${input.commandId}::uuid,
-            ${input.requestHash}
-          ) as person_id
-        `
+        if (input.verifiedEmail) {
+          await transaction`
+            select set_config('app.actor_verified_email', ${input.verifiedEmail.trim().toLowerCase()}, true)
+          `
+        }
+        // The store is an argument only when there is one: without it the call is
+        // the one a database that has not run the store's migration still answers.
+        const [row] = input.store
+          ? await transaction<{ person_id: string }[]>`
+              select identity.activate_person(
+                ${input.accountId}::uuid,
+                ${input.attemptId}::uuid,
+                ${input.givenName},
+                ${input.familyName},
+                ${input.termsAccepted},
+                ${input.privacyNoticeAccepted},
+                ${input.idempotencyKey}::uuid,
+                ${input.commandId}::uuid,
+                ${input.requestHash},
+                ${input.store}
+              ) as person_id
+            `
+          : await transaction<{ person_id: string }[]>`
+              select identity.activate_person(
+                ${input.accountId}::uuid,
+                ${input.attemptId}::uuid,
+                ${input.givenName},
+                ${input.familyName},
+                ${input.termsAccepted},
+                ${input.privacyNoticeAccepted},
+                ${input.idempotencyKey}::uuid,
+                ${input.commandId}::uuid,
+                ${input.requestHash}
+              ) as person_id
+            `
         if (!row) throw new Error('PostgreSQL did not activate the person')
         return row.person_id
       })
@@ -672,7 +696,7 @@ export function createIdentitySessionDatabase(): IdentitySessionDatabase {
       const [row] = await sql<AccountRow[]>`
         select account_id, person_id
         from identity.resolve_or_create_access_account('workos', ${issuer}, ${subject})
-      `
+      `.catch(rethrowErased)
       if (!row) throw new Error('PostgreSQL did not resolve the access account')
       return { accountId: row.account_id, ...(row.person_id ? { personId: row.person_id } : {}) }
     },
@@ -685,7 +709,8 @@ export function createIdentitySessionDatabase(): IdentitySessionDatabase {
           'studio'::identity.access_session_surface,
           ${input.tokenHash},
           ${input.tokenCiphertext},
-          ${input.accessTokenExpiresAt}
+          ${input.accessTokenExpiresAt},
+          ${input.authenticatedAt}::timestamptz
         ) as session_id
       `
       if (!row) throw new Error('PostgreSQL did not create the access session')
@@ -1118,6 +1143,14 @@ export function createSessionTokenVaultFromEnv(): SessionTokenVault {
   }
 }
 
+/** AF432: the provider user is an erased account's and opens none (TECH-410). */
+function rethrowErased(cause: unknown): never {
+  if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'AF432') {
+    throw new ErasedAccountError()
+  }
+  throw cause
+}
+
 function sealPayload(value: unknown, context: SessionCipherContext, key: Buffer): string {
   const nonce = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', key, nonce)
@@ -1236,6 +1269,9 @@ function storedSession(row: SessionRow): StoredAccessSession {
     accessTokenExpiresAt: new Date(row.access_token_expires_at),
     tokenVersion: row.token_version,
     ...(row.person_status ? { personStatus: row.person_status } : {}),
+    recentAuthenticationExpiresAt: row.recent_authentication_expires_at
+      ? new Date(row.recent_authentication_expires_at)
+      : null,
   }
 }
 

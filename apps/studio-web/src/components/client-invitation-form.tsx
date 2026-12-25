@@ -23,6 +23,13 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@allfitone/react/components/select'
+import {
   SetupPanel,
   SetupPanelActions,
   SetupPanelContent,
@@ -32,7 +39,7 @@ import {
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
 import { Spinner } from '@allfitone/react/components/spinner'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
@@ -51,16 +58,41 @@ import {
 import {
   isStudioQuerySessionCancelled,
   offerableScopesQueryOptions,
+  organizationClientsQueryOptions,
+  organizationProgramsQueryOptions,
   organizationRolesQueryOptions,
   studioQueryKeys,
 } from '@/lib/studio-query'
 import {
+  GENERIC_FAILURE,
   canInviteClients,
   invitationBody,
+  invitationError,
   toggleScope,
   validateDraft,
   type InvitationDraftErrors,
 } from '@/lib/client-invitations'
+import {
+  PROGRAM_NEEDS_THREE_YESES,
+  PROGRAM_RAISES_TRAINING,
+  TRAINING_SCOPE,
+  canProposeProgram,
+  isProposing,
+  noProgram,
+  proposableVersions,
+  proposalTimeZone,
+  todayIn,
+  trainingScopeOffered,
+  validateProgramDraft,
+  type ProgramDraft,
+  type ProgramDraftErrors,
+} from '@/lib/invitation-program'
+import {
+  QUOTA_RULE_NOTE,
+  guestQuotaOf,
+  invitationBlockedReason,
+  quotaSummary,
+} from '@/lib/guest-quota'
 
 export function ClientInvitationForm() {
   const router = useRouter()
@@ -68,30 +100,83 @@ export function ClientInvitationForm() {
   const { current } = useOrganizationContext()
   const rolesQuery = useQuery(organizationRolesQueryOptions(current.organization_id))
   const scopesQuery = useQuery(offerableScopesQueryOptions())
+  // The same read as the directory, so the figure is the one the directory shows.
+  const quotaQuery = useInfiniteQuery(
+    organizationClientsQueryOptions(current.organization_id, 'all', 50),
+  )
+  const quota = guestQuotaOf(quotaQuery.data)
+  const blockedReason = invitationBlockedReason(quota)
   const allowed = canInviteClients(current.roles, rolesQuery.data?.items)
   const directoryPath = `/organizations/${current.organization_id}/clients`
 
   const [contact, setContact] = useState('')
   const [scopeCodes, setScopeCodes] = useState<string[]>([])
+  const [program, setProgram] = useState<ProgramDraft>(noProgram)
+  const [programErrors, setProgramErrors] = useState<ProgramDraftErrors>({})
   const [command, setCommand] = useState(newCommand)
   const [errors, setErrors] = useState<InvitationDraftErrors>({})
   const [failure, setFailure] = useState<string>()
   const [sent, setSent] = useState<ClientInvitation>()
 
   const catalog = scopesQuery.data?.items ?? []
+  /*
+   * Only a coach holds `assign_programs`, so an owner or admin inviting never
+   * reads this list. Gated on the training scope too: a program the gym cannot
+   * ask the right permission for could never start, so offering one would be
+   * offering a dead end.
+   */
+  const mayPropose = canProposeProgram(current.roles, rolesQuery.data?.items)
+  const programsEnabled = mayPropose && trainingScopeOffered(catalog)
+  const programsQuery = useQuery({
+    ...organizationProgramsQueryOptions(current.organization_id, PROGRAM_PAGE_SIZE),
+    enabled: programsEnabled,
+  })
+  const offered = proposableVersions(programsQuery.data?.data ?? [])
+  const proposing = isProposing(program)
+  const today = todayIn(proposalTimeZone())
   const createMutation = useStudioSessionMutation({
     mutationFn: (input: { body: ClientInvitationCreate; command: CommandHeaders }) =>
       studioApi.createClientInvitation(current.organization_id, input.body, input.command),
   })
   const submitting = createMutation.isPending
 
+  /*
+   * The scope and the program are linked in both directions, so no invalid
+   * state is reachable and no control has to be disabled: choosing a program
+   * ticks the scope it needs, and un-ticking that scope drops the program.
+   * Disabling the checkbox instead would leave a dead control with its reason
+   * only in the program block, further down the form.
+   */
+  function chooseProgram(value: string): void {
+    setProgramErrors({})
+    if (value === NO_PROGRAM) {
+      setProgram(noProgram)
+      return
+    }
+    setProgram((draft) => ({ ...draft, versionId: value }))
+    setScopeCodes((chosen) =>
+      chosen.includes(TRAINING_SCOPE) ? chosen : toggleScope(chosen, TRAINING_SCOPE, catalog),
+    )
+  }
+
+  function toggleScopeRow(code: string): void {
+    const next = toggleScope(scopeCodes, code, catalog)
+    setScopeCodes(next)
+    if (code === TRAINING_SCOPE && !next.includes(TRAINING_SCOPE)) {
+      setProgram(noProgram)
+      setProgramErrors({})
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
-    const draft = { contact, scopeCodes }
+    if (submitting || blockedReason) return
+    const draft = { contact, scopeCodes, program }
     const found = validateDraft(draft)
+    const foundInProgram = validateProgramDraft(program, today)
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    setProgramErrors(foundInProgram)
+    if (Object.keys(found).length > 0 || Object.keys(foundInProgram).length > 0) return
 
     setFailure(undefined)
     try {
@@ -110,7 +195,15 @@ export function ClientInvitationForm() {
         setCommand(newCommand())
         return
       }
-      setFailure(caught instanceof StudioApiError ? invitationError(caught) : GENERIC_FAILURE)
+      if (caught instanceof StudioApiError && caught.code === 'guest-quota-exhausted') {
+        // The figure on screen was stale: read it again so the form explains itself.
+        await queryClient.invalidateQueries({
+          queryKey: studioQueryKeys.organizationClientsRoot(current.organization_id),
+        })
+      }
+      setFailure(
+        caught instanceof StudioApiError ? invitationError(caught, proposing) : GENERIC_FAILURE,
+      )
     }
   }
 
@@ -132,9 +225,14 @@ export function ClientInvitationForm() {
 
   if (sent) {
     /*
-     * A `Card`, as the team invitation confirms, and not a `SetupPanel`. That
-     * panel is two columns on a desktop: with nothing to put in the second one
-     * it left half the screen blank beside the message.
+     * A `Card` and not a `SetupPanel`: that panel is two columns on a desktop,
+     * and with nothing to put in the second one it left half the screen blank
+     * beside the message.
+     *
+     * The team's invitation used to confirm the same way and no longer does —
+     * its register already showed every fact its card repeated. This one is
+     * kept because the client directory does not: which permissions were asked
+     * for, and whether a program went with them, are said here or nowhere.
      */
     const asked = catalog.filter((scope) => sent.scope_codes.includes(scope.scope_code))
     return (
@@ -162,6 +260,12 @@ export function ClientInvitationForm() {
               <dt>Permisos pedidos</dt>
               <dd>{asked.map((scope) => scope.display_name).join(', ')}</dd>
             </div>
+            {sent.program_proposal ? (
+              <div data-client-invitation-program-sent>
+                <dt>Programa propuesto</dt>
+                <dd>{PROGRAM_NEEDS_THREE_YESES}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Vence</dt>
               <dd>
@@ -177,6 +281,8 @@ export function ClientInvitationForm() {
                 setSent(undefined)
                 setContact('')
                 setScopeCodes([])
+                setProgram(noProgram)
+                setProgramErrors({})
                 setErrors({})
                 setCommand(newCommand())
               }}
@@ -274,9 +380,7 @@ export function ClientInvitationForm() {
                   <Checkbox
                     id={`scope-${scope.scope_code}`}
                     checked={scopeCodes.includes(scope.scope_code)}
-                    onCheckedChange={() =>
-                      setScopeCodes((chosen) => toggleScope(chosen, scope.scope_code, catalog))
-                    }
+                    onCheckedChange={() => toggleScopeRow(scope.scope_code)}
                   />
                   {/* Name and summary on one line, not stacked: as two blocks
                       the pair read as unrelated and the gap between them was
@@ -289,7 +393,27 @@ export function ClientInvitationForm() {
                       boundary, which is the half worth keeping when there is
                       one line to spend. */}
                   <FieldLabel htmlFor={`scope-${scope.scope_code}`}>
-                    {`${scope.display_name}: ${scope.summary}`}
+                    {/* One flex item, not two. The name carries the weight and
+                        the summary does not, so the rows can be scanned by
+                        name — but as siblings of the label's own flex the two
+                        became columns, and on a phone the name stacked into a
+                        narrow one with the summary beside it. Stacking them is
+                        what the note above rejects; this separates them by
+                        weight inside a single line of text. */}
+                    <span data-client-invitation-scope-text>
+                      {/* The colon stays with the weight: bold alone let
+                          «…con nosotros Sesiones…» run together. */}
+                      <strong>{scope.display_name}:</strong> {scope.summary}
+                    </span>
+                    {/* The raised level, shown on the row it belongs to. The
+                        request and the list have to agree: a scope asked for at
+                        a level the reader cannot see is the thing the
+                        `read`-only rule exists to prevent. */}
+                    {proposing && scope.scope_code === TRAINING_SCOPE ? (
+                      <Badge variant="secondary" data-client-invitation-scope-level>
+                        registrar
+                      </Badge>
+                    ) : null}
                   </FieldLabel>
                 </Field>
               ))
@@ -298,10 +422,124 @@ export function ClientInvitationForm() {
             {errors.scopes ? <FieldError>{errors.scopes}</FieldError> : null}
           </FieldSet>
 
+          {programsEnabled ? (
+            <FieldSet data-client-invitation-program>
+              <FieldLegend>Programa inicial (opcional)</FieldLegend>
+
+              {programsQuery.isPending ? (
+                <FieldDescription role="status">
+                  <Spinner label="Cargando programas" />
+                  Cargando los programas publicados…
+                </FieldDescription>
+              ) : programsQuery.isError ? (
+                /* Not a blocker: the invitation works without a program, and
+                   saying so beats a dead end the professional cannot clear. */
+                <FieldDescription data-client-invitation-program-unavailable>
+                  No pudimos cargar los programas. Puedes enviar la invitación sin programa y
+                  proponerle uno después.
+                </FieldDescription>
+              ) : offered.length === 0 ? (
+                <FieldDescription data-client-invitation-program-empty>
+                  Todavía no hay ninguna versión de programa publicada. Solo se puede proponer una
+                  publicada, así que primero hay que publicarla en la biblioteca de la organización.
+                </FieldDescription>
+              ) : (
+                <>
+                  <Field>
+                    {/* No label of its own: the legend above already says
+                        «Programa inicial», and this is the only control under
+                        it. The name it needs for a screen reader is on the
+                        trigger, as the library's filters carry theirs. */}
+                    <Select
+                      value={program.versionId || NO_PROGRAM}
+                      onValueChange={(value) => chooseProgram(value ?? NO_PROGRAM)}
+                      items={[
+                        { value: NO_PROGRAM, label: 'Sin programa' },
+                        ...offered.map((entry) => ({
+                          value: entry.version_id,
+                          label: programLabel(
+                            entry.title,
+                            entry.version_number,
+                            entry.session_count,
+                          ),
+                        })),
+                      ]}
+                    >
+                      <SelectTrigger
+                        id="client-invitation-program"
+                        aria-label="Programa"
+                        data-studio-select-trigger
+                      >
+                        <SelectValue placeholder="Sin programa" />
+                      </SelectTrigger>
+                      <SelectContent align="start">
+                        <SelectItem value={NO_PROGRAM}>Sin programa</SelectItem>
+                        {offered.map((entry) => (
+                          <SelectItem key={entry.version_id} value={entry.version_id}>
+                            {programLabel(entry.title, entry.version_number, entry.session_count)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+
+                  {proposing ? (
+                    <>
+                      <Field data-invalid={Boolean(programErrors.startsOn)}>
+                        <FieldLabel htmlFor="client-invitation-program-start">Empieza</FieldLabel>
+                        <Input
+                          id="client-invitation-program-start"
+                          type="date"
+                          value={program.startsOn}
+                          min={today}
+                          aria-invalid={Boolean(programErrors.startsOn)}
+                          onChange={(event) => {
+                            setProgram((draft) => ({ ...draft, startsOn: event.target.value }))
+                            setProgramErrors({})
+                          }}
+                        />
+                        <FieldDescription>
+                          Es tentativo: si acepta después de esa fecha, el programa empieza el día
+                          que acepte.
+                        </FieldDescription>
+                        {programErrors.startsOn ? (
+                          <FieldError>{programErrors.startsOn}</FieldError>
+                        ) : null}
+                      </Field>
+
+                      {/* The sentence this block exists for: the invitation
+                          stops asking only to read, and she decides it apart. */}
+                      <FieldDescription data-client-invitation-program-consequence>
+                        {PROGRAM_RAISES_TRAINING}
+                      </FieldDescription>
+                    </>
+                  ) : null}
+                </>
+              )}
+            </FieldSet>
+          ) : null}
+
+          {quota ? (
+            <FieldDescription data-guest-quota-summary>{quotaSummary(quota)}</FieldDescription>
+          ) : null}
+
+          {blockedReason ? (
+            <Alert variant="warning" data-guest-quota-blocked>
+              <AlertTitle>No puedes invitar a nadie nuevo ahora</AlertTitle>
+              <AlertDescription>
+                {blockedReason} {QUOTA_RULE_NOTE}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           {failure ? <FieldError>{failure}</FieldError> : null}
 
           <SetupPanelActions>
-            <Button type="submit" size="lg" disabled={submitting || catalog.length === 0}>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={submitting || catalog.length === 0 || Boolean(blockedReason)}
+            >
               {submitting ? <Spinner label="Enviando la invitación" /> : null}
               {submitting ? 'Enviando…' : 'Enviar invitación'}
             </Button>
@@ -320,16 +558,10 @@ export function ClientInvitationForm() {
   )
 }
 
-const GENERIC_FAILURE =
-  'La conexión falló. Conservamos el intento para que puedas reintentar sin enviar dos invitaciones.'
+const NO_PROGRAM = 'none'
+const PROGRAM_PAGE_SIZE = 50
 
-function invitationError(error: StudioApiError): string {
-  if (error.status === 403) return 'Tu rol ya no permite invitar clientes en esta organización.'
-  if (error.status === 409) return 'Esa invitación ya se envió. Revisa el directorio.'
-  if (error.status === 422) return 'Revisa el correo y los permisos marcados.'
-  if (error.status === 429) {
-    return 'Se enviaron demasiadas invitaciones seguidas. Inténtalo más tarde.'
-  }
-  if (error.status === 503) return 'Invitar clientes está temporalmente deshabilitado.'
-  return GENERIC_FAILURE
+function programLabel(title: string, versionNumber: number, sessionCount: number): string {
+  const sessions = sessionCount === 1 ? '1 sesión' : `${sessionCount} sesiones`
+  return `${title} · v${versionNumber} · ${sessions}`
 }

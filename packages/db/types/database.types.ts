@@ -35,6 +35,36 @@ export type Database = {
         Args: never
         Returns: Database['identity']['Enums']['actor_kind']
       }
+      assistant_reads_for_herself: { Args: never; Returns: string }
+      assistant_recipient_attends: {
+        Args: { p_relationship_id: string }
+        Returns: boolean
+      }
+      assistant_relationship: { Args: never; Returns: string }
+      assistant_run: {
+        Args: never
+        Returns: {
+          recipient_membership_id: string
+          relationship_id: string
+          run_id: string
+          subject_person_id: string
+        }[]
+      }
+      assistant_subject: { Args: never; Returns: string }
+      backoffice_idle_limit: { Args: never; Returns: string }
+      backoffice_session_lifetime: { Args: never; Returns: string }
+      can_access: {
+        Args: {
+          p_level: 'read' | 'contribute'
+          p_relationship_id: string
+          p_scope_code: string
+        }
+        Returns: boolean
+      }
+      can_read_frozen: {
+        Args: { p_case_id: string; p_resource: string; p_scope_code: string }
+        Returns: boolean
+      }
       can_read_membership_event: {
         Args: { p_membership_id: string }
         Returns: boolean
@@ -46,6 +76,25 @@ export type Database = {
         Returns: string
       }
       counts_platform_metrics: { Args: never; Returns: boolean }
+      frozen_case_covers_person: {
+        Args: { p_person_id: string }
+        Returns: boolean
+      }
+      frozen_case_covers_relationship: {
+        Args: { p_relationship_id: string }
+        Returns: boolean
+      }
+      grant_of: {
+        Args: { p_relationship_id: string; p_scope_code: string }
+        Returns: {
+          access_level: 'read' | 'contribute'
+          grant_id: string
+          organization_id: string
+          person_id: string
+          purpose: string
+          scope_definition_id: string
+        }[]
+      }
       has_active_relationship: {
         Args: { p_organization_id: string }
         Returns: boolean
@@ -67,6 +116,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      has_service_block: {
+        Args: { p_relationship_id: string }
+        Returns: boolean
+      }
+      historical_case_exercisable: {
+        Args: { p_case_id: string }
+        Returns: boolean
+      }
       holds_backoffice_duty: { Args: { p_duty_code: string }; Returns: boolean }
       is_self: { Args: { target_person_id: string }; Returns: boolean }
       open_contract_scope: {
@@ -76,10 +133,21 @@ export type Database = {
       org: { Args: never; Returns: string }
       owns_membership: { Args: { p_membership_id: string }; Returns: boolean }
       person: { Args: never; Returns: string }
+      reads_frozen_session: {
+        Args: {
+          p_context_relationship_id: string
+          p_ended_at: string
+          p_is_autonomous: boolean
+          p_person_id: string
+          p_session_id: string
+        }
+        Returns: boolean
+      }
       reads_under_break_glass: {
         Args: { p_category: string; p_subject_person_id: string }
         Returns: boolean
       }
+      run: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never
@@ -468,6 +536,50 @@ export type Database = {
           },
         ]
       }
+      movement_revisions: {
+        Row: {
+          actor_membership_id: string
+          after: Json
+          before: Json
+          created_at: string
+          id: string
+          movement_id: string
+          organization_id: string
+          revision_from: number
+          revision_to: number
+        }
+        Insert: {
+          actor_membership_id: string
+          after: Json
+          before: Json
+          created_at?: string
+          id: string
+          movement_id: string
+          organization_id: string
+          revision_from: number
+          revision_to: number
+        }
+        Update: {
+          actor_membership_id?: string
+          after?: Json
+          before?: Json
+          created_at?: string
+          id?: string
+          movement_id?: string
+          organization_id?: string
+          revision_from?: number
+          revision_to?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_movement_revisions_movement'
+            columns: ['movement_id']
+            isOneToOne: false
+            referencedRelation: 'movements'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       movement_variants: {
         Row: {
           base_movement_id: string
@@ -511,36 +623,42 @@ export type Database = {
         Row: {
           content_scope: Database['catalog']['Enums']['content_scope']
           created_at: string
+          created_by_membership_id: string | null
           discipline_code: string
           id: string
           name: string
           normalized_name: string
           owner_organization_id: string | null
           owner_person_id: string | null
+          revision_number: number
           status: Database['catalog']['Enums']['publication_status']
           successor_movement_id: string | null
         }
         Insert: {
           content_scope: Database['catalog']['Enums']['content_scope']
           created_at?: string
+          created_by_membership_id?: string | null
           discipline_code: string
           id?: string
           name: string
           normalized_name: string
           owner_organization_id?: string | null
           owner_person_id?: string | null
+          revision_number?: number
           status?: Database['catalog']['Enums']['publication_status']
           successor_movement_id?: string | null
         }
         Update: {
           content_scope?: Database['catalog']['Enums']['content_scope']
           created_at?: string
+          created_by_membership_id?: string | null
           discipline_code?: string
           id?: string
           name?: string
           normalized_name?: string
           owner_organization_id?: string | null
           owner_person_id?: string | null
+          revision_number?: number
           status?: Database['catalog']['Enums']['publication_status']
           successor_movement_id?: string | null
         }
@@ -751,6 +869,20 @@ export type Database = {
           result: Json
         }[]
       }
+      archive_global_equipment: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_code: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       archive_global_movement: {
         Args: {
           p_actor_person_id: string
@@ -759,6 +891,42 @@ export type Database = {
           p_idempotency_key: string
           p_movement_id: string
           p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      archive_organization_movement: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_movement_id: string
+          p_organization_id: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      clean_movement_aliases: {
+        Args: { p_aliases: string[]; p_normalized_name: string }
+        Returns: string[]
+      }
+      create_organization_movement: {
+        Args: {
+          p_aliases: string[]
+          p_command_id: string
+          p_discipline_code: string
+          p_equipment: string[]
+          p_idempotency_key: string
+          p_name: string
+          p_organization_id: string
+          p_person_id: string
+          p_request_hash: string
+          p_variant: Json
         }
         Returns: {
           replayed: boolean
@@ -779,8 +947,13 @@ export type Database = {
           result: Json
         }[]
       }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       global_catalog_entry_projection: {
         Args: { p_id: string; p_kind: string }
+        Returns: Json
+      }
+      global_catalog_equipment_projection: {
+        Args: { p_id: string }
         Returns: Json
       }
       list_activity_type_result_contracts: {
@@ -800,6 +973,7 @@ export type Database = {
       list_activity_types: {
         Args: never
         Returns: {
+          activity_family: Database['catalog']['Enums']['activity_family']
           code: string
           discipline_code: string
           id: string
@@ -833,6 +1007,14 @@ export type Database = {
           name: string
         }[]
       }
+      list_result_contract_versions: {
+        Args: {
+          p_activity_type_id: string
+          p_actor_person_id: string
+          p_actor_session_id: string
+        }
+        Returns: Json
+      }
       movement_cursor: {
         Args: { p_id: string; p_name: string }
         Returns: string
@@ -844,7 +1026,17 @@ export type Database = {
           sort_name: string
         }[]
       }
+      movement_equipment_ids: { Args: { p_codes: string[] }; Returns: string[] }
+      movement_in_use: { Args: { p_movement_id: string }; Returns: boolean }
+      movement_revision_document: {
+        Args: { p_movement_id: string }
+        Returns: Json
+      }
       normalize_movement_name: { Args: { p_name: string }; Returns: string }
+      organization_movement_document: {
+        Args: { p_movement_id: string }
+        Returns: Json
+      }
       publish_activity_type: {
         Args: {
           p_actor_person_id: string
@@ -862,6 +1054,21 @@ export type Database = {
         }[]
       }
       publish_discipline: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_code: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_name: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      publish_global_equipment: {
         Args: {
           p_actor_person_id: string
           p_actor_session_id: string
@@ -930,16 +1137,86 @@ export type Database = {
         Returns: Json
       }
       read_muscles: { Args: { p_person_id: string }; Returns: Json }
+      read_organization_movement: {
+        Args: {
+          p_movement_id: string
+          p_organization_id: string
+          p_person_id: string
+        }
+        Returns: Json
+      }
+      replace_movement_details: {
+        Args: {
+          p_aliases: string[]
+          p_equipment_ids: string[]
+          p_movement_id: string
+          p_replace_variant: boolean
+          p_variant: Json
+        }
+        Returns: undefined
+      }
       require_catalog_reader: { Args: never; Returns: string }
       require_global_catalog_curator: {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: undefined
       }
+      require_movement_member: {
+        Args: {
+          p_capability: string
+          p_organization_id: string
+          p_person_id: string
+        }
+        Returns: string
+      }
       result_contract_projection: {
         Args: { p_contract_id: string }
         Returns: Json
       }
+      search_organization_movements: {
+        Args: {
+          p_cursor: string
+          p_discipline_code: string
+          p_include_archived: boolean
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_query: string
+        }
+        Returns: Json
+      }
+      set_global_movement_equipment: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_items: Json
+          p_movement_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       suggest_movement: { Args: { p_name: string }; Returns: string }
+      update_organization_movement: {
+        Args: {
+          p_changes: Json
+          p_command_id: string
+          p_expected_revision: number
+          p_idempotency_key: string
+          p_movement_id: string
+          p_organization_id: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      valid_movement_variant: { Args: { p_variant: Json }; Returns: boolean }
     }
     Enums: {
       activity_family: 'strength' | 'endurance' | 'interval' | 'mobility'
@@ -1051,6 +1328,7 @@ export type Database = {
           access_token_expires_at: string
           assurance_level: number
           assurance_verified_at: string | null
+          authenticated_at: string | null
           authentication_method: string | null
           created_at: string
           id: string
@@ -1069,6 +1347,7 @@ export type Database = {
           access_token_expires_at: string
           assurance_level?: number
           assurance_verified_at?: string | null
+          authenticated_at?: string | null
           authentication_method?: string | null
           created_at?: string
           id?: string
@@ -1087,6 +1366,7 @@ export type Database = {
           access_token_expires_at?: string
           assurance_level?: number
           assurance_verified_at?: string | null
+          authenticated_at?: string | null
           authentication_method?: string | null
           created_at?: string
           id?: string
@@ -1191,25 +1471,57 @@ export type Database = {
           },
         ]
       }
+      body_photo_days: {
+        Row: {
+          person_id: string
+          photos: number
+          taken_on: string
+        }
+        Insert: {
+          person_id: string
+          photos: number
+          taken_on: string
+        }
+        Update: {
+          person_id?: string
+          photos?: number
+          taken_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_body_photo_days_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       body_photo_disposals: {
         Row: {
           id: string
           media_ref: string
+          next_attempt_at: string | null
           person_id: string
+          purge_attempts: number
           requested_at: string
           sealed_at: string | null
         }
         Insert: {
           id?: string
           media_ref: string
+          next_attempt_at?: string | null
           person_id: string
+          purge_attempts?: number
           requested_at?: string
           sealed_at?: string | null
         }
         Update: {
           id?: string
           media_ref?: string
+          next_attempt_at?: string | null
           person_id?: string
+          purge_attempts?: number
           requested_at?: string
           sealed_at?: string | null
         }
@@ -1220,6 +1532,44 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'people'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      body_photo_shares: {
+        Row: {
+          body_photo_id: string
+          id: string
+          person_id: string
+          relationship_id: string
+          shared_at: string
+          status: string
+          withdrawn_at: string | null
+        }
+        Insert: {
+          body_photo_id: string
+          id?: string
+          person_id: string
+          relationship_id: string
+          shared_at?: string
+          status?: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          body_photo_id?: string
+          id?: string
+          person_id?: string
+          relationship_id?: string
+          shared_at?: string
+          status?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_body_photo_shares_photo'
+            columns: ['body_photo_id', 'person_id']
+            isOneToOne: false
+            referencedRelation: 'body_photos'
+            referencedColumns: ['id', 'person_id']
           },
         ]
       }
@@ -1432,6 +1782,24 @@ export type Database = {
           },
         ]
       }
+      erased_provider_subjects: {
+        Row: {
+          erased_at: string
+          provider: string
+          subject: string
+        }
+        Insert: {
+          erased_at?: string
+          provider: string
+          subject: string
+        }
+        Update: {
+          erased_at?: string
+          provider?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       fitness_profile_claims: {
         Row: {
           attribute_code: string
@@ -1603,7 +1971,10 @@ export type Database = {
           action_kind: Database['identity']['Enums']['identity_action_kind']
           cancelled_at: string | null
           case_reference: string | null
+          code_attempts: number
+          code_hash: string | null
           confirmed_at: string | null
+          confirming_session_id: string | null
           contact_fingerprint: string
           contact_hint: string
           created_at: string
@@ -1617,6 +1988,7 @@ export type Database = {
           initiated_by_kind: string
           initiated_by_person_id: string
           person_id: string
+          proposed_email: string | null
           status: Database['identity']['Enums']['identity_action_status']
           updated_at: string
         }
@@ -1625,7 +1997,10 @@ export type Database = {
           action_kind: Database['identity']['Enums']['identity_action_kind']
           cancelled_at?: string | null
           case_reference?: string | null
+          code_attempts?: number
+          code_hash?: string | null
           confirmed_at?: string | null
+          confirming_session_id?: string | null
           contact_fingerprint: string
           contact_hint: string
           created_at?: string
@@ -1639,6 +2014,7 @@ export type Database = {
           initiated_by_kind: string
           initiated_by_person_id: string
           person_id: string
+          proposed_email?: string | null
           status?: Database['identity']['Enums']['identity_action_status']
           updated_at?: string
         }
@@ -1647,7 +2023,10 @@ export type Database = {
           action_kind?: Database['identity']['Enums']['identity_action_kind']
           cancelled_at?: string | null
           case_reference?: string | null
+          code_attempts?: number
+          code_hash?: string | null
           confirmed_at?: string | null
+          confirming_session_id?: string | null
           contact_fingerprint?: string
           contact_hint?: string
           created_at?: string
@@ -1661,6 +2040,7 @@ export type Database = {
           initiated_by_kind?: string
           initiated_by_person_id?: string
           person_id?: string
+          proposed_email?: string | null
           status?: Database['identity']['Enums']['identity_action_status']
           updated_at?: string
         }
@@ -1695,10 +2075,15 @@ export type Database = {
           id: string
           invitation_id: string
           kind: Database['identity']['Enums']['invitation_intent_kind']
+          materialized_assignment_id: string | null
           materialized_membership_id: string | null
           materialized_relationship_id: string | null
+          proposed_program_version_id: string | null
           proposed_role_code: string | null
+          proposed_starts_on: string | null
+          proposed_timezone: string | null
           status: Database['identity']['Enums']['invitation_intent_status']
+          unmaterialized_reason: string | null
           updated_at: string
         }
         Insert: {
@@ -1707,10 +2092,15 @@ export type Database = {
           id?: string
           invitation_id: string
           kind: Database['identity']['Enums']['invitation_intent_kind']
+          materialized_assignment_id?: string | null
           materialized_membership_id?: string | null
           materialized_relationship_id?: string | null
+          proposed_program_version_id?: string | null
           proposed_role_code?: string | null
+          proposed_starts_on?: string | null
+          proposed_timezone?: string | null
           status?: Database['identity']['Enums']['invitation_intent_status']
+          unmaterialized_reason?: string | null
           updated_at?: string
         }
         Update: {
@@ -1719,10 +2109,15 @@ export type Database = {
           id?: string
           invitation_id?: string
           kind?: Database['identity']['Enums']['invitation_intent_kind']
+          materialized_assignment_id?: string | null
           materialized_membership_id?: string | null
           materialized_relationship_id?: string | null
+          proposed_program_version_id?: string | null
           proposed_role_code?: string | null
+          proposed_starts_on?: string | null
+          proposed_timezone?: string | null
           status?: Database['identity']['Enums']['invitation_intent_status']
+          unmaterialized_reason?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1927,9 +2322,45 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          category: string
+          channel: string
+          enabled: boolean
+          id: string
+          person_id: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          channel: string
+          enabled: boolean
+          id?: string
+          person_id: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          channel?: string
+          enabled?: boolean
+          id?: string
+          person_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_notification_preferences_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       onboarding_attempts: {
         Row: {
           account_id: string
+          activation_store: string | null
           biological_sex_answered_at: string | null
           created_at: string
           expires_at: string
@@ -1945,6 +2376,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          activation_store?: string | null
           biological_sex_answered_at?: string | null
           created_at?: string
           expires_at: string
@@ -1960,6 +2392,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          activation_store?: string | null
           biological_sex_answered_at?: string | null
           created_at?: string
           expires_at?: string
@@ -2012,6 +2445,48 @@ export type Database = {
             columns: ['onboarding_attempt_id']
             isOneToOne: false
             referencedRelation: 'onboarding_attempts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      password_changes: {
+        Row: {
+          access_account_id: string
+          created_at: string
+          id: string
+          keep_session_id: string | null
+          outcome: string
+          person_id: string
+        }
+        Insert: {
+          access_account_id: string
+          created_at?: string
+          id: string
+          keep_session_id?: string | null
+          outcome: string
+          person_id: string
+        }
+        Update: {
+          access_account_id?: string
+          created_at?: string
+          id?: string
+          keep_session_id?: string | null
+          outcome?: string
+          person_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_password_changes_account'
+            columns: ['access_account_id']
+            isOneToOne: false
+            referencedRelation: 'access_accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'fk_password_changes_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
             referencedColumns: ['id']
           },
         ]
@@ -2074,6 +2549,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           family_name: string
+          founding_member_number: number | null
           given_name: string
           id: string
           status: Database['identity']['Enums']['person_status']
@@ -2090,6 +2566,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           family_name: string
+          founding_member_number?: number | null
           given_name: string
           id?: string
           status?: Database['identity']['Enums']['person_status']
@@ -2106,6 +2583,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           family_name?: string
+          founding_member_number?: number | null
           given_name?: string
           id?: string
           status?: Database['identity']['Enums']['person_status']
@@ -2113,6 +2591,126 @@ export type Database = {
           username?: string | null
         }
         Relationships: []
+      }
+      person_notifications: {
+        Row: {
+          category: string
+          id: string
+          kind: string
+          occurred_at: string
+          organization_id: string | null
+          person_id: string
+          read_at: string | null
+          source_event_id: string
+          subject_id: string
+          subject_type: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          kind: string
+          occurred_at: string
+          organization_id?: string | null
+          person_id: string
+          read_at?: string | null
+          source_event_id: string
+          subject_id: string
+          subject_type: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          organization_id?: string | null
+          person_id?: string
+          read_at?: string | null
+          source_event_id?: string
+          subject_id?: string
+          subject_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_notifications_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      person_preferences: {
+        Row: {
+          distance_unit: string | null
+          locale: string | null
+          mass_unit: string | null
+          person_id: string
+          updated_at: string
+        }
+        Insert: {
+          distance_unit?: string | null
+          locale?: string | null
+          mass_unit?: string | null
+          person_id: string
+          updated_at?: string
+        }
+        Update: {
+          distance_unit?: string | null
+          locale?: string | null
+          mass_unit?: string | null
+          person_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_preferences_person'
+            columns: ['person_id']
+            isOneToOne: true
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      person_push_devices: {
+        Row: {
+          id: string
+          last_seen_at: string
+          person_id: string
+          platform: string
+          push_token: string
+          registered_at: string
+          retired_at: string | null
+          retired_reason: string | null
+        }
+        Insert: {
+          id: string
+          last_seen_at?: string
+          person_id: string
+          platform: string
+          push_token: string
+          registered_at?: string
+          retired_at?: string | null
+          retired_reason?: string | null
+        }
+        Update: {
+          id?: string
+          last_seen_at?: string
+          person_id?: string
+          platform?: string
+          push_token?: string
+          registered_at?: string
+          retired_at?: string | null
+          retired_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_person_push_devices_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
       }
       professional_credential_verifications: {
         Row: {
@@ -2343,6 +2941,7 @@ export type Database = {
           created_at: string
           data_classification_code: string
           id: string
+          multivalued: boolean
           name: string
           unit_dimension: string | null
           value_kind: string
@@ -2353,6 +2952,7 @@ export type Database = {
           created_at?: string
           data_classification_code: string
           id?: string
+          multivalued?: boolean
           name: string
           unit_dimension?: string | null
           value_kind: string
@@ -2363,11 +2963,44 @@ export type Database = {
           created_at?: string
           data_classification_code?: string
           id?: string
+          multivalued?: boolean
           name?: string
           unit_dimension?: string | null
           value_kind?: string
         }
         Relationships: []
+      }
+      surface_preferences: {
+        Row: {
+          created_at: string
+          person_id: string
+          surface: Database['identity']['Enums']['access_session_surface']
+          theme: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          person_id: string
+          surface: Database['identity']['Enums']['access_session_surface']
+          theme: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          person_id?: string
+          surface?: Database['identity']['Enums']['access_session_surface']
+          theme?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_surface_preferences_person'
+            columns: ['person_id']
+            isOneToOne: false
+            referencedRelation: 'people'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
     Views: {
@@ -2396,10 +3029,12 @@ export type Database = {
           p_idempotency_key: string
           p_privacy_notice_accepted: boolean
           p_request_hash: string
+          p_store?: string
           p_terms_accepted: boolean
         }
         Returns: string
       }
+      anonymize_person: { Args: { p_person_id: string }; Returns: undefined }
       associate_onboarding_invitation: {
         Args: {
           p_account_id: string
@@ -2424,6 +3059,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      body_photo_share_document: {
+        Args: { p_body_photo_id: string; p_relationship_id: string }
+        Returns: Json
+      }
       body_progress_projection: { Args: { p_record_id: string }; Returns: Json }
       cancel_account_recovery: {
         Args: {
@@ -2441,6 +3080,14 @@ export type Database = {
           result: Json
         }[]
       }
+      claim_body_photo_disposals: {
+        Args: { p_limit: number }
+        Returns: {
+          id: string
+          media_ref: string
+          purge_attempts: number
+        }[]
+      }
       client_invitation_projection: {
         Args: { p_invitation_id: string }
         Returns: {
@@ -2449,10 +3096,27 @@ export type Database = {
           expires_at: string
           invitation_id: string
           invitation_intent_id: string
+          program_proposal: Json
           scope_codes: string[]
           status: string
         }[]
       }
+      client_program_outcome: {
+        Args: { p_invitation_id: string }
+        Returns: Json
+      }
+      client_proposal_hash: {
+        Args: {
+          p_channel: string
+          p_contact: string
+          p_organization_id: string
+          p_program_starts_on: string
+          p_program_version_id: string
+          p_scope_codes: string[]
+        }
+        Returns: string
+      }
+      close_access: { Args: { p_person_id: string }; Returns: string[] }
       complete_backoffice_authentication: {
         Args: {
           p_access_token_expires_at: string
@@ -2467,6 +3131,10 @@ export type Database = {
           session_id: string
         }[]
       }
+      complete_email_change: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
       consume_account_recovery_send: {
         Args: { p_person_id: string }
         Returns: undefined
@@ -2479,10 +3147,78 @@ export type Database = {
         }
         Returns: undefined
       }
+      correct_health_context: {
+        Args: {
+          p_body_area: string
+          p_claim_id: string
+          p_command_id: string
+          p_context_type: string
+          p_description: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+          p_valid_from: string
+          p_valid_to: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      correct_own_biological_sex: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+          p_value: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      correct_own_name: {
+        Args: {
+          p_command_id: string
+          p_family_name: string
+          p_given_name: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+          p_username: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      correct_own_phone: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_phone: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       create_access_session: {
         Args: {
           p_access_account_id: string
           p_access_token_expires_at: string
+          p_authenticated_at?: string
           p_provider_session_id: string
           p_surface: Database['identity']['Enums']['access_session_surface']
           p_token_ciphertext: string
@@ -2498,9 +3234,17 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: Json
       }
+      credential_verification_is_effective: {
+        Args: { p_person_id: string; p_type: string; p_verification_id: string }
+        Returns: boolean
+      }
       credential_verification_method_for: {
         Args: { p_credential_type_code: string }
         Returns: string
+      }
+      current_available_equipment: {
+        Args: { p_person_id: string }
+        Returns: Json
       }
       current_focus_areas: { Args: { p_person_id: string }; Returns: string[] }
       decide_client_invitation: {
@@ -2509,9 +3253,11 @@ export type Database = {
           p_idempotency_key: string
           p_intent_id: string
           p_person_id: string
+          p_program_decision?: string
           p_relationship_decision: string
           p_request_hash: string
           p_scope_decisions: Json
+          p_timezone?: string
           p_token_hash: string
         }
         Returns: {
@@ -2521,6 +3267,7 @@ export type Database = {
           invitation_intent_id: string
           invitation_status: string
           organization_id: string
+          program_proposal: Json
           relationship_id: string
           replayed: boolean
         }[]
@@ -2554,9 +3301,11 @@ export type Database = {
           p_intent_id: string
           p_invitation_id: string
           p_person_id: string
+          p_program_decision?: string
           p_relationship_decision: string
           p_request_hash: string
           p_scope_decisions: Json
+          p_timezone?: string
         }
         Returns: {
           granted_scope_codes: string[]
@@ -2565,6 +3314,7 @@ export type Database = {
           invitation_intent_id: string
           invitation_status: string
           organization_id: string
+          program_proposal: Json
           relationship_id: string
           replayed: boolean
         }[]
@@ -2608,6 +3358,21 @@ export type Database = {
           organization_id: string
           proposed_role_code: string
           replayed: boolean
+        }[]
+      }
+      declare_available_equipment: {
+        Args: {
+          p_command_id: string
+          p_equipment: string[]
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
         }[]
       }
       declare_biological_sex: {
@@ -2738,13 +3503,58 @@ export type Database = {
         }
         Returns: string
       }
+      effective_credential_verification: {
+        Args: { p_person_id: string; p_type: string }
+        Returns: string
+      }
+      email_allowed_for_event: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
+      email_change_code_hash: {
+        Args: { p_code: string; p_request_id: string }
+        Returns: string
+      }
+      email_contact_for_event: { Args: { p_event_id: string }; Returns: string }
+      email_locale_for_event: { Args: { p_event_id: string }; Returns: string }
+      erase_body: { Args: { p_person_id: string }; Returns: undefined }
+      erase_health: { Args: { p_person_id: string }; Returns: undefined }
+      erase_my_account: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      erase_training_profile: {
+        Args: { p_person_id: string }
+        Returns: undefined
+      }
       expire_backoffice_authentication_attempts: {
         Args: { p_limit: number }
         Returns: number
       }
+      expire_backoffice_sessions: { Args: { p_limit: number }; Returns: number }
       expire_staff_invitations: { Args: { p_limit?: number }; Returns: number }
       fail_account_recovery_delivery: {
         Args: { p_event_id: string }
+        Returns: undefined
+      }
+      fail_email_change_apply: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      fail_email_change_delivery: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      forget_assistant_notices: {
+        Args: { p_person_id: string; p_subject_id: string }
         Returns: undefined
       }
       get_my_professional_context: {
@@ -2760,6 +3570,9 @@ export type Database = {
           p_idempotency_key: string
           p_organization_id: string
           p_person_id: string
+          p_program_starts_on?: string
+          p_program_timezone?: string
+          p_program_version_id?: string
           p_request_hash: string
           p_scope_options: Json
           p_token_hash: string
@@ -2771,6 +3584,7 @@ export type Database = {
           expires_at: string
           invitation_id: string
           invitation_intent_id: string
+          program_proposal: Json
           replayed: boolean
           reused: boolean
           scope_codes: string[]
@@ -2829,6 +3643,39 @@ export type Database = {
         }
         Returns: Json
       }
+      list_client_body_progress: {
+        Args: {
+          p_cursor_id: string
+          p_cursor_measured_on: string
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_subject_person_id: string
+        }
+        Returns: Json
+      }
+      list_client_health_context: {
+        Args: {
+          p_cursor_id: string
+          p_cursor_valid_from: string
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_subject_person_id: string
+        }
+        Returns: Json
+      }
+      list_client_shared_body_photos: {
+        Args: {
+          p_cursor_id: string
+          p_cursor_taken_on: string
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_subject_person_id: string
+        }
+        Returns: Json
+      }
       list_credential_verification_requests: {
         Args: {
           p_actor_person_id: string
@@ -2875,6 +3722,19 @@ export type Database = {
           last_valid_to: string
         }[]
       }
+      list_frozen_body_progress: {
+        Args: {
+          p_case_id: string
+          p_cursor_id: string
+          p_cursor_measured_on: string
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_relationship_id: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
       list_health_context: {
         Args: {
           p_before_id?: string
@@ -2897,6 +3757,19 @@ export type Database = {
           organization_id: string
           organization_name: string
         }[]
+      }
+      list_my_notices: {
+        Args: {
+          p_before_id: string
+          p_before_occurred_at: string
+          p_filter: string
+          p_issuer: string
+          p_limit: number
+          p_provider: string
+          p_subject: string
+          p_with_assistant?: boolean
+        }
+        Returns: Json
       }
       list_staff_invitations: {
         Args: {
@@ -2932,6 +3805,7 @@ export type Database = {
           person_id: string
           person_status: string
           provider_session_id: string
+          recent_authentication_expires_at: string
           session_id: string
           token_ciphertext: string
           token_version: number
@@ -2988,6 +3862,65 @@ export type Database = {
           provider_session_id: string
         }[]
       }
+      mark_my_notice_read: {
+        Args: {
+          p_issuer: string
+          p_notice_id: string
+          p_provider: string
+          p_subject: string
+        }
+        Returns: Json
+      }
+      notice_decision: {
+        Args: { p_kind: string; p_subject_id: string }
+        Returns: {
+          awaiting: boolean
+          expires_at: string
+        }[]
+      }
+      notice_document: { Args: { p_notice_id: string }; Returns: Json }
+      notice_names: {
+        Args: {
+          p_kind: string
+          p_organization_id: string
+          p_subject_id: string
+        }
+        Returns: Json
+      }
+      notification_categories: { Args: never; Returns: string[] }
+      notification_channel_available: {
+        Args: { p_channel: string; p_person_id: string }
+        Returns: boolean
+      }
+      notification_preferences_document: {
+        Args: { p_person_id: string }
+        Returns: Json
+      }
+      open_client_category: {
+        Args: {
+          p_organization_id: string
+          p_person_id: string
+          p_purpose: string
+          p_resource: string
+          p_scope_code: string
+          p_subject_person_id: string
+        }
+        Returns: {
+          grant_id: string
+          relationship_id: string
+          scope_definition_id: string
+          scope_version: number
+        }[]
+      }
+      open_client_shared_body_photo: {
+        Args: {
+          p_body_photo_id: string
+          p_organization_id: string
+          p_person_id: string
+          p_subject_person_id: string
+        }
+        Returns: Json
+      }
       open_credential_verification_renewal: {
         Args: {
           p_actor_person_id: string
@@ -3000,6 +3933,24 @@ export type Database = {
         Returns: {
           replayed: boolean
           result: Json
+        }[]
+      }
+      own_email_change_document: {
+        Args: { p_person_id: string }
+        Returns: Json
+      }
+      own_name_document: { Args: { p_person_id: string }; Returns: Json }
+      person_preferences_document: {
+        Args: { p_person_id: string }
+        Returns: Json
+      }
+      prepare_account_link: {
+        Args: { p_event_id: string }
+        Returns: {
+          link_state: string
+          person_id: string
+          store: string
+          verified_email: string
         }[]
       }
       prepare_account_recovery_delivery: {
@@ -3029,6 +3980,26 @@ export type Database = {
           token_key_version: number
         }[]
       }
+      prepare_email_change_apply: {
+        Args: { p_event_id: string }
+        Returns: {
+          apply_state: string
+          keep_session: string
+          new_email: string
+          previous_email: string
+          request_id: string
+          subject: string
+        }[]
+      }
+      prepare_email_change_delivery: {
+        Args: { p_event_id: string }
+        Returns: {
+          contact: string
+          delivery_state: string
+          expires_at: string
+          request_id: string
+        }[]
+      }
       prepare_ownership_invitation_delivery: {
         Args: { p_event_id: string }
         Returns: {
@@ -3038,6 +4009,28 @@ export type Database = {
           invitation_id: string
           organization_name: string
           token_key_version: number
+        }[]
+      }
+      prepare_password_change: {
+        Args: {
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_subject: string
+        }
+        Returns: {
+          password_state: string
+          sign_in_email: string
+        }[]
+      }
+      prepare_password_change_notice: {
+        Args: { p_event_id: string }
+        Returns: {
+          change_id: string
+          keep_session: string
+          notice_state: string
+          sign_in_email: string
+          subject: string
         }[]
       }
       prepare_staff_invitation_delivery: {
@@ -3074,6 +4067,39 @@ export type Database = {
         Args: { p_profile_id: string }
         Returns: Json
       }
+      push_device_projection: { Args: { p_device_id: string }; Returns: Json }
+      put_my_notification_preferences: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_preferences: Json
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          preferences: Json
+          replayed: boolean
+        }[]
+      }
+      put_my_preferences: {
+        Args: {
+          p_command_id: string
+          p_distance_unit: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_locale: string
+          p_mass_unit: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          preferences: Json
+          replayed: boolean
+        }[]
+      }
       put_professional_profile: {
         Args: {
           p_bio: string
@@ -3090,12 +4116,33 @@ export type Database = {
           replayed: boolean
         }[]
       }
+      put_studio_preferences: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_request_hash: string
+          p_theme: string
+        }
+        Returns: {
+          preferences: Json
+          replayed: boolean
+        }[]
+      }
       read_account_recovery: {
         Args: {
           p_actor_person_id: string
           p_actor_session_id: string
           p_case_reference: string
           p_person_id: string
+        }
+        Returns: Json
+      }
+      read_client_training_profile: {
+        Args: {
+          p_organization_id: string
+          p_person_id: string
+          p_subject_person_id: string
         }
         Returns: Json
       }
@@ -3118,11 +4165,29 @@ export type Database = {
           invited_by: string
           organization_display_name: string
           organization_id: string
+          program_proposal: Json
           responsible_party: Json
           scope_options: Json
           status: string
         }[]
       }
+      read_my_notification_preferences: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
+      read_my_preferences: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
+      read_own_identity: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
+      read_own_profile: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: Json
+      }
+      read_studio_preferences: { Args: { p_person_id: string }; Returns: Json }
       read_training_profile: {
         Args: { p_person_id: string }
         Returns: {
@@ -3133,6 +4198,7 @@ export type Database = {
           training_experience: string
         }[]
       }
+      recent_authentication_window: { Args: never; Returns: string }
       record_account_recovery_access: {
         Args: { p_actor_person_id: string; p_person_id: string }
         Returns: undefined
@@ -3194,6 +4260,14 @@ export type Database = {
           value_numeric: number
         }[]
       }
+      record_email_change_code: {
+        Args: { p_code: string; p_event_id: string }
+        Returns: undefined
+      }
+      record_founding_number: {
+        Args: { p_number: number; p_person_id: string }
+        Returns: undefined
+      }
       record_health_context: {
         Args: {
           p_body_area: string
@@ -3213,6 +4287,20 @@ export type Database = {
           result: Json
         }[]
       }
+      record_password_change: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_keep_session_id: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
+        }[]
+      }
       recover_backoffice_totp_factor: {
         Args: {
           p_approved_by_person_id: string
@@ -3222,10 +4310,47 @@ export type Database = {
         }
         Returns: string
       }
+      register_my_push_device: {
+        Args: {
+          p_command_id: string
+          p_device_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_platform: string
+          p_provider: string
+          p_push_token: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          device: Json
+          replayed: boolean
+        }[]
+      }
+      reject_password_change: {
+        Args: { p_issuer: string; p_provider: string; p_subject: string }
+        Returns: undefined
+      }
+      request_email_change: {
+        Args: {
+          p_command_id: string
+          p_email: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       require_account_recovery_assistant: {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: string
       }
+      require_body_photos: { Args: { p_person_id: string }; Returns: undefined }
       require_credential_verifier: {
         Args: { p_actor_person_id: string; p_actor_session_id: string }
         Returns: undefined
@@ -3236,6 +4361,10 @@ export type Database = {
       }
       require_professional_actor: {
         Args: { p_person_id: string }
+        Returns: undefined
+      }
+      require_recent_studio_authentication: {
+        Args: { p_session_id: string }
         Returns: undefined
       }
       require_space_person: {
@@ -3319,9 +4448,22 @@ export type Database = {
           invited_by: string
           organization_display_name: string
           organization_id: string
+          program_proposal: Json
           responsible_party: Json
           scope_options: Json
           status: string
+        }[]
+      }
+      resolve_notice_target: {
+        Args: { p_event_type: string; p_payload: Json }
+        Returns: {
+          category: string
+          kind: string
+          leaves_app: boolean
+          organization_id: string
+          recipient: string
+          subject_id: string
+          subject_type: string
         }[]
       }
       resolve_or_create_access_account: {
@@ -3356,6 +4498,20 @@ export type Database = {
           proposed_role_code: string
           responsible_party: Json
           status: string
+        }[]
+      }
+      retire_my_push_device: {
+        Args: {
+          p_command_id: string
+          p_device_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
         }[]
       }
       retire_professional_credential: {
@@ -3430,6 +4586,32 @@ export type Database = {
       seal_body_photo_disposal: {
         Args: { p_media_ref: string; p_person_id: string }
         Returns: undefined
+      }
+      seal_swept_body_photo_disposal: {
+        Args: { p_disposal_id: string }
+        Returns: boolean
+      }
+      share_body_photo: {
+        Args: {
+          p_body_photo_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_relationship_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      shared_scope: {
+        Args: { p_relationship_id: string; p_scope_code: string }
+        Returns: {
+          grant_id: string
+          scope_definition_id: string
+          scope_version: number
+        }[]
       }
       skip_onboarding_step: {
         Args: {
@@ -3512,17 +4694,58 @@ export type Database = {
         }
         Returns: undefined
       }
+      verify_email_change: {
+        Args: {
+          p_code: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_issuer: string
+          p_provider: string
+          p_request_hash: string
+          p_session_id: string
+          p_subject: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      withdraw_body_photo_share: {
+        Args: {
+          p_body_photo_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_person_id: string
+          p_relationship_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      withdraw_founding_number: {
+        Args: { p_number: number; p_person_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       access_session_surface: 'studio' | 'backoffice'
-      actor_kind: 'anonymous' | 'account' | 'person' | 'professional' | 'worker' | 'support'
+      actor_kind:
+        'anonymous' | 'account' | 'person' | 'professional' | 'worker' | 'support' | 'assistant'
       backoffice_authentication_attempt_status:
         'pending_enrollment' | 'pending_challenge' | 'completed' | 'failed' | 'expired'
       biological_sex: 'male' | 'female'
       eligibility_result: 'pass' | 'fail' | 'review_required' | 'unknown'
-      identity_action_kind: 'account_recovery'
+      identity_action_kind: 'account_recovery' | 'email_change'
       identity_action_status:
-        'initiated' | 'awaiting_verification' | 'confirmed' | 'expired' | 'cancelled' | 'failed'
+        | 'initiated'
+        | 'awaiting_verification'
+        | 'applying'
+        | 'confirmed'
+        | 'expired'
+        | 'cancelled'
+        | 'failed'
       invitation_intent_kind:
         'membership' | 'service_relationship' | 'program_assignment' | 'ownership'
       invitation_intent_status: 'pending' | 'accepted' | 'rejected' | 'revoked' | 'expired'
@@ -3618,6 +4841,38 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'organization_roles'
             referencedColumns: ['code']
+          },
+        ]
+      }
+      organization_activations: {
+        Row: {
+          activated_at: string | null
+          activated_by_duty_assignment_id: string | null
+          activated_by_person_id: string | null
+          organization_id: string
+          requested_at: string
+        }
+        Insert: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id: string
+          requested_at?: string
+        }
+        Update: {
+          activated_at?: string | null
+          activated_by_duty_assignment_id?: string | null
+          activated_by_person_id?: string | null
+          organization_id?: string
+          requested_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_organization_activations_organization'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -3920,6 +5175,7 @@ export type Database = {
           claimed_at: string | null
           created_at: string
           display_name: string
+          guest_quota_agreement_reference: string | null
           guest_quota_seats: number | null
           id: string
           legal_name: string | null
@@ -3936,6 +5192,7 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name: string
+          guest_quota_agreement_reference?: string | null
           guest_quota_seats?: number | null
           id?: string
           legal_name?: string | null
@@ -3952,6 +5209,7 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name?: string
+          guest_quota_agreement_reference?: string | null
           guest_quota_seats?: number | null
           id?: string
           legal_name?: string | null
@@ -4008,6 +5266,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_organization: {
+        Args: {
+          p_actor_person_id: string
+          p_actor_session_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       cancel_unclaimed_organization: {
         Args: {
           p_actor_person_id: string
@@ -4130,6 +5402,7 @@ export type Database = {
         }
         Returns: {
           active_member_count: number
+          awaiting_activation: boolean
           cancelled_at: string
           claimed_at: string
           created_at: string
@@ -4190,6 +5463,14 @@ export type Database = {
           code: string
           name: string
         }[]
+      }
+      organization_activation_projection: {
+        Args: { p_organization_id: string }
+        Returns: Json
+      }
+      organization_awaits_activation: {
+        Args: { p_organization_id: string }
+        Returns: boolean
       }
       organization_guest_occupancy: {
         Args: { p_organization_id: string }
@@ -4298,6 +5579,7 @@ export type Database = {
         Args: {
           p_actor_person_id: string
           p_actor_session_id: string
+          p_agreement_reference: string
           p_command_id: string
           p_idempotency_key: string
           p_organization_id: string
@@ -4310,6 +5592,15 @@ export type Database = {
         }[]
       }
       site_projection: { Args: { p_site_id: string }; Returns: Json }
+      studio_guest_quota: {
+        Args: { p_organization_id: string }
+        Returns: {
+          occupied: number
+          over_quota: boolean
+          places_left: number
+          seats: number
+        }[]
+      }
       suspend_organization: {
         Args: {
           p_actor_person_id: string
@@ -4411,6 +5702,44 @@ export type Database = {
   }
   planning: {
     Tables: {
+      assignment_management_periods: {
+        Row: {
+          assignment_id: string
+          end_reason: string | null
+          ended_at: string | null
+          id: string
+          person_id: string
+          relationship_id: string
+          started_at: string
+        }
+        Insert: {
+          assignment_id: string
+          end_reason?: string | null
+          ended_at?: string | null
+          id?: string
+          person_id: string
+          relationship_id: string
+          started_at?: string
+        }
+        Update: {
+          assignment_id?: string
+          end_reason?: string | null
+          ended_at?: string | null
+          id?: string
+          person_id?: string
+          relationship_id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_assignment_management_periods_assignment'
+            columns: ['assignment_id', 'person_id']
+            isOneToOne: false
+            referencedRelation: 'program_assignments'
+            referencedColumns: ['id', 'person_id']
+          },
+        ]
+      }
       endurance_targets: {
         Row: {
           id: string
@@ -4519,12 +5848,64 @@ export type Database = {
           },
         ]
       }
+      planned_session_reschedules: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          id: string
+          moved_from: string
+          moved_to: string
+          person_id: string
+          planned_session_id: string
+          relationship_id: string
+          rescheduled_by_membership_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          id?: string
+          moved_from: string
+          moved_to: string
+          person_id: string
+          planned_session_id: string
+          relationship_id: string
+          rescheduled_by_membership_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          id?: string
+          moved_from?: string
+          moved_to?: string
+          person_id?: string
+          planned_session_id?: string
+          relationship_id?: string
+          rescheduled_by_membership_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_planned_session_reschedules_assignment'
+            columns: ['assignment_id', 'person_id']
+            isOneToOne: false
+            referencedRelation: 'program_assignments'
+            referencedColumns: ['id', 'person_id']
+          },
+          {
+            foreignKeyName: 'fk_planned_session_reschedules_session'
+            columns: ['planned_session_id', 'person_id']
+            isOneToOne: false
+            referencedRelation: 'planned_sessions'
+            referencedColumns: ['id', 'person_id']
+          },
+        ]
+      }
       planned_sessions: {
         Row: {
           assignment_id: string
           id: string
           person_id: string
           program_day: number
+          revision_number: number
           scheduled_at: string
           status: string
           template_version_id: string
@@ -4536,6 +5917,7 @@ export type Database = {
           id?: string
           person_id: string
           program_day: number
+          revision_number?: number
           scheduled_at: string
           status?: string
           template_version_id: string
@@ -4547,6 +5929,7 @@ export type Database = {
           id?: string
           person_id?: string
           program_day?: number
+          revision_number?: number
           scheduled_at?: string
           status?: string
           template_version_id?: string
@@ -4648,6 +6031,66 @@ export type Database = {
             columns: ['template_version_id']
             isOneToOne: false
             referencedRelation: 'session_template_versions'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      prescription_revisions: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          created_by_assignment_id: string
+          id: string
+          override_kind: string
+          person_id: string
+          planned_step_id: string
+          proposal_id: string | null
+          unit_code: string | null
+          value_integer: number | null
+          value_numeric: number | null
+          value_text: string | null
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          created_by_assignment_id: string
+          id?: string
+          override_kind: string
+          person_id: string
+          planned_step_id: string
+          proposal_id?: string | null
+          unit_code?: string | null
+          value_integer?: number | null
+          value_numeric?: number | null
+          value_text?: string | null
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          created_by_assignment_id?: string
+          id?: string
+          override_kind?: string
+          person_id?: string
+          planned_step_id?: string
+          proposal_id?: string | null
+          unit_code?: string | null
+          value_integer?: number | null
+          value_numeric?: number | null
+          value_text?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_prescription_revisions_assignment'
+            columns: ['assignment_id', 'person_id']
+            isOneToOne: false
+            referencedRelation: 'program_assignments'
+            referencedColumns: ['id', 'person_id']
+          },
+          {
+            foreignKeyName: 'fk_prescription_revisions_step'
+            columns: ['planned_step_id']
+            isOneToOne: false
+            referencedRelation: 'planned_steps'
             referencedColumns: ['id']
           },
         ]
@@ -5077,6 +6520,7 @@ export type Database = {
           derived_from_version_id: string | null
           discipline_code: string
           id: string
+          proposal_id: string | null
           published_at: string
           status: Database['catalog']['Enums']['publication_status']
           template_id: string
@@ -5089,6 +6533,7 @@ export type Database = {
           derived_from_version_id?: string | null
           discipline_code: string
           id?: string
+          proposal_id?: string | null
           published_at?: string
           status?: Database['catalog']['Enums']['publication_status']
           template_id: string
@@ -5101,6 +6546,7 @@ export type Database = {
           derived_from_version_id?: string | null
           discipline_code?: string
           id?: string
+          proposal_id?: string | null
           published_at?: string
           status?: Database['catalog']['Enums']['publication_status']
           template_id?: string
@@ -5206,6 +6652,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adopt_session_version: {
+        Args: {
+          p_new_version_id: string
+          p_old_version_id: string
+          p_person_id: string
+          p_program_version_id: string
+        }
+        Returns: undefined
+      }
       assert_deprecate_content: {
         Args: { p_organization_id: string; p_person_id: string }
         Returns: string
@@ -5215,9 +6670,72 @@ export type Database = {
         Returns: string
       }
       assert_own_content: { Args: { p_person_id: string }; Returns: undefined }
+      assign_program_from_relationship: {
+        Args: {
+          p_command_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_person_id: string
+          p_program_version_id: string
+          p_relationship_id: string
+          p_request_hash: string
+          p_starts_on: string
+          p_timezone: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      assigned_routine_item: {
+        Args: { p_assignment_id: string; p_template_version_id: string }
+        Returns: Json
+      }
+      assigned_step_family: {
+        Args: { p_assignment_id: string; p_step_id: string }
+        Returns: string
+      }
+      assignment_overlaps: {
+        Args: { p_assignment_id: string }
+        Returns: boolean
+      }
       audit_organization_read: {
         Args: { p_organization_id: string; p_person_id: string }
         Returns: undefined
+      }
+      authorize_managed_assignment: {
+        Args: {
+          p_administrators: boolean
+          p_assignment_id: string
+          p_organization_id: string
+          p_person_id: string
+          p_planned_session_id: string
+        }
+        Returns: {
+          assignment_id: string
+          membership_id: string
+          professional_assignment_id: string
+          relationship_id: string
+          subject_person_id: string
+        }[]
+      }
+      cancel_managed_assignment: {
+        Args: {
+          p_assignment_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_person_id: string
+          p_request_hash: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
+      cancellation_document: {
+        Args: { p_assignment_id: string }
+        Returns: Json
       }
       canonical_program_content: { Args: { p_content: Json }; Returns: Json }
       canonical_session_content: { Args: { p_content: Json }; Returns: Json }
@@ -5330,6 +6848,10 @@ export type Database = {
           result: Json
         }[]
       }
+      detach_relationship_assignments: {
+        Args: { p_effective_at: string; p_relationship_id: string }
+        Returns: number
+      }
       discard_my_program: {
         Args: {
           p_command_id: string
@@ -5382,9 +6904,39 @@ export type Database = {
           template: Json
         }[]
       }
+      effective_sets: {
+        Args: { p_assignment_id: string; p_sets: Json; p_step_id: string }
+        Returns: Json
+      }
+      effective_target: {
+        Args: { p_assignment_id: string; p_step_id: string; p_target: Json }
+        Returns: Json
+      }
+      erase_person: { Args: { p_person_id: string }; Returns: undefined }
       fork_program_version: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: string
+      }
+      hold_my_routine: {
+        Args: {
+          p_assignment_id: string
+          p_person_id: string
+          p_planned_step_id: string
+        }
+        Returns: undefined
+      }
+      is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
+      is_own_plan: {
+        Args: {
+          p_person_id: string
+          p_program_version_id: string
+          p_template_version_id: string
+        }
+        Returns: boolean
+      }
+      is_program_in_force: {
+        Args: { p_person_id: string; p_program_version_id: string }
+        Returns: boolean
       }
       list_programs: {
         Args: {
@@ -5396,6 +6948,21 @@ export type Database = {
         }
         Returns: {
           program_id: string
+          result: Json
+          updated_at: string
+        }[]
+      }
+      list_relationship_assignments: {
+        Args: {
+          p_cursor_id: string
+          p_cursor_updated_at: string
+          p_limit: number
+          p_organization_id: string
+          p_person_id: string
+          p_relationship_id: string
+        }
+        Returns: {
+          resource_id: string
           result: Json
           updated_at: string
         }[]
@@ -5418,6 +6985,10 @@ export type Database = {
         Args: { p_content: Json; p_organization_id: string }
         Returns: undefined
       }
+      managed_session_item: {
+        Args: { p_planned_session_id: string }
+        Returns: Json
+      }
       materialize_target: {
         Args: { p_step_id: string; p_target: Json }
         Returns: undefined
@@ -5427,10 +6998,54 @@ export type Database = {
         Args: { p_person_id: string; p_region: string; p_template_id: string }
         Returns: string
       }
+      pick_routine_covers: {
+        Args: {
+          p_person_id: string
+          p_regions: string[]
+          p_template_ids: string[]
+        }
+        Returns: {
+          cover: string
+          template_id: string
+        }[]
+      }
       planned_set_errors: { Args: { p_sets: Json }; Returns: string[] }
+      plant_invited_program: {
+        Args: {
+          p_device_timezone: string
+          p_intent_id: string
+          p_relationship_id: string
+        }
+        Returns: string
+      }
       plant_my_open_week: {
         Args: { p_person_id: string; p_timezone: string }
         Returns: undefined
+      }
+      prescription_kind_families: {
+        Args: { p_kind: string }
+        Returns: string[]
+      }
+      prescription_revision_document: {
+        Args: { p_revision_id: string }
+        Returns: Json
+      }
+      prescription_target_keys: {
+        Args: { p_kind: string }
+        Returns: {
+          unit_key: string
+          value_key: string
+        }[]
+      }
+      prescription_value_fits: {
+        Args: {
+          p_integer: number
+          p_kind: string
+          p_numeric: number
+          p_text: string
+          p_unit_code: string
+        }
+        Returns: boolean
       }
       program_content_errors: {
         Args: {
@@ -5524,6 +7139,16 @@ export type Database = {
           result: Json
         }[]
       }
+      publish_session_content: {
+        Args: {
+          p_content: Json
+          p_derived_from_version_id: string
+          p_discipline_code: string
+          p_proposal_id: string
+          p_template_id: string
+        }
+        Returns: string
+      }
       publish_session_template_version: {
         Args: {
           p_command_id: string
@@ -5538,6 +7163,14 @@ export type Database = {
           replayed: boolean
           result: Json
         }[]
+      }
+      read_assignment_prescription: {
+        Args: {
+          p_assignment_id: string
+          p_organization_id: string
+          p_person_id: string
+        }
+        Returns: Json
       }
       read_current_assignment: {
         Args: { p_person_id: string }
@@ -5562,6 +7195,7 @@ export type Database = {
           cover_object_key: string
           days_per_week: number
           editable: boolean
+          managed_by: string
           program_id: string
           program_version_id: string
           routine_cover: Json
@@ -5578,6 +7212,15 @@ export type Database = {
       }
       read_my_unpublished_program: {
         Args: { p_person_id: string }
+        Returns: Json
+      }
+      read_organization_program_version: {
+        Args: {
+          p_organization_id: string
+          p_person_id: string
+          p_program_id: string
+          p_version_number: number
+        }
         Returns: Json
       }
       read_program_catalogue: {
@@ -5639,6 +7282,7 @@ export type Database = {
           executed_session_id: string
           execution_status: string
           exercise_count: number
+          hold: Json
           planned_session_id: string
           program_title: string
           scheduled_on: string
@@ -5661,6 +7305,14 @@ export type Database = {
       region_of_version: {
         Args: { p_template_version_id: string }
         Returns: string
+      }
+      relationship_assignment_item: {
+        Args: { p_assignment_id: string }
+        Returns: Json
+      }
+      relationship_assignment_projection: {
+        Args: { p_assignment_id: string }
+        Returns: Json
       }
       remove_my_program: {
         Args: {
@@ -5748,6 +7400,38 @@ export type Database = {
           result: Json
         }[]
       }
+      require_effective_coach: {
+        Args: {
+          p_capability: string
+          p_organization_id: string
+          p_person_id: string
+          p_relationship_id: string
+        }
+        Returns: string
+      }
+      require_training_grant: {
+        Args: { p_level: 'read' | 'contribute'; p_relationship_id: string }
+        Returns: {
+          grant_id: string
+          scope_version: number
+        }[]
+      }
+      reschedule_planned_session: {
+        Args: {
+          p_command_id: string
+          p_expected_revision: number
+          p_idempotency_key: string
+          p_organization_id: string
+          p_person_id: string
+          p_planned_session_id: string
+          p_request_hash: string
+          p_scheduled_on: string
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
+      }
       restate_assignment_onto: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: string
@@ -5761,6 +7445,38 @@ export type Database = {
           p_request_hash: string
         }
         Returns: string
+      }
+      resume_contract_scope: {
+        Args: { p_id: string; p_purpose: string; p_token: string }
+        Returns: undefined
+      }
+      revise_my_routine: {
+        Args: {
+          p_assignment_id: string
+          p_changes: Json
+          p_person_id: string
+          p_planned_step_id: string
+          p_proposal_id: string
+        }
+        Returns: string
+      }
+      revise_prescription: {
+        Args: {
+          p_assignment_id: string
+          p_command_id: string
+          p_idempotency_key: string
+          p_kind: string
+          p_organization_id: string
+          p_person_id: string
+          p_planned_step_id: string
+          p_request_hash: string
+          p_unit_code: string
+          p_value: Json
+        }
+        Returns: {
+          replayed: boolean
+          result: Json
+        }[]
       }
       self_assign_program: {
         Args: {
@@ -5784,6 +7500,7 @@ export type Database = {
         Returns: string[]
       }
       session_draft_projection: { Args: { p_draft_id: string }; Returns: Json }
+      session_hold_of: { Args: { p_planned_session_id: string }; Returns: Json }
       session_template_projection: {
         Args: { p_template_id: string }
         Returns: Json
@@ -5791,6 +7508,17 @@ export type Database = {
       session_version_projection: {
         Args: { p_version_id: string }
         Returns: Json
+      }
+      sessions_asked: {
+        Args: { p_assignment_id: string; p_program_version_id: string }
+        Returns: {
+          composition_id: string
+          program_day: number
+          scheduled_at: string
+          template_id: string
+          template_version_id: string
+          week_starts_on: string
+        }[]
       }
       set_my_program_cover: {
         Args: {
@@ -5803,6 +7531,28 @@ export type Database = {
           p_request_hash: string
         }
         Returns: Json
+      }
+      step_adjustments: {
+        Args: { p_assignment_id: string; p_step_id: string }
+        Returns: Json
+      }
+      with_working_sets: {
+        Args: { p_kind: string; p_target: Json; p_value: number }
+        Returns: Json
+      }
+      write_prescription_revision: {
+        Args: {
+          p_assignment_id: string
+          p_author_assignment_id: string
+          p_kind: string
+          p_planned_step_id: string
+          p_proposal_id: string
+          p_relationship_id: string
+          p_subject_person_id: string
+          p_unit_code: string
+          p_value: Json
+        }
+        Returns: string
       }
     }
     Enums: {
@@ -5975,7 +7725,15 @@ export const Constants = {
   identity: {
     Enums: {
       access_session_surface: ['studio', 'backoffice'],
-      actor_kind: ['anonymous', 'account', 'person', 'professional', 'worker', 'support'],
+      actor_kind: [
+        'anonymous',
+        'account',
+        'person',
+        'professional',
+        'worker',
+        'support',
+        'assistant',
+      ],
       backoffice_authentication_attempt_status: [
         'pending_enrollment',
         'pending_challenge',
@@ -5985,10 +7743,11 @@ export const Constants = {
       ],
       biological_sex: ['male', 'female'],
       eligibility_result: ['pass', 'fail', 'review_required', 'unknown'],
-      identity_action_kind: ['account_recovery'],
+      identity_action_kind: ['account_recovery', 'email_change'],
       identity_action_status: [
         'initiated',
         'awaiting_verification',
+        'applying',
         'confirmed',
         'expired',
         'cancelled',

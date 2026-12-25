@@ -31,7 +31,11 @@ import {
   spaceActorResolver,
   type SpaceActorResolver,
 } from '../../identity/index.js'
-import { ConsentRequired, type SpaceNutritionService } from '../application/index.js'
+import {
+  ConsentRequired,
+  RecognitionQuotaExhausted,
+  type SpaceNutritionService,
+} from '../application/index.js'
 import { spaceNutritionService } from '../dependencies.js'
 import {
   PhotoRejected,
@@ -198,7 +202,9 @@ export function spaceNutritionRoutes(
     if (!UUID.test(mealId) || !command) return fail(c, 'invalid-request')
 
     try {
-      await nutrition().deleteMeal({ personId, mealId, ...command })
+      const held = await nutrition().deleteMeal({ personId, mealId, ...command })
+      // Recorded but not done: a legal hold keeps the meal, or it is about to go.
+      if (held) return c.json(held, 202)
       return c.body(null, 204)
     } catch (cause) {
       return failure(c, cause)
@@ -371,11 +377,17 @@ export function spaceNutritionRoutes(
 }
 
 function failure(c: Context, cause: unknown): Response {
-  if (cause instanceof SpaceActorError) return fail(c, 'forbidden')
+  if (cause instanceof SpaceActorError) {
+    return fail(c, cause.code === 'account-closed' ? cause.code : 'forbidden')
+  }
   // The plan does not open this: the app offers Pro for exactly the function named.
   const feature = planLimitFeature(cause)
   if (feature) return failPlanLimit(c, feature)
   if (cause instanceof ConsentRequired) return fail(c, 'consent-required')
+  if (cause instanceof RecognitionQuotaExhausted) {
+    c.header('Retry-After', String(cause.retryAfterSeconds))
+    return fail(c, 'rate-limited')
+  }
   if (cause instanceof RecognitionError) {
     console.warn('[nutrition] recognition failed', { failure: cause.failure })
     return fail(c, 'upstream-unavailable', 'The photo could not be recognised')

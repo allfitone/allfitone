@@ -7,19 +7,34 @@
  */
 
 import type {
+  AuthorizedExecution,
+  AuthorizedExecutionPage,
+  AuthorizedExecutionRead,
+  AuthorizedExecutionSummary,
+  ClientProgress,
+  ClientProgressRead,
+  CorrectionCommandResult,
+  CorrectionCursor,
+  CorrectionPage,
+  CorrectionProposal,
+  CorrectionProposalStatus,
   Execution,
   ExecutionDatabase,
+  ExecutionReviewDatabase,
   ExecutionSummary,
   HistoryMonth,
   HistoryPage,
   HistoryQuery,
+  ObservationCommandResult,
+  ProfessionalObservation,
+  ProposedCorrection,
   WeekSummary,
 } from '../domain/index.js'
 
 export interface SpaceExecutionService {
   startAttempt: ExecutionDatabase['startAttempt']
   startFreeSession: ExecutionDatabase['startFreeSession']
-  readOpenFreeSession: ExecutionDatabase['readOpenFreeSession']
+  readOpenSessions: ExecutionDatabase['readOpenSessions']
   replaceResults: ExecutionDatabase['replaceResults']
   finalize: ExecutionDatabase['finalize']
   abandon: ExecutionDatabase['abandon']
@@ -36,6 +51,8 @@ export interface SpaceExecutionService {
   annul: ExecutionDatabase['annul']
   readAnnulmentPreview: ExecutionDatabase['readAnnulmentPreview']
   repeat: ExecutionDatabase['repeat']
+  listCorrectionProposals: ExecutionDatabase['listCorrectionProposals']
+  decideCorrectionProposal: ExecutionDatabase['decideCorrectionProposal']
 }
 
 export type { Execution, ExecutionSummary, HistoryMonth, HistoryPage, HistoryQuery, WeekSummary }
@@ -50,7 +67,7 @@ export function createSpaceExecutionService(
   return {
     startAttempt: (input) => database.startAttempt(input),
     startFreeSession: (input) => database.startFreeSession(input),
-    readOpenFreeSession: (input) => database.readOpenFreeSession(input),
+    readOpenSessions: (input) => database.readOpenSessions(input),
     replaceResults: (input) => database.replaceResults(input),
     finalize: (input) => database.finalize(input),
     abandon: (input) => database.abandon(input),
@@ -83,5 +100,52 @@ export function createSpaceExecutionService(
     annul: (input) => database.annul(input),
     readAnnulmentPreview: (input) => database.readAnnulmentPreview(input),
     repeat: (input) => database.repeat(input),
+    listCorrectionProposals: (input) => database.listCorrectionProposals(input),
+    decideCorrectionProposal: (input) => database.decideCorrectionProposal(input),
+  }
+}
+
+/**
+ * The Studio review of a client's training. The coach's identity comes from the
+ * session; whom she attends and what was shared are decided in PostgreSQL.
+ */
+export interface StudioExecutionReviewService {
+  list: ExecutionReviewDatabase['listAuthorized']
+  read: ExecutionReviewDatabase['readAuthorized']
+  progress: ExecutionReviewDatabase['readProgress']
+  observe: ExecutionReviewDatabase['recordObservation']
+  reviseObservation: ExecutionReviewDatabase['reviseObservation']
+  propose: ExecutionReviewDatabase['proposeCorrection']
+  listProposed: ExecutionReviewDatabase['listProposedCorrections']
+}
+
+export type {
+  AuthorizedExecution,
+  AuthorizedExecutionPage,
+  AuthorizedExecutionRead,
+  AuthorizedExecutionSummary,
+  ClientProgress,
+  ClientProgressRead,
+  CorrectionCommandResult,
+  CorrectionCursor,
+  CorrectionPage,
+  CorrectionProposal,
+  CorrectionProposalStatus,
+  ObservationCommandResult,
+  ProfessionalObservation,
+  ProposedCorrection,
+}
+
+export function createStudioExecutionReviewService(
+  database: ExecutionReviewDatabase,
+): StudioExecutionReviewService {
+  return {
+    list: (input) => database.listAuthorized(input),
+    read: (input) => database.readAuthorized(input),
+    progress: (input) => database.readProgress(input),
+    observe: (input) => database.recordObservation(input),
+    reviseObservation: (input) => database.reviseObservation(input),
+    propose: (input) => database.proposeCorrection(input),
+    listProposed: (input) => database.listProposedCorrections(input),
   }
 }

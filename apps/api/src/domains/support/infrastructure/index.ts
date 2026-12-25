@@ -17,6 +17,7 @@ import type postgres from 'postgres'
 import { database } from '../../../platform/db/index.js'
 import { measureRequestPhase } from '../../../platform/observability/index.js'
 import type {
+  AssistantFigures,
   BreakGlassDatabase,
   BreakGlassExerciseOutcome,
   BreakGlassRequest,
@@ -24,13 +25,18 @@ import type {
   SupportAttentionDatabase,
   SupportAttentionPanel,
   SupportBusinessDatabase,
+  KeptAssistantRuns,
+  SignalCensus,
   SupportBusinessPanel,
   SupportDeliveryCircuit,
+  SupportJobHealth,
   SupportDiagnosisDatabase,
   SupportOperation,
   SupportMetadataDatabase,
+  SupportPeopleFound,
   SupportPersonMetadata,
   SupportPersonPayments,
+  SupportBillingFollowUp,
   PlatformAccessDatabase,
   PlatformCommandResult,
   PlatformDutyAssignment,
@@ -117,6 +123,18 @@ export function createPlatformAccessDatabase(): PlatformAccessDatabase {
           )
         `
         return required(row, 'revoke the platform duty')
+      }),
+
+    recertifyDuty: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<CommandRow<PlatformDutyAssignment>[]>`
+          select * from support.recertify_platform_duty(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
+            ${input.assignmentId}::uuid,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          )
+        `
+        return required(row, 'recertify the platform duty')
       }),
 
     listRoles: (input) =>
@@ -224,13 +242,14 @@ export function createSupportMetadataDatabase(): SupportMetadataDatabase {
   return {
     search: (input) =>
       inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
-        const rows = await transaction<{ result: SupportPersonMetadata }[]>`
-          select * from support.search_people(
+        const [row] = await transaction<{ search_people: SupportPeopleFound }[]>`
+          select support.search_people(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
-            ${input.caseReference}, ${input.lookupKind}, ${input.lookupValue}
+            ${input.caseReference}::text, ${input.query}::text, ${input.limit}::integer
           )
         `
-        return rows[0]?.result
+        if (!row) throw new Error('PostgreSQL did not search for people')
+        return row.search_people
       }),
 
     read: (input) =>
@@ -238,7 +257,7 @@ export function createSupportMetadataDatabase(): SupportMetadataDatabase {
         const [row] = await transaction<{ person_metadata: SupportPersonMetadata }[]>`
           select support.person_metadata(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
-            ${input.caseReference}, ${input.personId}::uuid
+            ${input.caseReference}::text, ${input.personId}::uuid
           )
         `
         if (!row) throw new Error('PostgreSQL did not project the operational state')
@@ -250,11 +269,23 @@ export function createSupportMetadataDatabase(): SupportMetadataDatabase {
         const [row] = await transaction<{ person_payments: SupportPersonPayments }[]>`
           select support.person_payments(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
-            ${input.caseReference}, ${input.personId}::uuid
+            ${input.caseReference}::text, ${input.personId}::uuid
           )
         `
         if (!row) throw new Error('PostgreSQL did not project what the person pays')
         return row.person_payments
+      }),
+
+    billingFollowUp: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ billing_follow_up: SupportBillingFollowUp }[]>`
+          select support.billing_follow_up(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
+            ${input.caseReference}::text, ${input.limit}::integer
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not list the charges to follow up')
+        return row.billing_follow_up
       }),
   }
 }
@@ -298,6 +329,17 @@ export function createSupportDiagnosisDatabase(): SupportDiagnosisDatabase {
           )
         `,
       ),
+
+    jobHealth: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ list_job_health: SupportJobHealth }[]>`
+          select support.list_job_health(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the job health')
+        return row.list_job_health
+      }),
   }
 }
 
@@ -332,6 +374,36 @@ export function createSupportBusinessDatabase(): SupportBusinessDatabase {
         if (!row) throw new Error('PostgreSQL did not read the business panel')
         return row.read_business_panel
       }),
+    readSignalCensus: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_signal_census: SignalCensus }[]>`
+          select support.read_signal_census(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the signal census')
+        return row.read_signal_census
+      }),
+    readAssistantRuns: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_assistant_runs: KeptAssistantRuns }[]>`
+          select support.read_assistant_runs(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the runs of the assistant')
+        return row.read_assistant_runs
+      }),
+    readAssistantFigures: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_assistant_figures: AssistantFigures }[]>`
+          select support.read_assistant_figures(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the figures of the assistant')
+        return row.read_assistant_figures
+      }),
   }
 }
 
@@ -357,20 +429,6 @@ export function createBreakGlassDatabase(): BreakGlassDatabase {
         return { resource: row.result, replayed: row.replayed }
       }),
 
-    decide: (input) =>
-      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
-        const [row] = await transaction<BreakGlassRow[]>`
-          select * from support.decide_break_glass(
-            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
-            ${input.breakGlassRequestId}::uuid,
-            ${input.decision}, ${input.reasonCode},
-            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
-          )
-        `
-        if (!row) throw new Error('PostgreSQL did not record the break-glass decision')
-        return { resource: row.result, replayed: row.replayed }
-      }),
-
     // Resolves on a denial: the evidence of the attempt is already written, and
     // throwing here would discard the outcome the caller has to be told.
     exercise: (input) =>
@@ -379,7 +437,8 @@ export function createBreakGlassDatabase(): BreakGlassDatabase {
           select support.exercise_break_glass(
             ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid,
             ${input.breakGlassRequestId}::uuid, ${input.category},
-            ${input.resourceType}, ${input.resourceId ?? null}::uuid
+            ${input.resourceType}, ${input.resourceId ?? null}::uuid,
+            ${input.before?.startedAt ?? null}::timestamptz, ${input.before?.id ?? null}::uuid
           )
         `
         if (!row) throw new Error('PostgreSQL did not record the break-glass attempt')

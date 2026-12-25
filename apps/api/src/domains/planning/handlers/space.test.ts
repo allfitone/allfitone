@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { allfitV1ContractManifest, allfitV1ContractSchemas } from '@allfitone/contracts'
+import {
+  allfitV1ContractManifest,
+  allfitV1ContractSchemas,
+  type AllfitV1Schemas,
+} from '@allfitone/contracts'
 import Ajv2020 from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 import { Hono } from 'hono'
@@ -55,6 +59,7 @@ const assignment: ProgramAssignment = {
 const detail: ProgramDetail = {
   program_version_id: VERSION_ID,
   title: 'Empuje · tirón · pierna',
+  in_force: false,
   notes: 'Un reparto clásico de empuje, tirón y pierna.',
   weeks: 12,
   days_per_week: 5,
@@ -190,6 +195,7 @@ const weekPlan: WeekPlan = {
       set_count: 16,
       done: true,
       open_execution_id: null,
+      hold: null,
       last_time: {
         trained_on: '2026-08-24',
         seconds: 3240,
@@ -209,6 +215,7 @@ const weekPlan: WeekPlan = {
       set_count: 12,
       done: false,
       open_execution_id: null,
+      hold: null,
       last_time: null,
     },
   ],
@@ -227,6 +234,7 @@ const myProgram: MyProgram = {
   routine_cover: null,
   sessions_done: 1,
   sessions_planned: 40,
+  managed_by: null,
 }
 
 const myRoutine: MyRoutine = {
@@ -300,6 +308,10 @@ function harness(overrides?: {
 }): Hono {
   const service: SpacePlanningService = {
     readCatalogue: async () => catalogue,
+    readProfileAndAssignment: async () => ({
+      profile: catalogue.profile,
+      current_assignment: catalogue.current_assignment,
+    }),
     createMySessionTemplate: async () => template,
     replaceMySessionTemplateDraft: async () => templateDraft,
     publishMySessionTemplate: async () => ({}) as never,
@@ -333,7 +345,7 @@ function harness(overrides?: {
   }
   const executions = {
     readWeekSummary: async () => weekSummary,
-    readOpenFreeSession: async () => null,
+    readOpenSessions: async () => [],
     ...overrides?.executions,
   } as unknown as SpaceExecutionService
   const app = new Hono()
@@ -341,7 +353,12 @@ function harness(overrides?: {
     '/space/v1',
     spacePlanningRoutes(
       service,
-      async () => ({ subject: 'sub', sessionId: 'sid', surface: 'space' as const }),
+      async () => ({
+        subject: 'sub',
+        sessionId: 'sid',
+        surface: 'space' as const,
+        authenticatedAt: null,
+      }),
       actors,
       executions,
     ),
@@ -487,6 +504,20 @@ describe('GET /space/v1/programs', () => {
     }).request('/space/v1/programs', { headers: authorized })
 
     expect(response.status).toBe(403)
+  })
+
+  test('T-PLN-API-191 answers that the account is closed when it was erased (TECH-410)', async () => {
+    // Not `forbidden`: the app has to tell this apart and sign out (TECH-410).
+    const response = await harness({
+      actors: {
+        personFor: async () => {
+          throw new SpaceActorError('account-closed')
+        },
+      },
+    }).request('/space/v1/programs', { headers: authorized })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: { code: 'account-closed' } })
   })
 })
 
@@ -677,6 +708,35 @@ describe('GET /space/v1/week-plan', () => {
     })
 
     expect(response.status).toBe(404)
+  })
+
+  test('T-PLN-API-182 says which sessions are held and why, as the contract describes it', async () => {
+    // HU-BO-016 c3 and HU-SP-083: the database derives it from the open blocks; the surface
+    // only carries it, so the screen can say why a session does not start.
+    const [first, second] = weekPlan.sessions
+    if (!first || !second) throw new Error('the fixture plans two sessions')
+    const held = harness({
+      service: {
+        readWeekPlan: async () => ({
+          ...weekPlan,
+          sessions: [
+            { ...first, hold: { state: 'missed', cause: 'organization_suspension' } },
+            { ...second, hold: { state: 'paused', cause: 'subscription_suspension' } },
+          ],
+        }),
+      },
+    })
+    const response = await held.request('/space/v1/week-plan?timezone=America/Bogota', {
+      headers: authorized,
+    })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as WeekPlan
+    expect(body.sessions.map((routine) => routine.hold)).toEqual([
+      { state: 'missed', cause: 'organization_suspension' },
+      { state: 'paused', cause: 'subscription_suspension' },
+    ])
+    assertMatchesContract('SpaceWeekPlan', body)
   })
 })
 
@@ -925,6 +985,24 @@ describe('POST /space/v1/assignments', () => {
     expect(response.status).toBe(400)
   })
 
+  test('T-PLN-API-189 answers conflict for a programme already in force', async () => {
+    // TECH-382: the database refuses a second copy instead of planning the sessions twice.
+    const taken = harness({
+      service: {
+        chooseProgram: async () => {
+          throw Object.assign(new Error('program already in force'), { code: '23505' })
+        },
+      },
+    })
+    const response = await taken.request('/space/v1/assignments', {
+      method: 'POST',
+      headers: commanded,
+      body: JSON.stringify({ program_version_id: VERSION_ID, timezone: 'America/Bogota' }),
+    })
+
+    expect(response.status).toBe(409)
+  })
+
   test("T-PLN-API-171 passes the choice to adopt the programme's goal, false by default", async () => {
     const seen: boolean[] = []
     const app = harness({
@@ -1044,15 +1122,77 @@ describe('GET /space/v1/today', () => {
     assertMatchesContract('SpaceToday', body)
   })
 
-  test('T-PLN-API-168 names the free session still open, so Today resumes it', async () => {
-    const open = '019e4000-0000-7000-8000-000000000999'
+  const free = {
+    executed_session_id: '019e4000-0000-7000-8000-000000000999',
+    title: null,
+    started_at: '2026-12-01T12:00:00.000Z',
+  }
+  const planned = {
+    executed_session_id: '019e4000-0000-7000-8000-000000000998',
+    title: 'Pierna',
+    started_at: '2026-12-20T12:00:00.000Z',
+  }
+  test.each([
+    [
+      'the last one started, and the free one the older apps ask for',
+      [planned, free],
+      planned,
+      free.executed_session_id,
+    ],
+    ['a free one', [free], free, free.executed_session_id],
+    ['a planned one, which the older apps do not see here', [planned], planned, null],
+    ['none', [], null, null],
+  ])('T-PLN-API-168 names the session left open: %s', async (_case, open, shown, freeId) => {
     const response = await harness({
-      executions: { readOpenFreeSession: async () => open },
+      executions: { readOpenSessions: async () => open },
     }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
 
     expect(response.status).toBe(200)
-    const body = (await response.json()) as { open_free_session_id: string | null }
-    expect(body.open_free_session_id).toBe(open)
+    const body = (await response.json()) as AllfitV1Schemas['SpaceToday']
+    expect(body.open_session).toEqual(shown)
+    expect(body.open_free_session_id).toBe(freeId)
+    assertMatchesContract('SpaceToday', body)
+  })
+
+  test('T-PLN-API-183 the session of the day says when it is held and why', async () => {
+    const response = await harness({
+      service: {
+        readTodaySession: async () => ({
+          planned_session_id: SECOND_SESSION_ID,
+          program_title: 'Fuerza del gimnasio',
+          session_title: 'Pierna',
+          discipline_code: 'strength',
+          status: 'scheduled',
+          exercise_count: 4,
+          executed_session_id: null,
+          hold: { state: 'paused', cause: 'subscription_suspension' },
+        }),
+      },
+    }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      session: { hold: { state: string; cause: string } | null } | null
+    }
+    expect(body.session?.hold).toEqual({ state: 'paused', cause: 'subscription_suspension' })
+    assertMatchesContract('SpaceToday', body)
+  })
+
+  test('T-PLN-API-190 answers without the catalogue, which the screen never draws', async () => {
+    // TECH-394: Hoy read all twenty-four programmes on every visit to keep two fields,
+    // holding one of the API's five connections for nothing.
+    const response = await harness({
+      service: {
+        readCatalogue: async () => {
+          throw new Error('the catalogue is not part of Hoy')
+        },
+      },
+    }).request('/space/v1/today?timezone=America/Bogota', { headers: authorized })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as Pick<ProgramCatalogue, 'profile' | 'current_assignment'>
+    expect(body.profile).toEqual(catalogue.profile)
+    expect(body.current_assignment).toEqual(catalogue.current_assignment)
     assertMatchesContract('SpaceToday', body)
   })
 

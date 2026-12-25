@@ -31,14 +31,25 @@ describe('landing dictionaries', () => {
   })
 
   // A display title breaks one sentence across lines, so only its first line
-  // has to open with a capital.
+  // has to open with a capital. An address and the « or » divider are not sentences.
   test('every text starts with a capital letter, a number or a sign', () => {
+    const notSentences = new Set(['signIn.emailPlaceholder', 'signIn.or'])
     for (const dictionary of [es, en]) {
       const lower = leaves(dictionary).filter(
         ([path, value]) =>
-          typeof value === 'string' && !/\.title\[[1-9]\]$/.test(path) && /^[a-zà-ÿ]/.test(value),
+          typeof value === 'string' &&
+          !notSentences.has(path) &&
+          !/\.title\[[1-9]\]$/.test(path) &&
+          /^[a-zà-ÿ]/.test(value),
       )
       expect(lower).toEqual([])
+    }
+  })
+
+  test('the page title separates its parts with « | »', () => {
+    for (const dictionary of [es, en]) {
+      expect(dictionary.meta.title).toMatch(/^Allfit Studio \| \S/)
+      expect(dictionary.meta.title).not.toMatch(/·| [-–—] /)
     }
   })
 
@@ -49,6 +60,6 @@ describe('landing dictionaries', () => {
     const same = leaves(en)
       .filter(([path, value]) => spanish.get(path) === value)
       .map(([path]) => path)
-    expect(same).toEqual(['meta.title', 'sheet.columns.planned', 'footer.rights'])
+    expect(same).toEqual(['sheet.columns.planned', 'footer.rights'])
   })
 })

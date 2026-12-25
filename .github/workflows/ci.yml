@@ -16,8 +16,17 @@ name: CI
 # The trade-off is real: two pull requests that pass alone can break together.
 # Requiring branches to be up to date before merging closes that, and costs
 # nothing. Restore `push: branches: [main]` if this ever bites.
+#
+# Drafts run nothing (the `if` of Scope and Verify); marking one ready for review
+# starts the run.
+#
+# The three kinds of check start together. Database and Studio E2E used to wait
+# for Verify, so that a failed lint never paid for Playwright; this repository is
+# public and pays nothing for its minutes, and the wait cost every pull request
+# that touched the database or Studio about five minutes (measured 2026-12-24).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # A superseded run tells you nothing. Cancel it and save the minutes.
 concurrency:
@@ -25,44 +34,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Decides which of the heavy jobs this change actually needs. Roughly twenty
-  # seconds of Linux that can save fifteen minutes of Supabase and Playwright.
+  # Decides which heavy jobs run. A job of its own, so they start in seconds.
   scope:
     name: Scope
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      database: ${{ steps.changed.outputs.database }}
-      studio: ${{ steps.changed.outputs.studio }}
+      database: ${{ steps.scope.outputs.database }}
+      studio: ${{ steps.scope.outputs.studio }}
+
     steps:
       - uses: actions/checkout@v4
         with:
+          # Full history so the scope can diff against the base.
           fetch-depth: 0
 
-      - id: changed
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # A push whose before-sha is unknown — a new branch, or a force push —
-          # cannot be diffed, so everything runs rather than silently skipping.
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
-             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "database=true" >> "$GITHUB_OUTPUT"
-            echo "studio=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
 
-          FILES=$(git diff --name-only "$BASE" "${{ github.sha }}")
+      - name: Scope
+        id: scope
+        env:
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+          TURBO_SCM_HEAD: ${{ github.sha }}
+        run: |
+          FILES=$(git diff --name-only "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD")
           echo "$FILES"
 
           database=false
           studio=false
 
           # The workflow itself counts: a change to these rules has to prove it.
-          if echo "$FILES" | grep -qE '^(packages/db/|packages/contracts/|\.github/workflows/|package\.json|bun\.lock|turbo\.json)'; then
+          if echo "$FILES" | grep -qE '^(packages/db/|packages/contracts/|\.github/workflows/(ci|deploy-database)\.yml|package\.json|bun\.lock|turbo\.json)'; then
             database=true
           fi
-          if echo "$FILES" | grep -qE '^(apps/studio-web/|packages/telemetry/|packages/contracts/|\.github/workflows/|package\.json|bun\.lock)'; then
+
+          # Turbo derives what Studio consumes from the workspace graph and reads
+          # the lockfile per package, so a dependency bump elsewhere does not count.
+          AFFECTED=$(bunx turbo@2.10.8 ls --affected --output=json)
+          echo "$AFFECTED"
+          if echo "$AFFECTED" | grep -q '"@allfitone/studio-web"' \
+             || echo "$FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
             studio=true
           fi
 
@@ -71,19 +85,22 @@ jobs:
 
   verify:
     name: Verify
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history so commitlint can see the pushed range.
+          # Full history so commitlint can read every commit of the pull request.
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.16
 
+      # A first run starts from what `Warm caches` saved on main; a later one,
+      # from this pull request's own previous run.
       - name: Cache turbo
         uses: actions/cache@v4
         with:
@@ -116,7 +133,7 @@ jobs:
         run: bun run build
 
       # Everything above this line runs on Bun, which loads a workspace package
-      # straight from its TypeScript. Vercel runs Node, which cannot. This loads
+      # straight from its TypeScript. ECS runs Node, which cannot. This loads
       # what gets deployed the way production loads it.
       - name: Node entry points
         run: bun run check:node-entrypoints
@@ -124,7 +141,6 @@ jobs:
       # The commit-msg hook covers local commits, but a push from a machine
       # without hooks installed would slip through. This closes that gap.
       - name: Commit messages
-        if: github.event_name == 'pull_request'
         run: |
           bunx commitlint \
             --from "${{ github.event.pull_request.base.sha }}" \
@@ -152,20 +168,16 @@ jobs:
 
       - name: Database policy
         env:
-          DB_POLICY_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          DB_POLICY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bun run check:db-policy -- --base "$DB_POLICY_BASE_SHA"
 
+      # A new machine has no database to reset: starting it applies every migration
+      # and the seed. The reset that used to follow applied them all a second time.
       - name: Start Supabase
         run: bun run db:start
 
-      - name: Reset database
-        run: bun run db:reset
-
       - name: Lint database
         run: bun run db:lint
-
-      - name: Test database
-        run: bun run db:test
 
       - name: Test database concurrency
         run: bun run db:test:concurrency
@@ -197,15 +209,79 @@ jobs:
         if: always()
         run: bun run db:stop
 
+  database-tests:
+    name: Database tests (${{ matrix.shard }}/3)
+    needs: scope
+    if: needs.scope.outputs.database == 'true'
+    runs-on: ubuntu-latest
+    # pgTAP runs one file after another, and 271 of them took 3 min 39 s
+    # (2026-12-24), most of the Database job. Each runner starts a database of its
+    # own, about a minute, and takes every third file. A new file needs no entry
+    # anywhere: the list is read from the folder. When a shard grows past a couple
+    # of minutes, add one here and in SHARDS.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Start Supabase
+        run: bun run db:start
+
+      # Sorted the same way on every runner, so the shards never overlap or leave a file out.
+      - name: Test database
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 3
+        run: |
+          mapfile -t all < <(find "$PWD/packages/db/supabase/tests" -type f \( -name '*.sql' -o -name '*.pg' \) | LC_ALL=C sort)
+          files=()
+          for i in "${!all[@]}"; do
+            if [ $((i % SHARDS)) -eq $((SHARD - 1)) ]; then
+              files+=("${all[$i]}")
+            fi
+          done
+          echo "Shard $SHARD of $SHARDS: ${#files[@]} of ${#all[@]} files"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no test files for this shard"
+            exit 1
+          fi
+          bun run db:test -- "${files[@]}"
+
+      - name: Stop Supabase
+        if: always()
+        run: bun run db:stop
+
   studio-e2e:
-    name: Studio E2E
+    name: Studio E2E (${{ matrix.shard }}/8)
     needs: scope
     if: needs.scope.outputs.studio == 'true'
     runs-on: ubuntu-latest
-    # The sweep grew from 322 cases to 384 as the screen inventory filled, and a
-    # run that passed took 15m02s — cut during cleanup, reported as cancelled
-    # with every step green. Sharding across runners is the answer when this is
-    # tight again; the suite is 6 minutes locally, so it is not yet.
+    # A runner has four cores, so Playwright runs two workers, and running in
+    # parallel inside one runner was not enough: at 1 714 cases the sweep took
+    # 20 minutes against this 25-minute ceiling, and grew by about 300 cases a
+    # day. Runners split it by case count: four at first, and eight since the
+    # suite passed 3 000 cases and a quarter of it took 11 minutes (2026-12-24).
+    # Public repositories pay nothing for these minutes; every runner repeats
+    # the setup, about a minute and a half. When a shard nears the ceiling
+    # again, add shards rather than raising it — up to a point: the free plan
+    # runs 20 jobs at a time across the whole account, and the rest queue. A pull
+    # request that touches Studio and the database already takes 14.
+    strategy:
+      # A failure in one shard says nothing about the others: let all report.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 25
 
     steps:
@@ -233,7 +309,24 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bunx playwright install --with-deps chromium
 
+      # The browser came from the cache; only its system libraries are missing.
+      - name: Install Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bunx playwright install-deps chromium
+
+      # Next reuses compiled output from its cache, so the e2e build only redoes
+      # what changed. The key moves with Studio's sources; older entries still seed it.
+      - name: Cache Studio build
+        uses: actions/cache@v4
+        with:
+          path: apps/studio-web/.next-e2e/cache
+          key: studio-next-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ hashFiles('apps/studio-web/src/**', 'apps/studio-web/next.config.ts') }}
+          restore-keys: |
+            studio-next-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
+            studio-next-${{ runner.os }}-
+
       - name: Test Studio interactions
-        run: bun run --cwd apps/studio-web test:e2e
+        run: bun run --cwd apps/studio-web test:e2e --shard=${{ matrix.shard }}/8

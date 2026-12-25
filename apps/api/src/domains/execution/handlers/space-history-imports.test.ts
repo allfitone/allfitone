@@ -102,7 +102,12 @@ function harness(overrides: Partial<HistoryImportDatabase> = {}, actorFails = fa
     '/space/v1',
     spaceHistoryImportRoutes(
       createSpaceHistoryImportService(database),
-      async () => ({ subject: 'sub', sessionId: 'sid', surface: 'space' as const }),
+      async () => ({
+        subject: 'sub',
+        sessionId: 'sid',
+        surface: 'space' as const,
+        authenticatedAt: null,
+      }),
       actors,
     ),
   )

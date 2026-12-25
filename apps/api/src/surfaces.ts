@@ -14,14 +14,21 @@ import { cors } from 'hono/cors'
 import type { Hono } from 'hono'
 
 import {
+  backofficeCatalogReadRoutes,
   backofficeCatalogRoutes,
   backofficeGlobalCatalogueRoutes,
   catalogMovementRoutes,
-  catalogSurfaceRoutes,
+  studioCatalogReadRoutes,
   studioCatalogRoutes,
+  studioMovementRoutes,
 } from './domains/catalog/index.js'
-import { spaceExecutionRoutes, spaceHistoryImportRoutes } from './domains/execution/index.js'
-import { spaceNutritionRoutes } from './domains/nutrition/index.js'
+import {
+  spaceExecutionRoutes,
+  spaceHistoryImportRoutes,
+  studioExecutionRoutes,
+} from './domains/execution/index.js'
+import { spaceIntelligenceRoutes, studioIntelligenceRoutes } from './domains/intelligence/index.js'
+import { spaceNutritionRoutes, studioNutritionRoutes } from './domains/nutrition/index.js'
 import {
   backofficeAccountRecoveryRoutes,
   backofficeCredentialVerificationRoutes,
@@ -30,17 +37,23 @@ import {
   backofficeTeamInvitationRoutes,
   spaceBodyProgressRoutes,
   spaceBodyPhotoRoutes,
+  spaceErasureRoutes,
   spaceHealthContextRoutes,
+  spaceOwnProfileRoutes,
+  spacePasswordRoutes,
+  spacePreferencesRoutes,
+  spaceNoticeRoutes,
   spaceIdentityRoutes,
   spaceOnboardingRoutes,
+  studioClientDataRoutes,
   studioIdentityRoutes,
   studioInvitationRoutes,
   studioOnboardingRoutes,
   studioOwnershipInvitationRoutes,
   studioClientInvitationRoutes,
   spaceClientInvitationRoutes,
+  studioPreferencesRoutes,
   studioProfessionalRoutes,
-  trustedBackofficeWebUrl,
   trustedStudioWebUrl,
 } from './domains/identity/index.js'
 import {
@@ -57,6 +70,7 @@ import { spacePlanningRoutes, studioPlanningRoutes } from './domains/planning/in
 import {
   backofficePrivacyRoutes,
   spacePrivacyRoutes,
+  studioHistoricalAccessRoutes,
   studioPrivacyRoutes,
 } from './domains/privacy/index.js'
 import { spaceRelationshipRoutes, studioRelationshipRoutes } from './domains/relationships/index.js'
@@ -65,6 +79,7 @@ import {
   backofficePlatformAccessRoutes,
   backofficeSupportMetadataRoutes,
 } from './domains/support/index.js'
+import { backofficeWaitlistRoutes, spaceWaitlistRoutes } from './domains/waitlist/index.js'
 import { clientTelemetryConfigRoutes } from './platform/telemetry/client-config.js'
 
 export function mountSurfaces(app: Hono): void {
@@ -94,7 +109,14 @@ export function mountSurfaces(app: Hono): void {
       origin: new URL(trustedStudioWebUrl()).origin,
       credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Idempotency-Key', 'Command-Id', 'If-Match', 'If-None-Match'],
+      allowHeaders: [
+        'Content-Type',
+        'Idempotency-Key',
+        'Command-Id',
+        'If-Match',
+        'If-None-Match',
+        'X-Historical-Access-Case',
+      ],
       exposeHeaders: ['ETag', 'Server-Timing', 'Retry-After', 'Idempotent-Replay'],
       maxAge: 600,
     }),
@@ -104,37 +126,48 @@ export function mountSurfaces(app: Hono): void {
     '/studio/v1',
     clientTelemetryConfigRoutes('studio', new URL(trustedStudioWebUrl()).origin),
   )
-  app.route(
-    '/backoffice/v1',
-    clientTelemetryConfigRoutes('backoffice', new URL(trustedBackofficeWebUrl()).origin),
-  )
   app.route('/space/v1', clientTelemetryConfigRoutes('space'))
   app.route('/studio/v1', studioIdentityRoutes())
   app.route('/studio/v1', studioOnboardingRoutes())
   app.route('/studio/v1', studioProfessionalRoutes())
+  app.route('/studio/v1', studioPreferencesRoutes())
   app.route('/studio/v1', studioInvitationRoutes())
   app.route('/studio/v1', studioOwnershipInvitationRoutes())
   app.route('/studio/v1', studioClientInvitationRoutes())
   app.route('/studio/v1', studioPrivacyRoutes())
+  app.route('/studio/v1', studioHistoricalAccessRoutes())
   app.route('/studio/v1', studioOrganizationRoutes())
   app.route('/studio/v1', studioRelationshipRoutes())
   app.route('/studio/v1', studioCatalogRoutes())
+  app.route('/studio/v1/catalog', studioCatalogReadRoutes())
+  app.route('/studio/v1', studioMovementRoutes())
   app.route('/studio/v1', studioPlanningRoutes())
+  app.route('/studio/v1', studioExecutionRoutes())
+  app.route('/studio/v1', studioClientDataRoutes())
+  app.route('/studio/v1', studioNutritionRoutes())
+  app.route('/studio/v1', studioIntelligenceRoutes())
   app.route('/studio/v1', studioPaymentRoutes())
   app.route('/space/v1', spaceIdentityRoutes())
   app.route('/space/v1', spaceOnboardingRoutes())
   app.route('/space/v1', spaceBodyProgressRoutes())
   app.route('/space/v1', spaceBodyPhotoRoutes())
+  app.route('/space/v1', spaceErasureRoutes())
   app.route('/space/v1', spaceHealthContextRoutes())
+  app.route('/space/v1', spaceOwnProfileRoutes())
+  app.route('/space/v1', spacePasswordRoutes())
+  app.route('/space/v1', spacePreferencesRoutes())
+  app.route('/space/v1', spaceNoticeRoutes())
   app.route('/space/v1', spaceClientInvitationRoutes())
   app.route('/space/v1', spacePlanningRoutes())
   app.route('/space/v1', spaceExecutionRoutes())
   app.route('/space/v1', spaceHistoryImportRoutes())
   app.route('/space/v1', spaceNutritionRoutes())
+  app.route('/space/v1', spaceIntelligenceRoutes())
   app.route('/space/v1', spaceProRoutes())
   app.route('/space/v1', spacePaymentRoutes())
   app.route('/space/v1', spaceRelationshipRoutes())
   app.route('/space/v1', spacePrivacyRoutes())
+  app.route('/space/v1', spaceWaitlistRoutes())
   app.route('/backoffice/v1', backofficeIdentityRoutes())
   app.route('/backoffice/v1', backofficeCredentialVerificationRoutes())
   app.route('/backoffice/v1', backofficeTeamInvitationRoutes())
@@ -146,11 +179,12 @@ export function mountSurfaces(app: Hono): void {
   app.route('/backoffice/v1', backofficePrivacyRoutes())
   app.route('/backoffice/v1', backofficeCatalogRoutes())
   app.route('/backoffice/v1', backofficeGlobalCatalogueRoutes())
+  app.route('/backoffice/v1/catalog', backofficeCatalogReadRoutes())
   app.route('/backoffice/v1', backofficeOrganizationRoutes())
   app.route('/backoffice/v1', backofficePlatformPlanRoutes())
+  app.route('/backoffice/v1', backofficeWaitlistRoutes())
 
-  // The global catalogue is one surface, not a copy per product: it has no
-  // subject and no tenant, so every product reads the same mount.
-  app.route('/catalog/v1', catalogSurfaceRoutes())
+  // Space reads the global catalogue here with a bearer token. A web product reads
+  // it on its own surface, because its session cookie never travels to this path.
   app.route('/catalog/v1', catalogMovementRoutes())
 }

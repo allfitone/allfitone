@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  breakGlassHref,
+  breakGlassTabFromQuery,
   BREAK_GLASS_CATEGORIES,
-  approvalsSoFar,
+  breakGlassRequestHref,
+  decisionReasonLabel,
+  requestPrefill,
   breakGlassMessage,
-  canDecide,
   canExercise,
   categoryLabel,
   emptyReadMessage,
@@ -12,11 +15,14 @@ import {
   healthContextRows,
   mealRows,
   trainingRows,
+  agendaRows,
+  appendSessionPage,
+  olderSessionsCursor,
   measurementRows,
   outcomeMessage,
+  photoDayRows,
   projectedTier,
   purposeLabel,
-  quorumSentence,
   requestIssue,
   requestIssueMessage,
   resourceTypeFor,
@@ -38,20 +44,19 @@ function file(overrides: Partial<BreakGlassRequest> = {}): BreakGlassRequest {
     purpose: 'customer_support_request',
     case_reference: 'CASE-2026-001',
     sensitivity_tier: 'standard',
-    required_approvals: 1,
-    requested_duration_minutes: 30,
+    required_approvals: 0,
+    requested_duration_minutes: 60,
     requested_at: '2026-09-10T18:00:00.000Z',
     request_expires_at: '2026-09-10T18:30:00.000Z',
-    status: 'requested',
-    window_starts_at: null,
-    window_ends_at: null,
+    status: 'closed',
+    window_starts_at: '2026-09-10T18:00:00.000Z',
+    window_ends_at: '2026-09-10T19:00:00.000Z',
     closed_at: null,
     reviewed_at: null,
     review_outcome: null,
     approvals: [],
     exercise_count: 0,
     viewer_is_requester: false,
-    viewer_can_decide: false,
     viewer_can_exercise: false,
     ...overrides,
   }
@@ -83,16 +88,19 @@ describe('break-glass presentation rules', () => {
     expect(projectedTier(['nutrition_guidance', 'nutrition_intake'])).toBe('restricted')
   })
 
-  test('states the tier as a consequence, with its cost spelled out', () => {
+  test('states the tier as a consequence: asking opens it for an hour, and somebody reviews it', () => {
     const standard = tierConsequence(['nutrition_guidance'])
-    expect(standard?.approvals).toBe(1)
-    expect(standard?.minutes).toBe(30)
-    expect(standard?.sentence).toContain('una aprobación')
-
     const restricted = tierConsequence(['health_context'])
-    expect(restricted?.approvals).toBe(2)
-    expect(restricted?.minutes).toBe(15)
-    expect(restricted?.sentence).toContain('dos personas distintas')
+
+    for (const consequence of [standard, restricted]) {
+      expect(consequence?.minutes).toBe(60)
+      expect(consequence?.sentence).toContain('se abre al pedirla')
+      expect(consequence?.sentence).toContain('60 minutos')
+      expect(consequence?.sentence).toContain('otra persona la revisa')
+      expect(consequence?.sentence).not.toContain('aprobación')
+    }
+    expect(standard?.tier).toBe('standard')
+    expect(restricted?.tier).toBe('restricted')
   })
 
   test('refuses a request with no subject, no case or no scope', () => {
@@ -126,33 +134,11 @@ describe('break-glass presentation rules', () => {
     })
     expect(windowSentence(lapsed, now)).toContain('ya venció')
 
-    // A pending request has no window to describe.
+    // A closed window, like a request from before that never opened, has nothing to count.
     expect(windowSentence(file(), now)).toBeNull()
   })
 
-  test('says how far a pending request is from opening', () => {
-    expect(quorumSentence(file({ required_approvals: 2 }))).toContain('Faltan 2')
-    expect(
-      quorumSentence(
-        file({
-          required_approvals: 2,
-          approvals: [
-            {
-              approver_person_id: 'a',
-              decision: 'approved',
-              reason_code: 'REASON-OK',
-              decided_at: '2026-09-10T18:01:00.000Z',
-            },
-          ],
-        }),
-      ),
-    ).toContain('Faltan 1')
-    expect(approvalsSoFar(file())).toBe(0)
-  })
-
-  test('takes the permission hints from the server rather than re-deriving them', () => {
-    expect(canDecide(file({ viewer_can_decide: true }))).toBe(true)
-    expect(canDecide(file({ viewer_can_decide: false }))).toBe(false)
+  test('takes the permission hint from the server rather than re-deriving it', () => {
     expect(canExercise(file({ viewer_can_exercise: true }))).toBe(true)
     expect(canExercise(file({ viewer_can_exercise: false }))).toBe(false)
   })
@@ -178,7 +164,8 @@ describe('break-glass presentation rules', () => {
     expect(statusTone('rejected')).toBe('destructive')
     expect(statusTone('closed')).toBe('secondary')
     expect(statusLabel('approved')).toBe('Ventana abierta')
-    expect(statusLabel('requested')).toBe('Esperando aprobación')
+    // Only a request from before ADR-046 can still be in this state, until it lapses.
+    expect(statusLabel('requested')).toBe('Pedida antes del cambio, sin abrir')
   })
 
   test('explains every outcome, including the authorised one', () => {
@@ -298,6 +285,33 @@ describe('break-glass presentation rules', () => {
     const { content: _content, ...withoutContent } = allowed
     expect(measurementRows({ ...withoutContent, outcome: 'content_unavailable' })).toEqual([])
     expect(measurementRows({ ...allowed, outcome: 'denied' })).toEqual([])
+  })
+
+  test('says on which days there are body photos, and never shows one (HU-BO-009 c3)', () => {
+    const read = (days: { taken_on: string; photos: number }[]): BreakGlassExerciseOutcome => ({
+      outcome: 'allowed',
+      reason_code: 'authorized_exercise',
+      break_glass_event_id: '019a8000-0000-7000-8000-000000000603',
+      occurred_at: '2026-09-10T18:07:00.000Z',
+      category: 'body_progress',
+      content: { body_progress: [], body_photo_days: days },
+    })
+
+    expect(
+      photoDayRows(
+        read([
+          { taken_on: '2026-09-01', photos: 2 },
+          { taken_on: '2026-08-15', photos: 1 },
+        ]),
+      ),
+    ).toEqual([
+      { day: '1 de septiembre de 2026', photos: '2 fotos' },
+      { day: '15 de agosto de 2026', photos: '1 foto' },
+    ])
+    expect(photoDayRows(read([]))).toEqual([])
+    expect(
+      photoDayRows({ ...read([{ taken_on: '2026-09-01', photos: 1 }]), outcome: 'denied' }),
+    ).toEqual([])
   })
 
   test('shows a health claim as declared, with where it came from', () => {
@@ -454,6 +468,63 @@ describe('break-glass presentation rules', () => {
     expect(healthContextRows(allowed)).toEqual([])
   })
 
+  test('a meal lists every nutrient it recorded, not only the six of its summary (HU-BO-009)', () => {
+    const outcome: BreakGlassExerciseOutcome = {
+      outcome: 'allowed',
+      reason_code: 'authorized_exercise',
+      break_glass_event_id: '019a8000-0000-7000-8000-000000000606',
+      occurred_at: '2026-09-10T18:09:00.000Z',
+      category: 'nutrition_intake',
+      content: {
+        nutrition_intake: [
+          {
+            id: '019a8000-0000-7000-8000-000000000903',
+            occurred_at: '2026-09-15T23:30:00+00:00',
+            local_date: '2026-09-15',
+            timezone: 'America/Bogota',
+            meal_type: 'lunch',
+            note: null,
+            revision_number: 0,
+            has_media: false,
+            items: [
+              {
+                position: 1,
+                name: 'Lentejas',
+                quantity: 200,
+                quantity_unit: 'g',
+                nutrients: [
+                  { nutrient_code: 'iron', value: 3.3, unit: 'mg' },
+                  { nutrient_code: 'energy', value: 230, unit: 'kcal' },
+                  { nutrient_code: 'folate', value: 181, unit: 'mcg' },
+                ],
+              },
+              {
+                position: 2,
+                name: 'Naranja',
+                quantity: 1,
+                quantity_unit: 'unit',
+                nutrients: [
+                  { nutrient_code: 'vitamin_c', value: 70, unit: 'mg' },
+                  { nutrient_code: 'energy', value: 62, unit: 'kcal' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const [lunch] = mealRows(outcome)
+    // In the catalogue's order, each summed across the items and in its own unit.
+    expect(lunch?.nutrients).toEqual([
+      'Energía: 292 kcal',
+      'Vitamina C: 70 mg',
+      'Folato: 181 mcg',
+      'Hierro: 3,3 mg',
+    ])
+    expect(lunch?.totals).toBe('292 kcal')
+  })
+
   test('shows a session as when it was trained, how long it lasted and what it held', () => {
     const allowed: BreakGlassExerciseOutcome = {
       outcome: 'allowed',
@@ -500,6 +571,9 @@ describe('break-glass presentation rules', () => {
               },
             ],
             endurance_laps: [],
+            interval_results: [],
+            round_results: [],
+            mobility_results: [],
           },
           {
             id: '019a8000-0000-7000-8000-000000000a02',
@@ -532,6 +606,9 @@ describe('break-glass presentation rules', () => {
                 duration_seconds: 275,
               },
             ],
+            interval_results: [],
+            round_results: [],
+            mobility_results: [],
           },
         ],
       },
@@ -615,7 +692,307 @@ describe('break-glass presentation rules', () => {
   test('answers the state machine with the next action, never a retry', () => {
     expect(breakGlassMessage('conflict')).toContain('pide otra')
     expect(breakGlassMessage('conflict')).toContain('no se reabre')
-    expect(breakGlassMessage('forbidden')).toContain('vencen por diseño')
+    expect(breakGlassMessage('forbidden')).toContain('llegan con el rol de administrador')
     expect(breakGlassMessage('anything-else')).toBe('No se pudo completar la operación.')
+  })
+})
+
+describe('training under a window, opened (HU-BO-008)', () => {
+  const session: NonNullable<
+    NonNullable<BreakGlassExerciseOutcome['content']>['prior_training_history']
+  >[number] = {
+    id: '019a8000-0000-7000-8000-000000000a09',
+    activity_type_code: 'test_strength_session',
+    activity_type_name: 'Circuito',
+    discipline_code: 'test_strength',
+    started_at: '2026-09-15T12:00:00+00:00',
+    ended_at: '2026-09-15T12:40:00+00:00',
+    timezone: 'America/Bogota',
+    status: 'completed',
+    validation_status: 'pending',
+    requested_level: 'detailed',
+    achieved_level: null,
+    revision_number: 1,
+    capture_source: 'manual',
+    contract: { id: '019c0000-0000-7000-8000-000000000031', version: 1 },
+    segments: [],
+    strength_sets: [
+      {
+        segment_position: 1,
+        order: 1,
+        movement_id: null,
+        movement_name: 'Sentadilla',
+        achieved_reps: 8,
+        load: { value: 80, unit: 'kg' },
+        rpe: 7,
+      },
+    ],
+    endurance_laps: [
+      {
+        segment_position: 1,
+        lap_number: 1,
+        distance: { value: 1, unit: 'km' },
+        duration_seconds: 330,
+      },
+    ],
+    interval_results: [
+      {
+        segment_position: null,
+        interval_number: 1,
+        work_duration_seconds: 40,
+        rest_duration_seconds: 20,
+        achieved_repetitions: null,
+        distance: null,
+        completed: true,
+      },
+      {
+        segment_position: null,
+        interval_number: 2,
+        work_duration_seconds: 40,
+        rest_duration_seconds: 20,
+        achieved_repetitions: null,
+        distance: null,
+        completed: false,
+      },
+    ],
+    round_results: [
+      {
+        segment_position: null,
+        round_number: 1,
+        activity_family: 'strength',
+        completed_repetitions: 12,
+        duration_seconds: null,
+        distance: null,
+        load: null,
+      },
+    ],
+    mobility_results: [
+      {
+        segment_position: null,
+        sequence_position: 1,
+        movement_id: null,
+        movement_name: 'Apertura de cadera',
+        side: 'left',
+        hold_duration_seconds: 30,
+        completed_repetitions: null,
+      },
+    ],
+  }
+
+  const read = (
+    category: 'prior_training_history' | 'relationship_training',
+    content: NonNullable<BreakGlassExerciseOutcome['content']>,
+  ): BreakGlassExerciseOutcome => ({
+    outcome: 'allowed',
+    reason_code: 'authorized_exercise',
+    break_glass_event_id: '019a8000-0000-7000-8000-000000000607',
+    occurred_at: '2026-09-15T18:00:00.000Z',
+    category,
+    content,
+  })
+
+  test('opens a session to every set, lap, interval, round and hold it recorded (c2)', () => {
+    const [row] = trainingRows(
+      read('prior_training_history', { prior_training_history: [session] }),
+    )
+
+    expect(row?.done).toBe(
+      '1 serie · 8 repeticiones · hasta 80 kg · 1 tramo · 1 km · 5:30 · 2 intervalos · 1 ronda · 1 de movilidad',
+    )
+    expect(row?.detail).toEqual([
+      'Serie 1 · Sentadilla · 8 repeticiones · 80 kg · RPE 7',
+      'Tramo 1 · 1 km · 5:30',
+      'Intervalo 1 · 40 s de trabajo · 20 s de descanso · completo',
+      'Intervalo 2 · 40 s de trabajo · 20 s de descanso · sin completar',
+      'Ronda 1 · fuerza · 12 repeticiones',
+      'Movilidad 1 · Apertura de cadera · izquierda · 30 s',
+    ])
+  })
+
+  test('a session from a server older than the screen still opens to its sets', () => {
+    // A database not yet migrated answers without the three newer lists; that is not a failure.
+    const {
+      interval_results: _intervals,
+      round_results: _rounds,
+      mobility_results: _mobility,
+      ...older
+    } = session
+    const [row] = trainingRows(
+      read('prior_training_history', {
+        prior_training_history: [older as typeof session],
+      }),
+    )
+    expect(row?.detail).toEqual([
+      'Serie 1 · Sentadilla · 8 repeticiones · 80 kg · RPE 7',
+      'Tramo 1 · 1 km · 5:30',
+    ])
+  })
+
+  test('reads the training under a gym the same way', () => {
+    const rows = trainingRows(read('relationship_training', { relationship_training: [session] }))
+    expect(rows.map((row) => row.activity)).toEqual(['Circuito'])
+  })
+
+  test('says which gyms each session is hidden from, and none when she hid it from none (c4)', () => {
+    const other = { ...session, id: '019a8000-0000-7000-8000-000000000a10' }
+    const hiding = (organizationName: string) => ({
+      executed_session_id: session.id,
+      relationship_id: '019a8000-0000-7000-8000-000000000b01',
+      organization_id: '019a8000-0000-7000-8000-000000000c01',
+      organization_name: organizationName,
+      hidden_at: '2026-09-16T12:00:00+00:00',
+    })
+    const rows = trainingRows(
+      read('prior_training_history', {
+        prior_training_history: [session, other],
+        hidden_sessions: [hiding('Gimnasio Uno'), hiding('Gimnasio Dos')],
+      }),
+    )
+
+    expect(rows.map((row) => row.hiddenFrom)).toEqual([['Gimnasio Uno', 'Gimnasio Dos'], []])
+  })
+
+  test('offers the older sessions only when the read says some remain, from the last one shown', () => {
+    const older = { ...session, id: '019a8000-0000-7000-8000-000000000a11' }
+    const page = read('prior_training_history', {
+      prior_training_history: [session, older],
+      has_older_sessions: true,
+    })
+    expect(olderSessionsCursor(page)).toEqual({ started_at: older.started_at, id: older.id })
+    expect(
+      olderSessionsCursor(
+        read('prior_training_history', {
+          prior_training_history: [session],
+          has_older_sessions: false,
+        }),
+      ),
+    ).toBeNull()
+    // A server older than the screen says nothing about older sessions: nothing to offer.
+    expect(
+      olderSessionsCursor(read('prior_training_history', { prior_training_history: [session] })),
+    ).toBeNull()
+    expect(olderSessionsCursor({ ...page, outcome: 'denied' })).toBeNull()
+  })
+
+  test('appends the older page to what is shown, hidings included, and takes its word on more', () => {
+    const older = { ...session, id: '019a8000-0000-7000-8000-000000000a12' }
+    const hiding = {
+      executed_session_id: older.id,
+      relationship_id: '019a8000-0000-7000-8000-000000000b01',
+      organization_id: '019a8000-0000-7000-8000-000000000c01',
+      organization_name: 'Gimnasio Uno',
+      hidden_at: '2026-09-16T12:00:00+00:00',
+    }
+    const first = read('prior_training_history', {
+      prior_training_history: [session],
+      has_older_sessions: true,
+      hidden_sessions: [],
+      agenda: [],
+    })
+    const next = read('prior_training_history', {
+      prior_training_history: [older],
+      has_older_sessions: false,
+      hidden_sessions: [hiding],
+      agenda: [],
+    })
+
+    const merged = appendSessionPage(first, next)
+    expect(trainingRows(merged).map((row) => [row.id, row.hiddenFrom])).toEqual([
+      [session.id, []],
+      [older.id, ['Gimnasio Uno']],
+    ])
+    expect(olderSessionsCursor(merged)).toBeNull()
+
+    // A page that was refused, because the window closed, is shown as what it is.
+    const refused: BreakGlassExerciseOutcome = {
+      outcome: 'denied',
+      reason_code: 'window_not_open',
+      break_glass_event_id: next.break_glass_event_id,
+      occurred_at: next.occurred_at,
+    }
+    expect(appendSessionPage(first, refused)).toBe(refused)
+  })
+
+  test('a server older than the screen answers without hidings, and nothing reads as hidden', () => {
+    const [row] = trainingRows(
+      read('prior_training_history', { prior_training_history: [session] }),
+    )
+    expect(row?.hiddenFrom).toEqual([])
+  })
+
+  test('the agenda names each programme and nothing of its content (c3)', () => {
+    const rows = agendaRows(
+      read('relationship_training', {
+        relationship_training: [],
+        agenda: [
+          {
+            scheduled_at: '2026-09-17T11:00:00+00:00',
+            timezone: 'America/Bogota',
+            status: 'scheduled',
+            program_day: 3,
+            program_title: 'Fuerza 8 semanas',
+            from_gym: true,
+          },
+          {
+            scheduled_at: '2026-09-18T11:00:00+00:00',
+            timezone: 'America/Bogota',
+            status: 'cancelled',
+            program_day: 1,
+            program_title: 'Mi rutina de casa',
+            from_gym: false,
+          },
+        ],
+      }),
+    )
+
+    expect(rows[0]?.when).toContain('6:00')
+    expect(rows.map(({ program, day, status, origin }) => [program, day, status, origin])).toEqual([
+      ['Fuerza 8 semanas', 'Día 3', 'Programada', 'Asignado por un gimnasio'],
+      ['Mi rutina de casa', 'Día 1', 'Cancelada', 'Programa propio'],
+    ])
+    expect(agendaRows({ ...read('prior_training_history', {}), outcome: 'denied' })).toEqual([])
+  })
+})
+
+// Nobody decides a window any more (ADR-046); the decisions recorded before still read.
+describe('why a request from before was approved or rejected', () => {
+  test('a recorded reason reads as words, and an old fixed code says nobody gave one', () => {
+    expect(decisionReasonLabel('APPROVED-CASE-JUSTIFIES')).toBe(
+      'El caso justifica leer estos datos',
+    )
+    expect(decisionReasonLabel('REJECTED-TOO-BROAD')).toBe('Pedía más categorías de las necesarias')
+    expect(decisionReasonLabel('REASON-APPROVED')).toBe('Sin motivo registrado')
+    expect(decisionReasonLabel('SOMETHING-ELSE')).toBe('SOMETHING-ELSE')
+  })
+})
+
+// The subject was typed as an identifier, with no way there from the person's card.
+describe('a request started from the card of the person', () => {
+  const PERSON = '019a8000-0000-7000-8000-000000000006'
+
+  test('the card links to a request for that person under the same case', () => {
+    expect(breakGlassRequestHref(PERSON, 'CASE-2026-001')).toBe(
+      `/break-glass?subject=${PERSON}&case_reference=CASE-2026-001`,
+    )
+  })
+
+  test('the form starts from what the link carries, and from nothing it cannot trust', () => {
+    expect(
+      requestPrefill(new URLSearchParams(`subject=${PERSON}&case_reference=CASE-2026-001`)),
+    ).toEqual({ subject: PERSON, caseReference: 'CASE-2026-001' })
+    expect(requestPrefill(new URLSearchParams('subject=nobody&case_reference=sin caso'))).toEqual({
+      subject: '',
+      caseReference: '',
+    })
+  })
+})
+
+describe('the exceptional access tabs', () => {
+  test('open on the windows, and name the review in the address', () => {
+    expect(breakGlassTabFromQuery(null)).toBe('windows')
+    expect(breakGlassTabFromQuery('revision')).toBe('windows')
+    expect(breakGlassTabFromQuery('review')).toBe('review')
+    expect(breakGlassHref('windows')).toBe('/break-glass')
+    expect(breakGlassHref('review')).toBe('/break-glass?tab=review')
   })
 })

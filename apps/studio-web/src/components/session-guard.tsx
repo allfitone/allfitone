@@ -8,7 +8,7 @@ import { Spinner } from '@allfitone/react/components/spinner'
 import { AccessLanding } from './access-landing'
 import { LoadingStage } from './studio-frame'
 import { useAnnouncedWait } from '@/lib/announced-wait'
-import { isLandingPath } from '@/lib/locale'
+import { isPublicEntryPath } from '@/lib/locale'
 import {
   announceStudioLogout,
   readStudioSessionActivity,
@@ -43,7 +43,7 @@ export function SessionGuard({ children }: { children: ReactNode }) {
   const [guard, setGuard] = useState<GuardState>({ kind: 'checking', silent: false })
   // The landing is public, so it paints from the server and stays readable while
   // the guard decides. A lock or a closing notice can still replace it.
-  const publicWhileChecking = isLandingPath(usePathname())
+  const publicWhileChecking = isPublicEntryPath(usePathname())
   const activityRef = useRef<StudioSessionActivity | undefined>(undefined)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const closingRecoveryRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -112,7 +112,7 @@ export function SessionGuard({ children }: { children: ReactNode }) {
 
     function publicEntryIsCurrent() {
       const { pathname } = window.location
-      return isLandingPath(pathname) || pathname === '/invitations'
+      return isPublicEntryPath(pathname) || pathname === '/invitations'
     }
 
     function revealUnauthenticatedEntry() {

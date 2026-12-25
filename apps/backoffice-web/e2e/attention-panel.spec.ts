@@ -184,7 +184,9 @@ test('nothing pending is said plainly rather than left as an empty board', async
       'Ningún título espera revisión, y ninguna verificación vence pronto sin renovación abierta.',
     ),
   ).toBeVisible()
-  await expect(page.getByText('Todos los gimnasios que Allfit creó ya tienen dueño.')).toBeVisible()
+  await expect(
+    page.getByText('Todos los gimnasios que Allfit One creó ya tienen dueño.'),
+  ).toBeVisible()
   await expect(page.getByText('Nada se está repitiendo en las últimas 24 horas.')).toBeVisible()
   await expect(
     page.getByText(
@@ -192,9 +194,14 @@ test('nothing pending is said plainly rather than left as an empty board', async
     ),
   ).toBeVisible()
   await expect(page.getByText('Pendiente', { exact: true })).toHaveCount(0)
+  // «Al día» beside the billing notice read as «the payments are up to date».
+  await expect(page.locator('[data-attention-notice]').getByText('Al día')).toHaveCount(0)
+  await expect(
+    page.locator('[data-attention-notice="billing"]').getByText('Dato actualizado'),
+  ).toBeVisible()
 })
 
-test('an operator whose duties resolve no notice is told the base role grants nothing', async ({
+test('an operator refused every notice is told the duties come with the admin role', async ({
   context,
   page,
 }) => {
@@ -208,8 +215,8 @@ test('an operator whose duties resolve no notice is told the base role grants no
 
   await page.goto('/panel')
 
-  await expect(page.getByText('No se pudo leer lo que necesita atención')).toBeVisible()
-  await expect(page.getByText(/no basta por sí solo/)).toBeVisible()
+  await expect(page.getByText('Esta pantalla pide un deber vigente')).toBeVisible()
+  await expect(page.getByText(/llegan con el rol de administrador/)).toBeVisible()
 })
 
 test('the Backoffice starts on the panel', async ({ context, page }) => {
@@ -225,9 +232,7 @@ test('the Backoffice starts on the panel', async ({ context, page }) => {
     page.getByRole('link', { name: 'Ir al inicio de Allfit Backoffice' }),
   ).toHaveAttribute('href', '/panel')
 
+  // A browser that already holds a session opens Inicio, with no stop on the way.
   await page.goto('/')
-  await expect(page.locator('a', { hasText: 'Entrar al Backoffice' })).toHaveAttribute(
-    'href',
-    '/panel',
-  )
+  await expect(page).toHaveURL(/\/panel$/)
 })
