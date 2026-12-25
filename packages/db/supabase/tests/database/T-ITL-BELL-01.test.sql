@@ -179,7 +179,8 @@ select is(pg_temp.kinds(pg_temp.id('00c', 8)) || pg_temp.kinds(pg_temp.id('00b',
 
 select pg_temp.noted(10, 1, 'missed-sessions', coach => true), pg_temp.proposed(11, 1, coach => true);
 select is(pg_temp.kinds(pg_temp.id('00c', 10)) || pg_temp.kinds(pg_temp.id('00b', 11))
-    || coalesce(pg_temp.event(pg_temp.id('00c', 10))::text, '') || coalesce(pg_temp.event(pg_temp.id('00b', 11))::text, ''), '',
+    || coalesce(pg_temp.event(pg_temp.id('00c', 10), 'intelligence.notice_written.v1')::text, '')
+    || coalesce(pg_temp.event(pg_temp.id('00b', 11), 'intelligence.proposal_written.v1')::text, ''), '',
   'T-ITL-BELL-08: what is written for her coach is his to read, and her bell says nothing of it');
 
 -- ---------------------------------------------------------------------------
