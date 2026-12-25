@@ -71,6 +71,7 @@ import {
 } from '../../src/client/week-plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { RecentPlanChange } from '../../src/components/assistant-in-place'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
 import { RetryAlert } from '../../src/components/retry-alert'
@@ -425,6 +426,11 @@ export default function Train() {
               <RetryAlert message={words.failure.read} onRetry={retry} retrying={retrying} />
             ) : programsPending ? (
               <TrainLoading label={text.training.programs.loading} />
+            ) : null}
+
+            {/* A change her professional confirmed in one of these plans, while it is recent. */}
+            {mine && mine.length > 0 ? (
+              <RecentPlanChange assignmentIds={mine.map((one) => one.assignment_id)} />
             ) : null}
 
             {current && cards.length > 0 ? (
