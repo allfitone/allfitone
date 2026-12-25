@@ -1,7 +1,7 @@
 -- T-IDN-CHANNELS-01 — a person chooses how each kind of notice reaches her (`OP-IDN-023`,
 -- `OP-IDN-024`, `HU-SP-078`, ADR-054). TECH-44.
 --
--- Six categories by two channels, email and push. A missing row reads as enabled, so
+-- Seven categories by two channels, email and push. A missing row reads as enabled, so
 -- nothing sent today stops silently. Security is locked on. Email is available only with a
 -- verified email and push only with a registered phone, and turning on an unavailable
 -- channel is refused (scenario 6), as is turning security off (scenario 5). The set is
@@ -35,7 +35,7 @@ language sql as $fn$
   select jsonb_agg(jsonb_build_object(
            'category', category, 'channel', channel,
            'enabled', not (category || ':' || channel = any (p_off))) order by c.ord, h.ord)
-  from unnest(array['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'security'])
+  from unnest(array['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'assistant', 'security'])
          with ordinality as c (category, ord)
   cross join unnest(array['email', 'push']) with ordinality as h (channel, ord)
 $fn$;
@@ -62,12 +62,12 @@ set local role allfit_api;
 create temporary table fresh as
 select identity.read_my_notification_preferences('workos', 'https://issuer.test', 'user_correo') as document;
 
-select is(jsonb_array_length((select document -> 'preferences' from fresh)), 12,
-  'T-IDN-INT-52 six categories by two channels, and nothing else');
+select is(jsonb_array_length((select document -> 'preferences' from fresh)), 14,
+  'T-IDN-INT-52 seven categories by two channels, and nothing else');
 select is(
   (select count(*)::integer from jsonb_array_elements((select document -> 'preferences' from fresh)) as item
    where (item ->> 'enabled')::boolean),
-  12, 'T-IDN-INT-52 a missing row reads as enabled, so nothing sent today stops silently');
+  14, 'T-IDN-INT-52 a missing row reads as enabled, so nothing sent today stops silently');
 select is(pg_temp.entry((select document from fresh), 'security', 'email'),
   '{"category": "security", "channel": "email", "enabled": true, "locked": true, "available": true}'::jsonb,
   'T-IDN-INT-52 security is locked on');

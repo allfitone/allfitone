@@ -3488,6 +3488,7 @@ export type Database = {
         Args: { p_code: string; p_request_id: string }
         Returns: string
       }
+      email_contact_for_event: { Args: { p_event_id: string }; Returns: string }
       email_locale_for_event: { Args: { p_event_id: string }; Returns: string }
       erase_body: { Args: { p_person_id: string }; Returns: undefined }
       erase_health: { Args: { p_person_id: string }; Returns: undefined }
@@ -3523,6 +3524,10 @@ export type Database = {
       }
       fail_email_change_delivery: {
         Args: { p_event_id: string }
+        Returns: undefined
+      }
+      forget_assistant_notices: {
+        Args: { p_person_id: string; p_subject_id: string }
         Returns: undefined
       }
       get_my_professional_context: {
@@ -3735,6 +3740,7 @@ export type Database = {
           p_limit: number
           p_provider: string
           p_subject: string
+          p_with_assistant?: boolean
         }
         Returns: Json
       }
@@ -4426,6 +4432,7 @@ export type Database = {
         Returns: {
           category: string
           kind: string
+          leaves_app: boolean
           organization_id: string
           recipient: string
           subject_id: string
