@@ -2487,6 +2487,22 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/daily-email',
+      operationId: 'getProfessionalIntelligenceDailyEmail',
+      allfitOperation: 'OP-ITL-026',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/intelligence/daily-email',
+      operationId: 'putProfessionalIntelligenceDailyEmail',
+      allfitOperation: 'OP-ITL-026',
+      responses: ['200', '400', '401', '403', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/intelligence/level',
       operationId: 'getProfessionalIntelligenceLevel',
       allfitOperation: 'OP-ITL-014',
