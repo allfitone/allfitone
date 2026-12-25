@@ -15,7 +15,7 @@ import {
 const es = textFor('es').preferences.channels
 const en = textFor('en').preferences.channels
 
-/** The twelve pairs as the API answers them: email verified, no phone registered. */
+/** The fourteen pairs as the API answers them: email verified, no phone registered. */
 function preferences(available: Partial<Record<Channel, boolean>> = {}): ChannelPreference[] {
   return CHANNEL_CATEGORIES.flatMap((category) =>
     (['email', 'push'] as const).map((channel) => ({
@@ -29,7 +29,7 @@ function preferences(available: Partial<Record<Channel, boolean>> = {}): Channel
 }
 
 describe('the channels table (TECH-44, HU-SP-078)', () => {
-  test('T-SPC-UNIT-720 push then email, six rows, named in her language, without SMS', () => {
+  test('T-SPC-UNIT-720 push then email, seven rows, named in her language, without SMS', () => {
     const table = channelTable(preferences(), es)
     expect(table.columns.map((column) => column.label)).toEqual(['Push', 'Correo'])
     expect(table.rows.map((row) => row.label)).toEqual([
@@ -38,6 +38,7 @@ describe('the channels table (TECH-44, HU-SP-078)', () => {
       'Permisos',
       'Correcciones',
       'Nutrición',
+      'Spot',
       'Seguridad',
     ])
     expect(channelTable(preferences(), en).columns.map((column) => column.label)).toEqual([
@@ -71,10 +72,10 @@ describe('the channels table (TECH-44, HU-SP-078)', () => {
     expect(canChange(preferences(), 'relationship', 'email')).toBe(true)
   })
 
-  test('T-SPC-UNIT-724 a change sends all twelve pairs, only the one moved', () => {
+  test('T-SPC-UNIT-724 a change sends all fourteen pairs, only the one moved', () => {
     const held = preferences()
     const body = channelChoices(held, 'assignment', 'email', false)
-    expect(body).toHaveLength(12)
+    expect(body).toHaveLength(14)
     expect(body.filter((one) => !one.enabled)).toEqual([
       { category: 'assignment', channel: 'email', enabled: false },
     ])
@@ -93,19 +94,22 @@ describe('the channels table (TECH-44, HU-SP-078)', () => {
     expect(moved.filter((one) => !one.enabled)).toHaveLength(1)
   })
 
-  test('T-SPC-UNIT-869 a category this screen does not draw has no row and is sent back as it was read', () => {
-    const undrawn: ChannelPreference[] = [
-      { category: 'assistant', channel: 'email', enabled: false, locked: false, available: true },
-      { category: 'assistant', channel: 'push', enabled: true, locked: false, available: false },
-    ]
-    const held = [...preferences(), ...undrawn]
+  /* HU-SP-132: its phone or its email goes off without touching any other category. */
+  test('T-SPC-UNIT-869 the assistant has its own row, and its channels move alone', () => {
+    const held = preferences({ push: true })
+    const body = channelChoices(held, 'assistant', 'push', false)
 
-    expect(channelTable(held, es).rows).toHaveLength(6)
-    const body = channelChoices(held, 'assignment', 'email', false)
-    expect(body).toHaveLength(14)
-    expect(body.filter((one) => one.category === 'assistant')).toEqual([
-      { category: 'assistant', channel: 'email', enabled: false },
-      { category: 'assistant', channel: 'push', enabled: true },
+    expect(canChange(held, 'assistant', 'push')).toBe(true)
+    expect(body.filter((one) => !one.enabled)).toEqual([
+      { category: 'assistant', channel: 'push', enabled: false },
     ])
+  })
+
+  test('T-SPC-UNIT-933 a category the API did not answer has no row, rather than an empty one', () => {
+    const older = preferences().filter((one) => one.category !== 'assistant')
+
+    expect(channelTable(older, es).rows.map((row) => row.key)).not.toContain('assistant')
+    expect(channelTable(older, es).rows).toHaveLength(6)
+    expect(channelChoices(older, 'assignment', 'email', false)).toHaveLength(12)
   })
 })

@@ -9,6 +9,7 @@
 
 import type { Dictionary } from './es'
 import { access } from './en/access'
+import { assistant } from './en/assistant'
 import { common } from './en/common'
 import { corrections } from './en/corrections'
 import { erasure } from './en/erasure'
@@ -33,6 +34,7 @@ import { training } from './en/training'
 
 export const en: Dictionary = {
   access,
+  assistant,
   common,
   corrections,
   erasure,

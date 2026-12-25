@@ -367,6 +367,44 @@ export async function authorizedGet<T>(path: string, token?: string): Promise<T>
   return (await readJsonBody<T>(response)) as T
 }
 
+/** The API gives a model 25 s to write (OP-ITL-004); the phone waits a little longer. */
+const MODEL_COMMAND_TIMEOUT_MS = 40_000
+
+/**
+ * A command that waits on a model. Told apart when nobody answered in time: the API may
+ * still finish it, so the screen reads again instead of asking again.
+ */
+export async function authorizedAsk<T>(
+  path: string,
+  command: { idempotencyKey: string; commandId: string },
+  body: unknown,
+  token: string | undefined,
+): Promise<T> {
+  const { signal, done } = timeoutSignal(MODEL_COMMAND_TIMEOUT_MS)
+  let response: Response | undefined
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': command.idempotencyKey,
+        'Command-Id': command.commandId,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch {
+    throw new ApiError(signal.aborted ? 'no-answer' : 'unavailable')
+  } finally {
+    done()
+  }
+
+  if (!response.ok) throw await apiErrorFrom(response)
+
+  return (await readJsonBody<T>(response)) as T
+}
+
 /** A photo upload plus a model's look at it (OP-NUT-016) outlasts an ordinary request. */
 const RECOGNITION_TIMEOUT_MS = 30_000
 
