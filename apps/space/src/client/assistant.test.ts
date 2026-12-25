@@ -111,6 +111,34 @@ describe('the days a consent is told with', () => {
   })
 })
 
+describe('the texts this build holds', () => {
+  const FIRST = '2026-12-23'
+  const SECOND = '2026-12-25'
+
+  // The text sends her to a group of her profile, so it names it as that tab shows it.
+  test('T-SPC-UNIT-934 the newest text names the group of her profile where it is taken back', () => {
+    for (const words of [es, en]) {
+      const texts = words.assistant.consent.texts
+      const newest = Object.keys(texts).sort().pop() ?? ''
+      const sections = texts[newest]?.sections ?? []
+      expect(sections[sections.length - 1]?.body).toContain(words.profile.groups.privacy)
+    }
+  })
+
+  test('T-SPC-UNIT-935 the second text is the first with that name and nothing else changed', () => {
+    for (const [words, was] of [
+      [es, 'Mis datos'],
+      [en, 'My data'],
+    ] as const) {
+      const texts = words.assistant.consent.texts
+      const renamed = JSON.stringify(texts[FIRST]).replace(was, words.profile.groups.privacy)
+      expect(Object.keys(texts)).toEqual([FIRST, SECOND])
+      expect(JSON.stringify(texts[SECOND])).toBe(renamed)
+      expect(texts[SECOND]).not.toEqual(texts[FIRST])
+    }
+  })
+})
+
 describe('the weeks a summary may be asked for', () => {
   test('T-SPC-UNIT-876 this week and the one before, whatever day it is', () => {
     expect(askableWeeks('2026-12-25')).toEqual(['2026-12-21', '2026-12-14'])

@@ -3,9 +3,11 @@
  * (HU-SP-126, HU-SP-127). «Spot» is the name it is sold under: it lives in these words
  * and in no technical name.
  *
- * **A consent version is a text.** The words of `2026-12-23` are the ones the owner
- * approved, kept in `allfitone-docs/products/space/ASSISTANT_CONSENT_TEXT.md`. A word
- * changed here is another version there, with its migration: never an edit of this one.
+ * **A consent version is a text.** The words of each are the ones the owner approved,
+ * kept in `allfitone-docs/products/space/ASSISTANT_CONSENT_TEXT.md`. A word changed here
+ * is another version there, with its migration: never an edit of one. `2026-12-25` is
+ * `2026-12-23` naming «Privacidad», as her profile calls the group where she takes the
+ * consent back. The first stays: it is what whoever accepted it was told.
  *
  * It speaks in the first person and to the data, as its voice is defined: «No pude
  * escribir tu resumen», not «Ocurrió un error».
@@ -46,6 +48,37 @@ const TEXTS: Readonly<Record<string, ConsentWords>> = {
       {
         heading: 'Tú mandas.',
         body: 'Retiras esta autorización cuando quieras en «Mis datos». Spot deja de mirar tus registros, se borran sus notas y se cancelan sus propuestas pendientes. Lo que ya cambió en tu plan se queda. Sin autorizarlo, el resto de la app funciona igual.',
+      },
+    ],
+  },
+  '2026-12-25': {
+    title: 'Spot mira tu progreso para ayudarte',
+    intro:
+      'Spot es la inteligencia de Allfit One. Revisa tus registros por su cuenta y te avisa cuando ve algo útil: un récord, un ejercicio que se estancó o un cambio que te conviene.',
+    sections: [
+      {
+        heading: 'Qué usa.',
+        body: 'Tus entrenamientos, tus planes, tu nutrición, tus medidas, lo que contaste en tu perfil y las molestias que declaraste. También la foto de una comida, cuando pides reconocerla.',
+      },
+      {
+        heading: 'A dónde va.',
+        body: 'Lo necesario para cada tarea se envía a Claude, un modelo de Anthropic que funciona en Amazon Web Services, en Estados Unidos. No se guarda allá ni se usa para entrenar modelos.',
+      },
+      {
+        heading: 'Qué no se envía.',
+        body: 'Tu nombre, tu correo, tu teléfono, tu documento, tu dirección y tu foto de perfil.',
+      },
+      {
+        heading: 'Si entrenas con un profesional.',
+        body: 'Spot también le avisa sobre lo que tú ya compartes con él, y nada más. Él decide si cambia tu plan. Si no autorizas a Spot, tu profesional lo sabrá.',
+      },
+      {
+        heading: 'Cuánto se guarda.',
+        body: 'En Allfit One, los avisos y las notas de Spot duran 12 meses, y los datos con los que los escribió, 90 días. Tus resúmenes semanales se quedan hasta que los borres.',
+      },
+      {
+        heading: 'Tú mandas.',
+        body: 'Retiras esta autorización cuando quieras en «Privacidad». Spot deja de mirar tus registros, se borran sus notas y se cancelan sus propuestas pendientes. Lo que ya cambió en tu plan se queda. Sin autorizarlo, el resto de la app funciona igual.',
       },
     ],
   },

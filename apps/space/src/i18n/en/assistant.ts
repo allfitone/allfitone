@@ -34,6 +34,37 @@ const TEXTS: Readonly<Record<string, ConsentWords>> = {
       },
     ],
   },
+  '2026-12-25': {
+    title: 'Spot watches your progress to help you',
+    intro:
+      'Spot is the intelligence of Allfit One. It checks your logs on its own and tells you when it sees something useful: a record, an exercise that has stalled or a change that would suit you.',
+    sections: [
+      {
+        heading: 'What it uses.',
+        body: 'Your workouts, your plans, your nutrition, your measurements, what you told us in your profile and the discomforts you declared. Also the photo of a meal, when you ask to recognize it.',
+      },
+      {
+        heading: 'Where it goes.',
+        body: "What each task needs is sent to Claude, an Anthropic model running on Amazon Web Services in the United States. It isn't stored there or used to train models.",
+      },
+      {
+        heading: 'What is never sent.',
+        body: 'Your name, email, phone, ID, address or profile photo.',
+      },
+      {
+        heading: 'If you train with a professional.',
+        body: "Spot also tells them about what you already share with them, and nothing else. They decide whether to change your plan. If you don't authorize Spot, your professional will know.",
+      },
+      {
+        heading: 'How long it is kept.',
+        body: "In Allfit One, Spot's alerts and notes last 12 months, and the data it wrote them with, 90 days. Your weekly summaries stay until you delete them.",
+      },
+      {
+        heading: 'You are in charge.',
+        body: 'Withdraw this authorization whenever you want in "Privacy". Spot stops looking at your logs, its notes are deleted and its pending proposals are cancelled. What already changed in your plan stays. Without it, the rest of the app works the same.',
+      },
+    ],
+  },
 }
 
 export const assistant: Dictionary['assistant'] = {
