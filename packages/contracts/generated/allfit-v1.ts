@@ -5623,6 +5623,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/state': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read whether the assistant watches a client for this coach
+     * @description HU-STUDIO-090. One word about a client the caller attends: `active`, or the first reason nothing of the assistant reaches him, asked from the widest to the one about her. That she has not agreed to the use of AI is told only when it is the reason, is the same answer whether she never agreed or took it back, and carries no date and nothing of what she has. It reads only: there is nothing here to ask her for it.
+     *
+     *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused and with nothing of her choice or her plan; a read is recorded under `relationship_training` before it answers.
+     */
+    get: operations['getClientIntelligenceState']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/notices': {
     parameters: {
       query?: never
@@ -10924,6 +10946,7 @@ export interface components {
         team?: components['schemas']['StudioTodayTeam']
         new_relationships?: components['schemas']['StudioTodayRelationships']
         training?: components['schemas']['StudioTodayTraining']
+        assistant?: components['schemas']['StudioTodayAssistant']
       }
       /** @description How the organization is doing: only the indicators the caller's roles open. States, never work waiting. */
       indicators?: {
@@ -11051,6 +11074,31 @@ export interface components {
           /** Format: date-time */
           last_ended_at: string | null
         }
+        /** @description What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice. */
+        assistant?: {
+          proposals: number
+          notices: number
+        }
+      }[]
+      link: components['schemas']['StudioTodayLink']
+    }
+    /** @description HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them. */
+    StudioTodayAssistant: {
+      count: number
+      /** @description Whoever has something to decide first, then the newest. */
+      items: {
+        person_id: components['schemas']['Uuid']
+        display_name: string
+        relationship_id: components['schemas']['Uuid']
+        /** @description Proposals that wait for the caller's decision. */
+        proposals: number
+        /** @description Notices the caller has not marked seen. */
+        notices: number
+        /**
+         * Format: date-time
+         * @description When the newest of them was written.
+         */
+        latest_at: string
       }[]
       link: components['schemas']['StudioTodayLink']
     }
@@ -13150,6 +13198,22 @@ export interface components {
        * @description When he marked it seen; null until he does.
        */
       seen_at: string | null
+    }
+    /** @description Whether the assistant watches a client for the professional who asks. */
+    IntelligenceClientState: {
+      /**
+       * @description `active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).
+       * @enum {string}
+       */
+      state:
+        | 'active'
+        | 'not_available'
+        | 'off_for_organization'
+        | 'off_for_you'
+        | 'told_to_substitute'
+        | 'no_consent'
+        | 'not_in_plan'
+        | 'used_up'
     }
     IntelligenceNoticeList: {
       data: components['schemas']['IntelligenceNotice'][]
@@ -26183,6 +26247,35 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  getClientIntelligenceState: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Whether the assistant watches her for him, or why not */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceClientState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
       503: components['responses']['UpstreamUnavailable']
     }
   }

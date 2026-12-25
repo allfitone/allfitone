@@ -264,7 +264,8 @@ select is(
     'display_name', 'Ana Client',
     'relationship_id', '019ae600-0000-7000-8000-000000000701',
     'closed_week', jsonb_build_object('week_starts_on', :'last_week', 'planned', 2, 'not_logged', 1),
-    'recent_results', jsonb_build_object('count', 0, 'last_ended_at', null)),
+    'recent_results', jsonb_build_object('count', 0, 'last_ended_at', null),
+    'assistant', jsonb_build_object('proposals', 0, 'notices', 0)),
   'Ana left one of two unlogged last week; cancelled and paused sessions were never due'
 );
 

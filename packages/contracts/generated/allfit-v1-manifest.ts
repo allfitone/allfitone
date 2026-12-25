@@ -2335,6 +2335,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/state',
+      operationId: 'getClientIntelligenceState',
+      allfitOperation: 'OP-ITL-025',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/clients/{personId}/nutrition/daily-summaries',
       operationId: 'listAuthorizedClientNutritionDailySummaries',
       allfitOperation: 'OP-NUT-010',

@@ -3,8 +3,9 @@
  * assistant left ready for a coach about a client, read, dismissed and confirmed by the
  * coach it was written for (`OP-ITL-007`, `OP-ITL-008`, `OP-ITL-009`; HU-STUDIO-093,
  * HU-STUDIO-094; ADR-057), what that coach was told about her and marked seen
- * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089) and what he asked not to be told about her
- * (`OP-ITL-013`). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
+ * (`OP-ITL-023`, `OP-ITL-013`; HU-STUDIO-089), what he asked not to be told about her
+ * (`OP-ITL-013`) and whether the assistant watches her for him at all (`OP-ITL-025`;
+ * HU-STUDIO-090). Under `/studio/v1/organizations/{organizationId}/intelligence/…`, how
  * much the assistant does for a professional in a gym and the most its owner allows
  * (`OP-ITL-014`, `OP-ITL-015`; HU-STUDIO-091).
  *
@@ -28,6 +29,10 @@
  * What he was told is read like her proposals: while she shares her training, recorded
  * before it answers, and only what was written to him. Marking one seen has no body and
  * asks for the same; her own notes and what she answered to them have no route here.
+ *
+ * Whether it watches her is one word PostgreSQL chose, read under the same conditions.
+ * That she has not agreed to the use of AI comes with no date and no history, and there
+ * is no route here to ask her for it: that is hers to decide, in her own application.
  *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
@@ -73,6 +78,7 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
 const MUTES = '/organizations/:organizationId/clients/:personId/intelligence/mutes'
 const NOTICES = '/organizations/:organizationId/clients/:personId/intelligence/notices'
+const STATE = '/organizations/:organizationId/clients/:personId/intelligence/state'
 const GYM = '/organizations/:organizationId/intelligence'
 // What PostgreSQL may refuse of what he sent in a command, and where it is in the body.
 const REFUSED_PARTS: Readonly<Record<string, { path: string; message: string }>> = {
@@ -257,6 +263,26 @@ export function studioIntelligenceRoutes(
       if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
       c.header('Cache-Control', 'private, no-store')
       return c.json({ data: read.notices })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
+  // `OP-ITL-025`.
+  routes.get(STATE, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const read = await intelligence().clientState({
+        personId: actor.personId,
+        ...ids,
+        requestId: randomUUID(),
+      })
+      if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ state: read.state })
     } catch (error) {
       return operationFailure(c, error)
     }

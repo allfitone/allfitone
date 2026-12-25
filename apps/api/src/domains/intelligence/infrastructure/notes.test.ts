@@ -1,5 +1,6 @@
 /**
- * How what the assistant said reaches PostgreSQL (`OP-ITL-013`, `016`, `017`, `019`, `023`).
+ * How what the assistant said reaches PostgreSQL (`OP-ITL-013`, `016`, `017`, `019`, `023`,
+ * `025`).
  *
  * The handler tests mock the service and the pgTAP tests call the functions directly, so
  * neither would notice a binding in the wrong position: the coach and the client swapped,
@@ -187,6 +188,32 @@ describe('what the assistant said, as the database is asked for it', () => {
     expect(seen.result).toEqual({ value: { id: NOTE_ID, seen_at: SEEN_AT }, replayed: false })
   })
 
+  test('T-ITL-API-77 whether the assistant watches her names him, the gym and her, and carries the request its record needs', async () => {
+    const watching = await asked(
+      { outcome: 'found', state: 'used_up' },
+      COACH,
+      (database) => database.readClientState({ ...ABOUT, requestId: REQUEST }),
+      REQUEST,
+    )
+    expect(watching.text).toContain('intelligence.read_client_state(')
+    expect(watching.values).toEqual([COACH, ORGANIZATION, CLIENT])
+    expect(watching.result).toEqual({ outcome: 'found', state: 'used_up' })
+
+    const closed = await asked(
+      {
+        outcome: 'scope_required',
+        required_scope: { code: 'relationship_training', level: 'read' },
+      },
+      COACH,
+      (database) => database.readClientState({ ...ABOUT, requestId: REQUEST }),
+      REQUEST,
+    )
+    expect(closed.result).toEqual({
+      outcome: 'scope_required',
+      requiredScope: { code: 'relationship_training', level: 'read' },
+    })
+  })
+
   test('T-ITL-API-73 a database that answers nothing is a failure, never an empty list or a note deleted', async () => {
     const silent = createNotesDatabase(recordingDatabase([], null))
     const asks = [
@@ -198,6 +225,7 @@ describe('what the assistant said, as the database is asked for it', () => {
       () => silent.forgetMyProposal({ personId: CLIENT, proposalId: PROPOSAL, ...COMMAND }),
       () => silent.listClientNotices({ ...ABOUT, requestId: REQUEST }),
       () => silent.acknowledgeClientNotice({ ...ABOUT, noticeId: NOTE_ID, ...COMMAND }),
+      () => silent.readClientState({ ...ABOUT, requestId: REQUEST }),
     ]
     for (const ask of asks) await expect(ask()).rejects.toThrow('PostgreSQL')
   })

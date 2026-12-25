@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { ClientNotices, NotesDatabase } from '../domain/index.js'
+import type { ClientNotices, ClientState, NotesDatabase } from '../domain/index.js'
 import { createClientNoticesService, createMyNotesService } from './notes.js'
 
 const COACH = '019f1400-0000-7000-8000-000000000012'
@@ -21,6 +21,7 @@ const answer = {
 } as const
 const seen = { value: { id: NOTE, seen_at: '2026-12-24T15:00:00+00:00' }, replayed: true }
 const told: ClientNotices = { outcome: 'found', notices: [] }
+const silent: ClientState = { outcome: 'found', state: 'no_consent' }
 
 function harness() {
   const asked: [string, unknown][] = []
@@ -38,6 +39,7 @@ function harness() {
     forgetMyProposal: noting('forgetMyProposal', { replayed: true }),
     listClientNotices: noting('listClientNotices', told),
     acknowledgeClientNotice: noting('acknowledgeClientNotice', seen),
+    readClientState: noting('readClientState', silent),
   }
   return { database, asked }
 }
@@ -85,6 +87,23 @@ describe('what the assistant said and what it knows (ADR-057, decisions 8 and 12
       ['acknowledgeClientNotice', mark],
     ])
     // Her notes, her answers and what the assistant knows about her are hers: Studio has no way to them.
-    expect(Object.keys(service).sort()).toEqual(['acknowledgeClientNotice', 'clientNotices'])
+    expect(Object.keys(service).sort()).toEqual([
+      'acknowledgeClientNotice',
+      'clientNotices',
+      'clientState',
+    ])
+  })
+
+  test('T-ITL-API-UNIT-28 a coach asks whether the assistant watches a client, and is answered what PostgreSQL said', async () => {
+    const { database, asked } = harness()
+    const service = createClientNoticesService(database)
+    const read = {
+      personId: COACH,
+      organizationId: ORGANIZATION,
+      subjectPersonId: CLIENT,
+      requestId: '4b1f8f6e-7f0e-4c53-9d0a-2f6f3f5f7a10',
+    }
+    expect(await service.clientState(read)).toEqual(silent)
+    expect(asked).toEqual([['readClientState', read]])
   })
 })
