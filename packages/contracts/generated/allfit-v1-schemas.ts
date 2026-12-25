@@ -7683,6 +7683,29 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  IntelligenceClientState: {
+    description: 'Whether the assistant watches a client for the professional who asks.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['state'],
+    properties: {
+      state: {
+        description:
+          "`active`, or the first reason nothing reaches the caller: `not_available` (nobody in this gym is told yet), `off_for_organization` (the gym's maximum is off), `off_for_you` (the caller's level is off), `told_to_substitute` (whoever covers for the caller is told meanwhile), `no_consent` (she has not agreed to the use of AI), `not_in_plan` (her plan brings neither proposals nor notices) or `used_up` (she used what her plan brings this month).",
+        type: 'string',
+        enum: [
+          'active',
+          'not_available',
+          'off_for_organization',
+          'off_for_you',
+          'told_to_substitute',
+          'no_consent',
+          'not_in_plan',
+          'used_up',
+        ],
+      },
+    },
+  },
   IntelligenceConfirmedChange: {
     description: 'The value whoever confirms gives one change a proposal brings.',
     type: 'object',
@@ -21544,6 +21567,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           training: {
             $ref: '#/components/schemas/StudioTodayTraining',
           },
+          assistant: {
+            $ref: '#/components/schemas/StudioTodayAssistant',
+          },
         },
       },
       indicators: {
@@ -21562,6 +21588,65 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             $ref: '#/components/schemas/StudioTodayProfessionalLoad',
           },
         },
+      },
+    },
+  },
+  StudioTodayAssistant: {
+    description:
+      'HU-STUDIO-089. The clients about whom the assistant left something for the caller that still waits: proposals to decide and notices not marked seen. It counts and names; the words are read on her card. An entry leaves when the notice is seen, or the proposal decided or past its fourteen days. Her missed sessions are counted on her `training` item when the home lists her for them.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['count', 'items', 'link'],
+    properties: {
+      count: {
+        type: 'integer',
+        minimum: 0,
+      },
+      items: {
+        description: 'Whoever has something to decide first, then the newest.',
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'person_id',
+            'display_name',
+            'relationship_id',
+            'proposals',
+            'notices',
+            'latest_at',
+          ],
+          properties: {
+            person_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            display_name: {
+              type: 'string',
+            },
+            relationship_id: {
+              $ref: '#/components/schemas/Uuid',
+            },
+            proposals: {
+              description: "Proposals that wait for the caller's decision.",
+              type: 'integer',
+              minimum: 0,
+            },
+            notices: {
+              description: 'Notices the caller has not marked seen.',
+              type: 'integer',
+              minimum: 0,
+            },
+            latest_at: {
+              description: 'When the newest of them was written.',
+              type: 'string',
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      link: {
+        $ref: '#/components/schemas/StudioTodayLink',
       },
     },
   },
@@ -21898,6 +21983,23 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
                 last_ended_at: {
                   type: ['string', 'null'],
                   format: 'date-time',
+                },
+              },
+            },
+            assistant: {
+              description:
+                'What the assistant left the caller about her missed sessions and still waits. Counted here and not again on the `assistant` notice.',
+              type: 'object',
+              additionalProperties: false,
+              required: ['proposals', 'notices'],
+              properties: {
+                proposals: {
+                  type: 'integer',
+                  minimum: 0,
+                },
+                notices: {
+                  type: 'integer',
+                  minimum: 0,
                 },
               },
             },
