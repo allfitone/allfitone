@@ -6,7 +6,8 @@
  * Every body is checked against its exact shape and closed lists, so a malformed one is
  * 422 before it reaches the database; a key outside the shape is refused rather than
  * ignored, so a client cannot believe it was stored. Whether a channel may be turned on
- * is the database's to say, because only it knows the verified email and the phones.
+ * is the database's to say, because only it knows the verified email and the phones. So
+ * is whether a set of channels is whole: the catalogue of categories is the database's.
  */
 
 import { Hono } from 'hono'
@@ -171,8 +172,6 @@ function unitsAndLanguage(body: unknown): SpacePreferences | undefined {
 function channelSet(body: unknown): SpaceNotificationPreferenceChoice[] | undefined {
   const fields = exactObject(body, ['preferences'])
   if (!fields || !Array.isArray(fields.preferences)) return undefined
-  const expected = NOTIFICATION_CATEGORIES.length * NOTIFICATION_CHANNELS.length
-  if (fields.preferences.length !== expected) return undefined
 
   const seen = new Set<string>()
   const choices: SpaceNotificationPreferenceChoice[] = []
