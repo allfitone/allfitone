@@ -34,6 +34,10 @@ function harness() {
       asked.push(['listMyProposals', input])
       return []
     },
+    listMyConfirmedChanges: async (input) => {
+      asked.push(['listMyConfirmedChanges', input])
+      return []
+    },
     dismissMyProposal: async (input) => {
       asked.push(['dismissMyProposal', input])
       return dismissed
@@ -64,6 +68,7 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
     // No consent text and no model stand between her and what was already written.
     const service = createMyProposalsService(database)
     expect(await service.listMyProposals({ personId: CLIENT })).toEqual([])
+    expect(await service.listMyConfirmedChanges({ personId: CLIENT })).toEqual([])
     const saying = {
       personId: CLIENT,
       proposalId: PROPOSAL,
@@ -80,12 +85,14 @@ describe('the proposals, for whoever decides them (ADR-057, decision 10)', () =>
     expect(await service.confirmMyProposal(applying)).toEqual(confirmed)
     expect(asked).toEqual([
       ['listMyProposals', { personId: CLIENT }],
+      ['listMyConfirmedChanges', { personId: CLIENT }],
       ['dismissMyProposal', saying],
       ['confirmMyProposal', applying],
     ])
     expect(Object.keys(service).sort()).toEqual([
       'confirmMyProposal',
       'dismissMyProposal',
+      'listMyConfirmedChanges',
       'listMyProposals',
     ])
   })

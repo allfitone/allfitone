@@ -251,7 +251,7 @@ select is((select pg_temp.card(listed, 1) - 'id' - 'created_at' - 'expires_at' -
     'movement', jsonb_build_object('id', pg_temp.id('006', 1), 'name', 'Press de la propuesta'), 'language', 'es',
     'message', '{person} lleva {q1} semanas igual. Propongo {q2}.', 'for_person', 'Bajamos un poco esta semana.',
     'figures', '{"q1": {"kind": "count", "value": 3, "of": "weeks"}, "q2": {"kind": "load", "value": 75, "unit": "kg"}}'::jsonb,
-    'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": null}]'::jsonb),
+    'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": null}]'::jsonb, 'outcome', null),
   'T-ITL-PROPOSAL-04 with what changes, from which value to which, and why');
 select is((select (pg_temp.card(listed, 1) ->> 'expires_at')::timestamptz - (pg_temp.card(listed, 1) ->> 'created_at')::timestamptz from seen),
   interval '14 days', 'T-ITL-PROPOSAL-05 and until when it waits');
@@ -262,7 +262,7 @@ select is((select pg_temp.card(listed, 1) -> 'sessions' from seen), (
   'T-ITL-PROPOSAL-06 over the sessions of that movement it rests on, the newest first, and not one of her own she does not share');
 select is((select pg_temp.card(listed, 3) - 'id' - 'created_at' - 'expires_at' - 'message' - 'figures' - 'language' from seen), jsonb_build_object(
     'status', 'pending', 'settled_at', null, 'reason', null, 'signal_kind', 'missed-sessions', 'change', 'observation',
-    'movement', null, 'for_person', 'Te espero esta semana.', 'changes', '[]'::jsonb, 'sessions', '[]'::jsonb),
+    'movement', null, 'for_person', 'Te espero esta semana.', 'changes', '[]'::jsonb, 'outcome', null, 'sessions', '[]'::jsonb),
   'T-ITL-PROPOSAL-07 an observation changes no plan and rests on no session');
 select results_eq(
   format($sql$ select relationship_id, data_grant_id, scope_code, result, resource from privacy.access_events where request_id = %L $sql$,
@@ -312,7 +312,7 @@ select is((select count(*)::integer from unnest(array['dismiss_proposal(uuid,uui
 select is((select pg_temp.card(pg_temp.mine(2), 2) - 'id' - 'created_at' - 'expires_at' - 'message' - 'figures' - 'language' - 'movement'),
   jsonb_build_object('status', 'pending', 'settled_at', null, 'reason', null, 'signal_kind', 'stalled-progress', 'change', 'routine',
     'for_person', null, 'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": null}]'::jsonb,
-    'sessions', (select jsonb_agg(jsonb_build_object('id', pg_temp.id('032', back), 'trained_on', pg_temp.monday(back), 'sets', 2,
+    'outcome', null, 'sessions', (select jsonb_agg(jsonb_build_object('id', pg_temp.id('032', back), 'trained_on', pg_temp.monday(back), 'sets', 2,
       'best_load_kg', 80.00, 'best_reps', 8 - (back = 1)::integer) order by back) from (values (1), (2), (4)) as weeks(back))),
   'T-ITL-PROPOSAL-RLS-11 Bea reads hers, over her own routine and her own sessions');
 select is(pg_temp.mine(1) -> 'proposals', '[]'::jsonb, 'T-ITL-PROPOSAL-RLS-12 Ana reads none: what waits for her professional is his until he decides');
@@ -523,9 +523,9 @@ select is((select count(*)::integer from intelligence.proposals as proposal
 select is((select jsonb_agg(card - 'id' - 'created_at' - 'expires_at' - 'settled_at' order by card ->> 'status')
            from jsonb_array_elements(pg_temp.lists(11, 1) -> 'proposals') as card),
   '[{"status": "cancelled", "reason": "consent_withdrawn", "signal_kind": "stalled-progress", "change": "prescription", "movement": null,
-     "language": "es", "message": null, "for_person": null, "figures": null, "changes": [], "sessions": []},
+     "language": "es", "message": null, "for_person": null, "figures": null, "changes": [], "outcome": null, "sessions": []},
     {"status": "dismissed", "reason": "wrong_data", "signal_kind": "missed-sessions", "change": "observation", "movement": null,
-     "language": "es", "message": null, "for_person": null, "figures": null, "changes": [], "sessions": []}]'::jsonb,
+     "language": "es", "message": null, "for_person": null, "figures": null, "changes": [], "outcome": null, "sessions": []}]'::jsonb,
   'T-ITL-PROPOSAL-33 Camilo reads that they ended, and nothing of what they said');
 select is(pg_temp.card(pg_temp.mine(2), 2) ->> 'message', '{person} lleva {q1} semanas igual. Propongo {q2}.', 'T-ITL-PROPOSAL-34 Bea keeps hers whole');
 

@@ -4,7 +4,8 @@
  * routine, read, dismissed and applied (`OP-ITL-010` to `OP-ITL-012`; HU-SP-130; ADR-057),
  * how much she asked to be told (`OP-ITL-018`, `OP-ITL-020`; HU-SP-132), and the notes
  * written to her and what the assistant knows about her (`OP-ITL-016`, `OP-ITL-017`,
- * `OP-ITL-019`; HU-SP-129, HU-SP-133).
+ * `OP-ITL-019`; HU-SP-129, HU-SP-133), and what her professional confirmed for her, with
+ * its explanation and how it went (`OP-ITL-024`; HU-SP-131).
  *
  * The token is verified and resolved to a person; nothing in a request can name whose
  * consent or whose week this is. Structure is checked here and answers 400; a version
@@ -229,6 +230,21 @@ export function spaceIntelligenceRoutes(
     try {
       const personId = await actors().personFor(token.subject)
       return c.json({ data: await intelligence().listMyProposals({ personId }) })
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-024`.
+  routes.get('/intelligence/changes', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json({ data: await intelligence().listMyConfirmedChanges({ personId }) })
     } catch (error) {
       return failure(c, error)
     }

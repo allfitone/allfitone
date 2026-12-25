@@ -1079,6 +1079,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/space/v1/intelligence/changes',
+      operationId: 'listIntelligenceProfessionalChanges',
+      allfitOperation: 'OP-ITL-024',
+      responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
       path: '/space/v1/intelligence/consent',
       operationId: 'getIntelligenceConsent',
       allfitOperation: 'OP-ITL-003',

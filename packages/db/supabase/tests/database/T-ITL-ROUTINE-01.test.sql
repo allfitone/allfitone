@@ -554,7 +554,7 @@ select is(array[(select to_jsonb(found) - 'planned_step_id' - 'template_version_
 select is(pg_temp.card(1) - 'id' - 'created_at' - 'expires_at' - 'settled_at' - 'sessions' - 'movement' - 'figures' - 'message' - 'language',
   '{"status": "confirmed", "reason": null, "signal_kind": "performance-drop", "change": "routine", "for_person": null, "changes": [
      {"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": 75.000},
-     {"kind": "target_sets", "from": 4.000, "to": 3.000, "unit": null, "confirmed": 3.000}]}'::jsonb,
+     {"kind": "target_sets", "from": 4.000, "to": 3.000, "unit": null, "confirmed": 3.000}], "outcome": null}'::jsonb,
   'T-ITL-ROUTINE-26 the card says it is confirmed, and what entered next to what was proposed');
 select is(array[pg_temp.events('planning.session_template_version_published.v1') - (select routines from at_first),
                 pg_temp.events('planning.program_version_published.v1') - (select programmes from at_first)],

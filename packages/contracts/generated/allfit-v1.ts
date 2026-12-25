@@ -5201,6 +5201,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/changes': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the changes a professional confirmed for the person
+     * @description HU-SP-131. For whoever trains with a professional: the changes to her plan the assistant proposed to him and he confirmed, and the observations he confirmed, the newest first and twenty at most. Each brings what entered her plan, a short explanation, and three weeks later how it went.
+     *
+     *     What still waits for him, what he dismissed and what expired is never here. The explanation was written for the values that were proposed: when he adjusted them before confirming, the change comes with what entered and no explanation. A change he made by hand is not here either: it reads as it always did. One whose words were emptied, because she withdrew the consent, is not listed.
+     */
+    get: operations['listIntelligenceProfessionalChanges']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/intelligence/proposals': {
     parameters: {
       query?: never
@@ -12874,6 +12896,8 @@ export interface components {
         /** @description What entered the plan, which whoever confirmed may have adjusted. Null until it is confirmed. */
         confirmed: number | null
       }[]
+      /** @description How the change went, three weeks after it was confirmed. Null until then, for an observation, and for one that was never confirmed. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
       /** @description Her finished sessions with that movement in the six weeks before it was written, the newest first, as the reader may see them today. */
       sessions: {
         id: components['schemas']['Uuid']
@@ -12916,6 +12940,90 @@ export interface components {
         }
     IntelligenceProposalList: {
       data: components['schemas']['IntelligenceProposal'][]
+    }
+    /** @description Her best working set of the movement on one side of the change. */
+    IntelligenceOutcomeSet: {
+      /** @description The estimate the rules compare, `load × (1 + reps / 30)`, in kg. */
+      e1rm_kg: number
+      load_kg: number
+      reps: number
+      /** Format: date */
+      trained_on: string
+    }
+    /** @description How a confirmed change went. Her best working set of that movement in the three weeks after the confirmation, against the best of the last week she trained it before. It is measured once and a set logged later changes nothing. For a professional's change, a session she hid from that relationship is not counted. */
+    IntelligenceChangeOutcome: {
+      /**
+       * @description `improved` and `declined` are past two in a hundred of the estimate; `flat` is within it. `unknown` when she did not train the movement since, or nothing of before is left to compare.
+       * @enum {string}
+       */
+      result: 'improved' | 'flat' | 'declined' | 'unknown'
+      /** Format: date-time */
+      measured_at: string
+      /** @description Null for `unknown`, once what the proposal said was emptied, and when one of the two sessions no longer counts for the reader: annulled since, or, for a professional, hidden from his relationship since. */
+      before: components['schemas']['IntelligenceOutcomeSet'] | null
+      /** @description Null whenever `before` is. */
+      after: components['schemas']['IntelligenceOutcomeSet'] | null
+    }
+    /** @description A change of her plan, or an observation, that the assistant proposed to her professional and he confirmed. */
+    IntelligenceProfessionalChange: {
+      id: components['schemas']['Uuid']
+      /** Format: date-time */
+      confirmed_at: string
+      relationship_id: components['schemas']['Uuid']
+      /**
+       * @description What the rules saw in what she logged.
+       * @enum {string}
+       */
+      signal_kind: 'missed-sessions' | 'stalled-progress' | 'performance-drop'
+      /**
+       * @description `prescription` adjusted the plan the gym assigned her, and `observation` is a text her professional sent her.
+       * @enum {string}
+       */
+      change: 'prescription' | 'observation'
+      /** @description The movement it is about. Null for an observation. `name` is null for one only she can name. */
+      movement: {
+        id: components['schemas']['Uuid']
+        name: string | null
+      } | null
+      /** @description The assignment of hers that changed. Null for an observation. */
+      assignment_id: components['schemas']['Uuid'] | null
+      /** @description What her plan asked and what it asks since, in working sets, repetitions and the load's unit. Empty for an observation. */
+      changes: {
+        /** @enum {string} */
+        kind: 'target_load' | 'target_sets' | 'target_reps'
+        planned_step_id: components['schemas']['Uuid']
+        from: number
+        /** @description What entered her plan, which her professional may have adjusted. */
+        to: number
+        /**
+         * @description The unit of the plan, for a load.
+         * @enum {string|null}
+         */
+        unit: 'kg' | 'lb' | null
+      }[]
+      /** @description Why, written for her. It cites figures by reference, such as `{q1}`, painted from `figures`; `{m1}` stands for the movement's name. Null for an observation, and when her professional adjusted the values. */
+      explanation: {
+        /** @enum {string} */
+        language: 'es' | 'en'
+        message: string
+        /** @description Each figure the text cites, by its reference. */
+        figures: {
+          [key: string]: components['schemas']['IntelligenceFigure']
+        }
+      } | null
+      /** @description What her professional wrote to her, on the session it is about. Null for a change of her plan. */
+      observation: {
+        id: components['schemas']['Uuid']
+        execution_id: components['schemas']['Uuid']
+        content: string
+        /** Format: date-time */
+        written_at: string
+      } | null
+      /** @description How the change went, three weeks after it was confirmed. Null until then and for an observation. */
+      outcome: components['schemas']['IntelligenceChangeOutcome'] | null
+    }
+    IntelligenceProfessionalChangeList: {
+      data: components['schemas']['IntelligenceProfessionalChange'][]
     }
     /**
      * @description How far the assistant goes for somebody: `off` tells them nothing, `flags` tells them, and `proposes` tells them and leaves changes ready to confirm.
@@ -25277,6 +25385,31 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listIntelligenceProfessionalChanges: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What her professional confirmed, the newest first */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['IntelligenceProfessionalChangeList']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
       503: components['responses']['UpstreamUnavailable']
     }
   }

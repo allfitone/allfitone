@@ -237,7 +237,7 @@ select is(
      and has_schema_privilege('allfit_assistant', space.oid, 'usage')
      and has_function_privilege('allfit_assistant', routine.oid, 'execute')),
   array['intelligence.begin_run', 'intelligence.claim_subject', 'intelligence.evaluate_claim', 'intelligence.exposure_level',
-        'intelligence.finish_run', 'intelligence.inbox_health', 'intelligence.model_for',
+        'intelligence.finish_run', 'intelligence.inbox_health', 'intelligence.measure_outcomes', 'intelligence.model_for',
         'intelligence.purge', 'intelligence.read_adherence', 'intelligence.read_movement_history',
         'intelligence.read_nutrition_days', 'intelligence.read_signal', 'intelligence.read_told', 'intelligence.record_step', 'intelligence.release_claim', 'intelligence.settle_claim',
         'intelligence.sweep_next', 'intelligence.take_census'],

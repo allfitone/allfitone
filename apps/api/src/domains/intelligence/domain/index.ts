@@ -106,6 +106,7 @@ export interface WeeklySummaryDatabase {
 }
 
 export type IntelligenceProposal = AllfitV1Schemas['IntelligenceProposal']
+export type IntelligenceProfessionalChange = AllfitV1Schemas['IntelligenceProfessionalChange']
 export type IntelligenceProposalState = AllfitV1Schemas['IntelligenceProposalState']
 export type DismissalReason = AllfitV1Schemas['IntelligenceProposalDismissal']['reason']
 
@@ -183,6 +184,8 @@ export interface ProposalConfirmation {
 export interface ProposalDatabase {
   /** `OP-ITL-011`. Only what was written for whoever trains alone: never a coach's. */
   listMyProposals(input: { personId: string }): Promise<IntelligenceProposal[]>
+  /** `OP-ITL-024`. Only what her professional confirmed: never one that waits or he dismissed. */
+  listMyConfirmedChanges(input: { personId: string }): Promise<IntelligenceProfessionalChange[]>
   /** `OP-ITL-012`. */
   dismissMyProposal(
     input: IntelligenceCommand & { personId: string; proposalId: string; reason: DismissalReason },
