@@ -76,6 +76,30 @@ describe('the order the panel reads its notices in', () => {
   test('is empty when the caller’s roles let her resolve nothing at all', () => {
     expect(noticesInReadingOrder({})).toEqual([])
   })
+
+  // The home has no screen for it yet: listed by accident it would have no words and no row.
+  test('leaves out what the assistant left, in the order and in every group', () => {
+    const notices: StudioToday['notices'] = {
+      training: { count: 0, items: [], link: link('getStudioClientCard') },
+      assistant: {
+        count: 1,
+        items: [
+          {
+            person_id: PERSON,
+            display_name: 'Ana Cliente',
+            relationship_id: RELATIONSHIP,
+            proposals: 1,
+            notices: 0,
+            latest_at: '2026-12-24T15:00:00+00:00',
+          },
+        ],
+        link: link('getStudioClientCard'),
+      },
+    }
+
+    expect(noticesInReadingOrder(notices)).toEqual(['training'])
+    expect(noticeGroups(notices)).toEqual({ waiting: [], next: [], clear: ['training'] })
+  })
 })
 
 describe('where a notice leads', () => {
