@@ -52,6 +52,7 @@ import {
   coveredClientCard,
   formerClientCard,
   secondActiveMembership,
+  studioToday,
   studioTodayCoach,
   studioTodayEmpty,
   terminatedMembership,
@@ -65,6 +66,10 @@ import {
   narrowNutritionMeals,
   goalSharingClientCard,
   nutritionProfessionalMe,
+  ASSISTANT_OBSERVATION_ID,
+  ASSISTANT_PRESCRIPTION_ID,
+  todayAssistant,
+  watchedClientAssistant,
   type StudioApiFixture,
 } from './studio-api-mock'
 
@@ -238,6 +243,51 @@ async function settleAnimations(page: Page): Promise<void> {
 const workspace = `/organizations/${activeMembership.organization_id}`
 const relationshipId = relationshipState.relationship_id
 const clientCardPath = `${workspace}/clients/people/${clientCard.person_id}`
+const assistantPath = `${clientCardPath}/assistant`
+
+const withAssistant = () =>
+  createStudioApiFixture({
+    memberships: [holderMembership],
+    clientAssistant: watchedClientAssistant(),
+  })
+
+const withTodayAssistant = () =>
+  createStudioApiFixture({
+    memberships: [activeMembership],
+    today: {
+      ...structuredClone(studioToday),
+      notices: { ...structuredClone(studioToday.notices), assistant: todayAssistant },
+    },
+  })
+
+const withAssistantLevels = () =>
+  createStudioApiFixture({
+    memberships: [activeMembership, secondActiveMembership],
+    me: { profile: null, memberships: [activeMembership, secondActiveMembership] },
+    assistantLevels: {
+      [secondActiveMembership.organization_id]: { level: 'proposes', maximum_level: 'flags' },
+    },
+  })
+
+function assistantProposal(page: Page, id: string) {
+  return page.locator(`[data-client-assistant-proposal="${id}"]`)
+}
+
+async function settledByAssistant(page: Page): Promise<void> {
+  await settledByHeading(page)
+  await expect(page.locator('[data-client-assistant-proposal]')).toHaveCount(2)
+}
+
+async function settledByTodayAssistant(page: Page): Promise<void> {
+  await expect(page.locator('[data-today-notice-slot="assistant"]')).toBeVisible()
+}
+
+/** Both gyms have answered: a row is drawn before its level is read. */
+async function settledByAssistantLevels(page: Page): Promise<void> {
+  await settledByHeading(page)
+  await expect(page.locator('[data-account-assistant] [data-slot="toggle-group"]')).toHaveCount(2)
+}
+
 const trainingProfilePath = `${clientCardPath}/profile`
 const executionsPath = `${clientCardPath}/executions`
 const progressPath = `${clientCardPath}/progress`
@@ -5465,6 +5515,116 @@ export const SCREENS: Screen[] = [
       await page.getByRole('button', { name: 'Enviar la propuesta' }).click()
       await expect(page.locator('[data-goal-proposal-refusal]')).toBeVisible()
     },
+  },
+  // --- what the assistant left a professional · HU-089 to HU-094 ---
+  {
+    // Every state the screen tells apart at once: two that wait, a notice not
+    // yet seen, three decided (one already measured), one seen and one mute.
+    stories: 'HU-089 · what the assistant left about one client',
+    path: assistantPath,
+    fixture: withAssistant,
+    settled: settledByAssistant,
+  },
+  {
+    // The two cards that wait sit side by side on a desk and stack here.
+    stories: 'HU-089 · what the assistant left about one client, on a phone',
+    path: assistantPath,
+    fixture: withAssistant,
+    viewport: MOBILE,
+    settled: settledByAssistant,
+  },
+  {
+    stories: 'HU-090 · why the assistant says nothing of a client',
+    path: assistantPath,
+    fixture: () => {
+      const watched = watchedClientAssistant()
+      return createStudioApiFixture({
+        memberships: [holderMembership],
+        clientAssistant: { ...watched, state: 'no_consent', proposals: watched.proposals.slice(2) },
+      })
+    },
+    settled: async (page) => {
+      await settledByHeading(page)
+      await expect(page.locator('[data-client-assistant-state]')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-093 · his own values before a change enters her plan',
+    path: assistantPath,
+    fixture: withAssistant,
+    settled: settledByAssistant,
+    reveal: async (page) => {
+      await assistantProposal(page, ASSISTANT_PRESCRIPTION_ID)
+        .locator('[data-client-assistant-adjust-open]')
+        .click()
+      await expect(page.locator('[data-client-assistant-dialog]')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-094 · his own words before an observation is sent',
+    path: assistantPath,
+    fixture: withAssistant,
+    settled: settledByAssistant,
+    reveal: async (page) => {
+      await assistantProposal(page, ASSISTANT_OBSERVATION_ID)
+        .locator('[data-client-assistant-adjust-open]')
+        .click()
+      await expect(page.locator('[data-client-assistant-dialog]')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-093 · a dismissal sent without its reason',
+    path: assistantPath,
+    fixture: withAssistant,
+    settled: settledByAssistant,
+    reveal: async (page) => {
+      await assistantProposal(page, ASSISTANT_PRESCRIPTION_ID)
+        .locator('[data-client-assistant-dismiss-open]')
+        .click()
+      await page.getByRole('button', { name: 'Descartar propuesta' }).click()
+      await expect(page.getByText('Elige un motivo.')).toBeVisible()
+    },
+  },
+  {
+    // The one 409 stands for several facts, so the card says so where it was pressed.
+    stories: 'HU-093 · a decision the server refused',
+    path: assistantPath,
+    fixture: () => ({ ...withAssistant(), assistantDecisionOutcome: 'conflict' as const }),
+    settled: settledByAssistant,
+    reveal: async (page) => {
+      await assistantProposal(page, ASSISTANT_PRESCRIPTION_ID)
+        .locator('[data-client-assistant-confirm]')
+        .click()
+      await expect(page.locator('[data-client-assistant-failure]')).toBeVisible()
+    },
+  },
+  {
+    stories: 'HU-089 · the home names who the assistant left something about',
+    path: workspace,
+    fixture: withTodayAssistant,
+    settled: settledByTodayAssistant,
+  },
+  {
+    stories: 'HU-089 · the home names who the assistant left something about, on a phone',
+    path: workspace,
+    fixture: withTodayAssistant,
+    viewport: MOBILE,
+    settled: settledByTodayAssistant,
+  },
+  {
+    // Two gyms, the second holding its team under what he chose: a level that
+    // is not offered, and the sentence that says whose decision that is.
+    stories: 'HU-091 · how much the assistant does for him, gym by gym',
+    path: '/account?tab=preferences',
+    fixture: withAssistantLevels,
+    settled: settledByAssistantLevels,
+  },
+  {
+    stories: 'HU-091 · how much the assistant does for him, on a phone',
+    path: '/account?tab=preferences',
+    fixture: withAssistantLevels,
+    viewport: MOBILE,
+    settled: settledByAssistantLevels,
   },
 ]
 

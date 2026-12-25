@@ -1,6 +1,7 @@
 'use client'
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
+import { AssistantMark } from '@allfitone/react/components/assistant-mark'
 import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import { Card, CardContent } from '@allfitone/react/components/card'
@@ -15,6 +16,7 @@ import { clientInitials } from '@/lib/client-directory'
 import { organizationRoleName } from '@/lib/team-directory'
 import type {
   StudioToday,
+  TodayAssistant,
   TodayInvitations,
   TodayRelationships,
   TodayTerminationRequests,
@@ -24,6 +26,8 @@ import { isStudioForbidden, todayQueryOptions } from '@/lib/studio-query'
 import {
   activeClients,
   adherenceWeeks,
+  assistantRowHref,
+  assistantWaitingWords,
   hiddenCount,
   invitationExpiryPhrase,
   invitationStateLabel,
@@ -48,6 +52,8 @@ const CLEAR_WORDS: Readonly<Record<TodayNotice, string>> = {
   unassigned_relationships: 'personas sin profesional',
   termination_requests: 'solicitudes para terminar un vínculo',
   client_invitations: 'invitaciones a clientes',
+  // Never read: with nothing left the assistant is not named. Kept for the type.
+  assistant: 'propuestas o avisos de Spot',
   training: 'clientes por revisar',
   team_invitations: 'invitaciones al equipo',
   new_relationships: 'clientes nuevos',
@@ -375,6 +381,10 @@ function Notice({
         />
       ) : null
     }
+    case 'assistant': {
+      const notice = notices.assistant
+      return notice ? <AssistantNotice notice={notice} organizationId={organizationId} /> : null
+    }
     case 'training': {
       const notice = notices.training
       return notice ? <TrainingNotice notice={notice} organizationId={organizationId} /> : null
@@ -526,6 +536,40 @@ function InvitationsNotice({
  * and results finished in the last forty-eight hours. The note is not
  * decoration: building this notice writes a line in each client's access log.
  */
+/**
+ * `HU-STUDIO-089` criterion 1. Who the assistant left something about, and how
+ * much of it waits. The entry carries counts and no words of hers: the client's
+ * own screen reads them, where the read is recorded.
+ */
+function AssistantNotice({
+  notice,
+  organizationId,
+}: {
+  notice: TodayAssistant
+  organizationId: string
+}) {
+  return (
+    <NoticeCard
+      slot="assistant"
+      mark={<AssistantMark size={32} state="proposing" />}
+      count={notice.count}
+      one="cliente con algo de Spot por decidir"
+      many="clientes con algo de Spot por decidir"
+      note="Cambios listos para confirmar y avisos que no has visto. Nada cambia hasta que decidas."
+    >
+      {notice.items.map((item) => (
+        <PersonChip
+          key={item.person_id}
+          href={assistantRowHref(organizationId, item)}
+          name={item.display_name}
+          detail={assistantWaitingWords(item)}
+        />
+      ))}
+      <Remainder count={hiddenCount(notice)} href={noticeHref(notice.link, organizationId)} />
+    </NoticeCard>
+  )
+}
+
 function TrainingNotice({
   notice,
   organizationId,
@@ -545,7 +589,12 @@ function TrainingNotice({
       {notice.items.map((item) => (
         <PersonChip
           key={item.person_id}
-          href={noticeRowHref(notice.link, organizationId, item)}
+          // With something of the assistant waiting, the row opens where he decides it.
+          href={
+            item.assistant && assistantWaitingWords(item.assistant)
+              ? assistantRowHref(organizationId, item)
+              : noticeRowHref(notice.link, organizationId, item)
+          }
           name={item.display_name}
           detail={trainingRowSentence(item)}
         />
@@ -598,6 +647,7 @@ function NewClientsNotice({
 function NoticeCard({
   slot,
   icon,
+  mark,
   waiting = false,
   count,
   one,
@@ -607,7 +657,9 @@ function NoticeCard({
   children,
 }: {
   slot: string
-  icon: IconName
+  icon?: IconName
+  /** Drawn in place of the icon: the assistant is known by its own mark. */
+  mark?: ReactNode
   waiting?: boolean
   count: number
   one: string
@@ -624,7 +676,7 @@ function NoticeCard({
     >
       <CardContent data-today-notice-body>
         <span data-today-notice-icon aria-hidden="true">
-          <FoundationIcon name={icon} decorative />
+          {mark ?? (icon ? <FoundationIcon name={icon} decorative /> : null)}
         </span>
         <div data-today-notice-text>
           <h3 data-today-notice-title>

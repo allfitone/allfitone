@@ -29,12 +29,8 @@ import type {
 
 type ContractNoticeKind = keyof StudioToday['notices']
 
-/**
- * The notices this panel lists. What the assistant left for the caller arrives
- * under `assistant` and has no screen yet, so it is named here and left out:
- * listed by accident it would have no words and no row.
- */
-export type TodayNoticeKind = Exclude<ContractNoticeKind, 'assistant'>
+/** The notices this panel lists: every one the contract can answer. */
+export type TodayNoticeKind = ContractNoticeKind
 
 type TodayOperation = TodayLink['operation_id']
 
@@ -51,11 +47,13 @@ const READING_ORDER: Readonly<Record<TodayNoticeKind, number>> = {
   unassigned_relationships: 1,
   termination_requests: 2,
   client_invitations: 3,
-  training: 4,
-  team_invitations: 5,
-  new_relationships: 6,
+  // A change left ready is a decision somebody prepared: before his own review.
+  assistant: 4,
+  training: 5,
+  team_invitations: 6,
+  new_relationships: 7,
   // A state, and the contract says it never makes the day non-empty.
-  team: 7,
+  team: 8,
 }
 
 /**
@@ -66,9 +64,9 @@ const READING_ORDER: Readonly<Record<TodayNoticeKind, number>> = {
  * missing from the object, never sitting in it empty.
  */
 export function noticesInReadingOrder(notices: StudioToday['notices']): readonly TodayNoticeKind[] {
-  return (Object.keys(notices) as ContractNoticeKind[])
-    .filter((kind): kind is TodayNoticeKind => kind !== 'assistant')
-    .sort((left, right) => READING_ORDER[left] - READING_ORDER[right])
+  return (Object.keys(notices) as ContractNoticeKind[]).sort(
+    (left, right) => READING_ORDER[left] - READING_ORDER[right],
+  )
 }
 
 /*
@@ -141,6 +139,32 @@ export function hiddenCount(notice: { count: number; items: readonly unknown[] }
 }
 
 /**
+ * What the assistant left about one client and still waits, in words: «2
+ * propuestas y 1 aviso de Spot». Empty when nothing does.
+ */
+export function assistantWaitingWords(waiting: {
+  readonly proposals: number
+  readonly notices: number
+}): string {
+  const parts: string[] = []
+  if (waiting.proposals > 0) {
+    parts.push(`${waiting.proposals} ${waiting.proposals === 1 ? 'propuesta' : 'propuestas'}`)
+  }
+  if (waiting.notices > 0) {
+    parts.push(`${waiting.notices} ${waiting.notices === 1 ? 'aviso' : 'avisos'}`)
+  }
+  return parts.length === 0 ? '' : `${parts.join(' y ')} de Spot`
+}
+
+/**
+ * Where a row about what the assistant left opens: the screen that shows it and
+ * lets him decide, not her card, which would leave him one door short.
+ */
+export function assistantRowHref(organizationId: string, row: { person_id: string }): string {
+  return `${clientCardPath(organizationId, row.person_id)}/assistant`
+}
+
+/**
  * Why one client is on the training notice, in one line.
  *
  * The contract puts her here for either of two reasons and can send both at
@@ -160,6 +184,9 @@ export function trainingRowSentence(item: TodayTraining['items'][number]): strin
     const results = item.recent_results.count === 1 ? 'resultado nuevo' : 'resultados nuevos'
     clauses.push(`${item.recent_results.count} ${results}`)
   }
+  // Her missed sessions are one entry: what the assistant left about them is said here.
+  const left = item.assistant ? assistantWaitingWords(item.assistant) : ''
+  if (left) clauses.push(left)
 
   return clauses.length > 0 ? clauses.join(' · ') : 'Sin nada pendiente esta semana'
 }
@@ -558,6 +585,8 @@ export function noticeGroups(notices: StudioToday['notices']): {
   for (const kind of noticesInReadingOrder(notices)) {
     if (kind === 'team') continue
     const count = notices[kind]?.count ?? 0
+    // With nothing left, the assistant is not named at all: silence is not a notice.
+    if (count === 0 && kind === 'assistant') continue
     if (count === 0) clear.push(kind)
     else if (WAITING.has(kind)) waiting.push(kind)
     else next.push(kind)

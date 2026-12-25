@@ -205,7 +205,29 @@ describe('the doors on each category', () => {
       'Ver las sesiones',
       'Ver el progreso',
       'Ver sus programas',
+      'Ver lo que dejó Spot',
     ])
+  })
+
+  /*
+   * What the assistant leaves a coach is computed from her training with us and
+   * from nothing else, so its door is drawn on that category and on no other.
+   */
+  test('what the assistant left is a door on her training with us, and only there', () => {
+    const shared = doorsBySection([sectionFor('relationship_training', [])], reader)
+    const withheld = doorsBySection(
+      [sectionFor('health_context', ['listAuthorizedClientHealthContext'])],
+      reader,
+    )
+
+    expect(shared.get('relationship_training')).toEqual([
+      {
+        read: 'assistant',
+        label: 'Ver lo que dejó Spot',
+        href: '/organizations/019a0000-org/clients/people/019a0000-person/assistant',
+      },
+    ])
+    expect([...withheld.values()].flat().some((door) => door.read === 'assistant')).toBe(false)
   })
 
   /*
@@ -326,6 +348,7 @@ describe('the doors on each category', () => {
     expect(doors.get('relationship_training')?.map((door) => door.label)).toEqual([
       'Ver el perfil',
       'Ver las sesiones',
+      'Ver lo que dejó Spot',
     ])
     expect(doors.has('prior_training_history')).toBe(false)
   })
@@ -423,7 +446,16 @@ describe('the strip of screens a relationship opens', () => {
       'Sesiones',
       'Progreso',
       'Programas',
+      'Spot',
     ])
+  })
+
+  test('what the assistant left is the last door, and is marked when the reader stands in it', () => {
+    const doors = clientDoors([training], { ...reader, segment: 'assistant' })
+    const last = doors[doors.length - 1]
+
+    expect(last).toEqual({ label: 'Spot', href: `${card}/assistant`, here: true })
+    expect(doors.filter((door) => door.here)).toHaveLength(1)
   })
 
   test('marks the door the reader is standing in, and only that one', () => {

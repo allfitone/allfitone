@@ -133,9 +133,10 @@ test('coach sees only the governed role catalog and never requests the team dire
    * What `organizations.role_capabilities` holds. `manage_content` went to
    * owner and admin with the content block's migration, and `archive_movements`
    * is theirs too; the simulator had left both out at one time, so a test could
-   * not do what production let an owner do.
+   * not do what production let an owner do. `set_assistant_maximum` is the
+   * owner's alone since `20270105090000`, which is the eighteenth.
    */
-  await expect(page.locator('[data-role-card="owner"]')).toContainText('17 capacidades')
+  await expect(page.locator('[data-role-card="owner"]')).toContainText('18 capacidades')
   await expect(page.locator('[data-role-card="admin"]')).toContainText('15 capacidades')
   await expect(page.locator('[data-role-card="coach"]')).toContainText('8 capacidades')
   await expect(page.locator('[data-role-card="staff"]')).toContainText('3 capacidades')

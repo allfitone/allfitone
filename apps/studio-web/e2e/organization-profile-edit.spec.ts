@@ -28,7 +28,8 @@ test('renames the organization and the card shows the new name', async ({ page }
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   await expect(page).toHaveURL(new RegExp(`${organizationPath}$`))
-  await expect(page.getByText('Allfit Gym Norte')).toBeVisible()
+  // The card's own value: the assistant's section below names the gym in a sentence.
+  await expect(page.getByText('Allfit Gym Norte', { exact: true })).toBeVisible()
 
   // Only the field that moved, carrying the revision the screen was on, and no
   // `If-Match`: the Edge answers a conditional write before the function runs.

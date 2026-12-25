@@ -179,6 +179,18 @@ export const studioQueryKeys = {
    * The caller's own proposals, not anybody's data: no person in the key,
    * because the answer holds none. `OP-EXE-020` answers `private-no-store`.
    */
+  /*
+   * Under `organization(<id>)` like every other read of hers. Each one writes a
+   * line in her access log, so they are never invalidated: an action answers
+   * what changed and the screen writes that into the list it holds.
+   */
+  clientAssistant: (
+    organizationId: string,
+    personId: string,
+    part: 'state' | 'proposals' | 'notices' | 'mutes',
+  ) => [...ROOT_KEY, 'organization', organizationId, 'client-assistant', personId, part] as const,
+  assistantSettings: (organizationId: string, part: 'level' | 'daily-email' | 'maximum') =>
+    [...ROOT_KEY, 'assistant-settings', organizationId, part] as const,
   assignmentPrescription: (organizationId: string, assignmentId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'assignment-prescription', assignmentId] as const,
   proposedCorrections: (organizationId: string, status: string) =>
@@ -1704,5 +1716,74 @@ export function clientNutritionGoalsQueryOptions(
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  })
+}
+
+const HER_READ = {
+  staleTime: 0,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const
+
+/**
+ * What the assistant left this coach about one client, in the four reads the
+ * screen makes. `private-no-store`, and the three about her are recorded in her
+ * access log before they answer, so each is asked once per visit.
+ */
+export function clientAssistantStateQueryOptions(organizationId: string, personId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.clientAssistant(organizationId, personId, 'state'),
+    queryFn: ({ signal }) => studioApi.clientAssistantState(organizationId, personId, signal),
+    ...HER_READ,
+  })
+}
+
+export function clientAssistantProposalsQueryOptions(organizationId: string, personId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.clientAssistant(organizationId, personId, 'proposals'),
+    queryFn: ({ signal }) => studioApi.clientAssistantProposals(organizationId, personId, signal),
+    ...HER_READ,
+  })
+}
+
+export function clientAssistantNoticesQueryOptions(organizationId: string, personId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.clientAssistant(organizationId, personId, 'notices'),
+    queryFn: ({ signal }) => studioApi.clientAssistantNotices(organizationId, personId, signal),
+    ...HER_READ,
+  })
+}
+
+export function clientAssistantMutesQueryOptions(organizationId: string, personId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.clientAssistant(organizationId, personId, 'mutes'),
+    queryFn: ({ signal }) => studioApi.clientAssistantMutes(organizationId, personId, signal),
+    ...HER_READ,
+  })
+}
+
+/** The caller's own choices about the assistant in one gym: nobody's data. */
+export function assistantLevelQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.assistantSettings(organizationId, 'level'),
+    queryFn: ({ signal }) => studioApi.assistantLevel(organizationId, signal),
+    staleTime: 0,
+  })
+}
+
+export function assistantDailyEmailQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.assistantSettings(organizationId, 'daily-email'),
+    queryFn: ({ signal }) => studioApi.assistantDailyEmail(organizationId, signal),
+    staleTime: 0,
+  })
+}
+
+export function assistantMaximumLevelQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.assistantSettings(organizationId, 'maximum'),
+    queryFn: ({ signal }) => studioApi.assistantMaximumLevel(organizationId, signal),
+    staleTime: 0,
   })
 }
