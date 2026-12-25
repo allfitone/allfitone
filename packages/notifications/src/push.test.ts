@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 
 import { NotificationDeliveryError, type FetchLike } from './index.js'
-import { createExpoPushSender, renderPushNotice, type PushMessage } from './push.js'
+import {
+  createExpoPushSender,
+  isPushNoticeKind,
+  renderPushNotice,
+  type PushMessage,
+} from './push.js'
 
 type Call = [string, RequestInit | undefined]
 
@@ -163,4 +168,38 @@ test('T-NOT-PUSH-UNIT-07 a push says what happened in her language, Spanish whil
   expect(
     renderPushNotice({ kind: 'plan_paused', organizationName: null, locale: 'fr' }).title,
   ).toBe('Tu plan con tu gimnasio está en pausa')
+})
+
+test('T-NOT-PUSH-UNIT-08 what the assistant left is said without a gym, a figure or what it is about', () => {
+  expect(
+    renderPushNotice({ kind: 'assistant_proposal', organizationName: 'Allfit Gym', locale: null }),
+  ).toEqual({
+    title: 'Spot tiene una propuesta para tu rutina',
+    body: 'Ábrela para aceptarla o descartarla.',
+  })
+  expect(
+    renderPushNotice({ kind: 'assistant_proposal', organizationName: null, locale: 'en' }),
+  ).toEqual({
+    title: 'Spot has a proposal for your routine',
+    body: 'Open it to accept or dismiss it.',
+  })
+  expect(
+    renderPushNotice({ kind: 'assistant_alert', organizationName: null, locale: 'es' }),
+  ).toEqual({ title: 'Spot tiene un aviso sobre tu entrenamiento', body: 'Ábrela para verlo.' })
+  expect(
+    renderPushNotice({ kind: 'assistant_alert', organizationName: null, locale: 'en' }),
+  ).toEqual({ title: 'Spot has a note about your training', body: 'Open it to see it.' })
+
+  const said = (['es', 'en'] as const).flatMap((locale) =>
+    (['assistant_proposal', 'assistant_alert'] as const).map((kind) =>
+      Object.values(renderPushNotice({ kind, organizationName: 'Allfit Gym', locale })).join(' '),
+    ),
+  )
+  expect(said.filter((words) => /\d|Allfit Gym/.test(words))).toEqual([])
+})
+
+test('T-NOT-PUSH-UNIT-09 a note of the assistant stays in the app: it has no push words', () => {
+  expect(isPushNoticeKind('assistant_proposal')).toBe(true)
+  expect(isPushNoticeKind('assistant_alert')).toBe(true)
+  expect(isPushNoticeKind('assistant_note')).toBe(false)
 })

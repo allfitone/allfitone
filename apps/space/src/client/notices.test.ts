@@ -6,6 +6,7 @@ import {
   bellHasDot,
   expiryLine,
   groupNotices,
+  knownNotices,
   noticeDestination,
   noticeLabel,
   noticeLook,
@@ -270,5 +271,32 @@ describe('where each notice opens', () => {
     expect(noticeDestination(notice('program_assigned'))).toEqual({ pathname: '/programs' })
     expect(noticeDestination(notice('password_changed'))).toEqual({ pathname: '/me/identity' })
     expect(noticeDestination(notice('email_changed'))).toEqual({ pathname: '/me/identity' })
+  })
+
+  test('T-SPC-UNIT-867 a page keeps only the kinds this build has words for', () => {
+    const known = notice('plan_paused')
+    const page = knownNotices({
+      items: [
+        known,
+        {
+          ...known,
+          id: '019f9000-0000-7000-8000-000000000009',
+          kind: 'assistant_note',
+          category: 'assistant',
+          subject: { type: 'assistant_notice', id },
+        },
+      ],
+      next_cursor: 'abc',
+      awaiting_count: 1,
+      unread_count: 2,
+    })
+
+    expect(page).toEqual({ items: [known], next_cursor: 'abc', awaiting_count: 1, unread_count: 2 })
+  })
+
+  test('T-SPC-UNIT-868 what the assistant left opens nothing in a build with no screen for it', () => {
+    const left = { ...notice('plan_paused'), subject: { type: 'assistant_proposal' as const, id } }
+    expect(noticeDestination(left)).toBeNull()
+    expect(noticeDestination({ ...left, subject: { type: 'assistant_notice', id } })).toBeNull()
   })
 })

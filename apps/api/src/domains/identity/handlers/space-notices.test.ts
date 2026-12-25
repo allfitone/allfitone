@@ -158,6 +158,29 @@ describe('Space notices API contract', () => {
     expect(captured).toEqual([])
   })
 
+  test('T-IDN-NOTICE-API-10 what the assistant left is asked for by name, and never added unasked', async () => {
+    const answers = await Promise.all([
+      routes().fetch(request('/notices')),
+      routes().fetch(request('/notices?include=assistant&filter=awaiting')),
+    ])
+
+    expect(answers.map((response) => response.status)).toEqual([200, 200])
+    expect(captured.map((call) => call.input)).toEqual([
+      { filter: 'all' },
+      { filter: 'awaiting', withAssistant: true },
+    ])
+  })
+
+  test('T-IDN-NOTICE-API-11 anything else to include is 422', async () => {
+    const answers = await Promise.all([
+      routes().fetch(request('/notices?include=everything')),
+      routes().fetch(request('/notices?include=')),
+    ])
+
+    expect(answers.map((response) => response.status)).toEqual([422, 422])
+    expect(captured).toEqual([])
+  })
+
   test('T-IDN-NOTICE-API-06 marks a notice read and answers it', async () => {
     const response = await routes().fetch(request(`/notices/${NOTICE_ID}/read`, { method: 'POST' }))
 

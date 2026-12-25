@@ -42,12 +42,15 @@ const WORKER_SOURCE = import.meta.dir
  * about its own money, so they may well be domain records — but nobody has decided that
  * out loud. The day Allfit sends one of them itself, its name belongs above.
  *
+ * Not deliveries: `intelligence.proposal_confirmed.v1` and `intelligence.outcome_measured.v1`
+ * only leave a note in her bell, which never leaves the app (ADR-057, decision 11).
+ *
  * Also open: `relationship.terminated.v1`, `relationship.termination_requested.v1` and
  * `relationship.termination_request_rejected.v1` carry recipients and words for a
  * notice, but no worker delivers them yet. Each joins the list with its consumer.
  */
 const DELIVERY_EVENT =
-  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
+  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
 
 function enqueuedDeliveryEvents(): string[] {
   const found = new Set<string>()
@@ -84,6 +87,8 @@ describe('outbox delivery coverage', () => {
     expect(events).toContain('execution.correction_proposed.v1')
     expect(events).toContain('identity.password_changed.v1')
     expect(events).toContain('identity.account_erased.v1')
+    expect(events).toContain('intelligence.proposal_written.v1')
+    expect(events).toContain('intelligence.notice_written.v1')
   })
 
   test('and would notice an event the worker never mentions', () => {

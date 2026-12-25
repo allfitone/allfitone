@@ -4059,6 +4059,10 @@ paths:
         awaits until it is decided anywhere or expires, and `expires_at` is its own
         expiry while it awaits. `awaiting_count` and `unread_count` cover all her
         notices, for the bell. An unknown filter or a cursor that cannot be read is 422.
+        What the assistant left for her (the kinds `assistant_proposal`,
+        `assistant_alert` and `assistant_note`) is listed and counted only with
+        `include=assistant`, so a build with no words for those kinds never receives
+        one (ADR-057). Its proposal awaits fourteen days, for whoever trains alone.
       security:
         - bearerAuth: []
       parameters:
@@ -4069,6 +4073,15 @@ paths:
           schema:
             type: string
             enum: [all, awaiting]
+        - name: include
+          in: query
+          required: false
+          description: >-
+            `assistant` adds what the assistant left for her, to the page and to both
+            counts. Left out, none of it is listed or counted.
+          schema:
+            type: string
+            enum: [assistant]
         - name: cursor
           in: query
           required: false
@@ -27655,7 +27668,7 @@ components:
             $ref: '#/components/schemas/StudioMembership'
     SpaceNotificationCategory:
       type: string
-      enum: [relationship, assignment, consent, correction, nutrition, security]
+      enum: [relationship, assignment, consent, correction, nutrition, assistant, security]
     SpaceNotificationChannel:
       type: string
       description: V1 sends no SMS (ADR-050).
@@ -27689,7 +27702,7 @@ components:
           type: array
           description: Every category by every channel, in the order the screen draws them.
           minItems: 12
-          maxItems: 12
+          maxItems: 14
           items:
             $ref: '#/components/schemas/SpaceNotificationPreference'
     SpaceNotificationPreferenceChoice:
@@ -27710,9 +27723,11 @@ components:
       properties:
         preferences:
           type: array
-          description: Every category and channel exactly once.
+          description: >-
+            Every category and channel she was given, exactly once: the set is sent back
+            whole, as it was read.
           minItems: 12
-          maxItems: 12
+          maxItems: 14
           items:
             $ref: '#/components/schemas/SpaceNotificationPreferenceChoice'
     SpacePreferences:
@@ -27785,6 +27800,9 @@ components:
         - goal_proposed
         - password_changed
         - email_changed
+        - assistant_proposal
+        - assistant_alert
+        - assistant_note
     SpaceNoticeSubjectType:
       type: string
       enum:
@@ -27797,6 +27815,8 @@ components:
         - nutrition_goal_version
         - password_change
         - identity_action_request
+        - assistant_proposal
+        - assistant_notice
     SpaceNotice:
       type: object
       additionalProperties: false

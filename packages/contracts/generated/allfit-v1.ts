@@ -1567,7 +1567,7 @@ export interface paths {
     }
     /**
      * List my notices
-     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422.
+     * @description HU-SP-091 (TECH-44, ADR-054). Every notice kept for her, whatever her channels say, newest first, 30 per page. A notice holds no words: the app writes the sentence in her language from `kind` and `names`, which carry only the organization's, the professional's and the program's names. `awaiting` is read from the subject: a pending invitation, cover, correction or nutrition goal awaits until it is decided anywhere or expires, and `expires_at` is its own expiry while it awaits. `awaiting_count` and `unread_count` cover all her notices, for the bell. An unknown filter or a cursor that cannot be read is 422. What the assistant left for her (the kinds `assistant_proposal`, `assistant_alert` and `assistant_note`) is listed and counted only with `include=assistant`, so a build with no words for those kinds never receives one (ADR-057). Its proposal awaits fourteen days, for whoever trains alone.
      */
     get: operations['listMySpaceNotices']
     put?: never
@@ -10717,7 +10717,13 @@ export interface components {
     }
     /** @enum {string} */
     SpaceNotificationCategory:
-      'relationship' | 'assignment' | 'consent' | 'correction' | 'nutrition' | 'security'
+      | 'relationship'
+      | 'assignment'
+      | 'consent'
+      | 'correction'
+      | 'nutrition'
+      | 'assistant'
+      | 'security'
     /**
      * @description V1 sends no SMS (ADR-050).
      * @enum {string}
@@ -10743,7 +10749,7 @@ export interface components {
       enabled: boolean
     }
     SpaceNotificationPreferencesPut: {
-      /** @description Every category and channel exactly once. */
+      /** @description Every category and channel she was given, exactly once: the set is sent back whole, as it was read. */
       preferences: components['schemas']['SpaceNotificationPreferenceChoice'][]
     }
     SpacePreferences: {
@@ -10783,6 +10789,9 @@ export interface components {
       | 'goal_proposed'
       | 'password_changed'
       | 'email_changed'
+      | 'assistant_proposal'
+      | 'assistant_alert'
+      | 'assistant_note'
     /** @enum {string} */
     SpaceNoticeSubjectType:
       | 'invitation'
@@ -10794,6 +10803,8 @@ export interface components {
       | 'nutrition_goal_version'
       | 'password_change'
       | 'identity_action_request'
+      | 'assistant_proposal'
+      | 'assistant_notice'
     SpaceNotice: {
       id: components['schemas']['UuidV7']
       kind: components['schemas']['SpaceNoticeKind']
@@ -18772,6 +18783,8 @@ export interface operations {
       query?: {
         /** @description `all` by default; `awaiting` keeps only what waits on her decision. */
         filter?: 'all' | 'awaiting'
+        /** @description `assistant` adds what the assistant left for her, to the page and to both counts. Left out, none of it is listed or counted. */
+        include?: 'assistant'
         /** @description The `next_cursor` from a previous page. Opaque. */
         cursor?: string
       }
