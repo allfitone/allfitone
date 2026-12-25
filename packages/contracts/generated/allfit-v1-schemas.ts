@@ -17844,6 +17844,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'goal_proposed',
       'password_changed',
       'email_changed',
+      'assistant_proposal',
+      'assistant_alert',
+      'assistant_note',
     ],
   },
   SpaceNoticePage: {
@@ -17891,11 +17894,21 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'nutrition_goal_version',
       'password_change',
       'identity_action_request',
+      'assistant_proposal',
+      'assistant_notice',
     ],
   },
   SpaceNotificationCategory: {
     type: 'string',
-    enum: ['relationship', 'assignment', 'consent', 'correction', 'nutrition', 'security'],
+    enum: [
+      'relationship',
+      'assignment',
+      'consent',
+      'correction',
+      'nutrition',
+      'assistant',
+      'security',
+    ],
   },
   SpaceNotificationChannel: {
     type: 'string',
@@ -17953,7 +17966,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'array',
         description: 'Every category by every channel, in the order the screen draws them.',
         minItems: 12,
-        maxItems: 12,
+        maxItems: 14,
         items: {
           $ref: '#/components/schemas/SpaceNotificationPreference',
         },
@@ -17967,9 +17980,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     properties: {
       preferences: {
         type: 'array',
-        description: 'Every category and channel exactly once.',
+        description:
+          'Every category and channel she was given, exactly once: the set is sent back whole, as it was read.',
         minItems: 12,
-        maxItems: 12,
+        maxItems: 14,
         items: {
           $ref: '#/components/schemas/SpaceNotificationPreferenceChoice',
         },
