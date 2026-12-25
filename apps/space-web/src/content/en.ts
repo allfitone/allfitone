@@ -105,17 +105,6 @@ export const en: Dictionary = {
       published: 'Shared to your story',
     },
   },
-  invite: {
-    title: ['INVITE FRIENDS,', 'EARN PRO.'],
-    highlight: 'PRO',
-    text: 'Every friend who joins with your code and uses the app counts, whether they pay or not.',
-    rewards: {
-      5: '1 month of Pro',
-      15: '2 months of Pro',
-      30: '3 months of Pro',
-      100: '1 year of Pro + merch',
-    },
-  },
   pro: {
     title: ['DOES YOUR GYM', 'PAY FOR ALLFIT STUDIO?', 'PRO IS INCLUDED.'],
     highlight: 'ALLFIT STUDIO',
@@ -138,7 +127,6 @@ export const en: Dictionary = {
     nameLabel: 'Your name',
     emailLabel: 'Your email',
     consent: 'I authorise Allfit One to process my data under its [privacy policy].',
-    referredBy: "You're joining with code {code}.",
     submit: 'Join the list',
     pending: 'One moment…',
     errorNameEmpty: 'Enter your name to join.',
@@ -150,28 +138,13 @@ export const en: Dictionary = {
     joinedBody:
       'We sent an email to {email}. Open it and confirm: your place on the list counts from then.',
     joinedSpam: "Can't find it? Look in spam or promotions.",
-    codeLabel: 'Your code',
-    linkLabel: 'Your link',
-    copy: 'Copy',
-    copied: 'Copied',
-    copiedAnnouncement: 'Link copied.',
-    whatsapp: 'Share on WhatsApp',
-    share: 'Share',
-    shareMessage:
-      "I joined the waitlist for Allfit Space, Allfit One's training and nutrition app. Join with my link: {link}",
-    registered: 'Signed up with your link: {count}.',
-    active: 'Active: {count}. {missing} more for {reward}.',
-    activeOne: 'Active: {count}. 1 more for {reward}.',
-    activeAll: 'Active: {count}. You reached every level.',
-    rewardRule:
-      'Allfit Pro rewards count active referrals: from launch, they create an account and log workouts or meals on 5 different days in their first 14 days.',
     reset: 'Use another email',
     errorEmailDisposable:
       "That's a disposable address. Use one you check: your confirmation goes there.",
     rateLimited: 'Too many attempts from this connection. Try again in an hour.',
     listedTitle: 'You were already on the list, {name}.',
     listedBody:
-      "We wrote to {email} again: that email has your link, or the link to confirm if you haven't yet.",
+      "We wrote to {email} again: that email has the link to your place on the list, or the link to confirm if you haven't yet.",
   },
   founding: {
     title: 'Founding Members',
@@ -190,36 +163,19 @@ export const en: Dictionary = {
         value:
           "The founder price on the monthly plan, for life as long as you don't cancel. It's yours if you subscribe within 6 months of launch.",
       },
-      {
-        term: 'The team',
-        value:
-          "A direct channel with the people building Allfit Space, to suggest improvements and see what's next first.",
-      },
     ],
-  },
-  referrals: {
-    title: 'Invite friends, earn Allfit Pro',
-    text: 'When you join you get a link of your own. Everyone who joins through it counts toward your level once active: they create an Allfit Space account after launch and log workouts or meals on 5 different days in their first 14 days.',
-    people: '{count} active referrals',
-    rewards: {
-      5: '1 month of Allfit Pro',
-      15: '2 months of Allfit Pro',
-      30: '3 months of Allfit Pro',
-      100: '1 year of Allfit Pro and Allfit One merch',
-    },
-    note: 'Every level you reach adds its reward: with 30 active referrals you get 6 months of Allfit Pro.',
   },
   waitlistPage: {
     meta: {
       title: 'Waitlist | Allfit Space',
       description:
-        'Join the Allfit Space waitlist: the first 100 people to confirm their email become Founding Members, and everyone you invite brings you closer to months of Allfit Pro.',
+        'Join the Allfit Space waitlist: the first 100 people to confirm their email become Founding Members.',
       shareImageAlt:
         "Allfit Space waitlist: three screens of the app with a session in progress, today's workout and the day's meals.",
     },
     title: ['THE FIRST 100 ARE', 'FOUNDING MEMBERS.'],
     highlight: 'FOUNDING MEMBERS',
-    lead: "Join the waitlist and we'll let you know when Allfit Space opens. If you're among the first 100 people to confirm their email, you join as a Founding Member. And everyone who joins through your link brings you closer to months of Allfit Pro.",
+    lead: "Join the waitlist and we'll let you know when Allfit Space opens. If you're among the first 100 people to confirm their email, you join as a Founding Member.",
     joinTitle: 'Join the waitlist',
     pro: {
       title: 'What Allfit Pro is',
@@ -249,11 +205,8 @@ export const en: Dictionary = {
         "Your number is reserved from the moment you confirm your email. To activate it, create your Allfit Space account with the same email during the closed beta or within 7 days of launch. If you don't create it in that time, your number passes to the next person on the list.",
         "The founder price applies to the monthly Allfit Pro plan if you subscribe within 6 months of launch, and stays yours while you don't cancel, even if the price goes up. If you cancel, you lose it; a failed payment while the store retries it is not a cancellation.",
         "The status is personal and can't be transferred. You only lose it if you delete your account or for proven fraud.",
-        'Someone you invite counts toward your total when they join with your link or code and confirm their email. For rewards they count once active: they create their Allfit Space account after launch, with the same email, and log workouts or meals on at least 5 different days in their first 14 days. Each person counts once.',
-        "Levels add up: you get the reward for every level you reach. Thirty active referrals are 1 + 2 + 3 = 6 months of Allfit Pro. Being a Founding Member doesn't stop you from earning them.",
-        'Months of Allfit Pro arrive as an App Store or Google Play offer code. When they end, the subscription renews automatically unless you cancel it in the store first.',
-        "Disposable emails, repeated sign-ups from the same device, and inviting yourself don't count.",
-        'Nothing is drawn by lot: places go by order and rewards by the number of active referrals.',
+        "Disposable emails and repeated sign-ups from the same device don't count.",
+        'Nothing is drawn by lot: places go by order.',
       ],
     },
   },
@@ -306,13 +259,13 @@ export const en: Dictionary = {
       alreadyBody:
         "Your place on the list still counts. We'll write to you when Allfit Space opens.",
     },
-    referrals: {
+    place: {
       meta: {
-        title: 'Your link | Allfit Space',
-        description: 'Your code, your link and how many people joined with it.',
+        title: 'Your place on the list | Allfit Space',
+        description: 'Your place on the Allfit Space waitlist.',
       },
-      title: 'Your Allfit Space link',
-      body: 'Everyone who joins with your link and confirms their email adds to your count.',
+      title: 'Your place on the list',
+      body: "Your place on the list still counts. We'll write to you when Allfit Space opens.",
       foundingLabel: 'Founding Member',
       unconfirmedTitle: 'Your email is not confirmed.',
       unconfirmedBody:
@@ -325,7 +278,7 @@ export const en: Dictionary = {
         description: 'Leave the Allfit Space waitlist and delete your data.',
       },
       title: 'Are you sure you want to leave the list?',
-      body: 'We delete your name, your email and your code. You lose your place, and the people you invited stay on the list but stop counting for you. It cannot be undone.',
+      body: 'We delete your name and your email. You lose your place. It cannot be undone.',
       submit: 'Yes, leave the list',
       pending: 'Leaving…',
       stay: 'Stay on the list',

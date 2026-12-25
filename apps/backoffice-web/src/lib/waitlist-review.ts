@@ -1,19 +1,18 @@
 /**
  * Presentation rules for the Allfit Space waitlist (`HU-BO-035`).
  *
- * The screen answers "who joined, through where, and who should not count?". Four
+ * The screen answers "who joined, through where, and who is not a real person?". Three
  * things shape it that the schema cannot carry.
  *
  * **A stored value is never shown raw.** A channel arrives as whatever a link said, in
  * lower case: `instagram` is read «Instagram», and a source nobody listed keeps its
  * own spelling with a capital rather than being dropped into «otros».
  *
- * **Not counting is not fraud.** A sign-up discarded when it joined (the inviter's own
- * device, or a device that already counted) is told apart from one a person of the team
- * marked: only the second is a decision, and only it carries a reason.
- *
- * **A shared connection is a signal, not a verdict.** A gym, a family or an office
- * share one. The screen says how many, and that a person has to look.
+ * **The list has no referrals.** It had them until the owner dropped them in December
+ * 2026, and the API still answers what they left on each sign-up: a code, who invited
+ * it, a count, and a discard that only ever meant "does not count as a referral". None
+ * of it is shown. A sign-up that arrived with somebody's link reads «Directo», and the
+ * only discard the screen knows is the one a person of the team decided: fraud.
  *
  * **A mark changes more than a label**, so what it does to this particular sign-up is
  * spelled out before the command, never after. So is what taking it back does: the
@@ -26,6 +25,7 @@ export type WaitlistSignup = AllfitV1Schemas['BackofficeWaitlistSignup']
 export type WaitlistSignupPage = AllfitV1Schemas['BackofficeWaitlistSignupPage']
 export type WaitlistTotals = AllfitV1Schemas['BackofficeWaitlistTotals']
 export type WaitlistChannel = AllfitV1Schemas['BackofficeWaitlistChannel']
+export type WaitlistChannelTotal = WaitlistTotals['channels'][number]
 export type WaitlistFilter = 'confirmed' | 'unconfirmed' | 'founding_members' | 'discarded'
 
 export const FOUNDING_MEMBER_NUMBERS = 100
@@ -42,7 +42,8 @@ const FILTER_LABELS: Record<WaitlistFilter, string> = {
   confirmed: 'Confirmaron su correo',
   unconfirmed: 'Sin confirmar',
   founding_members: 'Founding Members',
-  discarded: 'No cuentan',
+  // The API's `discarded` also answers what the referrals discarded: see `shownSignups`.
+  discarded: 'Marcadas como fraude',
 }
 
 /** What the closed filter says, including when it filters nothing. */
@@ -75,53 +76,50 @@ export function sourceLabel(source: string): string {
   return trimmed === '' ? 'Sin nombre' : trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
 }
 
+/** `referral` is what a sign-up invited by somebody was called. It reads as direct. */
 export function channelLabel(channel: WaitlistChannel): string {
   if (channel.kind === 'source') return sourceLabel(channel.source ?? '')
-  if (channel.kind === 'referral') return 'Referido'
-  if (channel.kind === 'direct') return 'Directo'
-  return 'Otros canales'
+  if (channel.kind === 'other') return 'Otros canales'
+  return 'Directo'
 }
 
 export function channelMeaning(channel: WaitlistChannel): string {
   if (channel.kind === 'source') return 'El link con el que llegó nombraba este canal.'
-  if (channel.kind === 'referral') return 'Llegó con el link de otra persona de la lista.'
-  if (channel.kind === 'direct') return 'Llegó sin link de canal y sin invitación.'
-  return 'Los canales más pequeños, sumados.'
+  if (channel.kind === 'other') return 'Los canales más pequeños, sumados.'
+  return 'Llegó sin canal en el link.'
 }
 
-export type DiscardReason = NonNullable<WaitlistSignup['discard_reason']>
-
-const DISCARD_LABELS: Record<DiscardReason, string> = {
-  self_referral: 'No cuenta',
-  same_device: 'No cuenta',
-  fraud: 'Fraude',
+/**
+ * The totals by channel as the screen reads them: one «Directo» row for every sign-up
+ * whose link named no channel, largest first, with the sum of the smallest ones last.
+ */
+export function channelTotals(channels: readonly WaitlistChannelTotal[]): WaitlistChannelTotal[] {
+  const folded: WaitlistChannelTotal[] = []
+  for (const row of channels) {
+    if (row.channel.kind !== 'referral' && row.channel.kind !== 'direct') {
+      folded.push(row)
+      continue
+    }
+    const direct = folded.find((candidate) => candidate.channel.kind === 'direct')
+    if (direct) {
+      direct.signups += row.signups
+      direct.confirmed += row.confirmed
+    } else {
+      folded.push({ ...row, channel: { kind: 'direct', source: null } })
+    }
+  }
+  const rank = (row: WaitlistChannelTotal) => (row.channel.kind === 'other' ? 1 : 0)
+  return folded.sort((a, b) => rank(a) - rank(b) || b.signups - a.signups)
 }
 
-// Why the list discarded it on joining. A fraud mark has its own reason, written by a person.
-const DISCARD_DETAILS: Record<DiscardReason, string | undefined> = {
-  self_referral: 'Mismo dispositivo que quien la invitó',
-  same_device: 'Dispositivo repetido',
-  fraud: undefined,
-}
+export const FRAUD_LABEL = 'Fraude'
 
-const DISCARD_MEANINGS: Record<DiscardReason, string> = {
-  self_referral:
-    'Se inscribió desde el mismo dispositivo que la persona que la invitó. No suma como referido.',
-  same_device:
-    'Se inscribió desde un dispositivo que ya había sumado un referido para la misma persona. No suma otra vez.',
-  fraud: 'Una persona del equipo la marcó como fraude. No suma como referido ni tiene número.',
-}
+export const FRAUD_MEANING =
+  'Una persona del equipo la marcó como fraude. No tiene número de Founding Member.'
 
-export function discardLabel(reason: DiscardReason): string {
-  return DISCARD_LABELS[reason]
-}
-
-export function discardDetail(reason: DiscardReason): string | undefined {
-  return DISCARD_DETAILS[reason]
-}
-
-export function discardMeaning(reason: DiscardReason): string {
-  return DISCARD_MEANINGS[reason]
+/** Whether a person of the team marked it. No other discard is shown. */
+export function isMarkedAsFraud(signup: WaitlistSignup): boolean {
+  return signup.discard_reason === 'fraud'
 }
 
 /** Undefined for a sign-up that holds no number: the screen draws nothing, not a dash. */
@@ -129,23 +127,10 @@ export function foundingLabel(number: number | null): string | undefined {
   return number === null ? undefined : `Founding Member N.º ${number}`
 }
 
-export function referralsLabel(count: number): string {
-  return count === 1 ? '1 referido' : `${count} referidos`
-}
-
 /** Whether the sign-up already has its Allfit Space account, as the column says it. */
 export function accountLabel(signup: WaitlistSignup): string {
   return signup.has_space_account ? 'Sí' : 'No'
 }
-
-/** Undefined when nothing is shared, so the screen draws no signal at all. */
-export function sharedConnectionLabel(count: number): string | undefined {
-  if (count <= 0) return undefined
-  return count === 1 ? '1 comparte conexión' : `${count} comparten conexión`
-}
-
-export const SHARED_CONNECTION_MEANING =
-  'Personas que invitó y que se inscribieron desde su misma conexión, o desde la misma entre ellas. Un gimnasio o una casa comparten conexión: es una señal para revisar, no un descarte.'
 
 export interface WaitlistFilters {
   query: string
@@ -169,7 +154,7 @@ export function waitlistFilterIssue(filters: WaitlistFilters): WaitlistFilterIss
 
 const FILTER_ISSUE_MESSAGES: Record<WaitlistFilterIssue, string> = {
   'short-query':
-    'Escribe al menos dos caracteres del nombre, del correo o del código. Con uno solo, la búsqueda sería la lista completa.',
+    'Escribe al menos dos caracteres del nombre o del correo. Con uno solo, la búsqueda sería la lista completa.',
   'long-query': 'La búsqueda es demasiado larga. Usa solo una parte del nombre o del correo.',
 }
 
@@ -195,11 +180,25 @@ export function isFiltered(filters: WaitlistFilters): boolean {
 }
 
 /**
+ * The sign-ups of an answer that the screen lists. Under «Marcadas como fraude» the API
+ * also answers the sign-ups the referrals discarded on joining, which are no longer
+ * told apart from any other: they are left out there, and listed everywhere else.
+ */
+export function shownSignups(
+  signups: readonly WaitlistSignup[],
+  filters: WaitlistFilters,
+): WaitlistSignup[] {
+  return filters.filter === 'discarded' ? signups.filter(isMarkedAsFraud) : [...signups]
+}
+
+/**
  * What the screen says about the answer as a whole. "There are more" is said outright,
  * so a partial first page is never read as the whole list.
  */
 export function waitlistAnswer(shown: number, hasMore: boolean, filters: WaitlistFilters): string {
   if (shown === 0) {
+    // Only where `shownSignups` left a whole page out.
+    if (hasMore) return 'Ninguna hasta aquí. Hay más: cárgalas al final de la lista.'
     return isFiltered(filters)
       ? 'Ninguna inscripción coincide con esta búsqueda.'
       : 'Todavía no hay nadie en la lista de espera.'
@@ -262,7 +261,7 @@ export function totalFigures(totals: WaitlistTotals): TotalFigure[] {
       key: 'marked_as_fraud',
       label: 'Marcadas como fraude',
       value: String(totals.marked_as_fraud),
-      note: 'No suman como referido ni tienen número.',
+      note: 'No tienen número de Founding Member.',
     },
   ]
 }
@@ -288,13 +287,6 @@ export const FRAUD_REASON_REQUIRED = `Escribe el motivo en una línea, de ${MIN_
 /** What the mark does to this sign-up, said before the command. */
 export function fraudConsequences(signup: WaitlistSignup): string[] {
   const consequences: string[] = []
-  if (signup.invited_by && signup.discard_reason === null) {
-    consequences.push(
-      signup.confirmed_at === null
-        ? `No sumará como referido de ${signup.invited_by.name}, aunque confirme su correo.`
-        : `Deja de sumar como referido de ${signup.invited_by.name}.`,
-    )
-  }
   if (signup.founding_number !== null) {
     consequences.push(
       signup.has_space_account
@@ -320,38 +312,14 @@ export function fraudOutcomeMessage(before: WaitlistSignup): string {
         : `Su número ${before.founding_number} quedó libre para la siguiente persona confirmada.`,
     )
   }
-  if (before.invited_by && before.discard_reason === null && before.confirmed_at !== null) {
-    parts.push(`Ya no suma como referido de ${before.invited_by.name}.`)
-  }
   return parts.join(' ')
 }
 
 export const WITHDRAWAL_REASON_REQUIRED = `Escribe el motivo en una línea, de ${MIN_FRAUD_REASON} a ${MAX_FRAUD_REASON} caracteres. Queda en el registro de por qué se quitó la marca.`
 
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1)
-}
-
 /** What taking the mark back does to this sign-up, said before the command. */
 export function withdrawalConsequences(signup: WaitlistSignup): string[] {
   const consequences: string[] = []
-  const previous = signup.fraud?.previous_discard_reason ?? null
-  const before = previous ? discardDetail(previous) : undefined
-  if (signup.invited_by) {
-    if (before) {
-      consequences.push(
-        `Sigue sin sumar como referido de ${signup.invited_by.name}: la lista la descartó al entrar (${lowerFirst(before)}).`,
-      )
-    } else if (signup.confirmed_at === null) {
-      consequences.push(
-        `Sumará como referido de ${signup.invited_by.name} cuando confirme su correo.`,
-      )
-    } else {
-      consequences.push(
-        `Vuelve a sumar como referido de ${signup.invited_by.name}, salvo que otra inscripción del mismo dispositivo ya cuente para esa persona.`,
-      )
-    }
-  }
   // A withheld number went to nobody, so it is the one that comes back.
   const withheld = signup.fraud?.withheld_founding_number ?? null
   if (withheld !== null) {
@@ -374,16 +342,6 @@ export function withdrawalOutcomeMessage(after: WaitlistSignup): string {
     parts.push(`Recibió el número ${after.founding_number} de Founding Member.`)
   } else if (after.confirmed_at !== null) {
     parts.push('Espera el siguiente número de Founding Member que quede libre.')
-  }
-  if (after.invited_by) {
-    const detail = after.discard_reason ? discardDetail(after.discard_reason) : undefined
-    if (detail) {
-      parts.push(
-        `Sigue sin sumar como referido de ${after.invited_by.name}: ${lowerFirst(detail)}.`,
-      )
-    } else if (after.discard_reason === null && after.confirmed_at !== null) {
-      parts.push(`Vuelve a sumar como referido de ${after.invited_by.name}.`)
-    }
   }
   return parts.join(' ')
 }

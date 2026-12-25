@@ -23543,9 +23543,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description: 'The version of the privacy policy the person authorized.',
       },
       referral_code: {
-        type: 'string',
-        pattern: '^[A-Za-z0-9]{4,16}$',
-        description: 'The code of whoever invited them. An unknown code is ignored.',
+        description:
+          'Ignored. The list had referrals until December 2026, and a page loaded before then may still send the code of whoever invited the person. It is accepted and not read: nobody is recorded as invited.',
       },
       utm_source: {
         type: 'string',

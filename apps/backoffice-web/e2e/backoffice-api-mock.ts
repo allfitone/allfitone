@@ -587,6 +587,10 @@ export function directoryOrganization(
  * sign-up that waits, and stops counting for the inviter. Taking the mark back returns
  * the sign-up to what it was and puts it back in line for a number. It refuses a query it
  * cannot read rather than ignoring it.
+ *
+ * It keeps answering what the list's referrals left on a sign-up (its code, who invited
+ * it, its counts, a discard on joining), because the API still does. The screen shows
+ * none of it.
  */
 export interface WaitlistFixture {
   refusal?: { status: number; code: string }

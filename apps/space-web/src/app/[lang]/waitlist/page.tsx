@@ -1,15 +1,14 @@
 /**
- * The waitlist page, where the landing's actions and every shared referral link
- * lead. The offer is the title; the form sits beside it from 1081px and stays in
- * view while the context scrolls: the Founding Members, the referral levels,
- * what Allfit Pro is and the terms. Below that width the form comes right after
- * the lead, so the action is never more than a screen away.
+ * The waitlist page, where the landing's actions lead. The offer is the title;
+ * the form sits beside it from 1081px and stays in view while the context
+ * scrolls: the Founding Members, what Allfit Pro is and the terms. Below that
+ * width the form comes right after the lead, so the action is never more than a
+ * screen away.
  *
  * The title rises once, on load, the page's one moment of motion. The context
  * is a document: sentence-case headings, hairlines and term–value rows, with no
- * cards or labels above headings. The one exception is the referral levels,
- * drawn as the landing's tiles so the table reads the same on both pages; the
- * form's panel takes the cyan edge, since it is the one place to act.
+ * cards or labels above headings. The form's panel takes the cyan edge, since
+ * it is the one place to act.
  */
 
 import type { Metadata } from 'next'
@@ -17,7 +16,6 @@ import { notFound } from 'next/navigation'
 
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { ReferralLevels } from '@/components/referral-levels'
 import { Title } from '@/components/title'
 import { WaitlistForm } from '@/components/waitlist-form'
 import { dictionaryFor } from '@/content'
@@ -38,8 +36,6 @@ export default async function WaitlistPage({ params }: LocaleParams) {
   if (!isLocale(lang)) notFound()
   const copy = dictionaryFor(lang)
   const page = copy.waitlistPage
-  // «{count} referidos activos»: the tile sets the count apart, so the unit goes alone.
-  const referralUnit = copy.referrals.people.replace('{count}', '').trim()
 
   return (
     <>
@@ -56,12 +52,7 @@ export default async function WaitlistPage({ params }: LocaleParams) {
               <h2 id="join-title" className="join-panel__title">
                 {page.joinTitle}
               </h2>
-              <WaitlistForm
-                locale={lang}
-                copy={copy.form}
-                rewards={copy.referrals.rewards}
-                newWindow={copy.footer.newWindow}
-              />
+              <WaitlistForm locale={lang} copy={copy.form} newWindow={copy.footer.newWindow} />
             </div>
           </section>
 
@@ -69,13 +60,6 @@ export default async function WaitlistPage({ params }: LocaleParams) {
             <section className="terms-block" aria-labelledby="founding-title">
               <h2 id="founding-title">{copy.founding.title}</h2>
               <Rows rows={copy.founding.rows} />
-            </section>
-
-            <section className="terms-block" aria-labelledby="referrals-title">
-              <h2 id="referrals-title">{copy.referrals.title}</h2>
-              <p>{copy.referrals.text}</p>
-              <ReferralLevels rewards={copy.referrals.rewards} unit={referralUnit} />
-              <p className="terms-block__note">{copy.referrals.note}</p>
             </section>
 
             <section className="terms-block" aria-labelledby="pro-title">

@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   // product. Redirects run before `proxy.ts`, so the unprefixed paths go straight there.
   async redirects() {
     return [
+      // The page of a person's place on the list was `/waitlist/referrals` while the list
+      // had referrals. The emails sent then still open it: the browser keeps their token,
+      // which travels in the fragment, across the redirect.
+      {
+        source: '/:locale(es|en)/waitlist/referrals',
+        destination: '/:locale/waitlist/place',
+        permanent: true,
+      },
       ...['terms', 'privacy'].flatMap((document) => [
         {
           source: `/:locale(es|en)/${document}`,
@@ -35,7 +43,7 @@ const nextConfig: NextConfig = {
       { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
     ]
     return [
-      '/:locale(es|en)/waitlist/:page(confirm|referrals|leave)',
+      '/:locale(es|en)/waitlist/:page(confirm|place|referrals|leave)',
       '/:locale(es|en)/sign-in',
       '/:locale(es|en)/gyms/:path*',
       '/:locale(es|en)/subscriptions',

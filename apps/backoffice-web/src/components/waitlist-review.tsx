@@ -75,21 +75,16 @@ import {
   EMPTY_WAITLIST_FILTERS,
   FRAUD_REASON_REQUIRED,
   MAX_FRAUD_REASON,
-  SHARED_CONNECTION_MEANING,
   WAITLIST_FILTERS,
   accountLabel,
   channelLabel,
   channelMeaning,
-  discardDetail,
-  discardLabel,
-  discardMeaning,
   filterLabel,
   foundingLabel,
   fraudConsequences,
   fraudMessage,
   fraudOutcomeMessage,
   parseFraudReason,
-  sharedConnectionLabel,
   toWaitlistQuery,
   totalFigures,
   waitlistAnswer,
@@ -104,6 +99,11 @@ import {
   type WaitlistFilters,
   type WaitlistSignup,
   type WaitlistTotals,
+  FRAUD_LABEL,
+  FRAUD_MEANING,
+  channelTotals,
+  isMarkedAsFraud,
+  shownSignups,
 } from '@/lib/waitlist-review'
 
 import { ScreenFailure, ScreenLoading } from './screen-state'
@@ -318,6 +318,7 @@ export function WaitlistReview() {
   }
 
   const copy = action ? REVIEW_COPY[action.kind] : null
+  const shown = shownSignups(signups, applied)
 
   if (state === 'failed' && refused) {
     return (
@@ -352,15 +353,15 @@ export function WaitlistReview() {
             Buscar una inscripción
           </CardTitle>
           <CardDescription>
-            Por una parte del nombre, del correo o del código de referido. La búsqueda acota la
-            tabla; los totales de arriba son siempre de la lista completa.
+            Por una parte del nombre o del correo. La búsqueda acota la tabla; los totales de arriba
+            son siempre de la lista completa.
           </CardDescription>
         </CardHeader>
         <CardContent data-card-body>
           <form onSubmit={submit} data-waitlist-filters noValidate>
             <div data-waitlist-filter-row>
               <Field>
-                <FieldLabel htmlFor="waitlist-query">Nombre, correo o código</FieldLabel>
+                <FieldLabel htmlFor="waitlist-query">Nombre o correo</FieldLabel>
                 <Input
                   id="waitlist-query"
                   type="search"
@@ -437,20 +438,19 @@ export function WaitlistReview() {
               Inscripciones
             </CardTitle>
             <CardDescription>
-              «No cuenta» es una inscripción que la lista descartó sola al entrar, por venir de un
-              dispositivo repetido: no suma como referido, y no es una acusación. «Fraude» es una
-              decisión del equipo y lleva su motivo.
+              «Fraude» es una decisión del equipo y lleva su motivo. Una inscripción marcada no
+              tiene número de Founding Member.
             </CardDescription>
           </CardHeader>
           <CardContent data-waitlist-body>
             <Alert live="polite" variant="info" data-waitlist-answer>
               <AlertTitle>Resultado</AlertTitle>
               <AlertDescription>
-                {waitlistAnswer(signups.length, cursor !== null, applied)}
+                {waitlistAnswer(shown.length, cursor !== null, applied)}
               </AlertDescription>
             </Alert>
 
-            {signups.length > 0 ? (
+            {shown.length > 0 ? (
               <Table
                 scrollAreaLabel="Inscripciones en la lista de espera"
                 containerClassName="waitlist-signups"
@@ -462,14 +462,11 @@ export function WaitlistReview() {
                     <TableHead data-waitlist-head>Se inscribió</TableHead>
                     <TableHead data-waitlist-head>Canal</TableHead>
                     <TableHead data-waitlist-head>Con cuenta</TableHead>
-                    <TableHead align="end" data-waitlist-head>
-                      Referidos válidos
-                    </TableHead>
                     <TableHead data-waitlist-head>Revisión</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {signups.map((signup) => (
+                  {shown.map((signup) => (
                     <SignupRow
                       key={signup.id}
                       signup={signup}
@@ -578,6 +575,7 @@ export function WaitlistReview() {
 }
 
 function WaitlistTotalsCard({ totals }: { totals: WaitlistTotals }) {
+  const channels = channelTotals(totals.channels)
   return (
     <Card data-waitlist-totals>
       <CardHeader>
@@ -586,7 +584,7 @@ function WaitlistTotalsCard({ totals }: { totals: WaitlistTotals }) {
         </CardTitle>
         <CardDescription>
           Totales de la lista completa. El canal es el que nombraba el link con el que llegó cada
-          persona; sin canal en el link, es «Referido» si llegó invitada y «Directo» si no.
+          persona; sin canal en el link, es «Directo».
         </CardDescription>
       </CardHeader>
       <CardContent data-waitlist-body>
@@ -600,7 +598,7 @@ function WaitlistTotalsCard({ totals }: { totals: WaitlistTotals }) {
           ))}
         </dl>
 
-        {totals.channels.length > 0 ? (
+        {channels.length > 0 ? (
           <Table
             scrollAreaLabel="Inscripciones por canal"
             containerClassName="waitlist-channels"
@@ -618,7 +616,7 @@ function WaitlistTotalsCard({ totals }: { totals: WaitlistTotals }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {totals.channels.map((row) => (
+              {channels.map((row) => (
                 <TableRow
                   key={`${row.channel.kind}:${row.channel.source ?? ''}`}
                   data-waitlist-channel={row.channel.kind}
@@ -653,12 +651,11 @@ function SignupRow({
   onWithdraw: () => void
   disabled: boolean
 }) {
-  const shared = sharedConnectionLabel(signup.referrals_sharing_connection)
   const at = signup.email.lastIndexOf('@')
   const founding = foundingLabel(signup.founding_number)
-  const detail = signup.discard_reason ? discardDetail(signup.discard_reason) : undefined
+  const marked = isMarkedAsFraud(signup)
   return (
-    <TableRow data-waitlist-row data-discard={signup.discard_reason ?? 'none'}>
+    <TableRow data-waitlist-row data-discard={marked ? 'fraud' : 'none'}>
       <TableCell data-label="Persona" data-waitlist-cell="person">
         <div data-waitlist-person>
           <strong>{signup.name}</strong>
@@ -668,7 +665,6 @@ function SignupRow({
             <wbr />
             {signup.email.slice(at + 1)}
           </span>
-          <code title="Código de referido">{signup.referral_code}</code>
           {founding ? (
             <Badge variant="info" data-waitlist-founding>
               {founding}
@@ -690,40 +686,18 @@ function SignupRow({
         </div>
       </TableCell>
       <TableCell data-label="Canal">
-        <div data-waitlist-stack>
-          <span title={channelMeaning(signup.channel)}>{channelLabel(signup.channel)}</span>
-          {signup.invited_by ? (
-            <span data-waitlist-inviter>
-              <span>Invitó: {signup.invited_by.name}</span>
-              <code title="Código de quien invitó">{signup.invited_by.referral_code}</code>
-            </span>
-          ) : null}
-        </div>
+        <span title={channelMeaning(signup.channel)}>{channelLabel(signup.channel)}</span>
       </TableCell>
       <TableCell data-label="Con cuenta">
         <span data-waitlist-account>{accountLabel(signup)}</span>
       </TableCell>
-      <TableCell data-label="Referidos válidos" align="end" numeric>
-        <div data-waitlist-stack data-align="end">
-          <span data-waitlist-referrals>{signup.referrals}</span>
-          {shared ? (
-            <Badge variant="warning" title={SHARED_CONNECTION_MEANING} data-waitlist-shared>
-              {shared}
-            </Badge>
-          ) : null}
-        </div>
-      </TableCell>
       <TableCell data-label="Revisión">
         <div data-waitlist-stack>
-          {signup.discard_reason ? (
-            <Badge
-              variant={signup.discard_reason === 'fraud' ? 'destructive' : 'secondary'}
-              title={discardMeaning(signup.discard_reason)}
-            >
-              {discardLabel(signup.discard_reason)}
+          {marked ? (
+            <Badge variant="destructive" title={FRAUD_MEANING}>
+              {FRAUD_LABEL}
             </Badge>
           ) : null}
-          {detail ? <span data-waitlist-discard-detail>{detail}</span> : null}
           {signup.fraud ? (
             <>
               <span data-waitlist-fraud-reason>

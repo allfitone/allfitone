@@ -1082,96 +1082,6 @@ html[data-motion='on'] .privacy__stage[data-reveal].is-in {
   box-shadow: inset 0 0 0 1.5px var(--cyan);
 }
 
-/* ----------------------------------------------------------------- invite */
-
-/* Close under the records, as in the owner's proposal; the gyms section brings its own space. */
-.invite-section {
-  padding-top: clamp(48px, 6vw, 80px);
-}
-
-.invite {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 32px 48px;
-  padding: clamp(28px, 4vw, 48px);
-  border: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent);
-  border-radius: var(--card-radius);
-  background: var(--panel);
-}
-
-.invite__copy {
-  display: grid;
-  flex: 1 1 320px;
-  gap: 12px;
-  min-width: 0;
-}
-
-.invite__copy .display {
-  font-size: clamp(34px, 3.4vw, 48px);
-}
-
-.invite__copy p {
-  margin: 0;
-  max-width: 40ch;
-  color: var(--text-soft);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.invite .levels {
-  flex: 2 1 520px;
-}
-
-/* The referral levels, shared by the invite band and the waitlist page. */
-.levels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.levels__item {
-  padding: 18px;
-  border-radius: 18px;
-  background: var(--panel-raised);
-}
-
-.levels__count {
-  margin: 0;
-  color: var(--cyan);
-  font-family: var(--font-display), sans-serif;
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 0.92;
-}
-
-.levels__unit {
-  display: block;
-  margin-top: 8px;
-  color: var(--text-soft);
-  font-family: var(--font-body), sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.levels__reward {
-  margin: 4px 0 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-/* With the unit under the count, a hairline keeps the reward its own line. */
-.levels__item:has(.levels__unit) .levels__reward {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
 /* -------------------------------------------------------------- pro, gyms */
 
 .pro {
@@ -1649,27 +1559,12 @@ button.pill-link {
   text-decoration-color: currentColor;
 }
 
-.join-form__referred {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 20px 0 0;
-  color: var(--text-soft);
-  font-size: 14px;
-}
-
-.join-form__referred strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-}
-
 .join-form__submit {
   width: 100%;
   margin-top: 32px;
 }
 
-/* ------------------------------------------------------- joined and share */
+/* ----------------------------------------------------------------- joined */
 
 .joined {
   display: grid;
@@ -1696,8 +1591,7 @@ button.pill-link {
 }
 
 /* The one thing left to do, so it is read and not skimmed past: full ink and a
-   step up from body text. Muted, under a title that celebrated, it was the
-   quietest line on a screen whose loudest was an invitation to share. */
+   step up from body text. */
 .joined__body {
   margin: 12px 0 0;
   color: var(--text);
@@ -1713,90 +1607,6 @@ button.pill-link {
 
 .joined .text-button {
   justify-self: start;
-}
-
-/* What comes after, and reads as after: the rule and the space are what say the
-   screen has two parts and which one is first. */
-.share {
-  display: grid;
-  gap: 28px;
-  padding-top: 40px;
-  border-top: 1px solid var(--line);
-}
-
-/* The code is read aloud, so it stays large — but one rung under the title and
-   no longer the biggest thing on the screen. At 72px it outsized the title by
-   half again, which is why a person who had just joined read this as the end of
-   the flow and shared the code instead of opening her inbox. */
-.share__code {
-  margin: 0;
-  color: var(--text);
-  font-family: var(--font-display), sans-serif;
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  line-height: 0.9;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
-.share__link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-}
-
-/* On a phone the link takes the whole row and the copy action drops under it. */
-.share__link-text {
-  flex: 1 1 16rem;
-  min-width: 0;
-  margin: 0;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
-.share__copy {
-  flex: none;
-  min-height: 48px;
-  padding: 0 20px;
-}
-
-.share__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.share__actions > * {
-  flex: 1 1 auto;
-}
-
-.share__count {
-  display: grid;
-  gap: 6px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-
-.share__count-total {
-  margin: 0;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.share__count-rule {
-  margin: 0;
-  max-width: 52ch;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.5;
 }
 
 /* ---------------------------------------------------------- waitlist page */
@@ -1841,7 +1651,7 @@ button.pill-link {
   top: 112px;
 }
 
-/* The one place to act on the page carries the cyan edge, as the landing's invite band does. */
+/* The one place to act on the page carries the cyan edge. */
 .join__form .join-panel {
   border-color: color-mix(in srgb, var(--cyan) 30%, transparent);
 }
@@ -1906,15 +1716,6 @@ button.pill-link {
   color: var(--text);
   font-weight: 500;
   line-height: 1.6;
-}
-
-.terms-block .levels {
-  margin-top: 28px;
-}
-
-.terms-block > .terms-block__note {
-  margin-top: 24px;
-  font-size: 15px;
 }
 
 .terms-block__list {
@@ -2027,7 +1828,7 @@ button.pill-link {
   font-size: 14px;
 }
 
-/* An unconfirmed address: the one thing on «mi link» that asks the person to act. */
+/* An unconfirmed address: the one thing on the place page that asks the person to act. */
 .link-notice {
   padding: 20px 24px;
   border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent);
@@ -2047,7 +1848,7 @@ button.pill-link {
   font-weight: 700;
 }
 
-/* A Founding Member's number on «mi link», set like the code below it. */
+/* A Founding Member's number, on the page of their place on the list. */
 .founding-number__value {
   margin: 0;
   color: var(--cyan);

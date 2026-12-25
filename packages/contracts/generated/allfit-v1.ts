@@ -7086,8 +7086,8 @@ export interface components {
       consent: true
       /** @description The version of the privacy policy the person authorized. */
       policy_version: string
-      /** @description The code of whoever invited them. An unknown code is ignored. */
-      referral_code?: string
+      /** @description Ignored. The list had referrals until December 2026, and a page loaded before then may still send the code of whoever invited the person. It is accepted and not read: nobody is recorded as invited. */
+      referral_code?: unknown
       utm_source?: string
       utm_medium?: string
       utm_campaign?: string

@@ -27,7 +27,6 @@ import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 import { Phone } from '@/components/phone'
 import { Records } from '@/components/records'
-import { ReferralLevels } from '@/components/referral-levels'
 import { Stores } from '@/components/stores'
 import { Title } from '@/components/title'
 import { WaitlistForm } from '@/components/waitlist-form'
@@ -193,23 +192,6 @@ export default async function Landing({ params }: LocaleParams) {
 
         <Records copy={copy.records} />
 
-        <section className="invite-section" aria-labelledby="invite-title">
-          <div className="wrap">
-            <div className="invite" data-reveal="">
-              <div className="invite__copy">
-                <Title
-                  id="invite-title"
-                  lines={copy.invite.title}
-                  highlight={copy.invite.highlight}
-                  reveal={false}
-                />
-                <p>{copy.invite.text}</p>
-              </div>
-              <ReferralLevels rewards={copy.invite.rewards} openEnded />
-            </div>
-          </div>
-        </section>
-
         <section id="gyms" className="section" aria-labelledby="pro-title">
           <div className="wrap">
             <div className="pro" data-reveal="">
@@ -258,12 +240,7 @@ export default async function Landing({ params }: LocaleParams) {
               <p className="lead">{copy.waitlist.lead}</p>
             </div>
             <div className="join-panel">
-              <WaitlistForm
-                locale={lang}
-                copy={copy.form}
-                rewards={copy.referrals.rewards}
-                newWindow={copy.footer.newWindow}
-              />
+              <WaitlistForm locale={lang} copy={copy.form} newWindow={copy.footer.newWindow} />
             </div>
           </div>
         </section>
