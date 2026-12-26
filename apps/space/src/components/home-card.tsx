@@ -94,7 +94,8 @@ const TALL = CARD_TALL
 // un interlineado de 0,82, así que sus mayúsculas suben por encima de su propia caja y
 // se pegaban al chip; el diseño lo resuelve con un cuerpo menor, y aquí es más honesto
 // darle el aire que la fuente pide.
-const SHORT = 276
+export const CARD_SHORT = 276
+const SHORT = CARD_SHORT
 const PAD = 16
 
 /**

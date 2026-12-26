@@ -276,13 +276,6 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
 
         <ProfileGroup label={t.groups.you}>
           <ProfileRow
-            icon="progress"
-            title={t.rows.progress.title}
-            caption={t.rows.progress.caption}
-            end="open"
-            onPress={() => router.push('/progress')}
-          />
-          <ProfileRow
             icon="person"
             title={t.rows.body.title}
             caption={t.rows.body.caption}

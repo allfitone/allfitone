@@ -9351,7 +9351,7 @@ export interface components {
       title: string | null
       sets_recorded: number
     }
-    /** @description Null-free by construction: a person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret. */
+    /** @description A person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret. */
     SpaceWeekPlan: {
       assignment_id: components['schemas']['UuidV7']
       program_version_id: components['schemas']['UuidV7']
@@ -9364,6 +9364,21 @@ export interface components {
        */
       week_starts_on: string
       sessions: components['schemas']['SpaceWeekRoutine'][]
+      /** @description The first session of this programme after today, which is what Inicio names on a rest day, after today's session is done, and before a programme has started. It may fall in a later week than `sessions` covers. Null when the programme asks for nothing more. */
+      next_session: components['schemas']['SpaceNextSession'] | null
+    }
+    /** @description What the programme in force asks for next, after today. */
+    SpaceNextSession: {
+      /** @description The planned session, when it is already on the calendar. Null for a programme without an end past the week in progress: its weeks are planted one at a time, so the session is known by its composition and not planned yet. */
+      planned_session_id: components['schemas']['UuidV7'] | null
+      /** @description The version of the routine it is, as in `SpaceWeekRoutine`. */
+      template_version_id: components['schemas']['UuidV7']
+      title: string
+      /**
+       * Format: date
+       * @description The day it falls on, in the zone the session was planned in.
+       */
+      scheduled_on: string
     }
     SpaceWeekRoutine: {
       planned_session_id: components['schemas']['UuidV7']
@@ -9379,6 +9394,11 @@ export interface components {
        * @description When the week put this session. The reader has always answered it and the schema did not say so; the library names the day under each routine, and a day the client invented from the order would be a guess.
        */
       scheduled_at: string
+      /**
+       * Format: date
+       * @description The day `scheduled_at` falls on, in the zone the session was planned in. It is what says whether a session is today's: `program_day` is the day the programme wrote, and the first week or a coach can move the session off it. The server answers it because a client reading the instant in the phone's zone gets the day before whenever it is west of that zone.
+       */
+      scheduled_on: string
       exercise_count: number
       set_count: number
       /** @description Whether it was ever closed. It marks, it does not bar: starting it again creates another attempt and the first one keeps what it earned. */

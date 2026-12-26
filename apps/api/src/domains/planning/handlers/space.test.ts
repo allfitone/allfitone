@@ -191,6 +191,7 @@ const weekPlan: WeekPlan = {
       status: 'completed',
       program_day: 1,
       scheduled_at: '2026-08-31T10:00:00Z',
+      scheduled_on: '2026-08-31',
       exercise_count: 5,
       set_count: 16,
       done: true,
@@ -211,6 +212,7 @@ const weekPlan: WeekPlan = {
       status: 'planned',
       program_day: 3,
       scheduled_at: '2026-09-02T10:00:00Z',
+      scheduled_on: '2026-09-02',
       exercise_count: 4,
       set_count: 12,
       done: false,
@@ -219,6 +221,12 @@ const weekPlan: WeekPlan = {
       last_time: null,
     },
   ],
+  next_session: {
+    planned_session_id: SECOND_SESSION_ID,
+    template_version_id: SECOND_TEMPLATE_VERSION_ID,
+    title: 'Pierna',
+    scheduled_on: '2026-09-02',
+  },
 }
 
 const myProgram: MyProgram = {
@@ -692,6 +700,50 @@ describe('GET /space/v1/week-plan', () => {
     })
     expect(body.sessions[1]?.last_time).toBeNull()
     assertMatchesContract('SpaceWeekPlan', body)
+  })
+
+  test('T-PLN-API-192 names the session that comes next, which may not be planned yet', async () => {
+    // Inicio says it on a rest day and before a programme starts. A programme without an
+    // end knows its next week by composition only, so the planned session may be absent.
+    const response = await harness().request('/space/v1/week-plan?timezone=America/Bogota', {
+      headers: authorized,
+    })
+    const planned = (await response.json()) as WeekPlan
+    expect(planned.next_session).toEqual({
+      planned_session_id: SECOND_SESSION_ID,
+      template_version_id: SECOND_TEMPLATE_VERSION_ID,
+      title: 'Pierna',
+      scheduled_on: '2026-09-02',
+    })
+    assertMatchesContract('SpaceWeekPlan', planned)
+
+    const composed = harness({
+      service: {
+        readWeekPlan: async () => ({
+          ...weekPlan,
+          next_session: {
+            planned_session_id: null,
+            template_version_id: TEMPLATE_VERSION_ID,
+            title: 'Empuje',
+            scheduled_on: '2026-09-07',
+          },
+        }),
+      },
+    })
+    const ahead = await composed.request('/space/v1/week-plan?timezone=America/Bogota', {
+      headers: authorized,
+    })
+    assertMatchesContract('SpaceWeekPlan', await ahead.json())
+
+    const nothing = harness({
+      service: { readWeekPlan: async () => ({ ...weekPlan, next_session: null }) },
+    })
+    const over = await nothing.request('/space/v1/week-plan?timezone=America/Bogota', {
+      headers: authorized,
+    })
+    const ended = (await over.json()) as WeekPlan
+    expect(ended.next_session).toBeNull()
+    assertMatchesContract('SpaceWeekPlan', ended)
   })
 
   test('T-PLN-API-081 refuses without a zone, because a week is a local question', async () => {

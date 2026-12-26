@@ -166,6 +166,31 @@ export function noteAfterSession(
   })
 }
 
+/** A note stays on Inicio for a week; after that it is read where all of them are. */
+export const HOME_NOTE_WINDOW_MS = 7 * 86_400_000
+
+/** The newest note she has not answered yet, while it is still news; `notes` come newest first. */
+export function noteForHome(
+  notes: readonly AssistantNote[],
+  now: number,
+): AssistantNote | undefined {
+  return notes.find((note) => {
+    const written = Date.parse(note.created_at)
+    return note.reaction === null && !Number.isNaN(written) && now - written < HOME_NOTE_WINDOW_MS
+  })
+}
+
+/** The same week, for the note Progreso shows: only what the assistant says about her training. */
+export function noteForProgress(
+  notes: readonly AssistantNote[],
+  now: number,
+): AssistantNote | undefined {
+  return noteForHome(
+    notes.filter((note) => OF_TRAINING.includes(note.signal_kind)),
+    now,
+  )
+}
+
 // ———————————————————————————————————————— her level and her mutes
 
 /** From the most it does to the least, which is the order the screen offers them in. */

@@ -93,8 +93,15 @@ interface WeekPlanRow {
   program_title: string
   program_week: number
   week_starts_on: Date | string
-  sessions: WeekPlan['sessions']
+  sessions: WeekSessionRow[] | null
+  // Absent while the database is one migration behind the API: it reads as nothing next.
+  next_session?: WeekPlan['next_session']
 }
+
+type WeekSession = WeekPlan['sessions'][number]
+
+/** A session as the database answers it, which one migration behind does not say its day. */
+type WeekSessionRow = Omit<WeekSession, 'scheduled_on'> & { scheduled_on?: string }
 
 interface MyProgramRow extends Omit<StoredMyProgram, 'starts_on'> {
   starts_on: Date | string
@@ -163,16 +170,21 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         const [row] = await transaction<WeekPlanRow[]>`
           select * from planning.read_week_plan(${input.personId}::uuid, ${input.timezone})
         `
-        return row
-          ? {
-              assignment_id: row.assignment_id,
-              program_version_id: row.program_version_id,
-              program_title: row.program_title,
-              program_week: row.program_week,
-              week_starts_on: date(row.week_starts_on),
-              sessions: row.sessions ?? [],
-            }
-          : null
+        if (!row) return null
+        const monday = date(row.week_starts_on)
+        return {
+          assignment_id: row.assignment_id,
+          program_version_id: row.program_version_id,
+          program_title: row.program_title,
+          program_week: row.program_week,
+          week_starts_on: monday,
+          sessions: (row.sessions ?? []).map((session) => ({
+            ...session,
+            // An older database does not say it: the day the programme wrote stands.
+            scheduled_on: session.scheduled_on ?? dayOfWeek(monday, session.program_day),
+          })),
+          next_session: row.next_session ?? null,
+        }
       }),
 
     readMyPrograms: (input) =>
@@ -480,6 +492,13 @@ function detail(row: DetailRow): StoredProgramDetail {
 /** `postgres.js` hands a `date` back as a Date; the contract says a plain date. */
 function date(value: Date | string): string {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
+}
+
+/** The date of a programme day, 1 being the Monday the week starts on. */
+function dayOfWeek(monday: string, programDay: number): string {
+  const day = new Date(`${monday}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + programDay - 1)
+  return day.toISOString().slice(0, 10)
 }
 
 function profile(row: ProfileRow): TrainingProfile {

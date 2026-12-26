@@ -10,6 +10,8 @@ import {
   mutedLine,
   noteAfterSession,
   noteAnswerLine,
+  noteForHome,
+  noteForProgress,
   noteView,
   paintText,
   signalName,
@@ -143,6 +145,59 @@ describe('the note of a finished session', () => {
     const ending = note({ signal_kind: 'plan-ending' })
     expect(noteAfterSession([before, late, nutrition, ending], ended)).toBeUndefined()
     expect(noteAfterSession([note()], null)).toBeUndefined()
+  })
+})
+
+describe('the note Inicio shows', () => {
+  const now = Date.parse('2026-12-26T12:00:00.000Z')
+
+  test('T-SPC-UNIT-971 the newest one she has not answered, while it is still news', () => {
+    const answered = note({
+      id: 'answered',
+      created_at: '2026-12-26T09:00:00.000Z',
+      reaction: 'useful',
+    })
+    const fresh = note({ id: 'fresh', created_at: '2026-12-25T09:00:00.000Z' })
+    const older = note({ id: 'older', created_at: '2026-12-24T09:00:00.000Z' })
+    expect(noteForHome([answered, fresh, older], now)?.id).toBe('fresh')
+  })
+
+  test('T-SPC-UNIT-972 nothing once it is a week old, answered, or there is none', () => {
+    const stale = note({ created_at: '2026-12-19T11:59:00.000Z' })
+    expect(noteForHome([stale], now)).toBeUndefined()
+    expect(noteForHome([note({ reaction: 'not_useful' })], now)).toBeUndefined()
+    expect(noteForHome([], now)).toBeUndefined()
+  })
+})
+
+describe('the note Progreso shows', () => {
+  const now = Date.parse('2026-12-26T12:00:00.000Z')
+
+  test('T-SPC-UNIT-974 the newest unanswered one about her training, not the rest', () => {
+    const food = note({
+      id: 'food',
+      signal_kind: 'nutrition-gap',
+      created_at: '2026-12-26T09:00:00.000Z',
+    })
+    const lifted = note({
+      id: 'lifted',
+      signal_kind: 'progress',
+      created_at: '2026-12-25T09:00:00.000Z',
+    })
+    const stalled = note({
+      id: 'stalled',
+      signal_kind: 'stalled-progress',
+      created_at: '2026-12-24T09:00:00.000Z',
+    })
+    expect(noteForProgress([food, lifted, stalled], now)?.id).toBe('lifted')
+  })
+
+  test('T-SPC-UNIT-975 nothing when it is old, answered, or about something else', () => {
+    const stale = note({ signal_kind: 'progress', created_at: '2026-12-19T11:59:00.000Z' })
+    const answered = note({ signal_kind: 'progress', reaction: 'useful' })
+    const ending = note({ signal_kind: 'plan-ending' })
+    expect(noteForProgress([stale, answered, ending], now)).toBeUndefined()
+    expect(noteForProgress([], now)).toBeUndefined()
   })
 })
 
