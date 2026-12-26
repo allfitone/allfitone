@@ -123,22 +123,27 @@ function readSession(
   }
 
   const exercises: ImportedExercise[] = []
-  const supersets = new Map<string, number>()
   let current: {
     name: string
     note: string | null
-    superset: number | null
+    superset: string | null
     sets: ImportedSet[]
   } | null = null
   let lastIndex = -1
+  // Hevy's id on the last exercise kept, and how many supersets are numbered so far.
+  let keptSuperset: string | null = null
+  let supersets = 0
 
+  // Numbered as it is kept: a superset is contiguous (IX-50), so only a neighbour joins one.
   const close = (): void => {
     if (current && current.sets.length > 0) {
+      if (current.superset !== null && current.superset !== keptSuperset) supersets += 1
+      keptSuperset = current.superset
       exercises.push({
         position: exercises.length + 1,
         sourceName: current.name,
         note: current.note,
-        supersetGroup: current.superset,
+        supersetGroup: current.superset === null ? null : supersets,
         sets: current.sets,
       })
     }
@@ -150,13 +155,12 @@ function readSession(
     const index = Number(record.set_index)
     if (!current || current.name !== name || !Number.isInteger(index) || index <= lastIndex) {
       close()
-      const supersetKey = blankToNull(record.superset_id)
-      let superset: number | null = null
-      if (supersetKey !== null) {
-        superset = supersets.get(supersetKey) ?? supersets.size + 1
-        supersets.set(supersetKey, superset)
+      current = {
+        name,
+        note: blankToNull(record.exercise_notes),
+        superset: blankToNull(record.superset_id),
+        sets: [],
       }
-      current = { name, note: blankToNull(record.exercise_notes), superset, sets: [] }
     }
     lastIndex = Number.isInteger(index) ? index : lastIndex
 

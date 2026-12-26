@@ -34,7 +34,7 @@ export interface ImportedExercise {
   /** The name as the source wrote it; the catalogue match is resolved later. */
   readonly sourceName: string
   readonly note: string | null
-  /** 1-based, numbered in order of appearance; contiguous exercises share it. */
+  /** 1-based, numbered in order of appearance; only neighbouring exercises share it. */
   readonly supersetGroup: number | null
   readonly sets: readonly ImportedSet[]
 }

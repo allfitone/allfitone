@@ -126,6 +126,31 @@ describe('a Hevy export becomes imported_history.v1 (ADR-044)', () => {
     expect(lateral?.sets.map((set) => set.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
+  test('T-IMP-UNIT-20 a superset is a run of neighbours: an id that comes back later is another one', () => {
+    const [session] = readHistory(
+      hevy(
+        row({ exercise_title: 'Bench Press (Barbell)', superset_id: '0' }),
+        row({ exercise_title: 'Bent Over Row (Barbell)', superset_id: '0' }),
+        row({ exercise_title: 'Plank' }),
+        row({ exercise_title: 'Triceps Pushdown', superset_id: '0' }),
+        row({ exercise_title: 'Bicep Curl (Dumbbell)', superset_id: '1' }),
+        // Time only, so it is left out: what was around it are neighbours now.
+        row({ exercise_title: 'Jump Rope', superset_id: '1', reps: '', duration_seconds: '60' }),
+        row({ exercise_title: 'Hammer Curl (Dumbbell)', superset_id: '1' }),
+      ),
+    ).sessions
+    expect(
+      session?.exercises.map((exercise) => [exercise.position, exercise.supersetGroup]),
+    ).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, null],
+      [4, 2],
+      [5, 3],
+      [6, 3],
+    ])
+  })
+
   test('T-IMP-UNIT-04 no weight is bodyweight, not zero, and RPE keeps its half points', () => {
     const pull = readHistory(english).sessions[3]
     const abWheel = pull?.exercises.find((exercise) => exercise.sourceName === 'Ab Wheel')
