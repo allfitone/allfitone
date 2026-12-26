@@ -34,6 +34,11 @@ import {
   type HistoricalAccessService,
 } from './application/historical-access.js'
 import { createHistoricalAccessDatabase } from './infrastructure/historical-access.js'
+import {
+  createScopeRequestService,
+  type ScopeRequestService,
+} from './application/scope-requests.js'
+import { createScopeRequestDatabase } from './infrastructure/scope-requests.js'
 
 let cachedScopes: ScopeDefinitionService | undefined
 let cachedLog: AccessLogService | undefined
@@ -95,4 +100,11 @@ let cachedMyLog: MyAccessLogService | undefined
 export function myAccessLogService(): MyAccessLogService {
   cachedMyLog ??= createMyAccessLogService(createMyAccessLogDatabase())
   return cachedMyLog
+}
+
+let cachedScopeRequests: ScopeRequestService | undefined
+
+export function scopeRequestService(): ScopeRequestService {
+  cachedScopeRequests ??= createScopeRequestService(createScopeRequestDatabase())
+  return cachedScopeRequests
 }
