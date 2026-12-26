@@ -16,7 +16,6 @@ export const profile = {
     plan: 'Plan y pagos',
   },
   rows: {
-    progress: { title: 'Progreso', caption: 'Tu entrenamiento, semana a semana' },
     body: { title: 'Cuerpo', caption: 'Peso, medidas y fotos' },
     fitness: { title: 'Perfil fitness', caption: 'Objetivo, cómo entrenas y con qué' },
     health: { title: 'Dolor y limitaciones', caption: 'Solo lo ve quien tenga ese permiso' },
