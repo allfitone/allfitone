@@ -326,6 +326,59 @@ export const assistant = {
     },
     unreadable: 'No pude leer los cambios de tu plan. Revisa tu conexión e inténtalo otra vez.',
   },
+  meal: {
+    screen: 'Comida sugerida',
+    /** «¿Te armo una cena…?»: the meal with its article. */
+    nouns: {
+      breakfast: 'un desayuno',
+      lunch: 'un almuerzo',
+      dinner: 'una cena',
+      snack: 'un snack',
+    },
+    offer: (grams: string, meal: string) =>
+      `Te faltan ${grams} g de proteína. ¿Te armo ${meal} con lo que sueles comer?`,
+    open: 'Abre la comida que te armo',
+    label: (meal: string) => `Spot · ${meal}`,
+    asking: {
+      title: 'Estoy armando tu comida',
+      body: 'Elijo entre los alimentos que ya registraste.',
+    },
+    figures: (protein: string, kcal: string | null) =>
+      kcal === null
+        ? `Unos ${protein} g de proteína`
+        : `Unos ${protein} g de proteína · ${kcal} kcal`,
+    grams: (grams: string) => `${grams} g`,
+    basis: 'La armé con alimentos que ya registraste, en cantidades como las que sueles comer.',
+    add: 'Agregar',
+    another: 'Dame otra opción',
+    nothingLeft: {
+      title: 'Hoy no hace falta otra comida',
+      body: 'Ya llegaste a tu proteína de hoy, o no te quedan calorías para una comida más.',
+    },
+    nothingLogged: {
+      title: 'No tengo con qué armarla',
+      body: 'La armo con alimentos del catálogo que ya registraste. Registra una comida buscando sus alimentos y vuelve a pedírmela.',
+      action: 'Registrar una comida',
+    },
+    needsConsent: {
+      title: 'Necesito tu autorización',
+      body: 'Para armarte una comida leo lo que registras. Autorízame y vuelve a pedirla.',
+      action: 'Leer y autorizar',
+    },
+    locked: {
+      title: 'Las comidas sugeridas vienen con Allfit Pro.',
+      body: 'Tus comidas y tu meta siguen aquí.',
+      action: 'Ver Allfit Pro',
+    },
+    ceiling: { title: 'Ya te armé varias hoy', body: 'Mañana te armo más.' },
+    failed: {
+      title: 'No pude armarla',
+      body: 'No guardé nada. Inténtalo otra vez.',
+      retry: 'Intentar otra vez',
+    },
+    addFailed: 'No pude agregarla. Inténtalo otra vez.',
+    addGone: 'Esta comida ya no se puede agregar. Pídeme otra opción.',
+  },
   level: {
     screen: 'Cuánto hace Spot',
     options: {

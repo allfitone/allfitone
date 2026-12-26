@@ -11,6 +11,9 @@
  * mark at now, and the meal the hour is asking for with what is left for it. Every
  * figure here is the server's sum of what was written; nothing missing becomes a zero.
  *
+ * **Under the macros, the assistant's line** (HU-SP-135): on today, when her protein is
+ * still to reach, it offers a meal from what she usually eats. It is silent otherwise.
+ *
  * The week above it picks the day. The header stays put; the day scrolls.
  */
 
@@ -80,6 +83,7 @@ import {
   Ring,
 } from '../../src/components/nutrition-ui'
 import { aboveDock, contentAboveDock } from '../../src/client/dock'
+import { AssistantMealLine } from '../../src/components/assistant-meal-line'
 import { mealPhotos } from '../../src/client/meal-photos'
 import { FoodLoading } from '../../src/components/loading-shapes'
 import { RetryAlert } from '../../src/components/retry-alert'
@@ -352,6 +356,16 @@ export default function FoodScreen() {
             />
 
             <MacroCards summary={summary} target={target} />
+
+            <AssistantMealLine
+              day={{
+                onToday: day === today,
+                protein: target('protein'),
+                energy,
+                eaten: { protein: eatenFor(summary, 'protein'), energy: eatenEnergy },
+                type: prompt.type,
+              }}
+            />
 
             <View style={styles.line}>
               {line.map((entry) =>
