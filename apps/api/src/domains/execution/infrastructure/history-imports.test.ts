@@ -104,4 +104,27 @@ describe('the history import bindings', () => {
     expect(JSON.parse(String(bound.value))).toEqual(choices)
     expect(bound.cast.startsWith('::text::jsonb')).toBe(true)
   })
+
+  test('T-EXE-IDEM-14 assigning sends the name as it came and no movement as null, typed', async () => {
+    const captured: CapturedQuery[] = []
+    await setDatabase(recordingDatabase(captured))
+
+    await createHistoryImportDatabase().assignName({
+      personId: PERSON_ID,
+      source: 'hevy_csv',
+      externalName: 'Face Pull',
+      movementId: null,
+      ...command,
+    })
+
+    const query = captured.at(-1)
+    expect(query?.strings.join('?')).toContain('execution.assign_imported_movement(')
+    expect(binding(query, 1).value).toBe('hevy_csv')
+    // The database folds the name into its key; the API does not guess how.
+    expect(binding(query, 2).value).toBe('Face Pull')
+    const movement = binding(query, 3)
+    expect(movement.value).toBeNull()
+    expect(movement.cast.startsWith('::uuid')).toBe(true)
+    expect(binding(query, 4).value).toBe(command.idempotencyKey)
+  })
 })

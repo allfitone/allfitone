@@ -7,7 +7,12 @@
  */
 
 import { database } from '../../../platform/db/index.js'
-import type { HistoryImport, HistoryImportDatabase } from '../domain/history-imports.js'
+import type {
+  HistoryImport,
+  HistoryImportDatabase,
+  ImportedName,
+  ImportedNameChoice,
+} from '../domain/history-imports.js'
 import { transact } from './index.js'
 
 export function createHistoryImportDatabase(): HistoryImportDatabase {
@@ -67,6 +72,26 @@ export function createHistoryImportDatabase(): HistoryImportDatabase {
           select execution.read_history_import(${input.personId}::uuid, ${input.importId}::uuid) as document
         `
         if (!row) throw new Error('PostgreSQL did not read the history import')
+        return row.document
+      }),
+
+    listNames: (input) =>
+      transact(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ names: ImportedName[] }[]>`
+          select execution.list_imported_names(${input.personId}::uuid) as names
+        `
+        return row?.names ?? []
+      }),
+
+    assignName: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        const [row] = await transaction<{ document: ImportedNameChoice }[]>`
+          select execution.assign_imported_movement(
+            ${input.personId}::uuid, ${input.source}, ${input.externalName}, ${input.movementId}::uuid,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          ) as document
+        `
+        if (!row) throw new Error('PostgreSQL did not assign the imported name')
         return row.document
       }),
   }

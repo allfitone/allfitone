@@ -1,5 +1,6 @@
 /**
- * `/space/v1/history-imports` against its contract (ADR-044, `OP-EXE-027..030`).
+ * `/space/v1/history-imports` and `/space/v1/imported-exercise-names` against their
+ * contract (ADR-044, `OP-EXE-027..032`).
  *
  * The application and the reader are the real ones; only the database is a fake that
  * records what it was handed. That is what lets these tests say what a real Hevy export
@@ -14,7 +15,11 @@ import { Hono } from 'hono'
 
 import { SpaceActorError, type SpaceActorResolver } from '../../identity/index.js'
 import { createSpaceHistoryImportService } from '../application/history-imports.js'
-import type { HistoryImport, HistoryImportDatabase } from '../domain/history-imports.js'
+import type {
+  HistoryImport,
+  HistoryImportDatabase,
+  ImportedNameChoice,
+} from '../domain/history-imports.js'
 import { spaceHistoryImportRoutes } from './space-history-imports.js'
 
 const PERSON_ID = '019e4000-0000-7000-8000-000000000001'
@@ -54,7 +59,16 @@ function documentFor(id: string, status: HistoryImport['status'] = 'staged'): Hi
     undone_at: null,
     expires_at: '2026-11-10T12:00:00+00:00',
     preview: null,
+    highlights: [],
+    first_session_on: null,
   }
+}
+
+const FACE_PULL: ImportedNameChoice = {
+  source: 'hevy_csv',
+  external_name: 'face pull',
+  movement: { id: MOVEMENT_ID, name: 'Jalón de cara' },
+  exercise_count: 58,
 }
 
 class DatabaseError extends Error {
@@ -66,7 +80,15 @@ class DatabaseError extends Error {
 type Calls = { [K in keyof HistoryImportDatabase]: Parameters<HistoryImportDatabase[K]>[0][] }
 
 function harness(overrides: Partial<HistoryImportDatabase> = {}, actorFails = false) {
-  const calls: Calls = { stage: [], commit: [], undo: [], list: [], read: [] }
+  const calls: Calls = {
+    stage: [],
+    commit: [],
+    undo: [],
+    list: [],
+    read: [],
+    listNames: [],
+    assignName: [],
+  }
   const database: HistoryImportDatabase = {
     stage: async (input) => {
       calls.stage.push(input)
@@ -87,6 +109,22 @@ function harness(overrides: Partial<HistoryImportDatabase> = {}, actorFails = fa
     read: async (input) => {
       calls.read.push(input)
       return documentFor(input.importId)
+    },
+    listNames: async (input) => {
+      calls.listNames.push(input)
+      return [
+        {
+          source: 'hevy_csv',
+          external_name: 'face pull',
+          source_name: 'Face Pull',
+          session_count: 58,
+          set_count: 182,
+        },
+      ]
+    },
+    assignName: async (input) => {
+      calls.assignName.push(input)
+      return FACE_PULL
     },
     ...overrides,
   }
@@ -138,22 +176,36 @@ function commit(app: Hono, body: unknown, importId = IMPORT_ID) {
   })
 }
 
+function assign(app: Hono, body: unknown) {
+  return app.request('/space/v1/imported-exercise-names/assign', {
+    method: 'POST',
+    headers: commanded('019e4000-0000-7000-8000-000000000631'),
+    body: JSON.stringify(body),
+  })
+}
+
 const failing = (code: string) => async () => {
   throw new DatabaseError(code)
 }
 
 describe('the history import surface honours the contract', () => {
-  test('T-EXE-API-34 declares OP-EXE-027..030 under /space/v1/history-imports', () => {
+  test('T-EXE-API-34 declares OP-EXE-027..032 under its two paths', () => {
     const declared = allfitV1ContractManifest.operations
-      .filter((operation) => operation.path.startsWith('/space/v1/history-imports'))
+      .filter(
+        (operation) =>
+          operation.path.startsWith('/space/v1/history-imports') ||
+          operation.path.startsWith('/space/v1/imported-exercise-names'),
+      )
       .map((operation) => `${operation.method} ${operation.path} ${operation.allfitOperation}`)
       .sort()
     expect(declared).toEqual([
       'GET /space/v1/history-imports OP-EXE-030',
       'GET /space/v1/history-imports/{importId} OP-EXE-030',
+      'GET /space/v1/imported-exercise-names OP-EXE-032',
       'POST /space/v1/history-imports OP-EXE-027',
       'POST /space/v1/history-imports/{importId}/commit OP-EXE-028',
       'POST /space/v1/history-imports/{importId}/undo OP-EXE-029',
+      'POST /space/v1/imported-exercise-names/assign OP-EXE-031',
     ])
   })
 })
@@ -383,5 +435,91 @@ describe('reading imports (OP-EXE-030)', () => {
       (await app.request('/space/v1/history-imports/42', { headers: authorized })).status,
     ).toBe(400)
     expect((await app.request('/space/v1/history-imports')).status).toBe(401)
+  })
+})
+
+describe('the names that entered without a movement (OP-EXE-031, OP-EXE-032)', () => {
+  test('T-EXE-API-49 the names are listed, wrapped in data and never cached', async () => {
+    const { app, calls } = harness()
+    const response = await app.request('/space/v1/imported-exercise-names', { headers: authorized })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual({
+      data: [
+        {
+          source: 'hevy_csv',
+          external_name: 'face pull',
+          source_name: 'Face Pull',
+          session_count: 58,
+          set_count: 182,
+        },
+      ],
+    })
+    expect(calls.listNames[0]?.personId).toBe(PERSON_ID)
+    expect((await app.request('/space/v1/imported-exercise-names')).status).toBe(401)
+  })
+
+  test('T-EXE-API-50 saying which movement a name is reaches the database as the command it is', async () => {
+    const { app, calls } = harness()
+    const response = await assign(app, {
+      source: 'hevy_csv',
+      external_name: 'Face Pull',
+      movement_id: MOVEMENT_ID,
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual(FACE_PULL)
+    expect(calls.assignName[0]).toMatchObject({
+      personId: PERSON_ID,
+      source: 'hevy_csv',
+      externalName: 'Face Pull',
+      movementId: MOVEMENT_ID,
+      idempotencyKey: IDEMPOTENCY_KEY,
+      commandId: '019e4000-0000-7000-8000-000000000631',
+    })
+    expect(calls.assignName[0]?.requestHash.byteLength).toBe(32)
+  })
+
+  test('T-EXE-API-51 none of them is a movement too: null takes it back', async () => {
+    const { app } = harness({
+      assignName: async () => ({ ...FACE_PULL, movement: null }),
+    })
+    const response = await assign(app, {
+      source: 'hevy_csv',
+      external_name: 'Face Pull',
+      movement_id: null,
+    })
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as ImportedNameChoice).movement).toBeNull()
+  })
+
+  test('T-EXE-API-52 an unknown source, an empty name, a movement that is no id or a body with more is a 400', async () => {
+    const { app, calls } = harness()
+    const bad = [
+      { source: 'strong_csv', external_name: 'Face Pull', movement_id: null },
+      { source: 'hevy_csv', external_name: '  ', movement_id: null },
+      { source: 'hevy_csv', external_name: 'x'.repeat(201), movement_id: null },
+      { source: 'hevy_csv', external_name: 'Face Pull', movement_id: 'face-pull' },
+      { source: 'hevy_csv', external_name: 'Face Pull' },
+      { source: 'hevy_csv', external_name: 'Face Pull', movement_id: null, note: 'x' },
+    ]
+    for (const body of bad) expect((await assign(app, body)).status).toBe(400)
+    expect(calls.assignName).toHaveLength(0)
+
+    const missingKey = await app.request('/space/v1/imported-exercise-names/assign', {
+      method: 'POST',
+      headers: { ...authorized, 'content-type': 'application/json' },
+      body: JSON.stringify({ source: 'hevy_csv', external_name: 'Face Pull', movement_id: null }),
+    })
+    expect(missingKey.status).toBe(400)
+  })
+
+  test('T-EXE-API-53 a movement outside the catalogue is a 422, and nobody else answers at all', async () => {
+    const body = { source: 'hevy_csv', external_name: 'Face Pull', movement_id: MOVEMENT_ID }
+    expect((await assign(harness({ assignName: failing('23514') }).app, body)).status).toBe(422)
+    expect((await assign(harness({ assignName: failing('42501') }).app, body)).status).toBe(404)
+    expect((await assign(harness({}, true).app, body)).status).toBe(403)
   })
 })

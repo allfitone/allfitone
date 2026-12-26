@@ -17,6 +17,9 @@ export interface ImportCommand {
 
 export type HistoryImport = AllfitV1Schemas['HistoryImport']
 export type HistoryImportChoice = AllfitV1Schemas['HistoryImportChoice']
+export type HistorySource = AllfitV1Schemas['HistoryImportSource']
+export type ImportedName = AllfitV1Schemas['ImportedExerciseName']
+export type ImportedNameChoice = AllfitV1Schemas['ImportedExerciseNameChoice']
 
 export interface StagedSet {
   order: number
@@ -67,4 +70,13 @@ export interface HistoryImportDatabase {
   undo(input: ImportCommand & { personId: string; importId: string }): Promise<HistoryImport>
   list(input: { personId: string; requestId: string }): Promise<HistoryImport[]>
   read(input: { personId: string; importId: string; requestId: string }): Promise<HistoryImport>
+  listNames(input: { personId: string; requestId: string }): Promise<ImportedName[]>
+  assignName(
+    input: ImportCommand & {
+      personId: string
+      source: HistorySource
+      externalName: string
+      movementId: string | null
+    },
+  ): Promise<ImportedNameChoice>
 }

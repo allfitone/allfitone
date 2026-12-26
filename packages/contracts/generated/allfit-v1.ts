@@ -4517,7 +4517,7 @@ export interface paths {
     }
     /**
      * List the histories I brought from other apps
-     * @description Newest first, without their previews. An expired one is still listed.
+     * @description Newest first, without their previews or their best marks. An expired one is still listed.
      */
     get: operations['listMyHistoryImports']
     put?: never
@@ -4541,7 +4541,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Read one of my imports, with its preview while it waits */
+    /** Read one of my imports, with its preview while it waits and its best marks once in */
     get: operations['getMyHistoryImport']
     put?: never
     post?: never
@@ -4562,7 +4562,7 @@ export interface paths {
     put?: never
     /**
      * Bring a staged import into my history, a part per call
-     * @description Each call brings in at most 25 staged sessions not already in the history, finished and declared by the person, oldest first; a call's sessions enter together or not at all. The answer is `committing` with `pending_count` while sessions remain, and `committed` once none do: the client repeats the call, with a new `Idempotency-Key` and the same body, until then. Every call stays short however long the history is.
+     * @description Each call brings in at most 25 staged sessions not already in the history, finished and declared by the person, oldest first; a call's sessions enter together or not at all. The one exception is a session the database refuses: it is left out, named in `issues` as `refused_session` with its local start, and the rest of the call enters, so one session cannot hold a whole history. The answer is `committing` with `pending_count` while sessions remain, and `committed` once none do: the client repeats the call, with a new `Idempotency-Key` and the same body, until then. Every call stays short however long the history is.
      *
      *     The first call fixes the commit: `timezone` is the zone the file's times are read in, and `choices` say which movement each exercise name is (null: none); they are remembered for the next import and every exercise name is resolved once, here. A suggestion not confirmed is not used. A later call must name the same zone, or it answers `409`; its `choices` are not read, so an app reopened half way continues with `[]`. An import already committed, undone or expired answers `409` too. Undoing a commit left half way annuls what entered and drops the rest.
      */
@@ -4587,6 +4587,48 @@ export interface paths {
      * @description Its sessions are annulled, as an annulment always is (ADR-038): marked, never deleted. The same file can then be imported again. Undoing what was already undone or expired answers the import as it is.
      */
     post: operations['undoMyHistoryImport']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/imported-exercise-names': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the exercise names that entered my history without a movement
+     * @description ADR-044. An exercise whose name met nothing in the catalogue is imported with the name it came with, and counts for time, sets and kilos but for no record. This lists those names across every import still in the history, the most trained first, with how many sessions and sets each has. A name leaves the list once it is said which movement it is.
+     */
+    get: operations['listMyImportedExerciseNames']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/imported-exercise-names/assign': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Say which movement an imported exercise name is
+     * @description Every exercise of mine that came from `source` with that name, in every import still in the history, takes the movement, and so do its sets; from then on it counts for records. An import still half way hears it too. `movement_id: null` takes the movement back. The choice is remembered for the next import.
+     *
+     *     This names an exercise, it does not correct a session (ADR-038): loads and repetitions do not change, the name each exercise came with stays, and no session is revised. A movement that is not a published global one answers `422`.
+     */
+    post: operations['assignMyImportedExerciseName']
     delete?: never
     options?: never
     head?: never
@@ -12032,11 +12074,19 @@ export interface components {
     }
     /** @enum {string} */
     HistoryImportStatus: 'staged' | 'committing' | 'committed' | 'undone' | 'expired'
-    /** @description A row of the file that was read but not taken whole. */
+    /** @description Something that was not taken whole: a row of the file the reader left out or adjusted, or a whole session the database refused when it was to enter. */
     HistoryImportIssue: {
-      row: number
+      /** @description The record's number in the file; null for `refused_session`. */
+      row: number | null
       /** @enum {string} */
-      code: 'unsupported_set' | 'invalid_number' | 'ended_before_start' | 'empty_session'
+      code:
+        | 'unsupported_set'
+        | 'invalid_number'
+        | 'ended_before_start'
+        | 'empty_session'
+        | 'refused_session'
+      /** @description Only with `refused_session`: the local start of the session left out, `YYYY-MM-DDTHH:MM`, which is how the person finds it in the other app. */
+      started_local?: string
     }
     /**
      * @description How a name met the catalogue: the person's earlier choice, a curated equivalence, a suggestion to confirm, or nothing.
@@ -12066,6 +12116,17 @@ export interface components {
       last_started_local: string | null
       exercises: components['schemas']['HistoryImportExercise'][]
     }
+    /** @description The heaviest work set an import brought of one movement. */
+    HistoryImportHighlight: {
+      movement: components['schemas']['HistoryImportMovement']
+      load_kg: number
+      reps: number
+      /**
+       * Format: date
+       * @description The day of that session, in the zone it was imported in.
+       */
+      performed_on: string
+    }
     HistoryImport: {
       id: components['schemas']['UuidV7']
       source: components['schemas']['HistoryImportSource']
@@ -12092,9 +12153,45 @@ export interface components {
       expires_at: string | null
       /** @description Only while staged; null otherwise and in the list. */
       preview: components['schemas']['HistoryImportPreview'] | null
+      /** @description Once committed, the movements it trained most, each with its heaviest work set. Empty otherwise, in the list, and when nothing it brought has both a movement and a load. */
+      highlights: components['schemas']['HistoryImportHighlight'][]
+      /**
+       * Format: date
+       * @description Once committed, the day of the earliest session it brought that is still in her history, in the zone it was imported in. Null otherwise and in the list.
+       */
+      first_session_on: string | null
     }
     HistoryImportList: {
       data: components['schemas']['HistoryImport'][]
+    }
+    /** @description An exercise name that entered the history without a movement (ADR-044). */
+    ImportedExerciseName: {
+      source: components['schemas']['HistoryImportSource']
+      /** @description The name as a key; what an assignment names. */
+      external_name: string
+      /** @description The name as the other app wrote it. */
+      source_name: string
+      session_count: number
+      set_count: number
+    }
+    ImportedExerciseNameList: {
+      data: components['schemas']['ImportedExerciseName'][]
+    }
+    ImportedExerciseNameAssignment: {
+      source: components['schemas']['HistoryImportSource']
+      external_name: string
+      /**
+       * Format: uuid
+       * @description A published global movement, or null to take the movement back.
+       */
+      movement_id: string | null
+    }
+    ImportedExerciseNameChoice: {
+      source: components['schemas']['HistoryImportSource']
+      external_name: string
+      movement: components['schemas']['HistoryImportMovement'] | null
+      /** @description My exercises with that name in the history, whatever they carried before. */
+      exercise_count: number
     }
     /** @description The last time the same routine was finished, before this one. */
     SpaceFinishedPrevious: {
@@ -24589,6 +24686,7 @@ export interface operations {
       401: components['responses']['Unauthenticated']
       403: components['responses']['Forbidden']
       409: components['responses']['Conflict']
+      413: components['responses']['PayloadTooLarge']
       422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
@@ -24693,6 +24791,67 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listMyImportedExerciseNames: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description My imported names still without a movement */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ImportedExerciseNameList']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  assignMyImportedExerciseName: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ImportedExerciseNameAssignment']
+      }
+    }
+    responses: {
+      /** @description The name, the movement it is now and how many exercises have it */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ImportedExerciseNameChoice']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      409: components['responses']['Conflict']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }

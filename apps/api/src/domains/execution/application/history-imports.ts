@@ -1,5 +1,5 @@
 /**
- * Bringing a history from another app (ADR-044, `OP-EXE-027..030`).
+ * Bringing a history from another app (ADR-044, `OP-EXE-027..032`).
  *
  * The file is read here, in the request, and never kept: what reaches the database is
  * the reader's model and the file's SHA-256, which is how the same file a second time
@@ -40,6 +40,8 @@ export interface SpaceHistoryImportService {
   undo: HistoryImportDatabase['undo']
   list: HistoryImportDatabase['list']
   read: HistoryImportDatabase['read']
+  listNames: HistoryImportDatabase['listNames']
+  assignName: HistoryImportDatabase['assignName']
 }
 
 export function createSpaceHistoryImportService(
@@ -73,6 +75,8 @@ export function createSpaceHistoryImportService(
     undo: (input) => database.undo(input),
     list: (input) => database.list(input),
     read: (input) => database.read(input),
+    listNames: (input) => database.listNames(input),
+    assignName: (input) => database.assignName(input),
   }
 }
 

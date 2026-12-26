@@ -1090,7 +1090,7 @@ export const allfitV1ContractManifest = {
       path: '/space/v1/history-imports',
       operationId: 'stageMyHistoryImport',
       allfitOperation: 'OP-EXE-027',
-      responses: ['200', '201', '400', '401', '403', '409', '422', '503'],
+      responses: ['200', '201', '400', '401', '403', '409', '413', '422', '503'],
       security: ['bearerAuth'],
     },
     {
@@ -1123,6 +1123,22 @@ export const allfitV1ContractManifest = {
       operationId: 'getMyHistoryMonth',
       allfitOperation: 'OP-EXE-022',
       responses: ['200', '400', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/space/v1/imported-exercise-names',
+      operationId: 'listMyImportedExerciseNames',
+      allfitOperation: 'OP-EXE-032',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/imported-exercise-names/assign',
+      operationId: 'assignMyImportedExerciseName',
+      allfitOperation: 'OP-EXE-031',
+      responses: ['200', '400', '401', '403', '409', '422', '503'],
       security: ['bearerAuth'],
     },
     {

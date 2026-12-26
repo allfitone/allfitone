@@ -6,6 +6,10 @@
  * a `422` whose one `errors` entry names why and, when it can, the row — that is what
  * lets the app tell somebody «row 37 has a date we cannot read» instead of «it failed».
  *
+ * `/space/v1/imported-exercise-names` is what stays to do afterwards: the names that
+ * entered without a movement (`OP-EXE-032`) and saying which movement one is
+ * (`OP-EXE-031`).
+ *
  * An import that is not the person's answers like one that does not exist: a
  * distinguishable «forbidden» would let somebody learn which import ids exist.
  */
@@ -32,12 +36,13 @@ import {
 } from '../../identity/index.js'
 import type { SpaceHistoryImportService } from '../application/history-imports.js'
 import { spaceHistoryImportService } from '../dependencies.js'
-import type { HistoryImportChoice } from '../domain/history-imports.js'
+import type { HistoryImportChoice, HistorySource } from '../domain/history-imports.js'
 
 const OPERATION = 'space-history-imports'
 const MAX_TIMEZONE = 64
 const MAX_CHOICES = 1000
 const MAX_NAME = 200
+const SOURCES: readonly HistorySource[] = ['hevy_csv']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const REFUSAL_MESSAGE = {
@@ -63,6 +68,14 @@ export function spaceHistoryImportRoutes(
     c.header('Cache-Control', 'no-store')
   })
   routes.use('/history-imports', async (c, next) => {
+    await next()
+    c.header('Cache-Control', 'no-store')
+  })
+  routes.use('/imported-exercise-names/*', async (c, next) => {
+    await next()
+    c.header('Cache-Control', 'no-store')
+  })
+  routes.use('/imported-exercise-names', async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
   })
@@ -162,6 +175,39 @@ export function spaceHistoryImportRoutes(
     }
   })
 
+  routes.get('/imported-exercise-names', async (c) => {
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+
+    try {
+      const personId = await actors().personFor(String(token.subject))
+      const data = await imports().listNames({
+        personId,
+        requestId: c.req.header('x-request-id') ?? '',
+      })
+      return c.json({ data }, 200)
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
+  routes.post('/imported-exercise-names/assign', async (c) => {
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+    const body = await readJson(c)
+    const assignment = readAssignment(body)
+    const command = spaceCommand(c, body)
+    if (!assignment || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(String(token.subject))
+      return c.json(await imports().assignName({ personId, ...assignment, ...command }), 200)
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
   return routes
 }
 
@@ -190,15 +236,30 @@ function readCommit(
   for (const raw of fields.choices) {
     const choice = exactObject(raw, ['external_name', 'movement_id'])
     const name = choice?.external_name
-    const given = choice?.movement_id
     if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_NAME) return undefined
-    // Explicit, because not every compiler narrows `unknown` through the negated test.
-    const movement =
-      given === null ? null : typeof given === 'string' && UUID.test(given) ? given : undefined
+    const movement = readMovement(choice?.movement_id)
     if (movement === undefined) return undefined
     choices.push({ external_name: name, movement_id: movement })
   }
   return { timezone, choices }
+}
+
+/** `null` is an answer here, so a movement that is absent is told apart from one refused. */
+function readMovement(value: unknown): string | null | undefined {
+  if (value === null) return null
+  return typeof value === 'string' && UUID.test(value) ? value : undefined
+}
+
+function readAssignment(
+  body: unknown,
+): { source: HistorySource; externalName: string; movementId: string | null } | undefined {
+  const fields = exactObject(body, ['source', 'external_name', 'movement_id'])
+  const source = SOURCES.find((known) => known === fields?.source)
+  const name = fields?.external_name
+  const movementId = readMovement(fields?.movement_id)
+  if (!source || typeof name !== 'string' || movementId === undefined) return undefined
+  if (name.trim() === '' || name.length > MAX_NAME) return undefined
+  return { source, externalName: name, movementId }
 }
 
 function failure(c: Context, cause: unknown): Response {
