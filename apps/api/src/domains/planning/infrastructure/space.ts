@@ -94,6 +94,8 @@ interface WeekPlanRow {
   program_week: number
   week_starts_on: Date | string
   sessions: WeekPlan['sessions']
+  // Absent while the database is one migration behind the API: it reads as nothing next.
+  next_session?: WeekPlan['next_session']
 }
 
 interface MyProgramRow extends Omit<StoredMyProgram, 'starts_on'> {
@@ -171,6 +173,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
               program_week: row.program_week,
               week_starts_on: date(row.week_starts_on),
               sessions: row.sessions ?? [],
+              next_session: row.next_session ?? null,
             }
           : null
       }),

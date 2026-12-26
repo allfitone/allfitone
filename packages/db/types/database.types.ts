@@ -7294,6 +7294,7 @@ export type Database = {
         Args: { p_person_id: string; p_timezone: string }
         Returns: {
           assignment_id: string
+          next_session: Json
           program_title: string
           program_version_id: string
           program_week: number

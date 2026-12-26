@@ -9351,7 +9351,7 @@ export interface components {
       title: string | null
       sets_recorded: number
     }
-    /** @description Null-free by construction: a person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret. */
+    /** @description A person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret. */
     SpaceWeekPlan: {
       assignment_id: components['schemas']['UuidV7']
       program_version_id: components['schemas']['UuidV7']
@@ -9364,6 +9364,21 @@ export interface components {
        */
       week_starts_on: string
       sessions: components['schemas']['SpaceWeekRoutine'][]
+      /** @description The first session of this programme after today, which is what Inicio names on a rest day, after today's session is done, and before a programme has started. It may fall in a later week than `sessions` covers. Null when the programme asks for nothing more. */
+      next_session: components['schemas']['SpaceNextSession'] | null
+    }
+    /** @description What the programme in force asks for next, after today. */
+    SpaceNextSession: {
+      /** @description The planned session, when it is already on the calendar. Null for a programme without an end past the week in progress: its weeks are planted one at a time, so the session is known by its composition and not planned yet. */
+      planned_session_id: components['schemas']['UuidV7'] | null
+      /** @description The version of the routine it is, as in `SpaceWeekRoutine`. */
+      template_version_id: components['schemas']['UuidV7']
+      title: string
+      /**
+       * Format: date
+       * @description The day it falls on, in the zone the session was planned in.
+       */
+      scheduled_on: string
     }
     SpaceWeekRoutine: {
       planned_session_id: components['schemas']['UuidV7']

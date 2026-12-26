@@ -18797,6 +18797,38 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceNextSession: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['planned_session_id', 'template_version_id', 'title', 'scheduled_on'],
+    description: 'What the programme in force asks for next, after today.',
+    properties: {
+      planned_session_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/UuidV7',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The planned session, when it is already on the calendar. Null for a programme without an end past the week in progress: its weeks are planted one at a time, so the session is known by its composition and not planned yet.',
+      },
+      template_version_id: {
+        $ref: '#/components/schemas/UuidV7',
+        description: 'The version of the routine it is, as in `SpaceWeekRoutine`.',
+      },
+      title: {
+        type: 'string',
+      },
+      scheduled_on: {
+        type: 'string',
+        format: 'date',
+        description: 'The day it falls on, in the zone the session was planned in.',
+      },
+    },
+  },
   SpaceNotice: {
     type: 'object',
     additionalProperties: false,
@@ -21718,9 +21750,10 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'program_week',
       'week_starts_on',
       'sessions',
+      'next_session',
     ],
     description:
-      'Null-free by construction: a person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret.',
+      'A person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret.',
     properties: {
       assignment_id: {
         $ref: '#/components/schemas/UuidV7',
@@ -21747,6 +21780,18 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         items: {
           $ref: '#/components/schemas/SpaceWeekRoutine',
         },
+      },
+      next_session: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/SpaceNextSession',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          "The first session of this programme after today, which is what Inicio names on a rest day, after today's session is done, and before a programme has started. It may fall in a later week than `sessions` covers. Null when the programme asks for nothing more.",
       },
     },
   },
