@@ -25,6 +25,7 @@ interface ListedRow {
   relationship_id: string
   organization_id: string
   organization_name: string
+  status: SpaceScopeRequest['status']
   requested_at: Date
   expires_at: Date
   options: SpaceScopeRequest['options']
@@ -87,6 +88,7 @@ export function createScopeRequestDatabase(
           relationship_id: row.relationship_id,
           organization_id: row.organization_id,
           organization_name: row.organization_name,
+          status: row.status,
           requested_at: row.requested_at.toISOString(),
           expires_at: row.expires_at.toISOString(),
           options: row.options,

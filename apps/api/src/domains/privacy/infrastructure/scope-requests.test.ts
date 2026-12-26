@@ -152,7 +152,7 @@ describe('asking, as the member', () => {
 })
 
 describe('answering, as herself', () => {
-  test('T-PRV-ANSWER-INT-01 what waits for her comes back named as the contract names it', async () => {
+  test('T-PRV-ANSWER-INT-01 what is hers to open comes back named as the contract names it', async () => {
     const captured: CapturedQuery[] = []
     const options: SpaceScopeRequest['options'] = [
       {
@@ -162,6 +162,7 @@ describe('answering, as herself', () => {
         presented_snapshot_schema_version: 1,
         presented_snapshot: { display_name: 'Entrenamiento con el gimnasio' },
         shared_access_level: 'read',
+        decision: 'rejected',
       },
     ]
     await setDatabase(
@@ -171,6 +172,7 @@ describe('answering, as herself', () => {
           relationship_id: RELATIONSHIP,
           organization_id: ORGANIZATION,
           organization_name: 'Allfit Gym',
+          status: 'decided',
           requested_at: new Date('2026-12-26T14:00:00.000Z'),
           expires_at: new Date('2027-01-02T14:00:00.000Z'),
           options,
@@ -188,6 +190,7 @@ describe('answering, as herself', () => {
         relationship_id: RELATIONSHIP,
         organization_id: ORGANIZATION,
         organization_name: 'Allfit Gym',
+        status: 'decided',
         requested_at: '2026-12-26T14:00:00.000Z',
         expires_at: '2027-01-02T14:00:00.000Z',
         options,

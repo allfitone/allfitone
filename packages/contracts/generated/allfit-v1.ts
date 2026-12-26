@@ -5077,8 +5077,8 @@ export interface paths {
       cookie?: never
     }
     /**
-     * What her gyms ask her to share, waiting for her answer
-     * @description TECH-452. The requests a gym she is a client of made and she has not answered: each category with the level asked, the wording frozen when it was asked and what she shares there today. Only her own. A request that lapsed, or one of a relationship that ended, is not listed.
+     * What her gyms ask her to share, hers to answer or to change
+     * @description TECH-452, TECH-454. The requests a gym she is a client of made that she can still act on: one she has not answered, and one she answered with a no while it has not lapsed, since that no may still become a yes. Each category comes with the level asked, the wording frozen when it was asked, what she shares there today and what she answered. Only her own. A request that lapsed, one with no no left to change, or one of a relationship that ended, is not listed.
      */
     get: operations['listMySpaceScopeRequests']
     put?: never
@@ -5100,9 +5100,9 @@ export interface paths {
     put?: never
     /**
      * Answer what a gym asks, category by category
-     * @description TECH-452. One call answers every category of the request. A yes to a category she did not share opens a grant at the level asked; a yes to a higher level raises the grant she already has, which stays the same grant; a no opens and closes nothing. Every answer is kept against the option it answered.
+     * @description TECH-452, TECH-454. The first call answers every category of the request, each with a yes or a no: one left out answers 422, because silence is not an answer. A yes to a category she did not share opens a grant at the level asked; a yes to a higher level raises the grant she already has, which stays the same grant; a no opens and closes nothing. Every answer is kept against the option it answered.
      *
-     *     An answer is final: a request already answered or lapsed is a conflict, and so is one of a relationship that ended. Somebody else's request reads as one that does not exist. A category that was not asked answers 422.
+     *     Until the request lapses she may call again to turn a no into a yes, naming only the categories she now accepts; it does what a first yes does. A yes is final here, and she takes it back from what she shares: a call that turns a yes into a no, or that changes nothing, is a conflict, and so is one on a request that lapsed or on a relationship that ended. Somebody else's request reads as one that does not exist. A category that was not asked answers 422.
      */
     post: operations['decideMySpaceScopeRequest']
     delete?: never
@@ -12929,7 +12929,7 @@ export interface components {
       /** @description The most recent request she answered, with her answer to each category. */
       last_answered: components['schemas']['ScopeRequest'] | null
     }
-    /** @description One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, and `shared_access_level` what she shares there today. */
+    /** @description One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, `shared_access_level` what she shares there today and `decision` what she answered. */
     SpaceScopeRequestOption: {
       scope_code: components['schemas']['ScopeCode']
       offered_access_level: components['schemas']['AccessLevel']
@@ -12939,15 +12939,28 @@ export interface components {
         [key: string]: unknown
       }
       shared_access_level: components['schemas']['AccessLevel'] | null
+      /**
+       * @description Her answer to this category, null until she gives one. A `rejected` may still become `accepted` while the request is listed; an `accepted` is final.
+       * @enum {string|null}
+       */
+      decision: 'accepted' | 'rejected' | null
     }
     SpaceScopeRequest: {
       id: components['schemas']['Uuid']
       relationship_id: components['schemas']['UuidV7']
       organization_id: components['schemas']['UuidV7']
       organization_name: string
+      /**
+       * @description `pending` until she answers. A `decided` one is listed only while it keeps a category she declined and has not lapsed.
+       * @enum {string}
+       */
+      status: 'pending' | 'decided'
       /** Format: date-time */
       requested_at: string
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description Seven days after it was asked. Until then she answers it, or changes a no she gave into a yes.
+       */
       expires_at: string
       options: components['schemas']['SpaceScopeRequestOption'][]
     }
@@ -12955,7 +12968,7 @@ export interface components {
       data: components['schemas']['SpaceScopeRequest'][]
     }
     SpaceScopeRequestDecisionCreate: {
-      /** @description One answer per category asked, keyed by scope code. A category left out counts as rejected: silence is not consent. */
+      /** @description Her answers, keyed by scope code. A first answer names every category asked: one left out is not read as a no. A later call names only the categories she declined and now accepts. */
       scope_decisions: {
         [key: string]: 'accepted' | 'rejected'
       }
@@ -12977,7 +12990,7 @@ export interface components {
       status: 'decided'
       relationship_id: components['schemas']['UuidV7']
       organization_id: components['schemas']['UuidV7']
-      /** @description The categories she said yes to. */
+      /** @description Every category of this request she accepts by now. */
       granted_scope_codes: components['schemas']['ScopeCode'][]
     }
     /**
@@ -25793,7 +25806,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description The requests that wait for her */
+      /** @description The requests she can answer or change */
       200: {
         headers: {
           'Cache-Control': components['headers']['NoStore']
@@ -25828,7 +25841,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description The request is answered */
+      /** @description The request is answered, or her answer to it changed */
       200: {
         headers: {
           'Cache-Control': components['headers']['NoStore']

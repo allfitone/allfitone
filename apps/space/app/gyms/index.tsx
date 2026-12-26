@@ -118,7 +118,7 @@ export default function Gyms() {
           <InlineAlert message={words[failure]} />
         ) : null}
 
-        <PendingScopeRequestCards />
+        <PendingScopeRequestCards answered />
 
         {covers.map((pending) => (
           <View

@@ -52,15 +52,24 @@ export const gyms: Dictionary['gyms'] = {
   },
   request: {
     asks: (gym) => `${gym} is asking for more`,
+    answered: (gym) => `Your answer to ${gym}`,
+    stillYes: (expiry) => `You can still say yes · ${expiry}`,
     asksYou: 'is asking you to share more',
     title: 'Decide what else they can see',
     intro:
       'Nothing changes until you answer. Answer each one on its own: you can accept some and not others.',
+    changeTitle: 'Change your answer',
+    changeIntro: 'You said no to this. Until the request expires, you can accept it.',
     raise: 'Today they can only read it. They are asking to make changes to your plan too.',
     acceptLabel: (scope) => `Accept ${scope}`,
+    confirmIdle: 'Confirm',
     confirm: (accepted, total) => `Confirm · you accept ${String(accepted)} of ${String(total)}`,
+    answerAll: 'Choose Yes or No for each one to confirm.',
     unchosen:
-      "What you don't accept stays as it is today, and they can't ask for it again for 30 days.",
+      "What you don't accept stays as it is today, and they can't ask for it again for 30 days. You can still change it to a Yes before the request expires.",
+    saveChange: 'Save my answer',
+    changeHint:
+      'Only a No can change, and only to a Yes. Anything you accept, you can remove whenever you want in Profile.',
     removable: 'Anything you accept, you can remove whenever you want in Profile.',
     gone: 'This request is no longer open',
     goneBody:

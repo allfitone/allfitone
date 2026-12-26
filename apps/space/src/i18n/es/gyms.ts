@@ -53,16 +53,25 @@ export const gyms = {
   /** What a gym asks for after the relationship began, and her answer (HU-SP-134). */
   request: {
     asks: (gym: string) => `${gym} te pide algo más`,
+    answered: (gym: string) => `Tu respuesta a ${gym}`,
+    stillYes: (expiry: string) => `Aún puedes decir que sí · ${expiry}`,
     asksYou: 'te pide compartir algo más',
     title: 'Decide qué más pueden ver',
     intro:
       'Mientras no respondas, no cambia nada. Responde cada cosa por separado: puedes aceptar unas y otras no.',
+    changeTitle: 'Cambia tu respuesta',
+    changeIntro: 'A esto dijiste que no. Mientras la solicitud no venza, lo puedes aceptar.',
     raise: 'Hoy lo ven solo en lectura. Te piden poder hacer cambios a tu plan.',
     acceptLabel: (scope: string) => `Aceptar ${scope}`,
+    confirmIdle: 'Confirmar',
     confirm: (accepted: number, total: number) =>
       `Confirmar · aceptas ${String(accepted)} de ${String(total)}`,
+    answerAll: 'Elige «Sí» o «No» en cada una para poder confirmar.',
     unchosen:
-      'Lo que no aceptes sigue como está hoy, y no te lo pueden volver a pedir durante 30 días.',
+      'Lo que no aceptes sigue como está hoy y no te lo pueden volver a pedir durante 30 días. Tú sí puedes cambiarlo por un «Sí» antes de que la solicitud venza.',
+    saveChange: 'Guardar mi respuesta',
+    changeHint:
+      'Solo se cambia un «No» por un «Sí». Lo que aceptas lo puedes quitar cuando quieras en Perfil.',
     removable: 'Lo que aceptes lo puedes quitar cuando quieras en Perfil.',
     gone: 'Esta solicitud ya no está abierta',
     goneBody:
