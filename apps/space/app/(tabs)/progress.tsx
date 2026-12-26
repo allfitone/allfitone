@@ -53,7 +53,7 @@ import type { WeekPlan } from '../../src/client/programs'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { keepIfSame } from '../../src/client/same-answer'
 import { deviceTimezone } from '../../src/client/timezone'
-import { cardsFor as weekCards, programDayOf } from '../../src/client/week-plan'
+import { cardsFor as weekCards } from '../../src/client/week-plan'
 import { AssistantNoteLine } from '../../src/components/assistant-note-line'
 import { BodyRecordSheet, useBodyRecording } from '../../src/components/body-record-sheet'
 import { WeekSummary } from '../../src/components/home-day'
@@ -73,6 +73,7 @@ import {
 } from '../../src/components/progress-ui'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import { useLocalDay } from '../../src/components/use-local-day'
 import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useRetry } from '../../src/components/use-retry'
 import { useText } from '../../src/i18n/use-text'
@@ -81,10 +82,6 @@ import { useText } from '../../src/i18n/use-text'
 const RECENT = 14
 /** The loads that rose, at most: the rest are in the full analysis. */
 const LOADS = 3
-
-function localToday(timezone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
-}
 
 export default function ProgressTab() {
   const router = useRouter()
@@ -95,8 +92,8 @@ export default function ProgressTab() {
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const programs = useMemo(() => createSpaceProgramFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
-  const today = localToday(timezone)
-  const todayIs = useMemo(() => programDayOf(new Date()), [])
+  // Kept current: the tab stays mounted, and a day read once would be yesterday's by morning.
+  const { iso: today, programDay: todayIs } = useLocalDay(timezone)
 
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
@@ -215,7 +212,7 @@ export default function ProgressTab() {
   const oldest = !comparison || index <= 1
   const risen = comparison ? liftedUp(movementsAt(comparison.movements, index)).slice(0, LOADS) : []
   const weekly = useMemo(
-    () => homeWeek(weekCards(plan, todayIs), recent, today, todayIs),
+    () => homeWeek(weekCards(plan, todayIs), recent, today),
     [plan, recent, today, todayIs],
   )
 

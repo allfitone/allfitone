@@ -93,13 +93,13 @@ import {
   firstCardShown,
   heldNotice,
   lastTimeShown,
-  programDayOf,
   startable,
   startLabel,
   type RoutineCard,
 } from '../../src/client/week-plan'
 import { openFor } from '../../src/client/session-form'
 import { forgetSessionCopy } from '../../src/client/session-copies'
+import { utcDay } from '../../src/client/local-day'
 import { AssistantNoteLine } from '../../src/components/assistant-note-line'
 import { PendingInvitationCard, PendingScopeRequestCards } from '../../src/components/gym-ui'
 import { CARD_SHORT, CARD_TALL, HomeCard } from '../../src/components/home-card'
@@ -118,6 +118,7 @@ import { PHOTO_COVER } from '../../src/client/routine-cover'
 import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { ProgramPoster } from '../../src/components/program-poster'
+import { useLocalDay } from '../../src/components/use-local-day'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -129,10 +130,6 @@ interface FoodToday {
   readonly eaten: number
   readonly goal: GoalTarget | undefined
 }
-
-/** Today's calendar date in the person's zone, which is how history rows are dated. */
-const localToday = (timezone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
 
 type Failure = 'expired' | 'read' | 'week' | 'start' | 'discard'
 
@@ -167,6 +164,8 @@ export default function Today() {
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const nutrition = useMemo(() => createSpaceNutritionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
+  // Kept current: the tab stays mounted, and a day read once would be yesterday's by morning.
+  const { iso: todayIso, programDay: todayIs } = useLocalDay(timezone)
   const started = useMemo(() => createStartedSessions(), [])
   const locale = useLocale()
   const { mass } = useUnits()
@@ -239,11 +238,10 @@ export default function Today() {
         for (const pending of [week, mine, covers, history]) pending.catch(() => undefined)
 
         // Whatever the programme: the row is about her day, and it stays silent if this fails.
-        const day = localToday(timezone)
-        Promise.all([nutrition.readDays(day, day, timezone), nutrition.readGoals()])
+        Promise.all([nutrition.readDays(todayIso, todayIso, timezone), nutrition.readGoals()])
           .then(([days, goals]) => {
             if (!active) return
-            const summary = days.data.find((one) => one.local_date === day)
+            const summary = days.data.find((one) => one.local_date === todayIso)
             const goal = goals.active?.targets.find((one) => one.nutrient_code === 'energy')
             setFood((held) => keepIfSame(held, { eaten: eatenFor(summary, 'energy'), goal }))
           })
@@ -308,7 +306,8 @@ export default function Today() {
         clearTimeout(timer)
       }
       // `attempt` is read by nothing inside: it is here so «Reintentar» runs this again.
-    }, [content, nutrition, programs, started, training, timezone, attempt]),
+      // And the day, so that a new one reads again: every answer here is about today.
+    }, [content, nutrition, programs, started, training, timezone, attempt, todayIso]),
   )
 
   const retry = () => {
@@ -331,9 +330,9 @@ export default function Today() {
   )
   // A line on its own under the greeting, so it opens with a capital.
   const date = useMemo(() => {
-    const now = new Date()
-    return words.date(now.getDay(), now.getDate(), now.getMonth())
-  }, [words])
+    const now = utcDay(todayIso)
+    return words.date(now.getUTCDay(), now.getUTCDate(), now.getUTCMonth())
+  }, [words, todayIso])
   const assigned = today?.current_assignment ?? null
   // Only a read answer can say there is no programme; while it is on its way, there may be.
   const unassigned = programmeOf(today) === 'none'
@@ -344,25 +343,19 @@ export default function Today() {
    * la biblioteca sabe con qué portada se dibuja; dos rutinas pueden llamarse igual, y
    * emparejarlas por el rótulo dibujaría la portada de la otra.
    */
-  const todayIs = useMemo(() => programDayOf(new Date()), [])
-  const todayIso = useMemo(() => localToday(timezone), [timezone])
   const week = useMemo(() => weekCards(plan, todayIs), [plan, todayIs])
-  const weekly = useMemo(
-    () => homeWeek(week, recent, todayIso, todayIs),
-    [week, recent, todayIso, todayIs],
-  )
+  const weekly = useMemo(() => homeWeek(week, recent, todayIso), [week, recent, todayIso])
   const day = useMemo(
     () =>
       homeDay({
         programme: programmeOf(today),
         plan,
         cards: week,
-        today: todayIs,
         todayIso,
         startsOn: today?.current_assignment?.starts_on,
         trained: historyFailed ? (recent ?? []) : recent,
       }),
-    [today, plan, week, todayIs, todayIso, recent, historyFailed],
+    [today, plan, week, todayIso, recent, historyFailed],
   )
   // Whose it is and how long it lasts live in her programmes, read only when it is drawn.
   const upcoming = day.kind === 'upcoming' ? plan?.assignment_id : undefined
@@ -456,11 +449,10 @@ export default function Today() {
     [router],
   )
 
-  // Today's session, done, is drawn on its own card of the week when the week has it.
+  // A session done today is drawn on the card of the week it closed, when it closed one.
   const doneToday = day.kind === 'done' ? day.trained : undefined
-  const doneInWeek =
-    doneToday !== undefined &&
-    week.some((card) => card.routine.program_day === todayIs && card.routine.done)
+  const doneCard = day.kind === 'done' ? day.card : null
+  const doneInWeek = doneToday !== undefined && doneCard !== null
   const following =
     (day.kind === 'done' || day.kind === 'rest') && day.next
       ? { title: day.next.title, day: dayAhead(day.next.scheduled_on, todayIso, words) }
@@ -568,6 +560,7 @@ export default function Today() {
             today={todayIs}
             starting={starting}
             done={doneInWeek ? doneToday : undefined}
+            doneCard={doneCard}
             onOpen={openRoutine}
             onStart={start}
             onSummary={openSummary}
@@ -840,6 +833,7 @@ const Carousel = memo(function Carousel({
   today,
   starting,
   done,
+  doneCard,
   onOpen,
   onStart,
   onSummary,
@@ -851,6 +845,8 @@ const Carousel = memo(function Carousel({
   readonly starting: string | undefined
   /** Today's session as it was trained: its card says how it went instead of offering it. */
   readonly done: HistoryItem | undefined
+  /** The planned session that card is. */
+  readonly doneCard: string | null
   readonly onOpen: (templateId: string) => void
   readonly onStart: (card: RoutineCard) => void
   readonly onSummary: (executionId: string) => void
@@ -863,6 +859,12 @@ const Carousel = memo(function Carousel({
   const card = Math.min(CARD_MAX, width - DECK_GUTTER - PEEK)
   const step = card + CARD_GAP
 
+  const doneAt = done ? week.findIndex((one) => one.routine.planned_session_id === doneCard) : -1
+  // Opens on the card done today, on today's, or on the next day's: moved to, never reordered.
+  const opening = useMemo(
+    () => (doneAt >= 0 ? doneAt : firstCardShown(week, today)),
+    [doneAt, week, today],
+  )
   /**
    * Dónde va el carrusel, en tarjetas y con decimales.
    *
@@ -870,8 +872,6 @@ const Carousel = memo(function Carousel({
    * dedo, así que el valor cambia en cada fotograma; guardarlo con `useState` sería un
    * render por cuadro justo mientras se arrastra, que es de donde venía la latencia.
    */
-  // Opens on today's card, or the next day's: moved to, never reordered.
-  const opening = useMemo(() => firstCardShown(week, today), [week, today])
   const at = useSharedValue(opening)
   const follow = useAnimatedScrollHandler((event) => {
     at.set(event.contentOffset.x / step)
@@ -897,10 +897,6 @@ const Carousel = memo(function Carousel({
   )
   // The card in front says why it does not start; the others say it when they lead.
   const notice = heldNotice(week[leadingIndex], text.training.week)
-  // The first of today's closed sessions is the one drawn as done.
-  const doneAt = done
-    ? week.findIndex((one) => one.routine.program_day === today && one.routine.done)
-    : -1
 
   return (
     <View style={styles.carousel}>

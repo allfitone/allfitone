@@ -5,9 +5,11 @@ import type { HistoryItem } from './history'
 import { dayAhead, doneDetail, homeDay, homeWeek, type HomeDayInput } from './home-day'
 import { cardsFor, type WeekPlan, type WeekRoutine } from './week-plan'
 
-/** Wednesday 30 December 2026: the third day of its week. */
+/** Wednesday 30 December 2026: the third day of the week that starts on Monday 28. */
 const TODAY = '2026-12-30'
 const WEDNESDAY = 3
+const MONDAY = '2026-12-28'
+const FRIDAY = '2027-01-01'
 
 function routine(overrides: Partial<WeekRoutine> = {}): WeekRoutine {
   return {
@@ -17,8 +19,8 @@ function routine(overrides: Partial<WeekRoutine> = {}): WeekRoutine {
     discipline_code: 'strength',
     status: 'scheduled',
     program_day: WEDNESDAY,
-    scheduled_at: '2026-12-30T10:00:00Z',
-    scheduled_on: '2026-12-30',
+    scheduled_at: '2026-12-30T05:00:00Z',
+    scheduled_on: TODAY,
     exercise_count: 6,
     set_count: 20,
     done: false,
@@ -29,11 +31,28 @@ function routine(overrides: Partial<WeekRoutine> = {}): WeekRoutine {
   }
 }
 
+/** A session of another day of this week, on the day its programme wrote. */
+const monday = (overrides: Partial<WeekRoutine> = {}) =>
+  routine({ program_day: 1, scheduled_on: MONDAY, ...overrides })
+const friday = (overrides: Partial<WeekRoutine> = {}) =>
+  routine({ program_day: 5, scheduled_on: FRIDAY, ...overrides })
+
+/** How the routine's last time reads once it was trained on a day. */
+const lastTime = (trainedOn: string) => ({
+  trained_on: trainedOn,
+  seconds: 3420,
+  sets: 20,
+  tonnage_kg: 6700,
+})
+
+/** Today's session, closed today. */
+const closedToday = () => routine({ done: true, last_time: lastTime(TODAY) })
+
 const NEXT = {
   planned_session_id: '019e4000-0000-7000-8000-000000000402',
   template_version_id: '019e4000-0000-7000-8000-000000000502',
   title: 'Glúteo B: peso muerto rumano',
-  scheduled_on: '2027-01-01',
+  scheduled_on: FRIDAY,
 }
 
 function plan(sessions: WeekRoutine[], next: WeekPlan['next_session'] = NEXT): WeekPlan {
@@ -42,7 +61,7 @@ function plan(sessions: WeekRoutine[], next: WeekPlan['next_session'] = NEXT): W
     program_version_id: '019e4000-0000-7000-8000-000000000201',
     program_title: 'Glúteo y pierna',
     program_week: 1,
-    week_starts_on: '2026-12-28',
+    week_starts_on: MONDAY,
     sessions,
     next_session: next,
   }
@@ -67,6 +86,18 @@ function trained(overrides: Partial<HistoryItem> = {}): HistoryItem {
   }
 }
 
+/** A session off the plan, trained today after everything else. */
+const free = () =>
+  trained({
+    executed_session_id: '019e4000-0000-7000-8000-000000000602',
+    started_at: '2026-12-30T22:00:00Z',
+    title: null,
+    is_free: true,
+    duration_seconds: 900,
+    work_sets: 4,
+    record_count: 0,
+  })
+
 function day(overrides: Partial<HomeDayInput> & { sessions?: WeekRoutine[] } = {}) {
   const { sessions, ...rest } = overrides
   const week = 'plan' in rest ? rest.plan : plan(sessions ?? [])
@@ -74,7 +105,6 @@ function day(overrides: Partial<HomeDayInput> & { sessions?: WeekRoutine[] } = {
     programme: 'assigned',
     plan: week,
     cards: cardsFor(week, WEDNESDAY),
-    today: WEDNESDAY,
     todayIso: TODAY,
     startsOn: '2026-12-01',
     trained: [],
@@ -92,42 +122,43 @@ describe('what Inicio says about today', () => {
   test('T-SPC-UNIT-955 a session planned for today and not done is the session to do', () => {
     expect(day({ sessions: [routine()] }).kind).toBe('session')
     // Something else trained today does not close the one the plan asks for.
-    expect(
-      day({ sessions: [routine()], trained: [trained({ is_free: true, title: null })] }).kind,
-    ).toBe('session')
+    expect(day({ sessions: [routine()], trained: [free()] }).kind).toBe('session')
+    // Nor does it wait for the history: there is something to start whatever it says.
+    expect(day({ sessions: [routine()], trained: undefined }).kind).toBe('session')
   })
 
   test('T-SPC-UNIT-956 an attempt left open leads, whatever its day', () => {
-    const open = routine({
-      program_day: 1,
-      open_execution_id: '019e4000-0000-7000-8000-00000000a001',
-    })
+    const open = monday({ open_execution_id: '019e4000-0000-7000-8000-00000000a001' })
     expect(day({ sessions: [open] }).kind).toBe('session')
+    expect(day({ sessions: [open], trained: undefined }).kind).toBe('session')
   })
 
-  test('T-SPC-UNIT-957 with today done it says how it went and what comes next', () => {
-    const answer = day({ sessions: [routine({ done: true })], trained: [trained()] })
-    expect(answer).toEqual({ kind: 'done', trained: trained(), next: NEXT })
+  test('T-SPC-UNIT-957 with today done it says how it went, on which card, and what comes next', () => {
+    const answer = day({ sessions: [closedToday()], trained: [trained()] })
+    expect(answer).toEqual({
+      kind: 'done',
+      trained: trained(),
+      card: '019e4000-0000-7000-8000-000000000401',
+      next: NEXT,
+    })
   })
 
-  test('T-SPC-UNIT-958 the session it reports is today’s latest trained here, never an imported one', () => {
+  test('T-SPC-UNIT-958 without a card of the week, it reports today’s latest trained here, never an imported one', () => {
     const imported = trained({ executed_session_id: 'imported', source: 'hevy_csv' })
     const older = trained({ executed_session_id: 'yesterday', trained_on: '2026-12-29' })
-    const answer = day({ trained: [imported, trained(), older] })
-    expect(answer.kind === 'done' ? answer.trained.executed_session_id : null).toBe(
-      '019e4000-0000-7000-8000-000000000601',
-    )
+    expect(day({ trained: [imported, free(), trained(), older] })).toEqual({
+      kind: 'done',
+      trained: free(),
+      card: null,
+      next: NEXT,
+    })
     expect(day({ trained: [imported, older] }).kind).toBe('rest')
   })
 
   test('T-SPC-UNIT-959 a day the plan asks for nothing is a rest day that names what follows', () => {
     // Monday's session was left behind: it keeps its place in Entrenamiento and is not suggested again.
-    const monday = routine({ program_day: 1 })
-    const friday = routine({ program_day: 5 })
-    expect(day({ sessions: [monday, friday] })).toEqual({ kind: 'rest', next: NEXT })
-    expect(day({ sessions: [routine({ program_day: 1, done: true })], plan: undefined }).kind).toBe(
-      'loading',
-    )
+    expect(day({ sessions: [monday(), friday()] })).toEqual({ kind: 'rest', next: NEXT })
+    expect(day({ sessions: [monday({ done: true })], plan: undefined }).kind).toBe('loading')
   })
 
   test('T-SPC-UNIT-960 a programme that has not started says when it starts and with what', () => {
@@ -144,33 +175,81 @@ describe('what Inicio says about today', () => {
   test('T-SPC-UNIT-961 a week with nothing in it and nothing ahead is a free week', () => {
     expect(day({ plan: plan([], null) }).kind).toBe('free')
     // The week had its sessions and the programme is over: a rest day with nothing to name.
-    expect(day({ plan: plan([routine({ program_day: 1, done: true })], null) })).toEqual({
+    expect(day({ plan: plan([monday({ done: true })], null) })).toEqual({
       kind: 'rest',
       next: null,
     })
   })
 
   test('T-SPC-UNIT-962 a server one release behind names nothing next and breaks nothing', () => {
-    const { next_session: _absent, ...old } = plan([routine({ program_day: 5 })])
+    const { next_session: _absent, ...old } = plan([friday()])
     expect(day({ plan: old as WeekPlan })).toEqual({ kind: 'rest', next: null })
   })
 
   test('T-SPC-UNIT-963 today done with the history still on its way waits, and falls back to the week', () => {
-    const done = [routine({ done: true })]
-    expect(day({ sessions: done, trained: undefined }).kind).toBe('loading')
+    expect(day({ sessions: [closedToday()], trained: undefined }).kind).toBe('loading')
     // The history answered and does not hold it: the card of the week still does.
-    expect(day({ sessions: done, trained: [] }).kind).toBe('session')
+    expect(day({ sessions: [closedToday()], trained: [] }).kind).toBe('session')
+  })
+
+  test('T-SPC-UNIT-982 today’s session is the one the week put today, whatever day the programme wrote', () => {
+    // Taken on a Wednesday: the first week moved Monday's session to the day it started.
+    const moved = monday({ scheduled_on: TODAY })
+    expect(day({ sessions: [moved, friday()] }).kind).toBe('session')
+    // And one her coach moved to Friday is not today's, though the programme wrote Wednesday.
+    expect(day({ sessions: [routine({ scheduled_on: FRIDAY })] })).toEqual({
+      kind: 'rest',
+      next: NEXT,
+    })
+  })
+
+  test('T-SPC-UNIT-983 before the programme starts nothing is today’s, even with its week on the calendar', () => {
+    // Assigned on Wednesday to start on Friday: the week's sessions wait on the start day.
+    const waiting = [monday({ scheduled_on: FRIDAY }), friday()]
+    expect(day({ sessions: waiting, startsOn: FRIDAY })).toEqual({
+      kind: 'upcoming',
+      startsOn: FRIDAY,
+      next: NEXT,
+    })
+    // A programme without an end plants each session on its own day, the start aside.
+    expect(day({ sessions: [routine(), friday()], startsOn: FRIDAY }).kind).toBe('upcoming')
+  })
+
+  test('T-SPC-UNIT-984 the card done today reports its own session, not one trained after it', () => {
+    const answer = day({ sessions: [closedToday()], trained: [free(), trained()] })
+    expect(answer.kind === 'done' ? answer.trained.executed_session_id : null).toBe(
+      '019e4000-0000-7000-8000-000000000601',
+    )
+    expect(answer.kind === 'done' ? answer.card : null).toBe('019e4000-0000-7000-8000-000000000401')
+  })
+
+  test('T-SPC-UNIT-985 a session of today that closes no card of the week stands on its own', () => {
+    // Today's session was closed on Monday; what she trained today is something else.
+    const early = routine({ done: true, last_time: lastTime(MONDAY) })
+    expect(day({ sessions: [early], trained: [free()] })).toEqual({
+      kind: 'done',
+      trained: free(),
+      card: null,
+      next: NEXT,
+    })
+    // Nothing trained today: the week still shows that card as done.
+    expect(day({ sessions: [early], trained: [] }).kind).toBe('session')
+    expect(day({ sessions: [early], trained: undefined }).kind).toBe('loading')
+  })
+
+  test('T-SPC-UNIT-986 a day that asks for nothing waits for the history before it says so', () => {
+    // A free session of today would make it a day done, and a rest card first is a wrong card.
+    expect(day({ sessions: [monday(), friday()], trained: undefined }).kind).toBe('loading')
+    expect(day({ plan: plan([], null), trained: undefined }).kind).toBe('loading')
+    expect(day({ plan: plan([]), startsOn: '2027-01-04', trained: undefined }).kind).toBe('loading')
   })
 })
 
 describe('the week as Inicio draws it', () => {
   test('T-SPC-UNIT-964 lights the days she trained, not the days of the sessions she closed', () => {
     // Monday's session was done on Tuesday: the bar that lights is Tuesday's.
-    const cards = cardsFor(
-      plan([routine({ program_day: 1, done: true }), routine({ program_day: 5 })]),
-      WEDNESDAY,
-    )
-    const week = homeWeek(cards, [trained({ trained_on: '2026-12-29' })], TODAY, WEDNESDAY)
+    const cards = cardsFor(plan([monday({ done: true }), friday()]), WEDNESDAY)
+    const week = homeWeek(cards, [trained({ trained_on: '2026-12-29' })], TODAY)
     expect(week.sessions).toBe(1)
     expect(week.days.map((one) => one.trained)).toEqual([
       false,
@@ -210,17 +289,23 @@ describe('the week as Inicio draws it', () => {
         trained({ executed_session_id: 'c', trained_on: '2026-12-27' }),
       ],
       TODAY,
-      WEDNESDAY,
     )
     expect(week.sessions).toBe(2)
     expect(week.days.filter((one) => one.trained).map((one) => one.day)).toEqual([1])
   })
 
   test('T-SPC-UNIT-966 until the history answers, a closed session lights its own day', () => {
-    const cards = cardsFor(plan([routine({ program_day: 1, done: true })]), WEDNESDAY)
-    const week = homeWeek(cards, undefined, TODAY, WEDNESDAY)
+    const cards = cardsFor(plan([monday({ done: true })]), WEDNESDAY)
+    const week = homeWeek(cards, undefined, TODAY)
     expect(week.sessions).toBe(1)
     expect(week.days[0]?.trained).toBe(true)
+  })
+
+  test('T-SPC-UNIT-987 outlines the day the week put each session, not the day the programme wrote', () => {
+    // Monday's session waits on Wednesday, the day the programme started.
+    const cards = cardsFor(plan([monday({ scheduled_on: TODAY }), friday()]), WEDNESDAY)
+    const week = homeWeek(cards, [], TODAY)
+    expect(week.days.filter((one) => one.planned).map((one) => one.day)).toEqual([3, 5])
   })
 })
 
