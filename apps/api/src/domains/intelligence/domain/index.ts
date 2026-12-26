@@ -22,6 +22,7 @@
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
+import type { DayLogged, MealItem, MealType } from '@allfitone/meal-suggestion'
 import type { Source, WeeklySummary as SummaryText, WeeksLogged } from '@allfitone/weekly-summary'
 
 export type IntelligenceConsent = AllfitV1Schemas['IntelligenceConsent']
@@ -103,6 +104,64 @@ export interface WeeklySummaryDatabase {
   deleteWeeklySummary(
     input: IntelligenceCommand & { personId: string; weekStartsOn: string },
   ): Promise<void>
+}
+
+export type MealSuggestion = AllfitV1Schemas['MealSuggestion']
+export type MealSuggestionAnswer = AllfitV1Schemas['MealSuggestionAnswer']
+/** The meal a suggestion became: a meal of hers like any other, as nutrition reads it. */
+export type SuggestedMeal = AllfitV1Schemas['NutritionMeal']
+
+/** How a run of a meal suggestion ends. `over-ceiling` is PostgreSQL's to say. */
+export type MealRunOutcome =
+  'answered' | 'unavailable' | 'refused' | 'over-ceiling' | 'nothing-logged' | 'nothing-left'
+
+/**
+ * What the first half of `OP-ITL-028` answers. `closed` is said before anything is decided
+ * or read: no model has passed its evaluation for it, or it spent what it may in a day. A
+ * refusal that leaves nothing behind (her plan, her consent) is raised instead.
+ */
+export type MealOpening =
+  | { state: 'closed' }
+  | { state: 'opened'; runId: string; model: string; day: DayLogged }
+  | { state: 'over-ceiling'; renewsAt: string }
+  | { state: 'replayed'; outcome: MealRunOutcome; runId: string; renewsAt: string }
+
+export interface MealClosing {
+  personId: string
+  runId: string
+  outcome: Exclude<MealRunOutcome, 'over-ceiling'>
+  /** The exact model asked; null when none was. */
+  model: string | null
+  tokens: { input: number; output: number } | null
+  /** What was put together and for which day of hers, exactly when the model answered. */
+  suggestion: {
+    localDate: string
+    mealType: MealType
+    title: string
+    proteinLeftG: number
+    energyLeftKcal: number | null
+    items: readonly MealItem[]
+  } | null
+}
+
+export interface MealSuggestionDatabase {
+  /** Decides, reads her day as herself and opens the run, in one transaction. */
+  beginMealSuggestion(
+    input: IntelligenceCommand & {
+      personId: string
+      timezone: string
+      mealType: MealType
+      consentVersion: string | null
+      contract: string
+    },
+  ): Promise<MealOpening>
+  /** Closes the run and keeps the meal put together, in another transaction. */
+  finishMealSuggestion(input: MealClosing): Promise<MealSuggestion | null>
+  readMealSuggestion(input: { personId: string; runId: string }): Promise<MealSuggestion | null>
+  /** `OP-ITL-029`. The meal is recorded as herself; the command's id is the meal's. */
+  addSuggestedMeal(
+    input: IntelligenceCommand & { personId: string; suggestionId: string; timezone: string },
+  ): Promise<SuggestedMeal>
 }
 
 export type IntelligenceProposal = AllfitV1Schemas['IntelligenceProposal']
@@ -358,6 +417,7 @@ export interface NotesDatabase {
 
 export type IntelligenceDatabase = ConsentDatabase &
   WeeklySummaryDatabase &
+  MealSuggestionDatabase &
   ProposalDatabase &
   SettingsDatabase &
   NotesDatabase
@@ -419,5 +479,32 @@ export class SummaryDisposed extends Error {
   constructor() {
     super('the weekly summary this request wrote was deleted')
     this.name = 'SummaryDisposed'
+  }
+}
+
+/** Her ceiling of the day is reached. Nothing of hers was read. */
+export class MealCeilingReached extends Error {
+  constructor(readonly renewsAt: string) {
+    super('the meal suggestion ceiling is reached')
+    this.name = 'MealCeilingReached'
+  }
+}
+
+/**
+ * No meal can be put together now: nobody answers for it yet, the model did not answer, or
+ * its answer may not be shown. `reason` is a closed value and never anything a model wrote.
+ */
+export class MealSuggestionUnavailable extends Error {
+  constructor(readonly reason: string) {
+    super(`the meal suggestion is unavailable: ${reason}`)
+    this.name = 'MealSuggestionUnavailable'
+  }
+}
+
+/** The request ran, and the suggestion it kept is gone since. */
+export class MealSuggestionDisposed extends Error {
+  constructor() {
+    super('the meal suggestion this request kept is gone')
+    this.name = 'MealSuggestionDisposed'
   }
 }

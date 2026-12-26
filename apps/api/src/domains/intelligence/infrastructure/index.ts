@@ -1,7 +1,7 @@
 /**
  * PostgreSQL access for the assistant: the AI consent and the weekly summary here, the
- * proposals in `proposals.ts`, the levels and mutes in `settings.ts` and what it said in
- * `notes.ts`.
+ * meal it puts together in `meal-suggestions.ts`, the proposals in `proposals.ts`, the
+ * levels and mutes in `settings.ts` and what it said in `notes.ts`.
  *
  * Every call is a closed function: the runtime role has no privilege on the tables of
  * `intelligence`. Each runs in a transaction that names the person as the actor, and the
@@ -16,17 +16,17 @@ import type { GoalNutrient, WeeksLogged } from '@allfitone/weekly-summary'
 
 import { database } from '../../../platform/db/index.js'
 import {
-  ConsentRequired,
   type ConsentRow,
   type IntelligenceDatabase,
   type RunOutcome,
   type SummaryOpening,
   type WeeklySummary,
 } from '../domain/index.js'
+import { createMealSuggestionDatabase } from './meal-suggestions.js'
 import { createNotesDatabase } from './notes.js'
 import { createProposalDatabase } from './proposals.js'
 import { createSettingsDatabase } from './settings.js'
-import { transact } from './transaction.js'
+import { nameConsentRefusal, transact } from './transaction.js'
 
 interface LoggedRow {
   week_starts_on: string
@@ -161,18 +161,11 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
         `
       }),
 
+    ...createMealSuggestionDatabase(sql),
     ...createProposalDatabase(sql),
     ...createSettingsDatabase(sql),
     ...createNotesDatabase(sql),
   }
-}
-
-/** AF432 is «she does not hold the consent in force»; every other failure keeps its own. */
-function nameConsentRefusal(cause: unknown): never {
-  if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'AF432') {
-    throw new ConsentRequired()
-  }
-  throw cause
 }
 
 function openingOf(row: OpeningRow): SummaryOpening {
