@@ -62,7 +62,7 @@
         "expo-sharing",
         {
           "ios": {
-            "enabled": true,
+            "enabled": false,
             "activationRule": {
               "supportsFileWithMaxCount": 1
             }
