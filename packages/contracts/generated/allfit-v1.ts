@@ -3801,7 +3801,7 @@ export interface paths {
      * Read everything a published program contains
      * @description HU-SP-100. Somebody about to hand weeks of their life to a program deserves to see every session in it first: "8 semanas · 3 días" is a summary, not the content — and so is "Sin fecha de fin · 3 días", which is what a program whose composition repeats says instead, having no total to quote.
      *
-     *     Same access rule as `OP-PLN-011`, and for the same reason — a version reachable to assign is a version reachable to read. Global published content, or the person's own. Nothing else.
+     *     Same access rule as `OP-PLN-011`, and for the same reason — a version reachable to assign is a version reachable to read. Global published content, or the person's own. And the version she follows: a programme of hers in force, which may be one a gym gave her through the relationship, read whatever became of that version since. Nothing else, and not once the relationship ends.
      *
      *     **One entry per distinct day of the first week, not per session.** A twelve-week program composes sixty rows out of five templates, and returning sixty would be returning the calendar. The split is what is being chosen.
      */
@@ -9667,8 +9667,12 @@ export interface components {
     SpaceProgramDetail: {
       program_version_id: components['schemas']['UuidV7']
       title: string
-      /** @description Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409. */
+      /** @description Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. A programme a gym gave her is followed as it was given, so that one is recognised by its version. Taking a programme in force answers 409. */
       in_force: boolean
+      /** @description The organization that gave her this programme and manages it, by its display name, as `SpaceMyProgram.managed_by` says it. Null for Allfit's programme and for one she owns. */
+      managed_by: string | null
+      /** @description Whether the programme is hers: one she wrote, or the copy she keeps of one she took. False for Allfit's programme read from the catalogue and for a gym's. */
+      owned: boolean
       /** @description The nutrition goal an Allfit programme brings, sized to the person's latest weight. Null for a programme the person owns, with no weight recorded, or with no reference for its goal. */
       nutrition: components['schemas']['SpaceProgramNutrition'] | null
       /** @description What the program is, in the words somebody deciding needs. */

@@ -68,7 +68,7 @@ export const invitation: Dictionary['invitation'] = {
     shared: (shared, asked) =>
       `Sharing ${String(shared)} of ${String(asked)} ${asked === 1 ? 'category' : 'categories'}`,
     changeLater: 'Change them anytime in Profile',
-    today: 'Go to Today',
+    today: 'Go to Home',
   },
   arrived: {
     title: (gym) => `${gym} invited you`,
@@ -79,6 +79,6 @@ export const invitation: Dictionary['invitation'] = {
     nothingYet: "You haven't accepted or shared anything yet. You decide each thing separately.",
     decide: 'View and decide',
     notNow: 'Not now, go to Allfit One',
-    waits: (date) => `If you go in without deciding, the invitation waits in Today until ${date}.`,
+    waits: (date) => `If you go in without deciding, the invitation waits in Home until ${date}.`,
   },
 }

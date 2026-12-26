@@ -16,7 +16,7 @@ export const gyms: Dictionary['gyms'] = {
   coach: (name) => `Coach: ${name}`,
   noCoach: 'No coach assigned yet',
   invitationNote:
-    "If a gym invites you, the invitation waits for you in Today. Accepting doesn't share anything by itself.",
+    "If a gym invites you, the invitation waits for you in Home. Accepting doesn't share anything by itself.",
   waiting: (gym) => `${gym} is waiting for you at the end`,
   invited: (gym) => `${gym} invited you`,
   seeAndDecide: (expiry) => `View and decide · ${expiry}`,

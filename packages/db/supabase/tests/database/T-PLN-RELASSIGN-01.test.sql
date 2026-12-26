@@ -12,11 +12,14 @@
 --   · The gym sees the assignments its relationship originated and nothing else: not the
 --     person's own programs, not another organization's. Each read leaves a trace.
 --   · The person sees the gym's program in Space as hers to train, and only the version
---     she was given.
+--     she was given. She opens its detail too, which the catalogue's reader used to
+--     refuse: it knew Allfit's programs and her own, and a gym's is neither. Nobody else
+--     opens it, a version the gym retires afterwards stays hers, it reads as a program
+--     she is on, and it says which gym manages it.
 --   · Ending the relationship detaches what it managed: paused, not deleted.
 begin;
 
-select plan(66);
+select plan(79);
 
 insert into identity.people (id, given_name, family_name, status)
 values
@@ -555,6 +558,72 @@ select is(
     where id in ('019f3900-0000-7000-8000-000000000312', '019f3900-0000-7000-8000-000000000392')),
   1, 'T-PLN-RELASSIGN-RLS-22 and the routines it plans, not the rest of the gym''s catalogue');
 
+-- Its detail, which is what «Ver el programa» opens before the program starts.
+select is(
+  (select row(title, jsonb_array_length(days))::text
+     from planning.read_program_version(
+       '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  row('Bloque A', 2)::text,
+  'T-PLN-RELASSIGN-RLS-29 she opens the detail of the program a gym gave her, with its split');
+select is(
+  (select row(managed_by, owned)::text
+     from planning.read_program_version(
+       '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  row('Gym A', false)::text,
+  'T-PLN-RELASSIGN-INT-40 which says the gym that manages it, and that it is not hers');
+select is(
+  (select row(title, managed_by, owned)::text
+     from planning.read_program_version(
+       '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000382')),
+  row('Lo mío', null::text, true)::text,
+  'T-PLN-RELASSIGN-INT-41 while her own program names no gym and is hers');
+select ok(
+  planning.is_program_in_force(
+    '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332'),
+  'T-PLN-RELASSIGN-INT-38 and it reads as a program she is on, so nothing offers it to her to take');
+select is(
+  (select count(*)::integer from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000333')),
+  0, 'T-PLN-RELASSIGN-RLS-30 but not a version of it she was not given');
+
+-- The gym retires the version afterwards: what she follows is frozen, and still opens.
+savepoint before_retiring;
+reset role;
+update planning.program_versions set status = 'deprecated'
+where id = '019f3900-0000-7000-8000-000000000332';
+set local role allfit_owner;
+select pg_temp.act('019f3900-0000-7000-8000-000000000001');
+select is(
+  (select title from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  'Bloque A',
+  'T-PLN-RELASSIGN-RLS-31 a version the gym retired after giving it stays hers to open');
+rollback to savepoint before_retiring;
+
+select pg_temp.act('019f3900-0000-7000-8000-000000000002');
+select is(
+  (select count(*)::integer from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000002', '019f3900-0000-7000-8000-000000000332')),
+  0, 'T-PLN-RELASSIGN-RLS-32 a client of the same gym who was not given it opens nothing');
+select ok(
+  not planning.is_program_in_force(
+    '019f3900-0000-7000-8000-000000000002', '019f3900-0000-7000-8000-000000000332'),
+  'T-PLN-RELASSIGN-INT-39 nor is on it');
+
+-- Her coach sees her assignment and the version through his own policies, so asking in
+-- her name is refused by the function alone.
+select pg_temp.act('019f3900-0000-7000-8000-000000000012');
+select set_config('app.actor_org_id', '019f3900-0000-7000-8000-000000000101', true);
+select is(
+  (select count(*)::integer from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  0, 'T-PLN-RELASSIGN-RLS-35 her coach does not open it in her name');
+select ok(
+  not planning.is_program_in_force(
+    '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332'),
+  'T-PLN-RELASSIGN-RLS-36 nor learns from it what she is on');
+select pg_temp.act('019f3900-0000-7000-8000-000000000001');
+
 select is(
   (select row(program_title, sessions->0->>'title')::text
      from planning.read_week_plan('019f3900-0000-7000-8000-000000000001', 'America/Bogota')),
@@ -588,6 +657,10 @@ select is(
 
 set local role allfit_api;
 select pg_temp.act('019f3900-0000-7000-8000-000000000001');
+select is(
+  (select managed_by from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  'Gym A', 'T-PLN-RELASSIGN-RLS-37 the runtime role is the one that reads it');
 select is(
   planning.reorder_my_programs('019f3900-0000-7000-8000-000000000001',
     array[:'finite_id', '019f3900-0000-7000-8000-000000000901', :'open_id', (:'gym_b'::jsonb->>'id')]::uuid[],
@@ -667,6 +740,15 @@ select is(
      from planning.read_my_programs('019f3900-0000-7000-8000-000000000001')),
   array['-', 'Gym B'],
   'T-PLN-RELASSIGN-INT-37 and Space stops offering what nobody manages any more');
+select is(
+  (select count(*)::integer from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  0, 'T-PLN-RELASSIGN-RLS-33 nor opens the detail of what the ended relationship gave her');
+select is(
+  (select title from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000352')),
+  'Bloque B',
+  'T-PLN-RELASSIGN-RLS-34 while the other gym''s program is still hers to open');
 
 select * from finish();
 rollback;

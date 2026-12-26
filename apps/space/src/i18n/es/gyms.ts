@@ -15,7 +15,7 @@ export const gyms = {
   coach: (name: string) => `Coach: ${name}`,
   noCoach: 'Todavía sin coach asignado',
   invitationNote:
-    'Si un gimnasio te invita, la invitación te espera en Hoy. Aceptar no comparte nada por sí solo.',
+    'Si un gimnasio te invita, la invitación te espera en Inicio. Aceptar no comparte nada por sí solo.',
   waiting: (gym: string) => `${gym} te espera al terminar`,
   invited: (gym: string) => `${gym} te invitó`,
   seeAndDecide: (expiry: string) => `Ver y decidir · ${expiry}`,

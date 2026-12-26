@@ -7,6 +7,7 @@ import {
   catalogueList,
   dayFigures,
   posterCaption,
+  programEyebrow,
   sessionMinutes,
   totalExercises,
   programCaption,
@@ -435,5 +436,31 @@ describe('the catalogue in English and in miles (TECH-44)', () => {
     expect(targetLabel(run(10.5, 'km'), es, 'km', 'es')).toBe('10,5 km')
     expect(targetLabel(run(400, 'm'), es, 'km', 'es')).toBe('400 m')
     expect(targetLabel(run(1609.344, 'm'), en, 'mi', 'en')).toBe('1 mi')
+  })
+})
+
+describe('Whose programme the detail says it is', () => {
+  const words = textFor('es').training.program
+
+  test('T-SPC-UNIT-989 a programme of the catalogue is headed as Allfit One’s', () => {
+    expect(programEyebrow({ managed_by: null, owned: false }, words)).toBe('PROGRAMA DE ALLFIT ONE')
+  })
+
+  test('T-SPC-UNIT-990 one a gym gave her is headed with the gym, as its name is written', () => {
+    expect(programEyebrow({ managed_by: 'Allfit Gym', owned: false }, words)).toBe(
+      'PROGRAMA DE ALLFIT GYM',
+    )
+    expect(
+      programEyebrow({ managed_by: 'Allfit Gym', owned: false }, textFor('en').training.program),
+    ).toBe('ALLFIT GYM PROGRAM')
+  })
+
+  test('T-SPC-UNIT-991 her own is headed as hers, not as Allfit One’s', () => {
+    expect(programEyebrow({ managed_by: null, owned: true }, words)).toBe('TU PROGRAMA')
+  })
+
+  test('T-SPC-UNIT-992 an answer that does not say whose it is stays the catalogue’s', () => {
+    // An API one deploy behind the app sends neither field.
+    expect(programEyebrow({}, words)).toBe('PROGRAMA DE ALLFIT ONE')
   })
 })

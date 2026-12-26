@@ -60,6 +60,8 @@ const detail: ProgramDetail = {
   program_version_id: VERSION_ID,
   title: 'Empuje · tirón · pierna',
   in_force: false,
+  managed_by: null,
+  owned: false,
   notes: 'Un reparto clásico de empuje, tirón y pierna.',
   weeks: 12,
   days_per_week: 5,
@@ -584,6 +586,31 @@ describe('GET /space/v1/programs/{programVersionId}', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual(detail)
+  })
+
+  test('T-PLN-API-193 answers the programme a gym gave her, and says whose it is', async () => {
+    // No cover and no nutrition: the gym's programme row is not hers to read.
+    const given = harness({
+      service: {
+        readProgram: async () => ({
+          ...detail,
+          in_force: true,
+          managed_by: 'Allfit Gym',
+          cover_url: null,
+          nutrition: null,
+        }),
+      },
+    })
+    const response = await given.request(`/space/v1/programs/${VERSION_ID}`, {
+      headers: authorized,
+    })
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as ProgramDetail
+    expect(body.managed_by).toBe('Allfit Gym')
+    expect(body.in_force).toBe(true)
+    expect(body.owned).toBe(false)
+    assertMatchesContract('SpaceProgramDetail', body)
   })
 
   test('T-PLN-API-146 answers a version with no end date without inventing a duration', async () => {
