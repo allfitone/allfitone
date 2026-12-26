@@ -70,8 +70,10 @@ import { spacePlanningRoutes, studioPlanningRoutes } from './domains/planning/in
 import {
   backofficePrivacyRoutes,
   spacePrivacyRoutes,
+  spaceScopeRequestRoutes,
   studioHistoricalAccessRoutes,
   studioPrivacyRoutes,
+  studioScopeRequestRoutes,
 } from './domains/privacy/index.js'
 import { spaceRelationshipRoutes, studioRelationshipRoutes } from './domains/relationships/index.js'
 import {
@@ -136,6 +138,7 @@ export function mountSurfaces(app: Hono): void {
   app.route('/studio/v1', studioClientInvitationRoutes())
   app.route('/studio/v1', studioPrivacyRoutes())
   app.route('/studio/v1', studioHistoricalAccessRoutes())
+  app.route('/studio/v1', studioScopeRequestRoutes())
   app.route('/studio/v1', studioOrganizationRoutes())
   app.route('/studio/v1', studioRelationshipRoutes())
   app.route('/studio/v1', studioCatalogRoutes())
@@ -167,6 +170,7 @@ export function mountSurfaces(app: Hono): void {
   app.route('/space/v1', spacePaymentRoutes())
   app.route('/space/v1', spaceRelationshipRoutes())
   app.route('/space/v1', spacePrivacyRoutes())
+  app.route('/space/v1', spaceScopeRequestRoutes())
   app.route('/space/v1', spaceWaitlistRoutes())
   app.route('/backoffice/v1', backofficeIdentityRoutes())
   app.route('/backoffice/v1', backofficeCredentialVerificationRoutes())

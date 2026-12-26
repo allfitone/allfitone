@@ -15543,6 +15543,44 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  RelationshipScopeRequestState: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['relationship_id', 'scopes', 'pending', 'last_answered'],
+    properties: {
+      relationship_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      scopes: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/RequestableScope',
+        },
+      },
+      pending: {
+        anyOf: [
+          {
+            $ref: '#/components/schemas/ScopeRequest',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'The request that waits for her answer, if one does.',
+      },
+      last_answered: {
+        anyOf: [
+          {
+            $ref: '#/components/schemas/ScopeRequest',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'The most recent request she answered, with her answer to each category.',
+      },
+    },
+  },
   RelationshipState: {
     description:
       'How one relationship stands: the link, who attends the person, the substitutions, and which permissions are in force. Cacheable for presentation, never for deciding authorization.',
@@ -15937,6 +15975,58 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  RequestableScope: {
+    description:
+      'One published category seen from one relationship. `requestable_access_levels` is empty when she already shares all the published version admits.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'scope_code',
+      'display_name',
+      'description',
+      'purpose',
+      'shared_access_level',
+      'requestable_access_levels',
+      'blocked_until',
+    ],
+    properties: {
+      scope_code: {
+        $ref: '#/components/schemas/ScopeCode',
+      },
+      display_name: {
+        type: 'string',
+      },
+      description: {
+        type: 'string',
+      },
+      purpose: {
+        type: 'string',
+      },
+      shared_access_level: {
+        anyOf: [
+          {
+            $ref: '#/components/schemas/AccessLevel',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'What she shares in this relationship today; null when nothing.',
+      },
+      requestable_access_levels: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/AccessLevel',
+        },
+      },
+      blocked_until: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description:
+          'Set while her last no to this category is less than thirty days old: it cannot be asked before this instant.',
+      },
+    },
+  },
   RequiredScope: {
     type: 'object',
     additionalProperties: false,
@@ -16285,6 +16375,121 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         },
       },
     },
+  },
+  ScopeRequest: {
+    description: 'What an organization asked of one client it already has, and how it stands.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'relationship_id',
+      'status',
+      'requested_at',
+      'expires_at',
+      'decided_at',
+      'options',
+    ],
+    example: {
+      id: '018f6f8d-2b00-7a00-8000-000000000a01',
+      relationship_id: '018f6f8d-2b00-7a00-8000-000000000701',
+      status: 'pending',
+      requested_at: '2026-12-26T09:00:00-05:00',
+      expires_at: '2027-01-02T09:00:00-05:00',
+      decided_at: null,
+      options: [
+        {
+          scope_code: 'relationship_training',
+          display_name: 'Entrenamiento con el gimnasio',
+          access_level: 'contribute',
+          decision: null,
+        },
+      ],
+    },
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      status: {
+        $ref: '#/components/schemas/ScopeRequestStatus',
+      },
+      requested_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      decided_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+      },
+      options: {
+        type: 'array',
+        minItems: 1,
+        items: {
+          $ref: '#/components/schemas/ScopeRequestOption',
+        },
+      },
+    },
+  },
+  ScopeRequestCreate: {
+    description:
+      "The categories and levels to ask for, each category once. Neither the wording nor the purpose travels: both are the catalogue's.",
+    type: 'object',
+    additionalProperties: false,
+    required: ['scopes'],
+    properties: {
+      scopes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 7,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['scope_code', 'access_level'],
+          properties: {
+            scope_code: {
+              $ref: '#/components/schemas/ScopeCode',
+            },
+            access_level: {
+              $ref: '#/components/schemas/AccessLevel',
+            },
+          },
+        },
+      },
+    },
+  },
+  ScopeRequestOption: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scope_code', 'display_name', 'access_level', 'decision'],
+    properties: {
+      scope_code: {
+        $ref: '#/components/schemas/ScopeCode',
+      },
+      display_name: {
+        type: ['string', 'null'],
+        description: "The category's name as it was frozen into the request.",
+      },
+      access_level: {
+        $ref: '#/components/schemas/AccessLevel',
+      },
+      decision: {
+        type: ['string', 'null'],
+        enum: ['accepted', 'rejected', null],
+        description: 'Null until the person answers this category.',
+      },
+    },
+  },
+  ScopeRequestStatus: {
+    description:
+      '`pending` while it waits for her answer, `decided` once she answered and `expired` when seven days passed without one.',
+    type: 'string',
+    enum: ['pending', 'decided', 'expired'],
   },
   ScopeResourceRule: {
     type: 'object',
@@ -20702,6 +20907,154 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         ],
         description:
           "Load moved, always in kilograms. **The database converts**, joining `load_unit_code` to the catalogue's canonical factor, so a session logged in pounds and one logged in kilos add up. Null for a routine that is not strength work: there is no tonnage to report, and zero would invent one.",
+      },
+    },
+  },
+  SpaceScopeRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'relationship_id',
+      'organization_id',
+      'organization_name',
+      'requested_at',
+      'expires_at',
+      'options',
+    ],
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      organization_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      organization_name: {
+        type: 'string',
+        minLength: 1,
+      },
+      requested_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      expires_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      options: {
+        type: 'array',
+        minItems: 1,
+        items: {
+          $ref: '#/components/schemas/SpaceScopeRequestOption',
+        },
+      },
+    },
+  },
+  SpaceScopeRequestDecision: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'status', 'relationship_id', 'organization_id', 'granted_scope_codes'],
+    example: {
+      id: '018f6f8d-2b00-7a00-8000-000000000a01',
+      status: 'decided',
+      relationship_id: '018f6f8d-2b00-7a00-8000-000000000701',
+      organization_id: '018f6f8d-2b00-7a00-8000-000000000101',
+      granted_scope_codes: ['relationship_training'],
+    },
+    properties: {
+      id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      status: {
+        type: 'string',
+        const: 'decided',
+      },
+      relationship_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      organization_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      granted_scope_codes: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/ScopeCode',
+        },
+        description: 'The categories she said yes to.',
+      },
+    },
+  },
+  SpaceScopeRequestDecisionCreate: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['scope_decisions'],
+    properties: {
+      scope_decisions: {
+        type: 'object',
+        additionalProperties: {
+          type: 'string',
+          enum: ['accepted', 'rejected'],
+        },
+        description:
+          'One answer per category asked, keyed by scope code. A category left out counts as rejected: silence is not consent.',
+      },
+    },
+  },
+  SpaceScopeRequestList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SpaceScopeRequest',
+        },
+      },
+    },
+  },
+  SpaceScopeRequestOption: {
+    description:
+      'One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, and `shared_access_level` what she shares there today.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'scope_code',
+      'offered_access_level',
+      'purpose',
+      'presented_snapshot_schema_version',
+      'presented_snapshot',
+      'shared_access_level',
+    ],
+    properties: {
+      scope_code: {
+        $ref: '#/components/schemas/ScopeCode',
+      },
+      offered_access_level: {
+        $ref: '#/components/schemas/AccessLevel',
+      },
+      purpose: {
+        type: 'string',
+      },
+      presented_snapshot_schema_version: {
+        type: 'integer',
+      },
+      presented_snapshot: {
+        type: 'object',
+        additionalProperties: true,
+      },
+      shared_access_level: {
+        anyOf: [
+          {
+            $ref: '#/components/schemas/AccessLevel',
+          },
+          {
+            type: 'null',
+          },
+        ],
       },
     },
   },

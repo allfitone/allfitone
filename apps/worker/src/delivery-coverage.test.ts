@@ -48,6 +48,10 @@ const WORKER_SOURCE = import.meta.dir
  * Also open: `relationship.terminated.v1`, `relationship.termination_requested.v1` and
  * `relationship.termination_request_rejected.v1` carry recipients and words for a
  * notice, but no worker delivers them yet. Each joins the list with its consumer.
+ *
+ * Also open: `privacy.scopes_requested.v1` and `privacy.scope_request_decided.v1`
+ * (TECH-452). She finds the request in Space and the gym reads her answer on her card;
+ * no worker tells either of them yet. Each joins the list with its consumer.
  */
 const DELIVERY_EVENT =
   /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
