@@ -54,6 +54,7 @@ export const training = {
     days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
     yours: 'Tuyo',
     allfits: 'De Allfit One',
+    from: (gym: string) => `De ${gym}`,
     noEnd: 'sin fecha de fin',
     weeks: (count: number) => plural(count, 'semana', 'semanas'),
     dayCount: (count: number) => plural(count, 'día', 'días'),
