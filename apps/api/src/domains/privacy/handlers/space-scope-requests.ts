@@ -1,11 +1,12 @@
 /**
  * `/space/v1/scope-requests`: what her gyms ask her to share and her answer to each
- * category (TECH-452, `OP-PRV-028`, `OP-PRV-029`).
+ * category (TECH-452, TECH-454, `OP-PRV-028`, `OP-PRV-029`).
  *
  * Both act as the caller and nobody else. Which requests are hers, whether one is still
- * open and what a yes does to the grant she already has are PostgreSQL's answers; this
- * route checks the shape of the request, carries the person through and translates the
- * refusal. Somebody else's request reads as one that does not exist.
+ * open, whether a no may still become a yes and what a yes does to the grant she
+ * already has are PostgreSQL's answers; this route checks the shape of the request,
+ * carries the person through and translates the refusal. Somebody else's request reads
+ * as one that does not exist.
  *
  * The answer is hashed with the request it answers: one key cannot replay across two.
  */
@@ -44,7 +45,7 @@ export function spaceScopeRequestRoutes(
     injectedVerifier ?? ((token) => authProvider().verifyAccessToken(token, 'space'))
   const routes = new Hono()
 
-  // `OP-PRV-028`. Hers only: unanswered, not lapsed, of a relationship still live.
+  // `OP-PRV-028`. Hers only: to answer, or answered with a no she may still change.
   routes.get('/scope-requests', async (c) => {
     c.header('Cache-Control', 'private, no-store')
 
@@ -59,7 +60,7 @@ export function spaceScopeRequestRoutes(
     }
   })
 
-  // `OP-PRV-029`. Every category at once; a category left out is a no.
+  // `OP-PRV-029`. A first answer names every category; a later one turns a no into a yes.
   routes.post('/scope-requests/:scopeRequestId/decision', async (c) => {
     c.header('Cache-Control', 'no-store')
 
@@ -154,7 +155,7 @@ function failure(c: Parameters<typeof fail>[0], error: unknown): Response {
   if (sqlState === '42501') return fail(c, 'forbidden')
   // Somebody else's request answers «not found»: whether it exists is not hers to learn.
   if (sqlState === 'P0002') return fail(c, 'not-found')
-  // Already answered, lapsed, of a relationship that ended, or a key reused for another.
+  // Nothing left to change, lapsed, of a relationship that ended, or a key reused.
   if (
     sqlState === '23514' ||
     sqlState === '55000' ||

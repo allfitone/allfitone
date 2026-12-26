@@ -73,6 +73,7 @@ const WAITING: SpaceScopeRequest = {
   relationship_id: RELATIONSHIP,
   organization_id: ORGANIZATION,
   organization_name: 'Allfit Gym',
+  status: 'pending',
   requested_at: '2026-12-26T14:00:00.000Z',
   expires_at: '2027-01-02T14:00:00.000Z',
   options: [
@@ -87,6 +88,7 @@ const WAITING: SpaceScopeRequest = {
         version_number: 3,
       },
       shared_access_level: 'read',
+      decision: null,
     },
   ],
 }

@@ -20918,6 +20918,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'relationship_id',
       'organization_id',
       'organization_name',
+      'status',
       'requested_at',
       'expires_at',
       'options',
@@ -20936,6 +20937,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         type: 'string',
         minLength: 1,
       },
+      status: {
+        type: 'string',
+        enum: ['pending', 'decided'],
+        description:
+          '`pending` until she answers. A `decided` one is listed only while it keeps a category she declined and has not lapsed.',
+      },
       requested_at: {
         type: 'string',
         format: 'date-time',
@@ -20943,6 +20950,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       expires_at: {
         type: 'string',
         format: 'date-time',
+        description:
+          'Seven days after it was asked. Until then she answers it, or changes a no she gave into a yes.',
       },
       options: {
         type: 'array',
@@ -20983,7 +20992,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         items: {
           $ref: '#/components/schemas/ScopeCode',
         },
-        description: 'The categories she said yes to.',
+        description: 'Every category of this request she accepts by now.',
       },
     },
   },
@@ -20999,7 +21008,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           enum: ['accepted', 'rejected'],
         },
         description:
-          'One answer per category asked, keyed by scope code. A category left out counts as rejected: silence is not consent.',
+          'Her answers, keyed by scope code. A first answer names every category asked: one left out is not read as a no. A later call names only the categories she declined and now accepts.',
       },
     },
   },
@@ -21018,7 +21027,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   },
   SpaceScopeRequestOption: {
     description:
-      'One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, and `shared_access_level` what she shares there today.',
+      'One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, `shared_access_level` what she shares there today and `decision` what she answered.',
     type: 'object',
     additionalProperties: false,
     required: [
@@ -21028,6 +21037,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'presented_snapshot_schema_version',
       'presented_snapshot',
       'shared_access_level',
+      'decision',
     ],
     properties: {
       scope_code: {
@@ -21055,6 +21065,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
             type: 'null',
           },
         ],
+      },
+      decision: {
+        type: ['string', 'null'],
+        enum: ['accepted', 'rejected', null],
+        description:
+          'Her answer to this category, null until she gives one. A `rejected` may still become `accepted` while the request is listed; an `accepted` is final.',
       },
     },
   },

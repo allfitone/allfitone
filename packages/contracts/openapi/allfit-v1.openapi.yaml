@@ -12947,17 +12947,19 @@ paths:
       operationId: listMySpaceScopeRequests
       x-allfit-operation: OP-PRV-028
       x-allfit-cache: no-store
-      summary: What her gyms ask her to share, waiting for her answer
+      summary: What her gyms ask her to share, hers to answer or to change
       description: >-
-        TECH-452. The requests a gym she is a client of made and she has not answered:
-        each category with the level asked, the wording frozen when it was asked and
-        what she shares there today. Only her own. A request that lapsed, or one of a
-        relationship that ended, is not listed.
+        TECH-452, TECH-454. The requests a gym she is a client of made that she can
+        still act on: one she has not answered, and one she answered with a no while it
+        has not lapsed, since that no may still become a yes. Each category comes with
+        the level asked, the wording frozen when it was asked, what she shares there
+        today and what she answered. Only her own. A request that lapsed, one with no
+        no left to change, or one of a relationship that ended, is not listed.
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: The requests that wait for her
+          description: The requests she can answer or change
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -12980,15 +12982,20 @@ paths:
       x-allfit-cache: no-store
       summary: Answer what a gym asks, category by category
       description: >-
-        TECH-452. One call answers every category of the request. A yes to a category
-        she did not share opens a grant at the level asked; a yes to a higher level
-        raises the grant she already has, which stays the same grant; a no opens and
-        closes nothing. Every answer is kept against the option it answered.
+        TECH-452, TECH-454. The first call answers every category of the request, each
+        with a yes or a no: one left out answers 422, because silence is not an answer.
+        A yes to a category she did not share opens a grant at the level asked; a yes
+        to a higher level raises the grant she already has, which stays the same grant;
+        a no opens and closes nothing. Every answer is kept against the option it
+        answered.
 
 
-        An answer is final: a request already answered or lapsed is a conflict, and so
-        is one of a relationship that ended. Somebody else's request reads as one that
-        does not exist. A category that was not asked answers 422.
+        Until the request lapses she may call again to turn a no into a yes, naming
+        only the categories she now accepts; it does what a first yes does. A yes is
+        final here, and she takes it back from what she shares: a call that turns a yes
+        into a no, or that changes nothing, is a conflict, and so is one on a request
+        that lapsed or on a relationship that ended. Somebody else's request reads as
+        one that does not exist. A category that was not asked answers 422.
       security:
         - bearerAuth: []
       parameters:
@@ -13003,7 +13010,7 @@ paths:
               $ref: '#/components/schemas/SpaceScopeRequestDecisionCreate'
       responses:
         '200':
-          description: The request is answered
+          description: The request is answered, or her answer to it changed
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -32118,12 +32125,13 @@ components:
     SpaceScopeRequestOption:
       description: >-
         One category a gym asks her for. `presented_snapshot` is the wording frozen
-        when it was asked, and `shared_access_level` what she shares there today.
+        when it was asked, `shared_access_level` what she shares there today and
+        `decision` what she answered.
       type: object
       additionalProperties: false
       required:
         [scope_code, offered_access_level, purpose, presented_snapshot_schema_version,
-         presented_snapshot, shared_access_level]
+         presented_snapshot, shared_access_level, decision]
       properties:
         scope_code:
           $ref: '#/components/schemas/ScopeCode'
@@ -32140,11 +32148,17 @@ components:
           anyOf:
             - $ref: '#/components/schemas/AccessLevel'
             - type: 'null'
+        decision:
+          type: [string, 'null']
+          enum: [accepted, rejected, null]
+          description: >-
+            Her answer to this category, null until she gives one. A `rejected` may
+            still become `accepted` while the request is listed; an `accepted` is final.
     SpaceScopeRequest:
       type: object
       additionalProperties: false
       required:
-        [id, relationship_id, organization_id, organization_name, requested_at,
+        [id, relationship_id, organization_id, organization_name, status, requested_at,
          expires_at, options]
       properties:
         id:
@@ -32156,12 +32170,21 @@ components:
         organization_name:
           type: string
           minLength: 1
+        status:
+          type: string
+          enum: [pending, decided]
+          description: >-
+            `pending` until she answers. A `decided` one is listed only while it keeps
+            a category she declined and has not lapsed.
         requested_at:
           type: string
           format: date-time
         expires_at:
           type: string
           format: date-time
+          description: >-
+            Seven days after it was asked. Until then she answers it, or changes a no
+            she gave into a yes.
         options:
           type: array
           minItems: 1
@@ -32187,8 +32210,9 @@ components:
             type: string
             enum: [accepted, rejected]
           description: >-
-            One answer per category asked, keyed by scope code. A category left out
-            counts as rejected: silence is not consent.
+            Her answers, keyed by scope code. A first answer names every category
+            asked: one left out is not read as a no. A later call names only the
+            categories she declined and now accepts.
     SpaceScopeRequestDecision:
       type: object
       additionalProperties: false
@@ -32213,7 +32237,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScopeCode'
-          description: The categories she said yes to.
+          description: Every category of this request she accepts by now.
 
     NutrientCode:
       description: >-
