@@ -72,7 +72,7 @@ const suggestion: MealSuggestion = {
 }
 
 describe('mealOffer', () => {
-  test('T-SPC-UNIT-989 with protein still to reach it says how much and offers the meal of the hour', () => {
+  test('T-SPC-UNIT-993 with protein still to reach it says how much and offers the meal of the hour', () => {
     expect(mealOffer(day(), es)).toEqual({
       type: 'dinner',
       leftG: 78,
@@ -85,7 +85,7 @@ describe('mealOffer', () => {
     expect(mealOffer(day({ protein: PROTEIN_EXACT }), es)?.leftG).toBe(58)
   })
 
-  test('T-SPC-UNIT-990 it is silent on another day, without her consent, and when she turned the assistant off', () => {
+  test('T-SPC-UNIT-994 it is silent on another day, without her consent, and when she turned the assistant off', () => {
     expect(mealOffer(day({ onToday: false }), es)).toBeNull()
     expect(mealOffer(day({ consented: false }), es)).toBeNull()
     expect(mealOffer(day({ level: 'off' }), es)).toBeNull()
@@ -94,7 +94,7 @@ describe('mealOffer', () => {
     expect(mealOffer(day({ level: 'flags' }), es)).not.toBeNull()
   })
 
-  test('T-SPC-UNIT-991 it is silent when the goal has no protein to reach, or less than a meal is left', () => {
+  test('T-SPC-UNIT-995 it is silent when the goal has no protein to reach, or less than a meal is left', () => {
     expect(mealOffer(day({ protein: undefined }), es)).toBeNull()
     // A ceiling of protein is nothing to reach.
     expect(mealOffer(day({ protein: PROTEIN_TOP }), es)).toBeNull()
@@ -103,7 +103,7 @@ describe('mealOffer', () => {
     expect(mealOffer(day({ eaten: { protein: 150, energy: 1300 } }), es)).toBeNull()
   })
 
-  test('T-SPC-UNIT-992 it is silent when her day has no energy left for a meal, and speaks when the goal sets no top', () => {
+  test('T-SPC-UNIT-996 it is silent when her day has no energy left for a meal, and speaks when the goal sets no top', () => {
     expect(mealOffer(day({ eaten: { protein: 62, energy: 2101 } }), es)).toBeNull()
     expect(mealOffer(day({ eaten: { protein: 62, energy: 2100 } }), es)).not.toBeNull()
     expect(
@@ -122,7 +122,7 @@ describe('mealOffer', () => {
     expect(mealOffer(day({ energy: undefined }), es)).not.toBeNull()
   })
 
-  test('T-SPC-UNIT-993 a meal that is not one of the four of a day is offered as a snack', () => {
+  test('T-SPC-UNIT-997 a meal that is not one of the four of a day is offered as a snack', () => {
     expect(mealOffer(day({ type: 'other' }), es)?.type).toBe('snack')
     expect(isSuggestedMeal('dinner')).toBe(true)
     expect(isSuggestedMeal('other')).toBe(false)
@@ -131,7 +131,7 @@ describe('mealOffer', () => {
 })
 
 describe('asking for a meal', () => {
-  test('T-SPC-UNIT-994 an answer is the meal, or which of the two reasons there is none', () => {
+  test('T-SPC-UNIT-998 an answer is the meal, or which of the two reasons there is none', () => {
     expect(mealOutcome({ outcome: 'suggested', suggestion })).toEqual({
       kind: 'suggested',
       suggestion,
@@ -146,7 +146,7 @@ describe('asking for a meal', () => {
     expect(mealOutcome({ outcome: 'suggested', suggestion: null })).toEqual({ kind: 'failed' })
   })
 
-  test('T-SPC-UNIT-995 a refusal says what to do about it, and anything else is a try that did not count', () => {
+  test('T-SPC-UNIT-999 a refusal says what to do about it, and anything else is a try that did not count', () => {
     expect(mealFailure(new ApiError('consent-required'))).toEqual({ kind: 'needs-consent' })
     expect(mealFailure(new ApiError('plan-limit', 'meal_suggestions'))).toEqual({
       kind: 'needs-plan',
@@ -162,7 +162,7 @@ describe('asking for a meal', () => {
 })
 
 describe('mealView', () => {
-  test('T-SPC-UNIT-996 while it is asked the mark thinks and there is nothing to press', () => {
+  test('T-SPC-UNIT-1000 while it is asked the mark thinks and there is nothing to press', () => {
     expect(mealView({ asking: true, outcome: undefined, type: 'dinner' }, es)).toEqual({
       mark: 'thinking',
       label: 'Spot · Cena',
@@ -172,7 +172,7 @@ describe('mealView', () => {
     })
   })
 
-  test('T-SPC-UNIT-997 a meal is read by its name, and is added or asked for again', () => {
+  test('T-SPC-UNIT-1001 a meal is read by its name, and is added or asked for again', () => {
     const view = mealView(
       { asking: false, outcome: { kind: 'suggested', suggestion }, type: 'dinner' },
       es,
@@ -194,7 +194,7 @@ describe('mealView', () => {
     ).toEqual(['another'])
   })
 
-  test('T-SPC-UNIT-998 every other answer says one thing and offers the one way out it has', () => {
+  test('T-SPC-UNIT-1002 every other answer says one thing and offers the one way out it has', () => {
     const of = (kind: 'nothing-left' | 'nothing-logged' | 'needs-consent' | 'ceiling' | 'failed') =>
       mealView({ asking: false, outcome: { kind }, type: 'lunch' }, es)
     expect(of('nothing-left')).toMatchObject({
@@ -217,7 +217,7 @@ describe('mealView', () => {
 })
 
 describe('mealFigures', () => {
-  test('T-SPC-UNIT-999 the protein is said in round grams with its energy, and each food with its amount', () => {
+  test('T-SPC-UNIT-1003 the protein is said in round grams with its energy, and each food with its amount', () => {
     expect(mealFigures(suggestion, es, 'es')).toEqual({
       summary: 'Unos 50 g de proteína · 1.514 kcal',
       rows: [
@@ -228,7 +228,7 @@ describe('mealFigures', () => {
     expect(mealFigures(suggestion, en, 'en').summary).toBe('About 50 g of protein · 1,514 kcal')
   })
 
-  test('T-SPC-UNIT-1000 energy the catalogue does not give is left out, never shown as zero', () => {
+  test('T-SPC-UNIT-1004 energy the catalogue does not give is left out, never shown as zero', () => {
     const unknown = { ...suggestion, totals: { ...suggestion.totals, energy_kcal: null } }
     expect(mealFigures(unknown, es, 'es').summary).toBe('Unos 50 g de proteína')
   })
@@ -244,13 +244,13 @@ describe('adding a suggested meal', () => {
     ],
   } as unknown as NutritionMeal
 
-  test('T-SPC-UNIT-1001 the meal it became is handed to Comida with its kind and its energy', () => {
+  test('T-SPC-UNIT-1005 the meal it became is handed to Comida with its kind and its energy', () => {
     expect(savedFrom(meal)).toEqual({ id: meal.id, type: 'dinner', kcal: 353.7 })
     const bare = { ...meal, items: [{ nutrients: [] }] } as unknown as NutritionMeal
     expect(savedFrom(bare).kcal).toBeNull()
   })
 
-  test('T-SPC-UNIT-1002 a suggestion that can no longer be added says so, and any other failure invites another try', () => {
+  test('T-SPC-UNIT-1006 a suggestion that can no longer be added says so, and any other failure invites another try', () => {
     expect(addFailure(new ApiError('conflict'), es)).toBe(es.assistant.meal.addGone)
     expect(addFailure(new ApiError('not-found'), es)).toBe(es.assistant.meal.addGone)
     expect(addFailure(new ApiError('unavailable'), es)).toBe(es.assistant.meal.addFailed)
