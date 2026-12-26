@@ -100,6 +100,7 @@ export function declareAlreadyIn(ids: readonly string[]): void {
 }
 
 let replacing: number | undefined
+let naming: string | undefined
 
 /**
  * Which exercise the picker is opening to substitute, or nothing when it is adding.
@@ -109,12 +110,21 @@ let replacing: number | undefined
  * behind, and the next plain «Añadir ejercicio» would silently overwrite an exercise
  * instead of appending one — a bug nobody would connect to a screen they left.
  */
-export function declareReplacing(position: number | undefined): void {
+export function declareReplacing(position: number | undefined, forName?: string): void {
   replacing = position
+  naming = forName
 }
 
 export function replacingPosition(): number | undefined {
   return replacing
+}
+
+/**
+ * The imported name the substitution answers for (ADR-044), or nothing: «¿Cuál es Face
+ * Pull?». It travels with `declareReplacing` so every other declaration clears it.
+ */
+export function namingFor(): string | undefined {
+  return naming
 }
 
 export function alreadyIn(): readonly string[] {

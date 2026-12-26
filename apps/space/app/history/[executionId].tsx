@@ -59,7 +59,7 @@ import {
 } from '../../src/client/finished'
 import { ApiError } from '../../src/client/index'
 import { durationLabel, groupsTitle } from '../../src/client/share-cards'
-import { sourceName } from '../../src/client/history-import'
+import { broughtLine } from '../../src/client/history-import'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
 import { SessionNote } from '../../src/components/assistant-in-place'
@@ -404,7 +404,7 @@ function Hero({
   readonly timeZone: string
 }) {
   const locale = useLocale()
-  const words = useText().session
+  const { session: words, historyImport: imports } = useText()
   const said = words.finished
   const { mass } = useUnits()
   const theme = useTheme()
@@ -449,7 +449,7 @@ function Hero({
           <Text role="body" size="sm" color="secondary">
             {[
               detail.source
-                ? `${detail.title ?? 'Sesión'} · De ${sourceName(detail.source) ?? 'otra app'}`
+                ? broughtLine(detail.title ?? words.history.session, detail.source, imports)
                 : detail.title
                   ? said.routine(detail.title)
                   : words.freeSession,

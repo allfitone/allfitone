@@ -296,8 +296,8 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
           />
           <ProfileRow
             icon="download"
-            title="Importar historial"
-            caption="Trae tus entrenamientos de Hevy"
+            title={text.historyImport.entry.title}
+            caption={text.historyImport.entry.caption}
             end="open"
             onPress={() => router.push('/history-import')}
           />

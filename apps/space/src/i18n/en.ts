@@ -29,6 +29,7 @@ import { profile } from './en/profile'
 import { progress } from './en/progress'
 import { session } from './en/session'
 import { hiddenSessions } from './en/hidden-sessions'
+import { historyImport } from './en/history-import'
 import { sharing } from './en/sharing'
 import { training } from './en/training'
 
@@ -54,6 +55,7 @@ export const en: Dictionary = {
   progress,
   session,
   hiddenSessions,
+  historyImport,
   sharing,
   training,
 }

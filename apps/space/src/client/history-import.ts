@@ -1,40 +1,51 @@
 /**
- * Bringing a history from another app (ADR-044): the words and the review, apart from
+ * Bringing a history from another app (ADR-044): the words and the figures, apart from
  * the wire so they can be tested.
  *
- * **The review is about exercises, not sessions.** A file of 340 sessions has about a
- * hundred names in it, and each name answered once answers every set it covers. So the
- * screen lists names, the ones that need a look first and the most trained first, and
- * says for each what will happen to its sets.
+ * **Nothing is asked before importing.** A file of 357 sessions has about a hundred
+ * exercise names in it. The ones the catalogue knows enter as its movements; the rest
+ * enter with the name they had in the other app and lose nothing. So the summary says
+ * how many are of each kind and offers one button, and saying what a name is waits for
+ * afterwards, for whoever wants to (`names` below).
  *
- * **A suggestion is confirmed by committing.** The server never uses a suggestion on its
- * own (the person's word is required); the review shows it as chosen, and committing
- * without changing it is that word. A name left without a movement is not lost: its
- * sets keep the name they had in the other app.
+ * **A suggestion is never taken as her word.** The server offers a likeness for some
+ * names, and the person's word is what makes it a movement (ADR-044 §3). Nobody is
+ * shown the suggestions before importing any more, so none is sent as a choice: those
+ * names are counted with the ones that keep their name.
  *
- * **Committing is a loop.** Each call brings in at most 25 sessions and answers how many
- * are pending, so no request lasts long however big the history is. `commitAll` repeats
- * it until nothing is pending, and an import left half way is continued the same way.
+ * **Committing is a loop**, and it lives in `history-import-runner.ts`, outside any
+ * screen: each call brings in at most 25 sessions and answers how many are pending.
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { intlLocale, type Dictionary, type Locale } from '../i18n'
+import { massIn, type MassUnit } from '../units/units'
 import type { ApiIssue } from './api-error'
 
 export type HistoryImport = AllfitV1Schemas['HistoryImport']
 export type HistoryImportPreview = AllfitV1Schemas['HistoryImportPreview']
 export type HistoryImportExercise = AllfitV1Schemas['HistoryImportExercise']
-export type HistoryImportChoice = AllfitV1Schemas['HistoryImportChoice']
 export type HistoryImportIssue = AllfitV1Schemas['HistoryImportIssue']
+export type HistoryImportHighlight = AllfitV1Schemas['HistoryImportHighlight']
+export type ImportedName = AllfitV1Schemas['ImportedExerciseName']
+export type ImportedNameChoice = AllfitV1Schemas['ImportedExerciseNameChoice']
+
+type Words = Dictionary['historyImport']
+type Common = Dictionary['common']
 
 export interface PickedMovement {
   readonly id: string
   readonly name: string
 }
 
-const SOURCES: Record<HistoryImport['source'], string> = { hevy_csv: 'Hevy' }
+/**
+ * The reader's own ceiling (`MAX_HISTORY_CHARACTERS` in `@allfitone/history-import`),
+ * repeated here so a file past it is refused on the phone instead of after uploading it.
+ */
+export const MAX_FILE_CHARACTERS = 4_000_000
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
+const SOURCES: Record<HistoryImport['source'], string> = { hevy_csv: 'Hevy' }
 
 /** «Hevy», or null for a session trained here. */
 export function sourceName(source: string | null | undefined): string | null {
@@ -42,10 +53,18 @@ export function sourceName(source: string | null | undefined): string | null {
   return source in SOURCES ? SOURCES[source as HistoryImport['source']] : null
 }
 
-const thousands = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+/** «Legs I · De Hevy»: where a session in the history was brought from. */
+export function broughtLine(title: string, source: string, words: Words): string {
+  const named = sourceName(source)
+  return named ? words.broughtFrom(title, named) : words.broughtFromElsewhere(title)
+}
 
-const count = (value: number, one: string, many: string): string =>
-  `${thousands(value)} ${value === 1 ? one : many}`
+const figure = (value: number, locale: Locale): string => value.toLocaleString(intlLocale(locale))
+
+export interface Refusal {
+  readonly title: string
+  readonly body: string
+}
 
 /** The row a refusal's path points at: `/content/37` is row 37. */
 function rowOf(issue: ApiIssue): number | null {
@@ -54,202 +73,237 @@ function rowOf(issue: ApiIssue): number | null {
 }
 
 /** What the person is told when the file cannot be read, and what to do about it. */
-export function refusalMessage(issue: ApiIssue | undefined): string {
-  if (!issue) return 'No pudimos leer este archivo.'
+export function refusalFor(issue: ApiIssue | undefined, words: Words): Refusal {
+  const said = words.refusal
+  if (!issue) return said.unreadable
   const row = rowOf(issue)
-  const at = row === null ? '' : ` en la fila ${String(row)}`
   switch (issue.code) {
     case 'empty':
-      return 'El archivo está vacío. Exporta tus entrenamientos de nuevo desde Hevy.'
+      return said.empty
     case 'too_large':
-      return 'El archivo es demasiado grande para importarlo de una vez.'
+      return said.tooLarge
     case 'unknown_format':
-      return 'Este archivo no es una exportación de entrenamientos de Hevy. Elige el CSV que exporta Hevy.'
+      return said.unknownFormat
     case 'malformed_csv':
-      return `El archivo está dañado${at}. Expórtalo otra vez desde Hevy.`
+      return {
+        title: said.malformed.title,
+        body: row === null ? said.malformed.body : said.malformed.bodyAt(row),
+      }
     case 'unreadable_date':
-      return `No pudimos leer la fecha${at}. Expórtalo otra vez desde Hevy.`
+      return {
+        title: said.date.title,
+        body: row === null ? said.date.body : said.date.bodyAt(row),
+      }
     default:
-      return 'No pudimos leer este archivo.'
+      return said.unreadable
   }
 }
 
-/** «340 sesiones · 7.322 series». */
-export function countsLine(document: Pick<HistoryImport, 'session_count' | 'set_count'>): string {
-  return `${count(document.session_count, 'sesión', 'sesiones')} · ${count(document.set_count, 'serie', 'series')}`
-}
-
-/** «4 ago 2026», from the file's own local date. */
-function localDay(local: string): string {
-  const [year, month, day] = local.slice(0, 10).split('-').map(Number)
-  return `${String(day)} ${MONTHS[(month ?? 1) - 1] ?? ''} ${String(year)}`
-}
-
-/** «Del 2 ene 2023 al 4 ago 2026», or null when nothing was read. */
-export function rangeLine(preview: HistoryImportPreview | null): string | null {
-  if (!preview?.first_started_local || !preview.last_started_local) return null
-  const first = localDay(preview.first_started_local)
-  const last = localDay(preview.last_started_local)
-  return first === last ? `El ${first}` : `Del ${first} al ${last}`
-}
-
-export function duplicatesLine(preview: HistoryImportPreview): string | null {
-  if (preview.duplicate_sessions === 0) return null
-  if (preview.new_sessions === 0) return 'Todo esto ya está en tu historial'
-  return `${thousands(preview.duplicate_sessions)} ya están en tu historial y no se duplican`
-}
-
-/** The confirm, or null when there is nothing new to bring. */
-export function importButton(preview: HistoryImportPreview): string | null {
-  if (preview.new_sessions === 0) return null
-  return `Importar ${count(preview.new_sessions, 'sesión', 'sesiones')}`
-}
-
-const ISSUES: Record<HistoryImportIssue['code'], readonly [string, string]> = {
-  unsupported_set: [
-    'serie de distancia o tiempo no se importa',
-    'series de distancia o tiempo no se importan',
-  ],
-  invalid_number: [
-    'fila tenía un número que no pudimos leer',
-    'filas tenían números que no pudimos leer',
-  ],
-  ended_before_start: [
-    'sesión terminaba antes de empezar; se toma su inicio',
-    'sesiones terminaban antes de empezar; se toma su inicio',
-  ],
-  empty_session: ['sesión sin ejercicios no se importa', 'sesiones sin ejercicios no se importan'],
-}
-
-/** What the reader left out, one line per kind, in the order they first appear. */
-export function issueLines(issues: readonly HistoryImportIssue[]): readonly string[] {
-  const tally = new Map<HistoryImportIssue['code'], number>()
-  for (const issue of issues) tally.set(issue.code, (tally.get(issue.code) ?? 0) + 1)
-  return [...tally].map(([code, times]) => {
-    const [one, many] = ISSUES[code]
-    return `${thousands(times)} ${times === 1 ? one : many}`
-  })
-}
-
-export interface ReviewEntry {
-  readonly external_name: string
-  readonly source_name: string
-  readonly session_count: number
-  readonly set_count: number
-  readonly resolution: HistoryImportExercise['resolution']
-  readonly movement: PickedMovement | null
-  /** A suggestion, or nothing at all: what the person should look at. */
-  readonly toReview: boolean
-  /** Touched by the person in this review. */
-  readonly changed: boolean
-}
-
-/** Names to review first, then the rest; inside each, the most trained first. */
-export function reviewEntries(exercises: readonly HistoryImportExercise[]): readonly ReviewEntry[] {
-  return exercises
-    .map((exercise) => ({
-      external_name: exercise.external_name,
-      source_name: exercise.source_name,
-      session_count: exercise.session_count,
-      set_count: exercise.set_count,
-      resolution: exercise.resolution,
-      movement: exercise.movement,
-      toReview: exercise.resolution === 'suggested' || exercise.resolution === 'unmatched',
-      changed: false,
-    }))
-    .sort(
-      (left, right) =>
-        Number(right.toReview) - Number(left.toReview) ||
-        right.set_count - left.set_count ||
-        left.source_name.localeCompare(right.source_name, 'es'),
-    )
-}
-
-export function choose(
-  entries: readonly ReviewEntry[],
-  externalName: string,
-  movement: PickedMovement | null,
-): readonly ReviewEntry[] {
-  return entries.map((entry) =>
-    entry.external_name === externalName ? { ...entry, movement, changed: true } : entry,
+/** «908 KB», «1,2 MB»: decimal, as a phone's file manager counts. */
+export function fileSize(bytes: number, words: Words, locale: Locale): string {
+  if (bytes < 1_000_000) {
+    return words.file.kilobytes(figure(Math.max(1, Math.round(bytes / 1000)), locale))
+  }
+  return words.file.megabytes(
+    (bytes / 1_000_000).toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 }),
   )
 }
 
-/** What will happen to this name's sets. */
-export function entryState(entry: ReviewEntry | undefined): string {
-  if (!entry?.movement) return 'Se guarda con su nombre de Hevy'
-  if (entry.resolution === 'suggested' && !entry.changed) return `Sugerido: ${entry.movement.name}`
-  return entry.movement.name
+/** «357 sesiones · 7.590 series». */
+export function countsLine(
+  document: Pick<HistoryImport, 'session_count' | 'set_count'>,
+  words: Words,
+  locale: Locale,
+): string {
+  const said = words.summary
+  return said.counts(
+    said.sessions(document.session_count, figure(document.session_count, locale)),
+    said.sets(document.set_count, figure(document.set_count, locale)),
+  )
 }
 
-/** «En 12 sesiones · 48 series». */
-export function entryCaption(entry: ReviewEntry): string {
-  return `En ${count(entry.session_count, 'sesión', 'sesiones')} · ${count(entry.set_count, 'serie', 'series')}`
+/** «4 ago 2026», from a local date as the file wrote it. */
+function localDay(local: string, common: Common): string {
+  const [year, month, day] = local.slice(0, 10).split('-').map(Number)
+  return common.date(day ?? 1, common.months[(month ?? 1) - 1] ?? '', year ?? 0)
 }
 
-/** The person's word: every change, and every suggestion left standing. */
-export function choicesToSend(entries: readonly ReviewEntry[]): HistoryImportChoice[] {
-  return entries
-    .filter((entry) => entry.changed || entry.resolution === 'suggested')
-    .map((entry) => ({
-      external_name: entry.external_name,
-      movement_id: entry.movement?.id ?? null,
-    }))
+/** «Del 2 ene 2023 al 4 ago 2026», or null when nothing was read. */
+export function rangeLine(
+  preview: HistoryImportPreview | null,
+  words: Words,
+  common: Common,
+): string | null {
+  if (!preview?.first_started_local || !preview.last_started_local) return null
+  const first = localDay(preview.first_started_local, common)
+  const last = localDay(preview.last_started_local, common)
+  return first === last ? words.summary.oneDay(first) : words.summary.range(first, last)
 }
 
-export function importStatusLine(document: HistoryImport): string {
+export function duplicatesLine(
+  preview: HistoryImportPreview,
+  words: Words,
+  locale: Locale,
+): string | null {
+  if (preview.duplicate_sessions === 0) return null
+  if (preview.new_sessions === 0) return words.summary.allHere
+  return words.summary.someHere(
+    preview.duplicate_sessions,
+    figure(preview.duplicate_sessions, locale),
+  )
+}
+
+/** «Importar 357 sesiones», or null when there is nothing new to bring. */
+export function importButton(
+  preview: HistoryImportPreview,
+  words: Words,
+  locale: Locale,
+): string | null {
+  if (preview.new_sessions === 0) return null
+  return words.summary.confirmCount(preview.new_sessions, figure(preview.new_sessions, locale))
+}
+
+export interface NameTally {
+  /** Names that enter as a movement of the catalogue. */
+  readonly recognised: number
+  /** Names that enter as they came, a suggestion included: nobody confirmed it. */
+  readonly byName: number
+}
+
+export function nameTally(exercises: readonly HistoryImportExercise[]): NameTally {
+  const recognised = exercises.filter(
+    (exercise) => exercise.resolution === 'chosen' || exercise.resolution === 'catalogue',
+  ).length
+  return { recognised, byName: exercises.length - recognised }
+}
+
+const ISSUE_WORDS: Record<HistoryImportIssue['code'], keyof Words['issues']> = {
+  unsupported_set: 'unsupportedSet',
+  invalid_number: 'invalidNumber',
+  ended_before_start: 'endedBeforeStart',
+  empty_session: 'emptySession',
+  refused_session: 'refusedSession',
+}
+
+/** What was left out, one line per kind, in the order they first appear. */
+export function issueLines(
+  issues: readonly HistoryImportIssue[],
+  words: Words,
+  locale: Locale,
+): readonly string[] {
+  const tally = new Map<HistoryImportIssue['code'], number>()
+  for (const issue of issues) tally.set(issue.code, (tally.get(issue.code) ?? 0) + 1)
+  return [...tally].map(([code, times]) =>
+    words.issues[ISSUE_WORDS[code]](times, figure(times, locale)),
+  )
+}
+
+export function importStatusLine(document: HistoryImport, words: Words, locale: Locale): string {
   switch (document.status) {
     case 'staged':
-      return 'Pendiente de revisar'
+      return words.status.staged
     case 'committing':
-      return `A medias: ${thousands(document.imported_count)} importadas, faltan ${thousands(document.pending_count ?? 0)}`
+      return words.status.committing(
+        figure(document.imported_count, locale),
+        figure(document.pending_count ?? 0, locale),
+      )
     case 'committed':
-      return `${count(document.imported_count, 'sesión importada', 'sesiones importadas')}`
+      return words.status.committed(
+        document.imported_count,
+        figure(document.imported_count, locale),
+      )
     case 'undone':
-      return 'Deshecha: sus sesiones ya no están en tu historial'
+      return words.status.undone
     case 'expired':
-      return 'Caducó sin importarse'
+      return words.status.expired
   }
 }
 
-/** «Hevy · 3 nov 2026»: what the list calls an import. */
-export function importTitle(document: HistoryImport): string {
-  return `${sourceName(document.source) ?? 'Importación'} · ${localDay(document.created_at)}`
+/** «Hevy · 3 nov 2026»: what the list calls an import, by the day it was made here. */
+export function importTitle(document: HistoryImport, words: Words, common: Common): string {
+  const made = new Date(document.created_at)
+  return words.importTitle(
+    sourceName(document.source) ?? words.anotherApp,
+    common.date(made.getDate(), common.months[made.getMonth()] ?? '', made.getFullYear()),
+  )
 }
 
 /** Sessions of the file already gone through, whether they entered or were already here. */
-function processed(document: HistoryImport): number {
+export function processed(document: HistoryImport): number {
+  if (document.status === 'committed') return document.session_count
+  if (document.status !== 'committing') return 0
   return document.session_count - (document.pending_count ?? 0)
 }
 
 /** How much of the file is through, from 0 to 1. */
 export function commitProgress(document: HistoryImport): number {
-  if (document.status === 'committed') return 1
-  if (document.status !== 'committing' || document.session_count === 0) return 0
-  return processed(document) / document.session_count
+  return document.session_count === 0 ? 0 : processed(document) / document.session_count
 }
 
-/** «Importando… 100 de 340». */
-export function progressLine(document: HistoryImport): string {
-  return `Importando… ${thousands(processed(document))} de ${thousands(document.session_count)}`
+/** The big «175» and the «DE 357» beside it, and the two read as one phrase. */
+export function progressFigures(
+  document: HistoryImport,
+  words: Words,
+  locale: Locale,
+): { readonly done: string; readonly of: string; readonly spoken: string } {
+  const done = figure(processed(document), locale)
+  const total = figure(document.session_count, locale)
+  return { done, of: words.progress.of(total), spoken: words.progress.spoken(done, total) }
 }
 
-/**
- * Repeats a commit call until nothing is pending, telling `onProgress` each answer. A
- * call that leaves as much pending as the one before stops it: it would never end.
- */
-export async function commitAll(
-  step: () => Promise<HistoryImport>,
-  onProgress: (document: HistoryImport) => void,
-): Promise<HistoryImport> {
-  let pending: number | null = null
-  for (;;) {
-    const document = await step()
-    onProgress(document)
-    if (document.status !== 'committing') return document
-    if (pending !== null && (document.pending_count ?? 0) >= pending) {
-      throw new Error('the commit made no progress')
-    }
-    pending = document.pending_count ?? 0
-  }
+/** «357 sesiones de Hevy, desde enero de 2023. Tus récords y tu racha ya las cuentan.» */
+export function doneBody(document: HistoryImport, words: Words, locale: Locale): string {
+  if (document.imported_count === 0) return words.done.nothingNew
+  const [year, month] = (document.first_session_on ?? '').split('-').map(Number)
+  const named = words.monthsLong[(month ?? 0) - 1]
+  return words.done.body(
+    document.imported_count,
+    figure(document.imported_count, locale),
+    sourceName(document.source) ?? words.anotherApp,
+    year && named ? { month: named, year } : null,
+  )
+}
+
+/** «130 kg × 7 · feb 2024», in the unit the person reads. */
+export function markLine(
+  mark: HistoryImportHighlight,
+  unit: MassUnit,
+  words: Words,
+  common: Common,
+  locale: Locale,
+): string {
+  const load = massIn(mark.load_kg, unit).toLocaleString(intlLocale(locale), {
+    maximumFractionDigits: 1,
+  })
+  const [year, month] = mark.performed_on.split('-').map(Number)
+  return words.done.mark(
+    `${load} ${unit}`,
+    mark.reps,
+    common.months[(month ?? 1) - 1] ?? '',
+    year ?? 0,
+  )
+}
+
+/** «351 series en 100 sesiones». */
+export function trainedLine(name: ImportedName, words: Words, locale: Locale): string {
+  return words.names.trained(
+    words.summary.sets(name.set_count, figure(name.set_count, locale)),
+    words.summary.sessions(name.session_count, figure(name.session_count, locale)),
+  )
+}
+
+/** What tells one imported name from another: the same words in two apps are two names. */
+export const nameKey = (name: Pick<ImportedName, 'source' | 'external_name'>): string =>
+  `${name.source}:${name.external_name}`
+
+/** «Hevy» when every name came from it; null when they came from more than one app. */
+export function namesSource(names: readonly ImportedName[]): string | null {
+  const sources = new Set(names.map((name) => name.source))
+  const [only] = [...sources]
+  return sources.size === 1 && only !== undefined ? sourceName(only) : null
+}
+
+/** «35 ejercicios por revisar», or null when every name has its movement. */
+export function toReviewLine(count: number, words: Words, locale: Locale): string | null {
+  return count === 0 ? null : words.done.toReview(count, figure(count, locale))
 }
