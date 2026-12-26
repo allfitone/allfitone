@@ -101,6 +101,9 @@ describe('mealOffer', () => {
     expect(mealOffer(day({ eaten: { protein: 131, energy: 1300 } }), es)).toBeNull()
     expect(mealOffer(day({ eaten: { protein: 130, energy: 1300 } }), es)?.leftG).toBe(10)
     expect(mealOffer(day({ eaten: { protein: 150, energy: 1300 } }), es)).toBeNull()
+    // The floor is read before rounding, as the server reads it: 9.6 g is not ten.
+    expect(mealOffer(day({ eaten: { protein: 130.4, energy: 1300 } }), es)).toBeNull()
+    expect(mealOffer(day({ eaten: { protein: 129.6, energy: 1300 } }), es)?.leftG).toBe(10)
   })
 
   test('T-SPC-UNIT-996 it is silent when her day has no energy left for a meal, and speaks when the goal sets no top', () => {

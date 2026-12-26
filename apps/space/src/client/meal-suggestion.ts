@@ -67,8 +67,10 @@ export function mealOffer(input: MealOfferInput, text: Dictionary): MealOffer | 
   // What a goal asks to reach: its minimum or its exact figure. A ceiling asks nothing.
   const reach = input.protein?.minimum ?? input.protein?.exact ?? null
   if (reach === null) return null
-  const leftG = Math.round(reach - input.eaten.protein)
-  if (leftG < WORTH_A_MEAL_G) return null
+  // Read before rounding, as the server reads it: 9.6 g left is not a meal's worth.
+  const left = reach - input.eaten.protein
+  if (left < WORTH_A_MEAL_G) return null
+  const leftG = Math.round(left)
 
   // The most her day takes; a goal that is only a minimum has no top.
   const top = input.energy?.maximum ?? input.energy?.exact ?? null
