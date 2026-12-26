@@ -34,10 +34,12 @@ export function dayName(programDay: number, text: LibraryWords): string {
  *
  * `editable` es lo que distingue el propio del tomado de Allfit: uno bifurcado nunca
  * recibió borrador, así que no se puede abrir, y decir «Tuyo» de algo que no se puede
- * editar sería mentir sobre lo que se puede hacer con él.
+ * editar sería mentir sobre lo que se puede hacer con él. El que da un gimnasio tampoco
+ * se edita, y lleva el nombre del gimnasio.
  */
 export function programCaption(program: MyProgram, text: LibraryWords, week?: number): string {
-  const origin = program.editable ? text.yours : text.allfits
+  const taken = program.managed_by ? text.from(program.managed_by) : text.allfits
+  const origin = program.editable ? text.yours : taken
   const parts = [
     origin,
     program.weeks === null ? text.noEnd : text.weeks(program.weeks),
@@ -49,6 +51,35 @@ export function programCaption(program: MyProgram, text: LibraryWords, week?: nu
     parts.push(program.weeks === null ? text.week(week) : text.weekOf(week, program.weeks))
   }
   return parts.join(' · ')
+}
+
+export interface Shelf {
+  /** The programme her week is read from. */
+  readonly current: MyProgram | undefined
+  /** The day the current one starts, while that day is still ahead. */
+  readonly startsOn: string | null
+  readonly others: readonly MyProgram[]
+}
+
+/**
+ * Her programmes, split into the one in course and the rest.
+ *
+ * **Every programme is in exactly one part.** The tab drew the current one only when it
+ * had sessions this week and left it out of the others anyway, so a programme accepted
+ * on Saturday that starts on Monday was nowhere. Matched by assignment and not by
+ * version: a gym can give the same version twice.
+ */
+export function shelfOf(
+  programmes: readonly MyProgram[],
+  assignmentId: string | undefined,
+  todayIso: string,
+): Shelf {
+  const current = programmes.find((one) => one.assignment_id === assignmentId)
+  return {
+    current,
+    startsOn: current && current.starts_on > todayIso ? current.starts_on : null,
+    others: programmes.filter((one) => one !== current),
+  }
 }
 
 /**
