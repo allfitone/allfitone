@@ -1,5 +1,5 @@
 -- The assistant puts a meal together for what her day still asks for (`OP-ITL-028`,
--- `OP-ITL-029`; HU-SP-136; ADR-053, decisions 6, 10 and 13; ADR-057, decision 6; TECH-449).
+-- `OP-ITL-029`; HU-SP-135; ADR-053, decisions 6, 10 and 13; ADR-057, decision 6; TECH-449).
 --
 -- She asks, and only then is a model asked: it picks, among the foods she herself has
 -- logged, the ones that make a meal for that hour. It writes no figure. How much of each

@@ -1,5 +1,5 @@
 -- A meal put together for what her day still asks for (`OP-ITL-028`, `OP-ITL-029`;
--- HU-SP-136; ADR-053, decisions 6, 10 and 13; ADR-057, decision 6).
+-- HU-SP-135; ADR-053, decisions 6, 10 and 13; ADR-057, decision 6).
 --
 -- Ana holds the AI consent, has a protein goal with a ceiling of energy, and has logged
 -- chicken, rice, an egg, a yogurt and a food the catalogue withdrew since. Her neighbour
