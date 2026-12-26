@@ -46,7 +46,6 @@ set statement_timeout = '60s';
 create function nutrition.read_my_logged_foods(p_person_id uuid, p_timezone text, p_limit integer)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = pg_catalog
 as $function$
@@ -262,8 +261,7 @@ create table intelligence.meal_suggestion_items (
   product_id uuid,
   grams numeric(6, 1) not null,
   constraint pk_meal_suggestion_items primary key (suggestion_id, position),
-  constraint fk_meal_suggestion_items_suggestion foreign key (suggestion_id, person_id)
-    references intelligence.meal_suggestions (id, person_id) on delete cascade,
+  constraint fk_meal_suggestion_items_suggestion foreign key (suggestion_id, person_id) references intelligence.meal_suggestions (id, person_id) on delete cascade,
   constraint ck_meal_suggestion_items_position check (position between 1 and 4),
   constraint ck_meal_suggestion_items_one check (num_nonnulls(food_id, product_id) = 1),
   constraint ck_meal_suggestion_items_grams check (grams > 0 and grams <= 1500)
