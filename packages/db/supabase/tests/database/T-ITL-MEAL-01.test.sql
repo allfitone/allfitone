@@ -3,7 +3,8 @@
 --
 -- Ana holds the AI consent, has a protein goal with a ceiling of energy, and has logged
 -- chicken, rice, an egg, a yogurt and a food the catalogue withdrew since. Her neighbour
--- logged a food Ana never did. First nobody answers for the role and nothing happens;
+-- logged a food Ana never did. First what the migration routed, which is then taken away
+-- so the rest is told from the start: nobody answers for the role and nothing happens;
 -- then the refusals, which read nothing; then her day, the run, what is kept, the ceiling
 -- of eight, the meal she makes of it, and what the neighbour, the runtime role, thirty
 -- days, a consent taken back and an erasure do.
@@ -17,7 +18,7 @@
 -- of the day's spend, without which no run here could be closed at all.
 begin;
 
-select plan(61);
+select plan(62);
 
 -- ———————————————————————————————— fixture
 
@@ -215,6 +216,19 @@ as $fn$
   select coalesce(jsonb_agg(jsonb_build_array(role, model, requests, cost_micro_usd) order by role, model), '[]'::jsonb)
   from intelligence.spend_days
 $fn$;
+
+-- ———————————————————————————————— what the migration left
+
+select results_eq(
+  $$ select incumbent, fallback from intelligence.model_for('meal-suggestion', 'meal-suggestion/1') $$,
+  $$ values ('bedrock/us.anthropic.claude-sonnet-4-6'::text, null::text) $$,
+  'T-ITL-MEAL-44 the model that passed the evaluation answers for the role, with nobody behind it');
+
+-- The rest starts from a role nobody answers for. A route is never deleted otherwise.
+set local session_replication_role = replica;
+delete from intelligence.model_routes where role = 'meal-suggestion';
+delete from intelligence.model_evaluations where role = 'meal-suggestion';
+set local session_replication_role = origin;
 
 -- ———————————————————————————————— nobody answers for the role yet
 

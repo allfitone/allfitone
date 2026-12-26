@@ -10,8 +10,9 @@
 --     the first decides and reads, the second closes the run and keeps what was put together.
 --   · **The route decides who answers.** `meal-suggestion` is a role like the assistant's
 --     own, so a model answers for it only after passing its evaluation with the contract in
---     use. Until a route is set the capability is closed, and nothing is recorded or read;
---     so it is for the rest of a day once the role has spent what it may spend in one.
+--     use. Claude Sonnet 4.6 passed it on 26 December 2026 and is routed below. With no
+--     route, or an evaluation failed since, the capability is closed and nothing is recorded
+--     or read; so it is for the rest of a day once the role has spent what it may in one.
 --   · **Only what she has logged.** The platform keeps no allergy and nothing she does not
 --     eat, so a meal is built from foods she already chose herself, and a suggestion naming
 --     any other is refused here.
@@ -199,6 +200,14 @@ on conflict (code) do update set name = excluded.name, unit = excluded.unit;
 -- It reads no image and calls no tool. Its bar is that of the other two: nine in ten.
 insert into intelligence.model_roles (role, needs_images, needs_tools, right_at_least)
 values ('meal-suggestion', false, false, 0.9);
+
+-- `bun run eval` in packages/meal-suggestion, the run over the contract as it is.
+insert into intelligence.model_evaluations (
+  role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on
+) values ('meal-suggestion', 'bedrock/us.anthropic.claude-sonnet-4-6', 'meal-suggestion/1', 48, 48, 0, 0, 0.265, '2026-12-26');
+
+insert into intelligence.model_routes (role, contract, incumbent)
+values ('meal-suggestion', 'meal-suggestion/1', 'bedrock/us.anthropic.claude-sonnet-4-6');
 
 -- The request that closes a suggestion is a person's, and this line is nobody's in particular.
 create policy spend_days_select_meal on intelligence.spend_days
