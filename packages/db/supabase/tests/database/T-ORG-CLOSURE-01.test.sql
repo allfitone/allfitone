@@ -452,9 +452,10 @@ select is((select array_agg(status order by assignment_id) from planning.planned
 select set_eq($$select table_name::text from information_schema.tables
     where table_schema = 'execution' and table_type = 'BASE TABLE'$$,
   array['correction_proposals', 'endurance_laps', 'executed_sessions', 'execution_revisions',
-    'interval_results', 'mobility_results', 'observation_revisions', 'planned_session_executions',
-    'professional_observations', 'round_results', 'session_exercises', 'session_segments',
-    'strength_sets'],
+    'history_import_sessions', 'history_imports', 'imported_exercises', 'imported_sessions',
+    'interval_results', 'mobility_results', 'observation_revisions', 'person_movement_choices',
+    'planned_session_executions', 'professional_observations', 'round_results',
+    'session_exercises', 'session_segments', 'strength_sets'],
   'T-ORG-CLOSURE-INT-20 every Execution table has been decided for the closure: '
   || 'when this fails, decide what closing the organization does to the new one');
 

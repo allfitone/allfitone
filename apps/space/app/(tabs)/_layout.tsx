@@ -27,10 +27,12 @@
  */
 
 import { useTheme } from '@allfitone/react-native/theme'
-import { usePathname, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useFocusEffect, usePathname, useRouter } from 'expo-router'
+import { useCallback, useEffect, useState } from 'react'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
 
+import { resumeImport } from '../../src/client/history-import-transport'
+import { takeSharedFile } from '../../src/client/shared-file'
 import { Tab, TabBar } from '../../src/components/tab-bar'
 import { TabScene } from '../../src/components/tab-entrance'
 import { useText } from '../../src/i18n/use-text'
@@ -59,6 +61,16 @@ export default function TabsLayout() {
     const timer = setTimeout(() => setWarm(true), WARM_AFTER_MS)
     return () => clearTimeout(timer)
   }, [])
+  // A history import the app was closed in the middle of goes on by itself (ADR-044 §5).
+  useEffect(() => {
+    void resumeImport()
+  }, [])
+  // A file shared from another app waited while the app decided where to go: now it is in.
+  useFocusEffect(
+    useCallback(() => {
+      if (takeSharedFile()) router.push('/history-import')
+    }, [router]),
+  )
 
   return (
     // The canvas behind the screens, so one arriving fades over it and not over white.

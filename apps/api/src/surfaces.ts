@@ -22,7 +22,11 @@ import {
   studioCatalogRoutes,
   studioMovementRoutes,
 } from './domains/catalog/index.js'
-import { spaceExecutionRoutes, studioExecutionRoutes } from './domains/execution/index.js'
+import {
+  spaceExecutionRoutes,
+  spaceHistoryImportRoutes,
+  studioExecutionRoutes,
+} from './domains/execution/index.js'
 import { spaceIntelligenceRoutes, studioIntelligenceRoutes } from './domains/intelligence/index.js'
 import { spaceNutritionRoutes, studioNutritionRoutes } from './domains/nutrition/index.js'
 import {
@@ -159,6 +163,7 @@ export function mountSurfaces(app: Hono): void {
   app.route('/space/v1', spaceClientInvitationRoutes())
   app.route('/space/v1', spacePlanningRoutes())
   app.route('/space/v1', spaceExecutionRoutes())
+  app.route('/space/v1', spaceHistoryImportRoutes())
   app.route('/space/v1', spaceNutritionRoutes())
   app.route('/space/v1', spaceIntelligenceRoutes())
   app.route('/space/v1', spaceProRoutes())

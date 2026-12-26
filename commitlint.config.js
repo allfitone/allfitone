@@ -29,6 +29,7 @@ export default {
         'store-billing',
         'payment-gateway',
         'food-recognition',
+        'history-import',
         'weekly-summary',
         'coaching-proposals',
         'ai-provider',

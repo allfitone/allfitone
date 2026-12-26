@@ -74,12 +74,20 @@ const PROBLEM_REFUSALS: readonly ApiFailure[] = [
 const IN_PROGRESS = 'idempotency-in-progress'
 const CONSENT_REQUIRED = 'https://errors.allfit.invalid/consent-required'
 
+/** What a `422` said was wrong with the request, and where in it. */
+export interface ApiIssue {
+  readonly code: string
+  readonly path: string
+}
+
 export class ApiError extends Error {
   constructor(
     readonly failure: ApiFailure,
     readonly feature?: string,
     /** When a ceiling lifts, for a `rate-limited` that says so. */
     readonly renewsAt?: string,
+    /** What a `422` named as wrong; empty for every other refusal. */
+    readonly issues: readonly ApiIssue[] = [],
   ) {
     super(failure)
     this.name = 'ApiError'
@@ -113,10 +121,13 @@ const PASSWORD_REFUSALS: Readonly<Record<string, ApiFailure>> = {
   'https://errors.allfit.invalid/weak-password': 'weak-password',
 }
 
-/** The error a refused response means, reading the body only for a plan, a gym or a password. */
+/** What a refused response means; the body tells a plan, a gym, a password or a 422's issues. */
 export async function apiErrorFrom(response: Response): Promise<ApiError> {
   if (response.status === 409) return new ApiError(await gymRefusal(response))
-  if (response.status === 422) return new ApiError(await passwordRefusal(response))
+  if (response.status === 422) {
+    const body = await problemOf(response)
+    return new ApiError(passwordRefusal(body), undefined, undefined, issuesOf(body))
+  }
   if (response.status === 429) {
     return new ApiError('rate-limited', undefined, await renewal(response))
   }
@@ -183,13 +194,26 @@ async function gymRefusal(response: Response): Promise<ApiFailure> {
 }
 
 /** Only a problem whose type names one of the two password refusals is told apart. */
-async function passwordRefusal(response: Response): Promise<ApiFailure> {
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch {
-    return 'validation-failed'
-  }
+function passwordRefusal(body: unknown): ApiFailure {
   const type = typeof body === 'object' && body !== null && 'type' in body ? body.type : null
   return (typeof type === 'string' ? PASSWORD_REFUSALS[type] : undefined) ?? 'validation-failed'
+}
+
+async function problemOf(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return undefined
+  }
+}
+
+/** Only entries of the contract's shape are believed; anything else is dropped. */
+function issuesOf(body: unknown): readonly ApiIssue[] {
+  if (typeof body !== 'object' || body === null || !('errors' in body)) return []
+  if (!Array.isArray(body.errors)) return []
+  return body.errors.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const { code, path } = entry as { code?: unknown; path?: unknown }
+    return typeof code === 'string' && typeof path === 'string' ? [{ code, path }] : []
+  })
 }

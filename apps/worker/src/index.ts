@@ -72,6 +72,10 @@ import {
   type CorrectionProposalExpiryResult,
 } from './correction-proposal-expiry.js'
 import {
+  createHistoryImportExpiryProcessor,
+  type HistoryImportExpiryResult,
+} from './history-import-expiry.js'
+import {
   createClientInvitationBatchProcessor,
   createClientInvitationDeliveryDatabase,
 } from './client-invitations.js'
@@ -143,6 +147,7 @@ export interface WorkerJobProcessors {
   platformDutyLapse(): Promise<PlatformDutyLapseResult>
   privacyDisposition(): Promise<PrivacyDispositionResult>
   correctionProposalExpiry(): Promise<CorrectionProposalExpiryResult>
+  historyImportExpiry(): Promise<HistoryImportExpiryResult>
   pendingSubscriptionExpiry(): Promise<PendingSubscriptionExpiryResult>
   subscriptionReconciliation(): Promise<SubscriptionReconciliationResult>
   gatewayTokenRefresh(): Promise<GatewayTokenRefreshResult>
@@ -159,6 +164,7 @@ export interface WorkerBatchResult {
   platformDuties: PlatformDutyLapseResult
   privacyDispositions: PrivacyDispositionResult
   correctionProposals: CorrectionProposalExpiryResult
+  historyImports: HistoryImportExpiryResult
   pendingSubscriptions: PendingSubscriptionExpiryResult
   reconciledSubscriptions: SubscriptionReconciliationResult
   refreshedGatewayTokens: GatewayTokenRefreshResult
@@ -171,6 +177,7 @@ type WorkerJob =
   | 'backoffice_auth_cleanup'
   | 'correction_proposal_expiry'
   | 'gateway_token_refresh'
+  | 'history_import_expiry'
   | 'invitation_delivery'
   | 'media_disposal'
   | 'outbox_batch'
@@ -242,6 +249,13 @@ export function createWorkerApp(
         'correction_proposal_expiry',
         processors.correctionProposalExpiry,
       )
+      const historyImports = await runJob(
+        telemetry,
+        logs,
+        record,
+        'history_import_expiry',
+        processors.historyImportExpiry,
+      )
       const pendingSubscriptions = await runJob(
         telemetry,
         logs,
@@ -286,6 +300,7 @@ export function createWorkerApp(
         platformDuties,
         privacyDispositions,
         correctionProposals,
+        historyImports,
         pendingSubscriptions,
         reconciledSubscriptions,
         refreshedGatewayTokens,
@@ -299,6 +314,7 @@ export function createWorkerApp(
         platformDuties,
         privacyDispositions,
         correctionProposals,
+        historyImports,
         pendingSubscriptions,
         reconciledSubscriptions,
         refreshedGatewayTokens,
@@ -762,6 +778,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     platformDutyLapse: createPlatformDutyLapseProcessor(sql),
     privacyDisposition: createPrivacyDispositionProcessor(sql),
     correctionProposalExpiry: createCorrectionProposalExpiryProcessor(sql),
+    historyImportExpiry: createHistoryImportExpiryProcessor(sql),
     pendingSubscriptionExpiry,
     subscriptionReconciliation,
     gatewayTokenRefresh,

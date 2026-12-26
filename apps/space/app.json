@@ -58,6 +58,21 @@
         }
       ],
       "expo-iap",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsFileWithMaxCount": 1
+            }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/csv", "text/comma-separated-values", "application/csv"]
+          }
+        }
+      ],
       "./plugins/android-navigation-bar"
     ],
     "experiments": {

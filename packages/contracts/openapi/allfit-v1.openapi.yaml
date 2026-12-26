@@ -11662,6 +11662,323 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/history-imports:
+    post:
+      tags: [Space Execution]
+      operationId: stageMyHistoryImport
+      x-allfit-operation: OP-EXE-027
+      x-allfit-cache: no-store
+      summary: Read a history exported by another app and hold it for review
+      description: >-
+        ADR-044. The file's text travels as it is and is read in the request; it is never
+        stored. Which app it came from is decided by its header (today a Hevy CSV export).
+        Nothing enters the history yet: the answer is a preview of what would, with how
+        each exercise name meets the catalogue. The same file again answers the import
+        already alive with `200`; `Command-Id` is a new import's identity.
+
+
+        A file that cannot be read answers `422` with one entry in `errors` whose `code`
+        says why (`empty`, `too_large`, `unknown_format`, `malformed_csv`,
+        `unreadable_date`) and whose `path` is `/content` or `/content/<row>`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryImportUpload'
+      responses:
+        '200':
+          description: The same file was already imported or waiting; that import
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '201':
+          description: Staged, with its preview
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    get:
+      tags: [Space Execution]
+      operationId: listMyHistoryImports
+      x-allfit-operation: OP-EXE-030
+      x-allfit-cache: no-store
+      summary: List the histories I brought from other apps
+      description: >-
+        Newest first, without their previews or their best marks. An expired one is still
+        listed.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My imports
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImportList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}:
+    get:
+      tags: [Space Execution]
+      operationId: getMyHistoryImport
+      x-allfit-operation: OP-EXE-030
+      x-allfit-cache: no-store
+      summary: Read one of my imports, with its preview while it waits and its best marks once in
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+      responses:
+        '200':
+          description: The import
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}/commit:
+    post:
+      tags: [Space Execution]
+      operationId: commitMyHistoryImport
+      x-allfit-operation: OP-EXE-028
+      x-allfit-cache: no-store
+      summary: Bring a staged import into my history, a part per call
+      description: >-
+        Each call brings in at most 25 staged sessions not already in the history,
+        finished and declared by the person, oldest first; a call's sessions enter
+        together or not at all. The one exception is a session the database refuses: it
+        is left out, named in `issues` as `refused_session` with its local start, and the
+        rest of the call enters, so one session cannot hold a whole history. The answer is
+        `committing` with `pending_count` while sessions remain, and `committed` once
+        none do: the client repeats the call, with a new `Idempotency-Key` and the same
+        body, until then. Every call stays short however long the history is.
+
+
+        The first call fixes the commit: `timezone` is the zone the file's times are read
+        in, and `choices` say which movement each exercise name is (null: none); they are
+        remembered for the next import and every exercise name is resolved once, here. A
+        suggestion not confirmed is not used. A later call must name the same zone, or it
+        answers `409`; its `choices` are not read, so an app reopened half way continues
+        with `[]`. An import already committed, undone or expired answers `409` too.
+        Undoing a commit left half way annuls what entered and drops the rest.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryImportCommit'
+      responses:
+        '200':
+          description: This call's sessions entered; `committing` while more remain
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}/undo:
+    post:
+      tags: [Space Execution]
+      operationId: undoMyHistoryImport
+      x-allfit-operation: OP-EXE-029
+      x-allfit-cache: no-store
+      summary: Take an import back out of my history
+      description: >-
+        Its sessions are annulled, as an annulment always is (ADR-038): marked, never
+        deleted. The same file can then be imported again. Undoing what was already undone
+        or expired answers the import as it is.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: Undone
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/imported-exercise-names:
+    get:
+      tags: [Space Execution]
+      operationId: listMyImportedExerciseNames
+      x-allfit-operation: OP-EXE-032
+      x-allfit-cache: no-store
+      summary: List the exercise names that entered my history without a movement
+      description: >-
+        ADR-044. An exercise whose name met nothing in the catalogue is imported with the
+        name it came with, and counts for time, sets and kilos but for no record. This
+        lists those names across every import still in the history, the most trained
+        first, with how many sessions and sets each has. A name leaves the list once it
+        is said which movement it is.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My imported names still without a movement
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedExerciseNameList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/imported-exercise-names/assign:
+    post:
+      tags: [Space Execution]
+      operationId: assignMyImportedExerciseName
+      x-allfit-operation: OP-EXE-031
+      x-allfit-cache: no-store
+      summary: Say which movement an imported exercise name is
+      description: >-
+        Every exercise of mine that came from `source` with that name, in every import
+        still in the history, takes the movement, and so do its sets; from then on it
+        counts for records. An import still half way hears it too. `movement_id: null`
+        takes the movement back. The choice is remembered for the next import.
+
+
+        This names an exercise, it does not correct a session (ADR-038): loads and
+        repetitions do not change, the name each exercise came with stays, and no session
+        is revised. A movement that is not a published global one answers `422`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportedExerciseNameAssignment'
+      responses:
+        '200':
+          description: The name, the movement it is now and how many exercises have it
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedExerciseNameChoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/executions/{executionId}/results:
     put:
       tags: [Space Execution]
@@ -18873,6 +19190,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Uuid'
+    HistoryImportId:
+      name: importId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UuidV7'
     ObservationId:
       name: observationId
       in: path
@@ -24114,7 +24437,7 @@ components:
       type: object
       additionalProperties: false
       required: [executed_session_id, status, started_at, trained_on, title, is_free, discipline_code,
-        duration_seconds, work_sets, total_volume_kg, record_count, thumbnail_url]
+        duration_seconds, work_sets, total_volume_kg, record_count, thumbnail_url, source]
       properties:
         executed_session_id:
           $ref: '#/components/schemas/UuidV7'
@@ -24157,6 +24480,13 @@ components:
           description: >-
             The routine's cover, the same photograph its summary shows (ADR-037). Null for
             a free session, which has no routine.
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportSource'
+            - type: 'null'
+          description: >-
+            The app it was brought from (ADR-044); null when trained here. An imported
+            session's title is the one it had there.
     SpaceHistoryPage:
       type: object
       additionalProperties: false
@@ -30181,7 +30511,7 @@ components:
       additionalProperties: false
       required: [executed_session_id, revision_number, started_at, ended_at, duration_seconds, title,
         planned_session_id, repeatable, session_number, work_sets, total_volume_kg, record_count,
-        previous, exercises]
+        previous, exercises, source, source_description]
       properties:
         executed_session_id:
           $ref: '#/components/schemas/Uuid'
@@ -30228,6 +30558,295 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpaceFinishedExercise'
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportSource'
+            - type: 'null'
+          description: The app it was brought from (ADR-044); null when trained here.
+        source_description:
+          type: [string, 'null']
+          description: The note the session had in that app.
+    HistoryImportSource:
+      type: string
+      enum: [hevy_csv]
+      description: Where an imported history came from (ADR-044). Grows with each reader.
+    HistoryImportUpload:
+      type: object
+      additionalProperties: false
+      required: [timezone, content]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000000
+          description: >-
+            The exported file's text, as it is. Its times carry no zone and are read in
+            `timezone`, which the person can still change when committing.
+    HistoryImportCommit:
+      type: object
+      additionalProperties: false
+      required: [timezone, choices]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        choices:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/HistoryImportChoice'
+    HistoryImportChoice:
+      type: object
+      additionalProperties: false
+      required: [external_name, movement_id]
+      properties:
+        external_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        movement_id:
+          type: [string, 'null']
+          format: uuid
+          description: A published global movement, or null for none of them.
+    HistoryImportStatus:
+      type: string
+      enum: [staged, committing, committed, undone, expired]
+    HistoryImportIssue:
+      type: object
+      additionalProperties: false
+      required: [row, code]
+      description: >-
+        Something that was not taken whole: a row of the file the reader left out or
+        adjusted, or a whole session the database refused when it was to enter.
+      properties:
+        row:
+          type: [integer, 'null']
+          minimum: 1
+          description: The record's number in the file; null for `refused_session`.
+        code:
+          type: string
+          enum: [unsupported_set, invalid_number, ended_before_start, empty_session, refused_session]
+        started_local:
+          type: string
+          description: >-
+            Only with `refused_session`: the local start of the session left out,
+            `YYYY-MM-DDTHH:MM`, which is how the person finds it in the other app.
+    HistoryImportResolution:
+      type: string
+      enum: [chosen, catalogue, suggested, unmatched]
+      description: >-
+        How a name met the catalogue: the person's earlier choice, a curated equivalence,
+        a suggestion to confirm, or nothing.
+    HistoryImportExercise:
+      type: object
+      additionalProperties: false
+      required: [external_name, source_name, session_count, set_count, resolution, movement]
+      properties:
+        external_name:
+          type: string
+          description: The name as a key; what a choice names.
+        source_name:
+          type: string
+        session_count:
+          type: integer
+          minimum: 0
+        set_count:
+          type: integer
+          minimum: 0
+        resolution:
+          $ref: '#/components/schemas/HistoryImportResolution'
+        movement:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportMovement'
+            - type: 'null'
+    HistoryImportMovement:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    HistoryImportPreview:
+      type: object
+      additionalProperties: false
+      required: [new_sessions, duplicate_sessions, first_started_local, last_started_local, exercises]
+      properties:
+        new_sessions:
+          type: integer
+          minimum: 0
+        duplicate_sessions:
+          type: integer
+          minimum: 0
+          description: Already in the history from an earlier import; they will not enter twice.
+        first_started_local:
+          type: [string, 'null']
+          description: Local date and time, `YYYY-MM-DDTHH:MM`, as the file wrote it.
+        last_started_local:
+          type: [string, 'null']
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImportExercise'
+    HistoryImportHighlight:
+      type: object
+      additionalProperties: false
+      required: [movement, load_kg, reps, performed_on]
+      description: The heaviest work set an import brought of one movement.
+      properties:
+        movement:
+          $ref: '#/components/schemas/HistoryImportMovement'
+        load_kg:
+          type: number
+          minimum: 0
+        reps:
+          type: integer
+          minimum: 1
+        performed_on:
+          type: string
+          format: date
+          description: The day of that session, in the zone it was imported in.
+    HistoryImport:
+      type: object
+      additionalProperties: false
+      required: [id, source, status, timezone, session_count, set_count, imported_count,
+        pending_count, issues, created_at, committed_at, undone_at, expires_at, preview,
+        highlights, first_session_on]
+      properties:
+        id:
+          $ref: '#/components/schemas/UuidV7'
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        status:
+          $ref: '#/components/schemas/HistoryImportStatus'
+        timezone:
+          type: string
+          maxLength: 64
+          description: The IANA zone the file's times are read in.
+        session_count:
+          type: integer
+          minimum: 0
+        set_count:
+          type: integer
+          minimum: 0
+        imported_count:
+          type: integer
+          minimum: 0
+          description: Sessions that have entered so far; zero before the commit begins.
+        pending_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: While committing, the staged sessions still to go through; null otherwise.
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImportIssue'
+        created_at:
+          type: string
+          format: date-time
+        committed_at:
+          type: [string, 'null']
+          format: date-time
+        undone_at:
+          type: [string, 'null']
+          format: date-time
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: While staged, when it stops waiting.
+        preview:
+          description: Only while staged; null otherwise and in the list.
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportPreview'
+            - type: 'null'
+        highlights:
+          type: array
+          maxItems: 3
+          description: >-
+            Once committed, the movements it trained most, each with its heaviest work
+            set. Empty otherwise, in the list, and when nothing it brought has both a
+            movement and a load.
+          items:
+            $ref: '#/components/schemas/HistoryImportHighlight'
+        first_session_on:
+          type: [string, 'null']
+          format: date
+          description: >-
+            Once committed, the day of the earliest session it brought that is still in
+            her history, in the zone it was imported in. Null otherwise and in the list.
+    HistoryImportList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImport'
+    ImportedExerciseName:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, source_name, session_count, set_count]
+      description: An exercise name that entered the history without a movement (ADR-044).
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+          description: The name as a key; what an assignment names.
+        source_name:
+          type: string
+          description: The name as the other app wrote it.
+        session_count:
+          type: integer
+          minimum: 1
+        set_count:
+          type: integer
+          minimum: 0
+    ImportedExerciseNameList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportedExerciseName'
+    ImportedExerciseNameAssignment:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, movement_id]
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        movement_id:
+          type: [string, 'null']
+          format: uuid
+          description: A published global movement, or null to take the movement back.
+    ImportedExerciseNameChoice:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, movement, exercise_count]
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+        movement:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportMovement'
+            - type: 'null'
+        exercise_count:
+          type: integer
+          minimum: 0
+          description: My exercises with that name in the history, whatever they carried before.
     SpaceFinishedPrevious:
       type: object
       additionalProperties: false
@@ -30248,7 +30867,8 @@ components:
     SpaceFinishedExercise:
       type: object
       additionalProperties: false
-      required: [position, movement_id, movement, superset_group, record, best_set, sets]
+      required: [position, movement_id, movement, superset_group, record, best_set, sets, source_name,
+        source_note]
       properties:
         position:
           type: integer
@@ -30272,6 +30892,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpaceFinishedSet'
+        source_name:
+          type: [string, 'null']
+          description: >-
+            The name it had in the app it was brought from; what to show when no movement
+            of the catalogue stands for it. Null when trained here.
+        source_note:
+          type: [string, 'null']
     SpaceBestSet:
       type: object
       additionalProperties: false

@@ -295,6 +295,13 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
             onPress={() => router.push('/body')}
           />
           <ProfileRow
+            icon="download"
+            title={text.historyImport.entry.title}
+            caption={text.historyImport.entry.caption}
+            end="open"
+            onPress={() => router.push('/history-import')}
+          />
+          <ProfileRow
             icon="person"
             title={t.rows.fitness.title}
             caption={t.rows.fitness.caption}

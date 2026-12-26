@@ -9,6 +9,7 @@ import {
   forgetExerciseFilter,
   rememberExerciseFilter,
   isPicked,
+  namingFor,
   offerExercisePick,
   replacingPosition,
   offerable,
@@ -139,6 +140,16 @@ describe('the selection crosses, the draft does not', () => {
     declareReplacing(undefined)
 
     expect(replacingPosition()).toBeUndefined()
+  })
+
+  test('T-SP-PICK-17 an imported name being answered is said, and any other use forgets it', () => {
+    declareReplacing(0, 'Face Pull')
+    expect(namingFor()).toBe('Face Pull')
+
+    // A routine substituting next must not ask what «Face Pull» is.
+    declareReplacing(2)
+    expect(namingFor()).toBeUndefined()
+    expect(replacingPosition()).toBe(2)
   })
 
   test('T-SP-PICK-10 the filter survives the trip to a filter screen and back', () => {
