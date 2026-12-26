@@ -19,7 +19,7 @@
 --     assignment itself stay. Cancelling again converges.
 begin;
 
-select plan(126);
+select plan(129);
 
 insert into identity.people (id, given_name, family_name, status)
 values
@@ -653,6 +653,25 @@ select is(
   (select (sessions->0->>'set_count')::integer
      from planning.read_week_plan('019f4100-0000-7000-8000-000000000001', 'America/Bogota')),
   4, 'T-PLN-MANAGE-INT-37 and her week counts four sets');
+
+-- The detail of the programme, which Inicio opens, is the same prescription and not the
+-- published one. Bruno was given the same version and nobody adjusted his.
+select days as ana_days from planning.read_program_version(
+  '019f4100-0000-7000-8000-000000000001', '019f4100-0000-7000-8000-000000000332') \gset
+select is(
+  (select (:'ana_days'::jsonb->0->'steps'->0->'target'->>'target_sets') || ' '
+          || (:'ana_days'::jsonb->0->'steps'->0->'target'->>'target_reps') || ' '
+          || (:'ana_days'::jsonb->0->'steps'->0->'target'->>'target_load_value')),
+  '4 10 75', 'T-PLN-MANAGE-INT-65 the detail of her programme asks for the adjusted sets, reps and load');
+select is(:'ana_days'::jsonb->0->'steps'->1->'target'->>'target_distance_value', '1200',
+  'T-PLN-MANAGE-INT-66 and for the run''s adjusted distance');
+select pg_temp.act('019f4100-0000-7000-8000-000000000002');
+select is(
+  (select (days->0->'steps'->0->'target'->>'target_sets') || ' '
+          || coalesce(days->0->'steps'->0->'target'->>'target_reps', '-')
+     from planning.read_program_version(
+       '019f4100-0000-7000-8000-000000000002', '019f4100-0000-7000-8000-000000000332')),
+  '3 -', 'T-PLN-MANAGE-RLS-52 her adjustments are hers: another client given the same version reads the programme''s own');
 
 -- ———————————————————————————————————— OP-PLN-018 shows it
 

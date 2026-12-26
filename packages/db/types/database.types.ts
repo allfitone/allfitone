@@ -7249,8 +7249,10 @@ export type Database = {
           emphases: string[]
           goals: string[]
           levels: string[]
+          managed_by: string
           notes: string
           nutrition: Json
+          owned: boolean
           program_version_id: string
           sex_affinity: string
           title: string

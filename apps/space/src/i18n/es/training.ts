@@ -131,6 +131,9 @@ export const training = {
       choose: 'No pudimos guardar tu programa. Inténtalo otra vez.',
     },
     eyebrow: 'PROGRAMA DE ALLFIT ONE',
+    /** The same heading for a programme a gym gave her, and for her own. */
+    eyebrowFrom: (name: string) => `PROGRAMA DE ${name.toUpperCase()}`,
+    eyebrowOwn: 'TU PROGRAMA',
     endless: 'Sin fin',
     weeks: 'Semanas',
     daysPerWeek: 'Días por semana',
@@ -145,7 +148,7 @@ export const training = {
     adopt: 'Usar también su meta de nutrición',
     adoptNote: 'Reemplaza tu meta actual; la anterior queda en el historial',
     take: 'Tomar este programa',
-    takeNote: 'Se añade a tu agenda y lo empiezas desde Hoy.',
+    takeNote: 'Se añade a tu agenda y lo empiezas desde Inicio.',
     /** The programme the person is already on: nothing to take, only to follow. */
     goTrain: 'Ir a Entrenamiento',
     takenNote: 'Ya estás en este programa. Lo encuentras en Entrenamiento.',

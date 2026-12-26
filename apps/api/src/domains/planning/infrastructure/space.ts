@@ -74,6 +74,9 @@ interface DetailRow {
   cover_object_key: string | null
   nutrition: StoredProgramDetail['nutrition']
   in_force: boolean
+  // Absent while the database is one migration behind: it answered nobody's but hers.
+  managed_by?: string | null
+  owned?: boolean
 }
 
 interface TodayRow {
@@ -486,6 +489,8 @@ function detail(row: DetailRow): StoredProgramDetail {
     cover_object_key: row.cover_object_key,
     nutrition: row.nutrition,
     in_force: row.in_force,
+    managed_by: row.managed_by ?? null,
+    owned: row.owned ?? false,
   }
 }
 
