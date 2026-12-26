@@ -9894,6 +9894,173 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  MealSuggestion: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'id',
+      'meal_type',
+      'title',
+      'items',
+      'totals',
+      'protein_left_g',
+      'added_at',
+      'model',
+      'generated_at',
+    ],
+    properties: {
+      id: {
+        type: 'string',
+        format: 'uuid',
+      },
+      meal_type: {
+        $ref: '#/components/schemas/SuggestedMealType',
+      },
+      title: {
+        type: 'string',
+        minLength: 3,
+        maxLength: 60,
+        description: 'The name of the meal. It carries no figure.',
+      },
+      items: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 4,
+        items: {
+          $ref: '#/components/schemas/MealSuggestionItem',
+        },
+      },
+      totals: {
+        $ref: '#/components/schemas/MealSuggestionTotals',
+      },
+      protein_left_g: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        description: 'What her goal still asked of the day when the meal was put together.',
+      },
+      added_at: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When she recorded it as a meal; null while she has not.',
+      },
+      model: {
+        type: 'string',
+        minLength: 3,
+        maxLength: 200,
+        description: 'The exact model that chose the foods, with its route (ADR-018).',
+      },
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+    },
+  },
+  MealSuggestionAnswer: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['outcome', 'suggestion'],
+    properties: {
+      outcome: {
+        type: 'string',
+        enum: ['suggested', 'nothing-left', 'nothing-logged'],
+      },
+      suggestion: {
+        description: 'Null exactly when no meal was put together.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/MealSuggestion',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  MealSuggestionItem: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['position', 'name', 'food_id', 'product_id', 'grams', 'energy_kcal', 'protein_g'],
+    properties: {
+      position: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 4,
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+        description: 'The food as the catalogue names it.',
+      },
+      food_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
+        description: 'Exactly one of `food_id` and `product_id` is set.',
+      },
+      product_id: {
+        type: ['string', 'null'],
+        format: 'uuid',
+      },
+      grams: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        maximum: 1500,
+      },
+      energy_kcal: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description: 'What those grams carry; null when the catalogue does not say.',
+      },
+      protein_g: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+    },
+  },
+  MealSuggestionRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['timezone', 'language', 'meal_type'],
+    properties: {
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+        description: 'The language the meal is named in.',
+      },
+      meal_type: {
+        $ref: '#/components/schemas/SuggestedMealType',
+      },
+    },
+  },
+  MealSuggestionTotals: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['energy_kcal', 'protein_g', 'carbohydrates_g', 'fat_g'],
+    description:
+      'The sum of its foods, as her day will add them once the meal is recorded. A nutrient the catalogue gives for none of them is null, not zero.',
+    properties: {
+      energy_kcal: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      protein_g: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      carbohydrates_g: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      fat_g: {
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+    },
+  },
   MealType: {
     type: 'string',
     enum: ['breakfast', 'lunch', 'dinner', 'snack', 'other'],
@@ -23617,6 +23784,21 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         enum: ['accepted', 'rejected'],
       },
     },
+  },
+  SuggestedMealAdd: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['timezone'],
+    properties: {
+      timezone: {
+        $ref: '#/components/schemas/IanaTimeZone',
+      },
+    },
+  },
+  SuggestedMealType: {
+    type: 'string',
+    enum: ['breakfast', 'lunch', 'dinner', 'snack'],
+    description: 'The meal of the day a suggestion is for.',
   },
   SupersededClaimId: {
     oneOf: [

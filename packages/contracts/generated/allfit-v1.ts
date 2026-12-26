@@ -5400,6 +5400,54 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/meal-suggestions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Ask for a meal that brings her nearer to the protein of her day
+     * @description HU-SP-135. The meal is put together from foods of the catalogue she has logged herself, for the day of the zone the device names. A model chooses which of them and names the meal; it writes no figure. How much of each is worked out from the amounts she usually has, toward what her goal still asks for and never past the energy her day has room for, and every figure in the answer is worked out from the catalogue.
+     *
+     *     Everything that can refuse does so before anything of hers is read, and nothing is sent to a model. While no model has passed its evaluation for this capability, or once it has spent what it may in a day, it is closed: 503. Without the function in her plan: 403 `plan-limit-reached` with `feature` `meal_suggestions`. Without the consent in force: 403 `consent-required`. Over the ceiling of her day: 429 `rate-limited` with `renews_at`.
+     *
+     *     A day whose goal has no protein to reach, that already reached it or that has no energy left for a meal answers 200 with `outcome` `nothing-left`; a person who has logged no food of the catalogue, `nothing-logged`. Neither asks a model. When the model does not answer, or its answer is not one a person may be shown, the answer is 503 and nothing is kept: no meal is made up in its place, and the try does not count toward the ceiling.
+     *
+     *     Asking again is asking for another: the answer is never the foods she was already offered that day. A model answers in seconds, not milliseconds. The same request sent again while it is asked is 409 `idempotency-in-progress`; sent again afterwards it answers what it answered, and 410 once that suggestion is gone. Trying again after a failure is a new command, with a new `Idempotency-Key` and `Command-Id`.
+     */
+    post: operations['requestMealSuggestion']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/intelligence/meal-suggestions/{suggestionId}/meal': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Record a suggested meal as a meal of hers, using Command-Id as its identity
+     * @description HU-SP-135. The meal is recorded now, in the zone the device names, with the foods and the grams of the suggestion and the nutrients the catalogue gives for them: the device sends nothing of what was eaten. From then on it is a meal like any other, hers to correct or delete (`OP-NUT-003`, `OP-NUT-004`).
+     *
+     *     A suggestion becomes a meal once, and only on the day it was put together for: a second time, another day, or a food the catalogue withdrew since is 409. A suggestion of another person answers 404, exactly as one that does not exist. The same request sent again answers the same meal, and 410 if she deleted it since.
+     */
+    post: operations['addSuggestedMeal']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/intelligence/changes': {
     parameters: {
       query?: never
@@ -13422,6 +13470,72 @@ export interface components {
       data: components['schemas']['WeeklySummary'][]
       page: components['schemas']['Page']
     }
+    MealSuggestionRequest: {
+      timezone: components['schemas']['IanaTimeZone']
+      /**
+       * @description The language the meal is named in.
+       * @enum {string}
+       */
+      language: 'es' | 'en'
+      meal_type: components['schemas']['SuggestedMealType']
+    }
+    /**
+     * @description The meal of the day a suggestion is for.
+     * @enum {string}
+     */
+    SuggestedMealType: 'breakfast' | 'lunch' | 'dinner' | 'snack'
+    MealSuggestionItem: {
+      position: number
+      /** @description The food as the catalogue names it. */
+      name: string
+      /**
+       * Format: uuid
+       * @description Exactly one of `food_id` and `product_id` is set.
+       */
+      food_id: string | null
+      /** Format: uuid */
+      product_id: string | null
+      grams: number
+      /** @description What those grams carry; null when the catalogue does not say. */
+      energy_kcal: number | null
+      protein_g: number | null
+    }
+    /** @description The sum of its foods, as her day will add them once the meal is recorded. A nutrient the catalogue gives for none of them is null, not zero. */
+    MealSuggestionTotals: {
+      energy_kcal: number | null
+      protein_g: number | null
+      carbohydrates_g: number | null
+      fat_g: number | null
+    }
+    MealSuggestion: {
+      /** Format: uuid */
+      id: string
+      meal_type: components['schemas']['SuggestedMealType']
+      /** @description The name of the meal. It carries no figure. */
+      title: string
+      items: components['schemas']['MealSuggestionItem'][]
+      totals: components['schemas']['MealSuggestionTotals']
+      /** @description What her goal still asked of the day when the meal was put together. */
+      protein_left_g: number
+      /**
+       * Format: date-time
+       * @description When she recorded it as a meal; null while she has not.
+       */
+      added_at: string | null
+      /** @description The exact model that chose the foods, with its route (ADR-018). */
+      model: string
+      /** Format: date-time */
+      generated_at: string
+    }
+    MealSuggestionAnswer: {
+      /** @enum {string} */
+      outcome: 'suggested' | 'nothing-left' | 'nothing-logged'
+      /** @description Null exactly when no meal was put together. */
+      suggestion: components['schemas']['MealSuggestion'] | null
+    }
+    SuggestedMealAdd: {
+      timezone: components['schemas']['IanaTimeZone']
+    }
     /**
      * @description `pending` waits for whoever it was written for. Only that person makes it `confirmed` or `dismissed`; the rest are the platform's.
      * @enum {string}
@@ -16481,6 +16595,35 @@ export interface components {
          *       "title": "Too many requests",
          *       "status": 429,
          *       "renews_at": "2026-11-23T05:00:00Z",
+         *       "request_id": "01JEXAMPLE0000000000000000"
+         *     }
+         */
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The person may not ask for a meal; nothing of hers was read */
+    MealSuggestionForbidden: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        'application/problem+json': components['schemas']['Problem']
+      }
+    }
+    /** @description The person reached the ceiling of her day; nothing of hers was read */
+    MealSuggestionCeilingReached: {
+      headers: {
+        'Cache-Control': components['headers']['NoStore']
+        [name: string]: unknown
+      }
+      content: {
+        /**
+         * @example {
+         *       "type": "https://errors.allfit.invalid/rate-limited",
+         *       "title": "Too many requests",
+         *       "status": 429,
+         *       "renews_at": "2026-11-11T05:00:00Z",
          *       "request_id": "01JEXAMPLE0000000000000000"
          *     }
          */
@@ -26520,6 +26663,88 @@ export interface operations {
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestMealSuggestion: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MealSuggestionRequest']
+      }
+    }
+    responses: {
+      /** @description The meal put together, or that her day has nothing for one to add */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MealSuggestionAnswer']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['MealSuggestionForbidden']
+      409: components['responses']['Conflict']
+      410: components['responses']['CommandEffectDisposed']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      429: components['responses']['MealSuggestionCeilingReached']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  addSuggestedMeal: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        suggestionId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SuggestedMealAdd']
+      }
+    }
+    responses: {
+      /** @description Meal recorded */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          Location: components['headers']['Location']
+          ETag: components['headers']['ETag']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NutritionMeal']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      410: components['responses']['CommandEffectDisposed']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }

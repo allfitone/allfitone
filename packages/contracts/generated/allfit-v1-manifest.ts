@@ -1190,6 +1190,22 @@ export const allfitV1ContractManifest = {
       security: ['bearerAuth'],
     },
     {
+      method: 'POST',
+      path: '/space/v1/intelligence/meal-suggestions',
+      operationId: 'requestMealSuggestion',
+      allfitOperation: 'OP-ITL-028',
+      responses: ['200', '400', '401', '403', '409', '410', '415', '422', '429', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'POST',
+      path: '/space/v1/intelligence/meal-suggestions/{suggestionId}/meal',
+      operationId: 'addSuggestedMeal',
+      allfitOperation: 'OP-ITL-029',
+      responses: ['201', '400', '401', '403', '404', '409', '410', '415', '422', '503'],
+      security: ['bearerAuth'],
+    },
+    {
       method: 'GET',
       path: '/space/v1/intelligence/memory',
       operationId: 'readIntelligenceMemory',
