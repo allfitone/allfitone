@@ -20039,6 +20039,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'cover_url',
       'nutrition',
       'in_force',
+      'managed_by',
+      'owned',
     ],
     properties: {
       program_version_id: {
@@ -20050,7 +20052,24 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       in_force: {
         type: 'boolean',
         description:
-          "Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. Taking a programme in force answers 409.",
+          "Whether the person is already following this programme. Taking Allfit's programme gives the person a copy with its own version id, so this compares content, not ids. A programme a gym gave her is followed as it was given, so that one is recognised by its version. Taking a programme in force answers 409.",
+      },
+      managed_by: {
+        oneOf: [
+          {
+            type: 'string',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          "The organization that gave her this programme and manages it, by its display name, as `SpaceMyProgram.managed_by` says it. Null for Allfit's programme and for one she owns.",
+      },
+      owned: {
+        type: 'boolean',
+        description:
+          "Whether the programme is hers: one she wrote, or the copy she keeps of one she took. False for Allfit's programme read from the catalogue and for a gym's.",
       },
       nutrition: {
         oneOf: [
