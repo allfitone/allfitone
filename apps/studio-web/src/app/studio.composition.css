@@ -1649,7 +1649,7 @@
 
 /* What waits, her last answer and the form are three things in one card: the
    same gap between them as between the fields of a form. */
-[data-client-scope-request] [data-slot='card-content'],
+[data-client-scope-request-body],
 [data-client-scope-request-waiting],
 [data-client-scope-request-answer] {
   display: grid;

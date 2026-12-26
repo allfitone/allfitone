@@ -192,7 +192,7 @@ export function ClientScopeRequestPanel({
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent data-client-scope-request-body>
         {state.pending ? (
           <div data-client-scope-request-waiting>
             <p>
