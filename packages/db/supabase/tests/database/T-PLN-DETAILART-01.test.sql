@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(5);
+select plan(6);
 
 insert into identity.people (id, given_name, family_name, biological_sex)
 values
@@ -131,6 +131,15 @@ select is(
                                       '019ef200-0000-7000-8000-0000000000d1') as detail),
   2,
   'OP-PLN-021 · and a movement with no curated demonstration still travels in its day');
+
+-- ------------------------------------------------------------------- de quién es
+
+select is(
+  (select row(detail.managed_by, detail.owned)::text
+   from planning.read_program_version('019ef200-0000-7000-8000-000000000001',
+                                      '019ef200-0000-7000-8000-0000000000d1') as detail),
+  row(null::text, false)::text,
+  'OP-PLN-021 · a programme of Allfit''s names no gym and is not hers');
 
 select * from finish();
 
