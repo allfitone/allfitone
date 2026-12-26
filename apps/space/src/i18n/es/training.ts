@@ -131,6 +131,9 @@ export const training = {
       choose: 'No pudimos guardar tu programa. Inténtalo otra vez.',
     },
     eyebrow: 'PROGRAMA DE ALLFIT ONE',
+    /** The same heading for a programme a gym gave her, and for her own. */
+    eyebrowFrom: (name: string) => `PROGRAMA DE ${name.toUpperCase()}`,
+    eyebrowOwn: 'TU PROGRAMA',
     endless: 'Sin fin',
     weeks: 'Semanas',
     daysPerWeek: 'Días por semana',

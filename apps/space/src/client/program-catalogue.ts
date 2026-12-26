@@ -24,6 +24,7 @@ import type { Dictionary, Locale } from '../i18n'
 import { distanceLabel, kilometresFrom, type DistanceUnit } from '../units/units'
 
 type CatalogueWords = Dictionary['training']['catalogue']
+type ProgramWords = Dictionary['training']['program']
 
 export type ProgramDay = AllfitV1Schemas['SpaceProgramDay']
 export type ProgramStep = AllfitV1Schemas['SpaceProgramStep']
@@ -211,6 +212,33 @@ export function catalogueList(
 function suggestedFirst(cards: readonly ProgramCard[]): readonly ProgramCard[] {
   const marked = cards.filter((card) => card.suggested)
   return marked.length === 0 ? cards : [...marked, ...cards.filter((card) => !card.suggested)]
+}
+
+/**
+ * Whose programme the detail is headed as. The screen was the catalogue's, where every
+ * programme is Allfit One's; Inicio also opens the one she follows, and that one is a
+ * gym's or her own. An answer that says neither is the catalogue's, as it always was.
+ */
+export function programEyebrow(
+  detail: Partial<Pick<AllfitV1Schemas['SpaceProgramDetail'], 'managed_by' | 'owned'>>,
+  words: Pick<ProgramWords, 'eyebrow' | 'eyebrowFrom' | 'eyebrowOwn'>,
+): string {
+  if (detail.managed_by) return words.eyebrowFrom(detail.managed_by)
+  return detail.owned === true ? words.eyebrowOwn : words.eyebrow
+}
+
+/**
+ * Whether an exercise of the split opens its sheet. The sheet is the catalogue's, and a
+ * gym may plan a movement of its own, which the catalogue does not hold and cannot
+ * show. Allfit's programmes plan only the catalogue, so theirs open without waiting.
+ */
+export function opensExercise(
+  detail: Partial<Pick<AllfitV1Schemas['SpaceProgramDetail'], 'managed_by'>>,
+  movementId: string | null,
+  catalogue: ReadonlyMap<string, unknown>,
+): movementId is string {
+  if (movementId === null) return false
+  return detail.managed_by ? catalogue.has(movementId) : true
 }
 
 /**

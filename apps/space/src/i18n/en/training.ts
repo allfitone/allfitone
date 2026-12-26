@@ -118,6 +118,8 @@ export const training: Dictionary['training'] = {
       choose: "We couldn't save your program. Please try again.",
     },
     eyebrow: 'ALLFIT ONE PROGRAM',
+    eyebrowFrom: (name) => `${name.toUpperCase()} PROGRAM`,
+    eyebrowOwn: 'YOUR PROGRAM',
     endless: 'No end',
     weeks: 'Weeks',
     daysPerWeek: 'Days a week',
