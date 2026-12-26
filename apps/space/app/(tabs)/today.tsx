@@ -95,7 +95,7 @@ import {
 import { openFor } from '../../src/client/session-form'
 import { forgetSessionCopy } from '../../src/client/session-copies'
 import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
-import { PendingInvitationCard } from '../../src/components/gym-ui'
+import { PendingInvitationCard, PendingScopeRequestCards } from '../../src/components/gym-ui'
 import { HomeCard } from '../../src/components/home-card'
 import { CarouselLoading, TodayLoading } from '../../src/components/loading-shapes'
 import { NoticesBell } from '../../src/components/notices-ui'
@@ -440,6 +440,7 @@ export default function Today() {
         {/* Above everything: only she can answer it, and it expires. */}
         {/* Without a programme the list starts flush under the greeting, so it gets air. */}
         <PendingInvitationCard style={unassigned ? styles.invitation : null} />
+        <PendingScopeRequestCards style={unassigned ? styles.invitation : null} />
 
         {/* `FIN-2b`. El carrusel es la semana: una tarjeta por sesión, con la portada
             que su programa le puso, y la de hoy marcada. Sustituye al titular único de

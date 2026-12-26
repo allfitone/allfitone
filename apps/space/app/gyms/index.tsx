@@ -1,8 +1,9 @@
 /**
  * `PF-8` · Tus gimnasios — HU-SP-018, HU-SP-020.
  *
- * The covers waiting on her come first, because nobody else can answer them: while she
- * does not decide, the cover sees nothing (ADR-022). Then the gyms she trains at, with
+ * What waits on her comes first, because nobody else can answer it: what a gym asks
+ * for later (HU-SP-134), and the covers, who see nothing while she does not decide
+ * (ADR-022). Then the gyms she trains at, with
  * the coach in charge, and the ones that ended, which no longer see anything new.
  */
 
@@ -22,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { coverSpan, endedSpan, pendingCovers } from '../../src/client/gym-affiliation'
 import { gyms, type Cover, type MyRelationship } from '../../src/client/gym-affiliation-transport'
-import { GymMark, RowCard } from '../../src/components/gym-ui'
+import { GymMark, PendingScopeRequestCards, RowCard } from '../../src/components/gym-ui'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
@@ -116,6 +117,8 @@ export default function Gyms() {
         ) : failure ? (
           <InlineAlert message={words[failure]} />
         ) : null}
+
+        <PendingScopeRequestCards />
 
         {covers.map((pending) => (
           <View
