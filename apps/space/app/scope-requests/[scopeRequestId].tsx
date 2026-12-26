@@ -2,8 +2,9 @@
  * Decide lo que un gimnasio te pide después — HU-SP-134.
  *
  * A gym she already trains with asks for something more: a category she does not
- * share, or changes to her plan where she shares reading. She answers each one, as in
- * the invitation, and confirms all her answers at once. Each starts as a no.
+ * share, or changes to her plan where she shares reading. She answers each one and
+ * confirms all her answers at once. Nothing arrives answered: each category waits for
+ * her «Sí» or her «No», and the button sends nothing until every one has it (TECH-454).
  *
  * Each category reads by the name and description frozen when it was asked, so she
  * decides on where the permission stops. Where she already shares it to read, the
@@ -11,6 +12,9 @@
  *
  * Nothing here is saved until she confirms, and leaving the screen answers nothing:
  * the request keeps waiting until she decides or it lapses.
+ *
+ * A request she answered with a no opens here again until it lapses, on the noes she
+ * gave: each shows as she left it, and the only change it takes is a «Sí».
  */
 
 import { Button } from '@allfitone/react-native/button'
@@ -36,11 +40,15 @@ import {
 import { scopeRequests } from '../../src/client/gym-affiliation-transport'
 import {
   acceptedCount,
+  canConfirm,
   decisionBody,
+  isAnswered,
+  openOptions,
   raisesLevel,
   requestIsGone,
   type ScopeRequest,
   type ScopeRequestAnswers,
+  shownAnswer,
 } from '../../src/client/scope-requests'
 import { GymMark, RowCard, scopeIcon } from '../../src/components/gym-ui'
 import { RetryAlert } from '../../src/components/retry-alert'
@@ -106,6 +114,8 @@ export default function ScopeRequestDecision() {
     }
   }
 
+  const changing = request ? isAnswered(request) : false
+  const ready = request ? canConfirm(request, answers) : false
   const choices: readonly { readonly value: Decision; readonly label: string }[] = [
     { value: 'rejected', label: text.invitation.answer.no },
     { value: 'accepted', label: text.invitation.answer.yes },
@@ -158,13 +168,13 @@ export default function ScopeRequestDecision() {
         {request ? (
           <>
             <Text role="control" size="2xl" accessibilityRole="header">
-              {words.title}
+              {changing ? words.changeTitle : words.title}
             </Text>
             <Text role="body" size="sm" color="secondary">
-              {words.intro}
+              {changing ? words.changeIntro : words.intro}
             </Text>
             <RowCard>
-              {request.options.map((option) => {
+              {openOptions(request).map((option) => {
                 const title = scopeTitle(option, text.gyms)
                 const description = scopeDescription(option)
                 return (
@@ -177,7 +187,8 @@ export default function ScopeRequestDecision() {
                       trailing={{
                         kind: 'choice',
                         items: choices,
-                        value: answers[option.scope_code] ?? 'rejected',
+                        // No item is chosen until she chooses: '' matches none of them.
+                        value: shownAnswer(option, answers) ?? '',
                         accessibilityLabel: words.acceptLabel(title),
                         onChange: (value) =>
                           setAnswers((current) => ({
@@ -205,9 +216,11 @@ export default function ScopeRequestDecision() {
                 )
               })}
             </RowCard>
-            <Text role="body" size="xs" color="muted">
-              {words.removable}
-            </Text>
+            {changing ? null : (
+              <Text role="body" size="xs" color="muted">
+                {words.removable}
+              </Text>
+            )}
           </>
         ) : null}
       </ScrollView>
@@ -220,12 +233,19 @@ export default function ScopeRequestDecision() {
           ]}
         >
           <Button
-            label={words.confirm(acceptedCount(request, answers), request.options.length)}
+            label={
+              changing
+                ? words.saveChange
+                : ready
+                  ? words.confirm(acceptedCount(request, answers), request.options.length)
+                  : words.confirmIdle
+            }
             loading={saving}
+            disabled={!ready}
             onPress={() => void confirm(request)}
           />
           <Text role="body" size="xs" color="muted" align="center">
-            {words.unchosen}
+            {changing ? words.changeHint : ready ? words.unchosen : words.answerAll}
           </Text>
         </View>
       ) : null}
