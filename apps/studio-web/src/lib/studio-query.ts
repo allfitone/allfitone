@@ -164,6 +164,15 @@ export const studioQueryKeys = {
     [...ROOT_KEY, 'organization', organizationId, 'payment-gateway'] as const,
   clientCard: (organizationId: string, personId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'client-card', personId] as const,
+  relationshipScopeRequests: (organizationId: string, relationshipId: string) =>
+    [
+      ...ROOT_KEY,
+      'organization',
+      organizationId,
+      'relationship',
+      relationshipId,
+      'scope-requests',
+    ] as const,
   /*
    * Deliberately not under `organization/<id>`, which every other key here is.
    *
@@ -508,6 +517,25 @@ export function clientCardQueryOptions(organizationId: string, personId: string)
   return queryOptions({
     queryKey: studioQueryKeys.clientCard(organizationId, personId),
     queryFn: ({ signal }) => studioApi.clientCard(organizationId, personId, signal),
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/**
+ * What could be asked of a client, what waits and what she last answered.
+ *
+ * Never kept, like her card: she can answer in Space at any moment, and a
+ * stale «esperando» would hide that she already said yes.
+ */
+export function relationshipScopeRequestsQueryOptions(
+  organizationId: string,
+  relationshipId: string,
+) {
+  return queryOptions({
+    queryKey: studioQueryKeys.relationshipScopeRequests(organizationId, relationshipId),
+    queryFn: ({ signal }) =>
+      studioApi.relationshipScopeRequests(organizationId, relationshipId, signal),
     staleTime: 0,
     gcTime: 0,
   })
