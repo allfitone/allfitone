@@ -12,6 +12,11 @@
  * extension opening the main app, which Apple does not officially support, so the file
  * picker stays on the import screen as the other way in.
  *
+ * **On iOS it is switched off in `app.json` for now** (`ios.enabled: false`). The
+ * extension needs an identifier, an App Group and a profile of its own in the Apple
+ * account, which a build cannot create without signing in to Apple. Until they exist
+ * the module has no App Group, asking it throws, and `hasSharedFile` answers no.
+ *
  * The copy the system leaves for the app is deleted once read: it is everything she
  * trained, and nothing needs it after the upload.
  */
