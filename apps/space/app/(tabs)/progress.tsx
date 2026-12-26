@@ -29,7 +29,7 @@ import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 
 import { noteForProgress } from '../../src/client/assistant-said'
@@ -39,7 +39,7 @@ import type { Today } from '../../src/client/execution'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import type { HistoryItem, HistoryMonth } from '../../src/client/history'
 import { homeWeek } from '../../src/client/home-day'
-import { limitOf, opens } from '../../src/client/plan'
+import { limitOf, openTo, saidOf, type Refusal } from '../../src/client/plan'
 import {
   liftedUp,
   movementsAt,
@@ -103,8 +103,14 @@ export default function ProgressTab() {
   const { offer } = upgrade
   const recording = useBodyRecording(features, offer)
   // The plan arrives after the first read; a refusal for this function means Gratis.
-  const [refused, setRefused] = useState(false)
-  const open = opens(features, 'period_analysis') && !refused
+  // It stands only while the plan says the same: the tab stays mounted, and going Pro opens it.
+  const said = saidOf(features, 'period_analysis')
+  const saidNow = useRef(said)
+  useEffect(() => {
+    saidNow.current = said
+  }, [said])
+  const [refusal, setRefusal] = useState<Refusal | undefined>(undefined)
+  const open = openTo(said, refusal)
 
   const [kind, setKind] = useState<PeriodKind>('week')
   /** How many periods back from the latest; 0 is this one. */
@@ -133,7 +139,7 @@ export default function ProgressTab() {
         .then((read) => active && setComparison((held) => keepIfSame(held, read)))
         .catch((cause: unknown) => {
           if (!active) return
-          if (refusedFeature(cause) === 'period_analysis') setRefused(true)
+          if (refusedFeature(cause) === 'period_analysis') setRefusal({ under: saidNow.current })
           else setFailure(words.readFailed)
         })
         .finally(settled)

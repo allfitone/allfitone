@@ -19,6 +19,27 @@ export function opens(features: readonly ProFeature[], code: string): boolean {
   return find(features, code)?.enabled ?? true
 }
 
+/** The plan's word on a function; undefined while it has not answered about it. */
+export function saidOf(features: readonly ProFeature[], code: string): boolean | undefined {
+  return find(features, code)?.enabled
+}
+
+/** The server refused a function; `under` is what the plan said of it at that moment. */
+export interface Refusal {
+  readonly under: boolean | undefined
+}
+
+/**
+ * Whether a function is open now: the plan's word, and open until it answers.
+ *
+ * A refusal closes it only while the plan says what it said then. A screen that stays
+ * mounted kept the refusal for good, so going Pro left it closed until the app restarted.
+ */
+export function openTo(said: boolean | undefined, refusal: Refusal | undefined): boolean {
+  if (refusal !== undefined && refusal.under === said) return false
+  return said ?? true
+}
+
 /** The number the plan allows; null when it is unlimited or not limited at all. */
 export function limitOf(features: readonly ProFeature[], code: string): number | null {
   const feature = find(features, code)

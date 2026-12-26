@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { comparisonRows, limitOf, opens, upgradeCopy, visibleFrom } from './plan'
+import { comparisonRows, limitOf, openTo, opens, saidOf, upgradeCopy, visibleFrom } from './plan'
 import type { ProFeature } from './pro'
 import { textFor } from '../i18n'
 
@@ -108,5 +108,22 @@ describe('the comparison', () => {
       free: true,
       pro: true,
     })
+  })
+})
+
+describe('a function the server refused', () => {
+  const CODE = 'period_analysis'
+
+  test('T-SPC-UNIT-988 stays closed only while the plan says what it said when it was refused', () => {
+    // Before the plan answers the function is open, and that is when Gratis is refused.
+    expect(openTo(saidOf([], CODE), undefined)).toBe(true)
+    const refusal = { under: saidOf([], CODE) }
+    expect(openTo(saidOf([], CODE), refusal)).toBe(false)
+    // The plan then says closed, which closes it whatever was refused.
+    expect(openTo(saidOf(FREE, CODE), refusal)).toBe(false)
+    // She goes Pro: the plan's word changed, so the old refusal no longer counts.
+    expect(openTo(saidOf(PRO, CODE), refusal)).toBe(true)
+    // A refusal under a plan that says open stands: the server knows what the phone has not heard.
+    expect(openTo(saidOf(PRO, CODE), { under: true })).toBe(false)
   })
 })
