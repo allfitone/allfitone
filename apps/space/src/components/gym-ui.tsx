@@ -12,8 +12,9 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { invitationExpiry, type PendingInvitation } from '../client/gym-affiliation'
-import { createSpaceInvitationFlow } from '../client/gym-affiliation-transport'
+import { createSpaceInvitationFlow, scopeRequests } from '../client/gym-affiliation-transport'
 import { holdsLinkToken } from '../client/invitation-draft'
+import type { ScopeRequest } from '../client/scope-requests'
 import { useLocale, useText } from '../i18n/use-text'
 
 const SCOPE_ICON: Record<string, IconName> = {
@@ -139,6 +140,50 @@ export function PendingInvitationCard({ style }: { readonly style?: StyleProp<Vi
       {...(style ? { style } : {})}
     />
   )
+}
+
+/**
+ * What a gym asked her for after the relationship began, one row each, until she
+ * answers or it lapses (HU-SP-134). Only she can answer, and not answering shares nothing.
+ */
+export function PendingScopeRequestCards({ style }: { readonly style?: StyleProp<ViewStyle> }) {
+  const router = useRouter()
+  const text = useText()
+  const locale = useLocale()
+  const [pending, setPending] = useState<readonly ScopeRequest[]>([])
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true
+      scopeRequests
+        .listMine()
+        .then((list) => {
+          if (active) setPending(list)
+        })
+        .catch(() => undefined)
+      return () => {
+        active = false
+      }
+    }, []),
+  )
+
+  return pending.map((request) => (
+    <ContentRow
+      key={request.id}
+      preview={<GymMark name={request.organization_name} size={40} />}
+      name={text.gyms.request.asks(request.organization_name)}
+      caption={text.gyms.seeAndDecide(
+        invitationExpiry(request.expires_at, text.invitation, locale),
+      )}
+      onPress={() =>
+        router.push({
+          pathname: '/scope-requests/[scopeRequestId]',
+          params: { scopeRequestId: request.id },
+        })
+      }
+      {...(style ? { style } : {})}
+    />
+  ))
 }
 
 const styles = StyleSheet.create({

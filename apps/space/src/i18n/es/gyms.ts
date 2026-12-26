@@ -50,6 +50,26 @@ export const gyms = {
     gymEnded: 'El gimnasio terminó la relación',
     changed: 'Cambió la relación',
   },
+  /** What a gym asks for after the relationship began, and her answer (HU-SP-134). */
+  request: {
+    asks: (gym: string) => `${gym} te pide algo más`,
+    asksYou: 'te pide compartir algo más',
+    title: 'Decide qué más pueden ver',
+    intro:
+      'Mientras no respondas, no cambia nada. Responde cada cosa por separado: puedes aceptar unas y otras no.',
+    raise: 'Hoy lo ven solo en lectura. Te piden poder hacer cambios a tu plan.',
+    acceptLabel: (scope: string) => `Aceptar ${scope}`,
+    confirm: (accepted: number, total: number) =>
+      `Confirmar · aceptas ${String(accepted)} de ${String(total)}`,
+    unchosen:
+      'Lo que no aceptes sigue como está hoy, y no te lo pueden volver a pedir durante 30 días.',
+    removable: 'Lo que aceptes lo puedes quitar cuando quieras en Perfil.',
+    gone: 'Esta solicitud ya no está abierta',
+    goneBody:
+      'Venció, ya la respondiste o la relación con el gimnasio terminó. No cambió nada más.',
+    loadFailed: 'No pudimos abrir la solicitud. Revisa tu conexión.',
+    decideFailed: 'No pudimos guardar tus respuestas. Inténtalo de nuevo.',
+  },
   relationship: {
     loadFailed: 'No pudimos cargar esta relación. Revisa tu conexión.',
     endFailed: 'No pudimos terminar la relación. Inténtalo de nuevo.',
