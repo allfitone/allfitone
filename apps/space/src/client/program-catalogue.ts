@@ -228,20 +228,6 @@ export function programEyebrow(
 }
 
 /**
- * Whether an exercise of the split opens its sheet. The sheet is the catalogue's, and a
- * gym may plan a movement of its own, which the catalogue does not hold and cannot
- * show. Allfit's programmes plan only the catalogue, so theirs open without waiting.
- */
-export function opensExercise(
-  detail: Partial<Pick<AllfitV1Schemas['SpaceProgramDetail'], 'managed_by'>>,
-  movementId: string | null,
-  catalogue: ReadonlyMap<string, unknown>,
-): movementId is string {
-  if (movementId === null) return false
-  return detail.managed_by ? catalogue.has(movementId) : true
-}
-
-/**
  * Los minutos que el encabezado del detalle anuncia por sesión.
  *
  * **El promedio de los días y no el total del programa.** Lo que alguien está decidiendo

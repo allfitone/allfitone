@@ -65,7 +65,6 @@ import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import type { ProgramDetail } from '../../src/client/programs'
 import {
-  opensExercise,
   programEyebrow,
   sessionMinutes,
   targetLabel,
@@ -302,7 +301,8 @@ export default function ProgramVersion() {
             >
               {days.map((day, index) => (
                 <DayCard
-                  key={day.day}
+                  // A gym may plan two sessions on one day, so the day alone is not a key.
+                  key={`${String(day.day)}-${String(index)}`}
                   day={day}
                   ordinal={index + 1}
                   open={index === openDay}
@@ -342,7 +342,7 @@ export default function ProgramVersion() {
                         picture={movementId ? (previews.get(movementId) ?? null) : null}
                         // Push, so volver lands back here with the same day open.
                         onPress={
-                          opensExercise(detail, movementId, previews)
+                          movementId
                             ? () =>
                                 router.push({
                                   pathname: '/routines/exercises/[movementId]',

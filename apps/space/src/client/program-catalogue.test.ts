@@ -6,7 +6,6 @@ import {
   cardsFor,
   catalogueList,
   dayFigures,
-  opensExercise,
   posterCaption,
   programEyebrow,
   sessionMinutes,
@@ -463,14 +462,5 @@ describe('Whose programme the detail says it is', () => {
   test('T-SPC-UNIT-992 an answer that does not say whose it is stays the catalogue’s', () => {
     // An API one deploy behind the app sends neither field.
     expect(programEyebrow({}, words)).toBe('PROGRAMA DE ALLFIT ONE')
-  })
-
-  test('T-SPC-UNIT-993 a gym’s own movement does not open the catalogue’s sheet', () => {
-    const held = new Map<string, string | null>([['squat', null]])
-    expect(opensExercise({ managed_by: 'Allfit Gym' }, 'squat', held)).toBe(true)
-    expect(opensExercise({ managed_by: 'Allfit Gym' }, 'gym-only', held)).toBe(false)
-    // The catalogue's own programme opens at once, before the library has answered.
-    expect(opensExercise({ managed_by: null }, 'squat', new Map())).toBe(true)
-    expect(opensExercise({ managed_by: null }, null, held)).toBe(false)
   })
 })
