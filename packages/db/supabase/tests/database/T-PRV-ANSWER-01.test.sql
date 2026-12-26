@@ -8,7 +8,8 @@
 --     since the day she first shared, now standing on her new answer;
 --   · a yes to a category she did not share opens a grant; a no opens and closes nothing;
 --   · declining a raise does not read as no longer sharing;
---   · every answer is kept against the option it answered, and an answer is final;
+--   · every answer is kept against the option it answered, and a yes is final
+--     (a no that becomes a yes is `T-PRV-ANSWER-33`);
 --   · a lapsed request, or one of a relationship that ended, cannot be answered.
 --
 -- The scope versions are 901 and up so this runs beside scopes a local seed published.
@@ -303,15 +304,15 @@ select is(
 
 select is(
   pg_temp.failure(format($q$select * from pg_temp.answer('019e5300-0000-7000-8000-000000000001', %L,
-    '{"health_context":"accepted"}')$q$, :'ana_request')),
+    '{"nutrition_intake":"rejected"}')$q$, :'ana_request')),
   '23514 ',
-  'T-PRV-ANSWER-18 an answer is final');
+  'T-PRV-ANSWER-18 a yes is final');
 
 select pg_temp.act('019e5300-0000-7000-8000-000000000001');
 select is(
-  (select count(*)::integer from privacy.list_my_scope_requests('019e5300-0000-7000-8000-000000000001')),
-  0,
-  'T-PRV-ANSWER-19 once answered it no longer waits');
+  (select array_agg(status) from privacy.list_my_scope_requests('019e5300-0000-7000-8000-000000000001')),
+  array['decided'],
+  'T-PRV-ANSWER-19 once answered it no longer waits: it reads as answered while her no may change');
 
 select is(
   (select array[(event.payload -> 'accepted_scope_codes')::text, (event.payload -> 'rejected_scope_codes')::text,
