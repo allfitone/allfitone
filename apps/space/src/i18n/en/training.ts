@@ -46,6 +46,7 @@ export const training: Dictionary['training'] = {
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     yours: 'Yours',
     allfits: 'By Allfit One',
+    from: (gym) => `By ${gym}`,
     noEnd: 'no end date',
     weeks: (count) => (count === 1 ? '1 week' : `${String(count)} weeks`),
     dayCount: (count) => (count === 1 ? '1 day' : `${String(count)} days`),
