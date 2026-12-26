@@ -2,7 +2,13 @@ import type { Dictionary } from '../es'
 
 export const training: Dictionary['training'] = {
   expired: 'Your session expired. Sign in again to continue.',
-  tabs: { today: 'Today', train: 'Training', food: 'Food', profile: 'Profile' },
+  tabs: {
+    today: 'Home',
+    train: 'Training',
+    food: 'Food',
+    progress: 'Progress',
+    profile: 'Profile',
+  },
   header: { close: 'Close', rename: 'Rename' },
   week: {
     today: 'TODAY',
@@ -181,7 +187,7 @@ export const training: Dictionary['training'] = {
     signIn: 'Sign in',
     loading: 'Loading your day…',
     free: 'Free training',
-    freeOffer: 'No program, you log as you go',
+    freeOffer: 'You log as you go',
     freeWaiting: 'You have one in progress: tap to go back',
     history: 'History',
     seeEverything: 'See all',
@@ -202,6 +208,43 @@ export const training: Dictionary['training'] = {
     training: 'Training',
     sets: (count) => (count === 1 ? 'Set' : 'Sets'),
     lifted: 'Lifted',
+    sessions: (count) => (count === 1 ? '1 session' : `${String(count)} sessions`),
+    dayAhead: (weekday, day, month) => {
+      const name =
+        ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekday] ??
+        ''
+      if (month === null) return `${name} ${String(day)}`
+      return `${name}, ${
+        [
+          'January',
+          'February',
+          'March',
+          'April',
+          'May',
+          'June',
+          'July',
+          'August',
+          'September',
+          'October',
+          'November',
+          'December',
+        ][month] ?? ''
+      } ${String(day)}`
+    },
+    startsOn: (day) => `Starts on ${day}`,
+    from: (name) => `From ${name}`,
+    firstSession: 'First session',
+    seeProgram: 'See the program',
+    doneToday: 'Done today',
+    seeSummary: 'See summary',
+    next: (day) => ({ before: 'Next: ', after: `, on ${day}` }),
+    restToday: 'Rest day',
+    food: {
+      today: 'Today',
+      log: 'Log a meal',
+      open: (figure, line) => `Food: ${figure} kcal. ${line}`,
+    },
+    openNote: 'Open what Spot noted',
   },
   train: {
     title: 'Training',

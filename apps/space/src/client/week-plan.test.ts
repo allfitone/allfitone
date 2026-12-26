@@ -46,6 +46,7 @@ function plan(sessions: WeekRoutine[]): WeekPlan {
     program_week: 2,
     week_starts_on: '2026-08-31',
     sessions,
+    next_session: null,
   }
 }
 
