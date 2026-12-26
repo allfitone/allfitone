@@ -48,6 +48,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { Fragment } from 'react'
 
+import { ClientScopeRequestPanel } from './client-scope-request'
 import { ClientScreenStrip } from './client-screen-strip'
 import { useOrganizationContext } from './organization-context'
 import { WorkspacePageHeader } from './workspace-page-header'
@@ -142,6 +143,14 @@ export function ClientCardScreen() {
       {card.withdrawn.length > 0 ? (
         <WithdrawnPanel withdrawn={card.withdrawn} catalog={catalogQuery.data?.items} />
       ) : null}
+      {/* Last, after what she shares and what she took back: asking comes once
+          the coach has read what he already has. */}
+      <ClientScopeRequestPanel
+        organizationId={current.organization_id}
+        relationshipId={card.relationship.id}
+        displayName={card.display_name}
+        catalog={catalogQuery.data?.items}
+      />
     </div>
   )
 }

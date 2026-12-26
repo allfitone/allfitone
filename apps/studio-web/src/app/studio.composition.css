@@ -1645,6 +1645,41 @@
   flex: 1;
 }
 
+/* ----------------------------------------------------------- scope request */
+
+/* What waits, her last answer and the form are three things in one card: the
+   same gap between them as between the fields of a form. */
+[data-client-scope-request-body],
+[data-client-scope-request-waiting],
+[data-client-scope-request-answer] {
+  display: grid;
+  min-width: 0;
+  gap: var(--afo-space-4);
+}
+
+/* What is asked, as a list a coach can read back before confirming. */
+[data-client-scope-request-lines] {
+  display: grid;
+  gap: var(--afo-space-2);
+  padding-inline-start: var(--afo-space-5);
+  list-style: disc;
+  font-weight: var(--afo-font-weight-medium);
+}
+
+/* The level belongs to the row above it, so it sits under its text and not
+   under the checkbox. */
+[data-client-scope-request-level-field] {
+  max-width: 24rem;
+  padding-inline-start: var(--afo-space-6);
+}
+
+[data-client-scope-request-blocked],
+[data-client-scope-request-nothing],
+[data-client-scope-request-consequence] {
+  color: var(--afo-color-text-muted);
+  font-size: var(--afo-font-size-sm);
+}
+
 /* ----------------------------------------------------------------- confirm */
 
 /* Two answers that say what each does are long: side by side they need more

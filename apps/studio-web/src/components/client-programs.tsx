@@ -58,6 +58,7 @@ import { useParams } from 'next/navigation'
 
 import { ClientProgramAssignment } from './client-program-assignment'
 import { ClientProgramCancellation } from './client-program-cancellation'
+import { AssignPermissionAsk } from './client-scope-request'
 import { ClientSessionReschedule } from './client-session-reschedule'
 import { ClientScreenStrip } from './client-screen-strip'
 import { useOrganizationContext } from './organization-context'
@@ -66,7 +67,6 @@ import { formatCalendarDay } from '@/lib/calendar-day'
 import { clientProgramsPath, clientCardPath } from '@/lib/client-card'
 import {
   assignPermission,
-  assignPermissionNote,
   plantedZone,
   type AssignPermission,
 } from '@/lib/client-program-assignment'
@@ -232,10 +232,12 @@ export function ClientProgramsScreen() {
           zoneIsHers={her.fromHer}
         />
       ) : (
-        <Alert variant="warning" live="polite" data-client-programs-cannot-assign>
-          <AlertTitle>No le puedes asignar un programa</AlertTitle>
-          <AlertDescription>{assignPermissionNote(permission)}</AlertDescription>
-        </Alert>
+        <AssignPermissionAsk
+          organizationId={organizationId}
+          relationshipId={card.relationship.id}
+          displayName={card.display_name}
+          permission={permission}
+        />
       )}
     </div>
   )
