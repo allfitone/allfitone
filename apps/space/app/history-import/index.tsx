@@ -45,6 +45,7 @@ import {
   runImport,
   type HistoryFile,
 } from '../../src/client/history-import-transport'
+import { hasSharedFile, readSharedFile } from '../../src/client/shared-file'
 import { deviceTimezone } from '../../src/client/timezone'
 import { RowCard } from '../../src/components/gym-ui'
 import {
@@ -145,6 +146,13 @@ export default function HistoryImportStart() {
   )
 
   const choose = () => void take(pickHistoryFile)
+
+  // Shared from the other app's own export: it is read the moment the screen is up.
+  useFocusEffect(
+    useCallback(() => {
+      if (hasSharedFile()) void take(readSharedFile)
+    }, [take]),
+  )
 
   const staged = stage.kind === 'staged' ? stage : null
   const confirm = staged?.document.preview
