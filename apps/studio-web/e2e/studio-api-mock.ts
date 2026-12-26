@@ -158,6 +158,17 @@ export interface StudioApiFixture {
   /** `stale` answers `422` to any request carrying a cursor, as a moved list does. */
   assignmentsCursor: 'ok' | 'stale'
   /**
+   * What `OP-PRV-027` answers about her: per category what she shares and what
+   * may still be asked, the request that waits and her last answer. `null` is
+   * the `403` of a caller who may not ask.
+   */
+  scopeRequests: ScopeRequestStateFixture | null
+  /**
+   * Which answer `OP-PRV-026` gives. `created` makes the request wait, so the
+   * next read shows it; the rest are the refusals the screen puts into words.
+   */
+  scopeRequestOutcome: 'created' | 'conflict' | 'validation-failed' | 'forbidden' | 'not-found'
+  /**
    * Which answer `OP-PLN-010` gives. `created` and `overlaps` are the two
    * successes — an overlap warns and never blocks — and the rest are the
    * refusals the function can raise, including its three distinct `422` codes.
@@ -1217,6 +1228,97 @@ export const clientCard = {
     },
   ],
   withdrawn: [{ scope_code: 'body_progress', withdrawn_at: '2026-01-20T14:05:00.000Z' }],
+}
+
+interface ScopeRequestFixture {
+  id: string
+  relationship_id: string
+  status: 'pending' | 'decided' | 'expired'
+  requested_at: string
+  expires_at: string
+  decided_at: string | null
+  options: {
+    scope_code: string
+    display_name: string
+    access_level: 'read' | 'contribute'
+    decision: 'accepted' | 'rejected' | null
+  }[]
+}
+
+export interface ScopeRequestStateFixture {
+  relationship_id: string
+  scopes: {
+    scope_code: string
+    display_name: string
+    description: string
+    purpose: string
+    shared_access_level: 'read' | 'contribute' | null
+    requestable_access_levels: ('read' | 'contribute')[]
+    blocked_until: string | null
+  }[]
+  pending: ScopeRequestFixture | null
+  last_answered: ScopeRequestFixture | null
+}
+
+/* A card a test swaps in decides what can be asked; a refusal in its place does not. */
+function scopeRequestCard(value: unknown): Parameters<typeof scopeRequestStateFor>[0] | null {
+  const card = objectValue(value)
+  const relationship = objectValue(card.relationship)
+  if (typeof relationship.id !== 'string' || !Array.isArray(card.sections)) return null
+  return {
+    relationship: { id: relationship.id },
+    sections: card.sections.map((entry: unknown) => {
+      const section = objectValue(entry)
+      return {
+        scope_code: typeof section.scope_code === 'string' ? section.scope_code : '',
+        access_level: typeof section.access_level === 'string' ? section.access_level : 'read',
+      }
+    }),
+  }
+}
+
+/*
+ * `OP-PRV-027` for the person of `clientCard`, derived from that card so the
+ * two cannot disagree: what a section shares is what this says she shares.
+ * Only the training and the nutrition goals admit `contribute`, as the
+ * published versions do. Nothing waits and nothing is closed.
+ */
+export function scopeRequestStateFor(card: {
+  relationship: { id: string }
+  sections: readonly { scope_code: string; access_level: string }[]
+}): ScopeRequestStateFixture {
+  const raisable = new Set(['relationship_training', 'nutrition_guidance'])
+  return {
+    relationship_id: card.relationship.id,
+    scopes: informationCategoryCatalog.map((category) => {
+      const section = card.sections.find((entry) => entry.scope_code === category.scope_code)
+      const shared =
+        section?.access_level === 'contribute'
+          ? ('contribute' as const)
+          : section
+            ? ('read' as const)
+            : null
+      const levels: ('read' | 'contribute')[] = raisable.has(category.scope_code)
+        ? ['read', 'contribute']
+        : ['read']
+      return {
+        scope_code: category.scope_code,
+        display_name: category.display_name,
+        description: category.description,
+        purpose: category.default_purpose,
+        shared_access_level: shared,
+        requestable_access_levels:
+          shared === 'contribute'
+            ? []
+            : shared === 'read'
+              ? levels.filter((level) => level === 'contribute')
+              : levels,
+        blocked_until: null,
+      }
+    }),
+    pending: null,
+    last_answered: null,
+  }
 }
 
 /**
@@ -3874,6 +3976,8 @@ export function createStudioApiFixture(
     clientProgress: structuredClone(clientProgress),
     relationshipAssignments: structuredClone(relationshipAssignments),
     assignmentsCursor: 'ok',
+    scopeRequests: scopeRequestStateFor(scopeRequestCard(overrides.clientCard) ?? clientCard),
+    scopeRequestOutcome: 'created',
     assignOutcome: 'created',
     cancelAssignmentOutcome: 'cancelled',
     rescheduleOutcome: 'moved',
@@ -5694,6 +5798,49 @@ function defaultResponse(
     // the gym has that person as a client.
     if (fixture.clientCard === null) return { status: 404, body: error('not-found') }
     return { status: 200, body: fixture.clientCard }
+  }
+  if (
+    /^\/studio\/v1\/organizations\/[^/]+\/relationships\/[^/]+\/scope-requests$/.test(request.path)
+  ) {
+    const state = fixture.scopeRequests
+    if (state === null) return { status: 403, body: error('forbidden') }
+    if (request.method === 'GET') return { status: 200, body: state }
+    if (request.method === 'POST') {
+      const outcome = fixture.scopeRequestOutcome
+      if (outcome === 'forbidden') return { status: 403, body: error('forbidden') }
+      if (outcome === 'not-found') return { status: 404, body: error('not-found') }
+      if (outcome === 'conflict') return { status: 409, body: error('conflict') }
+      if (outcome === 'validation-failed') {
+        return { status: 422, body: error('validation-failed') }
+      }
+      /*
+       * It waits from here on, as in PostgreSQL: the read that follows the
+       * command is what tells the screen, so a fixture that answered the
+       * request and forgot it would let a screen ship that never refreshes.
+       */
+      const asked = objectValue(request.body).scopes
+      const requested: ScopeRequestFixture = {
+        id: '01991600-7000-7000-8000-000000000a01',
+        relationship_id: state.relationship_id,
+        status: 'pending',
+        requested_at: '2026-12-25T19:00:00.000Z',
+        expires_at: '2027-01-01T19:00:00.000Z',
+        decided_at: null,
+        options: (Array.isArray(asked) ? asked : []).map((entry: unknown) => {
+          const ask = objectValue(entry)
+          const code = typeof ask.scope_code === 'string' ? ask.scope_code : ''
+          return {
+            scope_code: code,
+            display_name:
+              state.scopes.find((scope) => scope.scope_code === code)?.display_name ?? code,
+            access_level: ask.access_level === 'contribute' ? 'contribute' : 'read',
+            decision: null,
+          }
+        }),
+      }
+      state.pending = requested
+      return { status: 201, body: requested }
+    }
   }
   if (
     request.method === 'GET' &&
