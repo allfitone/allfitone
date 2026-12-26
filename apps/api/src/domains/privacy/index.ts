@@ -10,6 +10,8 @@ export { backofficePrivacyRoutes } from './handlers/backoffice.js'
 export { spacePrivacyRoutes } from './handlers/space.js'
 export { studioPrivacyRoutes } from './handlers/studio.js'
 export { studioHistoricalAccessRoutes } from './handlers/studio-historical-access.js'
+export { spaceScopeRequestRoutes } from './handlers/space-scope-requests.js'
+export { studioScopeRequestRoutes } from './handlers/studio-scope-requests.js'
 export {
   accessLogService,
   erasureRequestService,

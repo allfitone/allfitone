@@ -3600,6 +3600,36 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/relationships/{relationshipId}/scope-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what could be asked of a client, and what was asked
+     * @description TECH-452. For the professional who attends her: every published category with what she shares in this relationship, the levels above it that can still be asked, and until when her last no holds a new request back. With it, the request that waits for her answer and the last one she answered.
+     *
+     *     It says the state of each permission and nothing a permission covers, so it writes no access event. A client the caller does not attend answers 404, and a relationship that ended answers 409.
+     */
+    get: operations['readRelationshipScopeRequests']
+    put?: never
+    /**
+     * Ask a client the organization already has for more
+     * @description TECH-452. The professional who attends her, holding `invite_clients`, asks for a category she does not share or for a higher level of one she does. Nothing changes until she answers in Space: what she shares stays exactly as it was.
+     *
+     *     The body names categories and levels only. The wording she will read and the purpose are the catalogue's, frozen into the request as they stand. Asking for what is already in force, for a level the published version does not admit or for a category nobody published answers 422.
+     *
+     *     One request waits at a time and lapses after seven days; a second one while the first waits answers 409. A category she declined or took back cannot be asked again for thirty days, which also answers 409: `blocked_until` in the read says until when. A relationship that ended answers 409.
+     */
+    post: operations['requestRelationshipScopes']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/planned-sessions/{plannedSessionId}': {
     parameters: {
       query?: never
@@ -4906,6 +4936,48 @@ export interface paths {
      * @description Only that grant; the others and her own data stay as they were (ADR-012). A revoked grant never comes back: sharing again takes a new consent. Somebody else's grant reads as one that does not exist, and a grant already revoked by another command is a conflict.
      */
     post: operations['revokeConsentGrant']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/scope-requests': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What her gyms ask her to share, waiting for her answer
+     * @description TECH-452. The requests a gym she is a client of made and she has not answered: each category with the level asked, the wording frozen when it was asked and what she shares there today. Only her own. A request that lapsed, or one of a relationship that ended, is not listed.
+     */
+    get: operations['listMySpaceScopeRequests']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/space/v1/scope-requests/{scopeRequestId}/decision': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Answer what a gym asks, category by category
+     * @description TECH-452. One call answers every category of the request. A yes to a category she did not share opens a grant at the level asked; a yes to a higher level raises the grant she already has, which stays the same grant; a no opens and closes nothing. Every answer is kept against the option it answered.
+     *
+     *     An answer is final: a request already answered or lapsed is a conflict, and so is one of a relationship that ended. Somebody else's request reads as one that does not exist. A category that was not asked answers 422.
+     */
+    post: operations['decideMySpaceScopeRequest']
     delete?: never
     options?: never
     head?: never
@@ -12502,6 +12574,134 @@ export interface components {
       revoked_at: string
     }
     /**
+     * @description `pending` while it waits for her answer, `decided` once she answered and `expired` when seven days passed without one.
+     * @enum {string}
+     */
+    ScopeRequestStatus: 'pending' | 'decided' | 'expired'
+    ScopeRequestOption: {
+      scope_code: components['schemas']['ScopeCode']
+      /** @description The category's name as it was frozen into the request. */
+      display_name: string | null
+      access_level: components['schemas']['AccessLevel']
+      /**
+       * @description Null until the person answers this category.
+       * @enum {string|null}
+       */
+      decision: 'accepted' | 'rejected' | null
+    }
+    /**
+     * @description What an organization asked of one client it already has, and how it stands.
+     * @example {
+     *       "id": "018f6f8d-2b00-7a00-8000-000000000a01",
+     *       "relationship_id": "018f6f8d-2b00-7a00-8000-000000000701",
+     *       "status": "pending",
+     *       "requested_at": "2026-12-26T09:00:00-05:00",
+     *       "expires_at": "2027-01-02T09:00:00-05:00",
+     *       "decided_at": null,
+     *       "options": [
+     *         {
+     *           "scope_code": "relationship_training",
+     *           "display_name": "Entrenamiento con el gimnasio",
+     *           "access_level": "contribute",
+     *           "decision": null
+     *         }
+     *       ]
+     *     }
+     */
+    ScopeRequest: {
+      id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['UuidV7']
+      status: components['schemas']['ScopeRequestStatus']
+      /** Format: date-time */
+      requested_at: string
+      /** Format: date-time */
+      expires_at: string
+      /** Format: date-time */
+      decided_at: string | null
+      options: components['schemas']['ScopeRequestOption'][]
+    }
+    /** @description The categories and levels to ask for, each category once. Neither the wording nor the purpose travels: both are the catalogue's. */
+    ScopeRequestCreate: {
+      scopes: {
+        scope_code: components['schemas']['ScopeCode']
+        access_level: components['schemas']['AccessLevel']
+      }[]
+    }
+    /** @description One published category seen from one relationship. `requestable_access_levels` is empty when she already shares all the published version admits. */
+    RequestableScope: {
+      scope_code: components['schemas']['ScopeCode']
+      display_name: string
+      description: string
+      purpose: string
+      /** @description What she shares in this relationship today; null when nothing. */
+      shared_access_level: components['schemas']['AccessLevel'] | null
+      requestable_access_levels: components['schemas']['AccessLevel'][]
+      /**
+       * Format: date-time
+       * @description Set while her last no to this category is less than thirty days old: it cannot be asked before this instant.
+       */
+      blocked_until: string | null
+    }
+    RelationshipScopeRequestState: {
+      relationship_id: components['schemas']['UuidV7']
+      scopes: components['schemas']['RequestableScope'][]
+      /** @description The request that waits for her answer, if one does. */
+      pending: components['schemas']['ScopeRequest'] | null
+      /** @description The most recent request she answered, with her answer to each category. */
+      last_answered: components['schemas']['ScopeRequest'] | null
+    }
+    /** @description One category a gym asks her for. `presented_snapshot` is the wording frozen when it was asked, and `shared_access_level` what she shares there today. */
+    SpaceScopeRequestOption: {
+      scope_code: components['schemas']['ScopeCode']
+      offered_access_level: components['schemas']['AccessLevel']
+      purpose: string
+      presented_snapshot_schema_version: number
+      presented_snapshot: {
+        [key: string]: unknown
+      }
+      shared_access_level: components['schemas']['AccessLevel'] | null
+    }
+    SpaceScopeRequest: {
+      id: components['schemas']['Uuid']
+      relationship_id: components['schemas']['UuidV7']
+      organization_id: components['schemas']['UuidV7']
+      organization_name: string
+      /** Format: date-time */
+      requested_at: string
+      /** Format: date-time */
+      expires_at: string
+      options: components['schemas']['SpaceScopeRequestOption'][]
+    }
+    SpaceScopeRequestList: {
+      data: components['schemas']['SpaceScopeRequest'][]
+    }
+    SpaceScopeRequestDecisionCreate: {
+      /** @description One answer per category asked, keyed by scope code. A category left out counts as rejected: silence is not consent. */
+      scope_decisions: {
+        [key: string]: 'accepted' | 'rejected'
+      }
+    }
+    /**
+     * @example {
+     *       "id": "018f6f8d-2b00-7a00-8000-000000000a01",
+     *       "status": "decided",
+     *       "relationship_id": "018f6f8d-2b00-7a00-8000-000000000701",
+     *       "organization_id": "018f6f8d-2b00-7a00-8000-000000000101",
+     *       "granted_scope_codes": [
+     *         "relationship_training"
+     *       ]
+     *     }
+     */
+    SpaceScopeRequestDecision: {
+      id: components['schemas']['Uuid']
+      /** @constant */
+      status: 'decided'
+      relationship_id: components['schemas']['UuidV7']
+      organization_id: components['schemas']['UuidV7']
+      /** @description The categories she said yes to. */
+      granted_scope_codes: components['schemas']['ScopeCode'][]
+    }
+    /**
      * @description The published nutrients. Energy, macros, fibre and water; the detail of a label (saturated and trans fat, cholesterol, sodium, sugars); and vitamins and minerals. Each is written in its own unit only.
      * @enum {string}
      */
@@ -16063,6 +16263,7 @@ export interface components {
     CorrectionProposalStatusFilter: components['schemas']['CorrectionProposalStatus']
     PersonId: components['schemas']['Uuid']
     GrantId: components['schemas']['Uuid']
+    ScopeRequestId: components['schemas']['Uuid']
     MealId: components['schemas']['Uuid']
     GoalVersionId: components['schemas']['Uuid']
     CatalogActivityTypeId: components['schemas']['Uuid']
@@ -22794,6 +22995,78 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  readRelationshipScopeRequests: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What she shares, what can be asked and what was asked */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RelationshipScopeRequestState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  requestRelationshipScopes: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        relationshipId: components['parameters']['RelationshipId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ScopeRequestCreate']
+      }
+    }
+    responses: {
+      /** @description The request waits for her answer */
+      201: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ScopeRequest']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   reschedulePlannedSession: {
     parameters: {
       query?: never
@@ -24992,6 +25265,70 @@ export interface operations {
       404: components['responses']['NotFound']
       409: components['responses']['Conflict']
       410: components['responses']['CommandEffectDisposed']
+    }
+  }
+  listMySpaceScopeRequests: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requests that wait for her */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceScopeRequestList']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  decideMySpaceScopeRequest: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        scopeRequestId: components['parameters']['ScopeRequestId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceScopeRequestDecisionCreate']
+      }
+    }
+    responses: {
+      /** @description The request is answered */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceScopeRequestDecision']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      422: components['responses']['ValidationFailed']
+      503: components['responses']['UpstreamUnavailable']
     }
   }
   hideMyExecution: {
