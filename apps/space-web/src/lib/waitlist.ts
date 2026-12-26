@@ -1,18 +1,11 @@
 /**
- * The Allfit Space waitlist, as the owner's launch strategy sets it (internal
- * document «Estrategia de lanzamiento de Allfit Space», v1.2, 13 November 2026):
+ * The Allfit Space waitlist: the first 100 people who join and confirm their email
+ * are its Founding Members, numbered #001 to #100 in the order they confirm. They
+ * get the number, the early access and the founder price. The list had referral
+ * links, levels and rewards too, until the owner dropped them in December 2026.
  *
- * - The first 100 people who join and confirm their email are its Founding
- *   Members, numbered #001 to #100 in the order they confirm.
- * - Everyone gets a link and a code of their own. The people who join through
- *   them count toward the referral levels below once active after launch: an
- *   account and workouts or meals logged on 5 different days of their first 14
- *   (the owner's rule since 18 November 2026; v1.2 said 3 records). Levels add
- *   up: the person gets the reward of every level they reach (ADR-050).
- *
- * The rules that need a database (the confirmation email, the numbering, which
- * referrals count) belong to the API. This module only holds what the page
- * shows and sends.
+ * The rules that need a database (the confirmation email, the numbering) belong
+ * to the API. This module only holds what the page shows and sends.
  *
  * Ported from www.allfit.one, where the form was first built, when the owner
  * moved the waitlist here in November 2026. The two copies are not shared: www
@@ -20,7 +13,6 @@
  */
 
 import type { Locale } from './locale'
-import { SITE_URL } from './site'
 
 /** The waitlist page, under each locale: `/es/waitlist`, `/en/waitlist`. */
 export const WAITLIST_PATH = '/waitlist'
@@ -30,7 +22,7 @@ export const WAITLIST_PATH = '/waitlist'
  * The worker writes these exact paths (`apps/worker/src/waitlist-emails.ts`).
  */
 export const CONFIRM_PATH = `${WAITLIST_PATH}/confirm`
-export const REFERRALS_PATH = `${WAITLIST_PATH}/referrals`
+export const PLACE_PATH = `${WAITLIST_PATH}/place`
 export const LEAVE_PATH = `${WAITLIST_PATH}/leave`
 
 /**
@@ -38,30 +30,6 @@ export const LEAVE_PATH = `${WAITLIST_PATH}/leave`
  * forwards to the API from the server (`waitlist-relay.ts`), so the API stays off the browser.
  */
 export const WAITLIST_ENDPOINT = '/api/waitlist'
-
-/** Referral levels, keyed by the number of people it takes. The copy uses the same keys. */
-export const REFERRAL_LEVELS = [5, 15, 30, 100] as const
-export type ReferralLevel = (typeof REFERRAL_LEVELS)[number]
-
-/** The query parameter a referral link carries: `/es/waitlist?ref=KEVIN7QH`. */
-export const REFERRAL_PARAM = 'ref'
-
-/** A referral code: 4 to 16 letters and digits, so it reads aloud and survives a URL. */
-export function normalizeReferralCode(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const code = value.trim().toUpperCase()
-  return /^[A-Z0-9]{4,16}$/.test(code) ? code : null
-}
-
-/** The link a person shares. It opens the waitlist page, made for joining, in their language. */
-export function referralLink(locale: Locale, code: string): string {
-  return `${SITE_URL}/${locale}${WAITLIST_PATH}?${REFERRAL_PARAM}=${encodeURIComponent(code)}`
-}
-
-/** WhatsApp's share link with the message prefilled; it opens the app or WhatsApp Web. */
-export function whatsappShareUrl(message: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(message)}`
-}
 
 /** Loose on purpose: the confirmation email proves the address; this only catches typos. */
 export function isPlausibleEmail(value: string): boolean {
@@ -97,27 +65,18 @@ export interface WaitlistEntry {
   email: string
   /** Ley 1581 de 2012: the person authorized processing their data under the privacy policy. */
   consent: true
-  /** The code of whoever invited them, read from the link they arrived with. */
-  referredBy: string | null
   campaign: Campaign
   /** The language of the page they joined from, for the emails that follow. */
   locale: Locale
 }
 
-/**
- * What joining answers. A new address gets its code and counter on screen. An address
- * already on the list gets neither: they go to its inbox, which only its owner reads.
- */
-export type WaitlistJoinResult =
-  | { status: 'joined'; code: string; referrals: number; activeReferrals: number }
-  | { status: 'already_listed' }
+/** What joining answers: a new address, or one that was already on the list. */
+export interface WaitlistJoinResult {
+  status: 'joined' | 'already_listed'
+}
 
-/** What a private link shows: the person's own code and counter, and whether they confirmed. */
+/** What a private link shows: whether the person confirmed, and the number they hold. */
 export interface WaitlistLink {
-  code: string
-  referrals: number
-  /** Those among them the rewards count. Nobody before the launch. */
-  activeReferrals: number
   confirmed: boolean
   /** Their Founding Member number, 1 to 100, when they hold one. */
   foundingNumber: number | null
@@ -139,9 +98,6 @@ export class WaitlistRequestError extends Error {
   }
 }
 
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0
-
 const fieldsOf = (body: unknown): Record<string, unknown> =>
   typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
 
@@ -160,63 +116,18 @@ export function foundingNumberLabel(value: number): string {
   return `#${String(value).padStart(3, '0')}`
 }
 
-/** The words of the active count: toward a level, one short of it, and past the last. */
-export interface ActiveReferralsCopy {
-  active: string
-  activeOne: string
-  activeAll: string
-}
-
-/** «Activos: 3. Te faltan 2 para 1 mes de Allfit Pro.»: the active count and its next level. */
-export function activeReferralsLine(
-  copy: ActiveReferralsCopy,
-  rewards: Record<ReferralLevel, string>,
-  active: number,
-): string {
-  const count = String(active)
-  const level = REFERRAL_LEVELS.find((candidate) => candidate > active)
-  if (level === undefined) return copy.activeAll.replace('{count}', count)
-  const missing = level - active
-  return (missing === 1 ? copy.activeOne : copy.active)
-    .replace('{count}', count)
-    .replace('{missing}', String(missing))
-    .replace('{reward}', rewards[level])
-}
-
-// Absent while an older API answers, and nobody is active then.
-const activeOf = (value: unknown): number => (isCount(value) ? value : 0)
-
-/** Reads joining's answer, refusing anything that is not one of its two shapes. */
+/** Reads joining's answer, refusing anything that is not one of its two outcomes. */
 export function parseJoin(body: unknown): WaitlistJoinResult {
-  const { status, referral_code: code, referrals, active_referrals: active } = fieldsOf(body)
-  if (status === 'already_listed') return { status }
-  const valid = normalizeReferralCode(code)
-  if (status === 'joined' && valid && isCount(referrals)) {
-    return { status, code: valid, referrals, activeReferrals: activeOf(active) }
-  }
+  const { status } = fieldsOf(body)
+  if (status === 'joined' || status === 'already_listed') return { status }
   throw new WaitlistRequestError('unavailable')
 }
 
-/** Reads a private link's answer, refusing anything without a code and a count. */
+/** Reads a private link's answer, refusing anything that does not say whether they confirmed. */
 export function parseLink(body: unknown): WaitlistLink {
-  const {
-    referral_code: code,
-    referrals,
-    active_referrals: active,
-    confirmed,
-    founding_number: founding,
-  } = fieldsOf(body)
-  const valid = normalizeReferralCode(code)
-  if (!valid || !isCount(referrals) || typeof confirmed !== 'boolean') {
-    throw new WaitlistRequestError('unavailable')
-  }
-  return {
-    code: valid,
-    referrals,
-    activeReferrals: activeOf(active),
-    confirmed,
-    foundingNumber: foundingNumberOf(founding),
-  }
+  const { confirmed, founding_number: founding } = fieldsOf(body)
+  if (typeof confirmed !== 'boolean') throw new WaitlistRequestError('unavailable')
+  return { confirmed, foundingNumber: foundingNumberOf(founding) }
 }
 
 /** Reads confirming's answer, refusing anything that is not one of its two outcomes. */
@@ -265,7 +176,6 @@ export async function joinWaitlist(entry: WaitlistEntry): Promise<WaitlistJoinRe
     email: entry.email,
     language: entry.locale,
     consent: entry.consent,
-    ...(entry.referredBy ? { referral_code: entry.referredBy } : {}),
     ...(campaign.source ? { utm_source: campaign.source } : {}),
     ...(campaign.medium ? { utm_medium: campaign.medium } : {}),
     ...(campaign.campaign ? { utm_campaign: campaign.campaign } : {}),

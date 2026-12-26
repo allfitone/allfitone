@@ -22,8 +22,6 @@ function founding(
     name: 'Ana Ruiz',
     email: 'ana.ruiz@gmail.com',
     language: 'es',
-    referralCode: 'KEVN7QHX',
-    referrals: 2,
     foundingNumber: 37,
     privateTokenId: PRIVATE_TOKEN_ID,
     tokenKeyVersion: 1,
@@ -90,10 +88,9 @@ test('T-WRK-WL-16 a Founding Member is told their number, with their own links',
   expect(sent[0]?.idempotencyKey).toBe('waitlist-founding-email/event-9')
   expect(sent[0]?.subject).toBe('Eres Founding Member #037 de Allfit Space')
   expect(sent[0]?.text).toContain('Tu número: #037')
-  expect(sent[0]?.text).toContain('http://localhost:3002/es/waitlist?ref=KEVN7QHX')
-  expect(sent[0]?.text).toContain(
-    `http://localhost:3002/es/waitlist/referrals#token=${privateToken}`,
-  )
+  expect(sent[0]?.text).toContain(`http://localhost:3002/es/waitlist/place#token=${privateToken}`)
+  // The list has no referrals: no code, no link to share, no page of counts.
+  expect(sent[0]?.text).not.toMatch(/[?&]ref=|waitlist\/referrals/)
   expect(sent[0]?.text).toContain(`http://localhost:3002/es/waitlist/leave#token=${privateToken}`)
   expect(sent[0]?.text).not.toContain('waitlist/confirm')
 })
@@ -104,7 +101,7 @@ test('T-WRK-WL-17 the email speaks the language the person joined in', async () 
   await processor(founding({ language: 'en', foundingNumber: 100 }), { sent })()
 
   expect(sent[0]?.subject).toBe('You’re Founding Member #100 of Allfit Space')
-  expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist?ref=KEVN7QHX')
+  expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist/place#token=')
 })
 
 test('T-WRK-WL-18 a number its sign-up no longer holds is acknowledged without an email', async () => {

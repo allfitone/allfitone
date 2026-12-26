@@ -11,6 +11,10 @@
  * answers `skipped` for somebody who left in between, who is then never announced.
  * Nothing here logs a name or an address.
  *
+ * **It does not say how the person arrived.** The list had referrals until December 2026
+ * and the notice said whether somebody had invited the person. The database still
+ * answers that; nothing here reads it.
+ *
  * **What the channel holds is outside the list's deletion.** A person who leaves is
  * deleted from the database at once, but a notice already posted stays in the channel
  * for as long as the channel's own retention keeps it. That is set in Slack, not here.
@@ -50,7 +54,6 @@ export interface WaitlistTeamNoticeDelivery {
   /** The `utm_source` of the link the person arrived through, when it had one. */
   source?: string
   language?: 'es' | 'en'
-  referred?: boolean
   confirmedTotal?: number
   /** The Founding Member number the sign-up holds, when it holds one. */
   foundingNumber?: number
@@ -65,7 +68,6 @@ interface ConfirmedSignup {
   email: string
   source: string | undefined
   language: 'es' | 'en'
-  referred: boolean
   confirmedTotal: number
   foundingNumber: number | undefined
 }
@@ -102,7 +104,6 @@ export function createWaitlistTeamNoticeDatabase(sql: postgres.Sql): WaitlistTea
             person_email: string | null
             utm_source: string | null
             language: 'es' | 'en' | null
-            referred: boolean | null
             confirmed_total: number | null
             // Absent until the migration that adds it is deployed.
             founding_number?: number | null
@@ -115,7 +116,6 @@ export function createWaitlistTeamNoticeDatabase(sql: postgres.Sql): WaitlistTea
           ...(row.person_email ? { email: row.person_email } : {}),
           ...(row.utm_source ? { source: row.utm_source } : {}),
           ...(row.language ? { language: row.language } : {}),
-          ...(row.referred === null ? {} : { referred: row.referred }),
           ...(row.confirmed_total === null ? {} : { confirmedTotal: row.confirmed_total }),
           ...(typeof row.founding_number === 'number'
             ? { foundingNumber: row.founding_number }
@@ -176,12 +176,12 @@ export function createWaitlistTeamNoticeBatchProcessor(dependencies: {
 }
 
 function confirmedSignup(delivery: WaitlistTeamNoticeDelivery): ConfirmedSignup | undefined {
-  const { name, email, source, language, referred, confirmedTotal, foundingNumber } = delivery
-  if (!name || !email || !language || referred === undefined) return undefined
+  const { name, email, source, language, confirmedTotal, foundingNumber } = delivery
+  if (!name || !email || !language) return undefined
   if (confirmedTotal === undefined || !Number.isInteger(confirmedTotal) || confirmedTotal < 1) {
     return undefined
   }
-  return { name, email, source, language, referred, confirmedTotal, foundingNumber }
+  return { name, email, source, language, confirmedTotal, foundingNumber }
 }
 
 /** The team reads Spanish. The name is the person's own, as she wrote it when she joined. */
@@ -196,7 +196,6 @@ export function waitlistTeamNotice(confirmed: ConfirmedSignup): TeamNotice {
       { label: 'Correo', value: confirmed.email },
       { label: 'Canal', value: channelName(confirmed.source) },
       { label: 'Idioma', value: LANGUAGE_NAMES[confirmed.language] },
-      { label: 'Cómo llegó', value: confirmed.referred ? 'Invitada por alguien' : 'Por su cuenta' },
       { label: 'Confirmadas en la lista', value: total },
       ...(confirmed.foundingNumber === undefined
         ? []

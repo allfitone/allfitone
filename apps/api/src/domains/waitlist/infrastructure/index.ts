@@ -28,10 +28,12 @@ type JoinRow = {
 export function createWaitlistDatabase(): WaitlistDatabase {
   return {
     async join(input, fingerprints, tokens): Promise<WaitlistJoinResult> {
+      // The sixth argument is the code of whoever invited the person. The list has no
+      // referrals since December 2026, so nobody is recorded as invited: always null.
       const [row] = await database()<JoinRow[]>`
         select * from waitlist.join(
           ${input.name}, ${input.email}, ${input.language}, true, ${input.policyVersion},
-          ${input.inviterCode ?? null}, ${input.utmSource ?? null}, ${input.utmMedium ?? null},
+          ${null}, ${input.utmSource ?? null}, ${input.utmMedium ?? null},
           ${input.utmCampaign ?? null},
           ${Buffer.from(fingerprints.connection)},
           ${fingerprints.device ? Buffer.from(fingerprints.device) : null},

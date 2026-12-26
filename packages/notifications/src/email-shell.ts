@@ -83,6 +83,8 @@ export function invitationEmailHtml(parts: InvitationEmailParts): string {
   const fontUrl = (file: string) => escapeHtml(new URL(file, parts.brandAssetUrl).toString())
   const label = `margin:0 0 8px;font-family:${BODY_FONT};font-size:12px;font-weight:700;line-height:1.25;letter-spacing:2px;color:${c.textOnInverseMuted};`
   const twoFacts = parts.expires !== undefined
+  // The dark panel holds a fact the message is about. A message with none has no panel.
+  const hasPanel = parts.detailLabel !== undefined && parts.detailValue !== undefined
   const language = parts.language ?? 'es'
   const words = SHELL_WORDS[language]
   // The brand and product names never break across lines.
@@ -90,7 +92,7 @@ export function invitationEmailHtml(parts: InvitationEmailParts): string {
     html.replace(/Allfit (One|Space|Studio|Pro)\b/g, 'Allfit&nbsp;$1')
   const action = parts.actionUrl
     ? `
-                <table class="afo-action" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:${parts.actionFirst ? 0 : 32}px;border-collapse:separate;">
+                <table class="afo-action" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:${parts.actionFirst || !hasPanel ? 0 : 32}px;border-collapse:separate;">
                   <tr>
                     <td align="center" bgcolor="${c.action}" style="background-color:${c.action};border-radius:999px;">
                       <a href="${parts.actionUrl}" target="_blank" style="display:inline-block;padding:16px 28px;font-family:${BODY_FONT};font-size:16px;font-weight:800;line-height:1;text-decoration:none;color:${c.onAction};border:1px solid ${c.action};border-radius:999px;">${parts.actionLabel ?? words.action}</a>
@@ -195,7 +197,9 @@ export function invitationEmailHtml(parts: InvitationEmailParts): string {
                 <p style="margin:0 0 32px;font-family:${BODY_FONT};font-size:16px;font-weight:400;line-height:1.5;color:${c.textSecondary};">
                   ${keepBrand(parts.lead)}
                 </p>
-${parts.actionFirst ? `${action}\n                <div style="height:32px;line-height:32px;font-size:0;">&nbsp;</div>\n` : ''}
+${parts.actionFirst ? `${action}\n${hasPanel ? '                <div style="height:32px;line-height:32px;font-size:0;">&nbsp;</div>\n' : ''}` : ''}${
+    hasPanel
+      ? `
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.inverse}" style="width:100%;background-color:${c.inverse};border-radius:16px;border-collapse:separate;">
                   <tr>
                     <td class="afo-detail" width="${twoFacts ? '50%' : '100%'}" valign="top" style="width:${twoFacts ? '50%' : '100%'};padding:24px;">
@@ -212,7 +216,9 @@ ${parts.actionFirst ? `${action}\n                <div style="height:32px;line-h
                     }
                   </tr>${panelRows}
                 </table>
-${parts.actionFirst ? '' : action}
+`
+      : ''
+  }${parts.actionFirst ? '' : action}
 
                 <p style="margin:24px 0 0;font-family:${BODY_FONT};font-size:14px;font-weight:400;line-height:1.5;color:${c.textMuted};">
                   ${keepBrand(parts.note)}
@@ -247,8 +253,8 @@ ${parts.actionFirst ? '' : action}
  * `expires` and the action are optional because not every message is an
  * invitation. A notice that something already happened has no deadline and
  * nothing to click, and giving it a fake one of either would be inventing data
- * to fit a template. `footer` is optional for the same reason: only an invitation
- * can arrive unexpected and be ignored.
+ * to fit a template. The dark panel's fact is optional for the same reason, and so
+ * is `footer`: only an invitation can arrive unexpected and be ignored.
  */
 export interface InvitationEmailParts {
   /** Spanish unless the message says otherwise. It sets `lang` and the shell's own words. */
@@ -259,8 +265,9 @@ export interface InvitationEmailParts {
   product: 'Studio' | 'Space'
   heading: string
   lead: string
-  detailLabel: string
-  detailValue: string
+  /** The fact in the dark panel, with its label. Both or neither: without them there is no panel. */
+  detailLabel?: string
+  detailValue?: string
   expiryLabel?: string
   expires?: string
   actionLabel?: string
