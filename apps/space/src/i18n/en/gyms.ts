@@ -50,6 +50,24 @@ export const gyms: Dictionary['gyms'] = {
     gymEnded: 'The gym ended the relationship',
     changed: 'The relationship changed',
   },
+  request: {
+    asks: (gym) => `${gym} is asking for more`,
+    asksYou: 'is asking you to share more',
+    title: 'Decide what else they can see',
+    intro:
+      'Nothing changes until you answer. Answer each one on its own: you can accept some and not others.',
+    raise: 'Today they can only read it. They are asking to make changes to your plan too.',
+    acceptLabel: (scope) => `Accept ${scope}`,
+    confirm: (accepted, total) => `Confirm · you accept ${String(accepted)} of ${String(total)}`,
+    unchosen:
+      "What you don't accept stays as it is today, and they can't ask for it again for 30 days.",
+    removable: 'Anything you accept, you can remove whenever you want in Profile.',
+    gone: 'This request is no longer open',
+    goneBody:
+      'It expired, you already answered it, or the relationship with the gym ended. Nothing else changed.',
+    loadFailed: "We couldn't open the request. Check your connection.",
+    decideFailed: "We couldn't save your answers. Please try again.",
+  },
   relationship: {
     loadFailed: "We couldn't load this relationship. Check your connection.",
     endFailed: "We couldn't end the relationship. Please try again.",

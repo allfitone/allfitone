@@ -106,6 +106,10 @@ export type FormerClientCard = AllfitV1Schemas['StudioFormerClientCard']
 export type ClientCardSection = AllfitV1Schemas['StudioClientCardSection']
 export type ClientCardWithdrawal = AllfitV1Schemas['StudioClientCardWithdrawal']
 export type ClientLossReason = AllfitV1Schemas['StudioClientLossReason']
+export type RelationshipScopeRequestState = AllfitV1Schemas['RelationshipScopeRequestState']
+export type RequestableScope = AllfitV1Schemas['RequestableScope']
+export type ScopeRequest = AllfitV1Schemas['ScopeRequest']
+export type ScopeRequestCreate = AllfitV1Schemas['ScopeRequestCreate']
 export type StudioToday = AllfitV1Schemas['StudioToday']
 export type TodayLink = AllfitV1Schemas['StudioTodayLink']
 export type TodayInvitations = AllfitV1Schemas['StudioTodayInvitations']
@@ -1076,6 +1080,47 @@ export const studioApi = {
       cache: 'no-store',
       ...(signal ? { signal } : {}),
     }),
+
+  /**
+   * `OP-PRV-027`. What could be asked of a client this caller attends: per
+   * category what she shares, what may still be asked and since when, the
+   * request that waits and her last answer. State only: it reads nothing a
+   * permission covers and records no access.
+   */
+  relationshipScopeRequests: (
+    organizationId: string,
+    relationshipId: string,
+    signal?: AbortSignal,
+  ) =>
+    request<RelationshipScopeRequestState>(
+      `/studio/v1/organizations/${organizationId}/relationships/${relationshipId}/scope-requests`,
+      { cache: 'no-store', ...(signal ? { signal } : {}) },
+    ),
+
+  /**
+   * `OP-PRV-026`. Asks her for more than she shares. It grants nothing: she
+   * answers in Space, and until she does everything stays as it was.
+   *
+   * The body is categories and levels only. What she reads is the catalogue's
+   * wording, frozen by the server. One request waits per relationship, so a
+   * second answers `409`, as does a category she declined under thirty days ago.
+   */
+  requestRelationshipScopes: (
+    organizationId: string,
+    relationshipId: string,
+    body: ScopeRequestCreate,
+    command: CommandHeaders,
+    signal?: AbortSignal,
+  ) =>
+    request<ScopeRequest>(
+      `/studio/v1/organizations/${organizationId}/relationships/${relationshipId}/scope-requests`,
+      {
+        method: 'POST',
+        headers: commandHeaders(command),
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      },
+    ),
 
   /**
    * `OP-REL-020`. One notice per thing this caller's roles let her resolve, and
