@@ -21,6 +21,13 @@
 -- names the gym as her programmes do, and `owned` says it is hers, written or taken.
 -- Neither is true of a programme of Allfit's read from the catalogue.
 --
+-- A gym's programme is the first this detail opens that somebody adjusts for one
+-- person (`planning.revise_prescription`, 20261105090000). Each target is read through
+-- `planning.effective_target`, as her week and her session read it, or the detail would
+-- say 3 × 8 where her coach wrote 4 × 10. Nobody adjusts Allfit's programme or her own,
+-- and theirs read as published. A gym may also plan two sessions on one day, so the
+-- days of the split keep the order the programme gave them instead of leaving it to chance.
+--
 -- `is_program_in_force` says yes for that version too, so the detail offers the way to
 -- train it and not to take it. A gym's programme is recognised by the version itself,
 -- never by its content: nobody copies it, and a catalogue programme that happens to hash
@@ -76,23 +83,28 @@ as $function$
          case when program.content_scope = 'global'
               then planning.program_nutrition(p_person_id, version.id) end,
          -- The gym that gave it and manages it, named as `read_my_programs` names it.
-         (select organization.display_name
-            from planning.program_assignments as assignment
-            join relationships.service_relationships as relationship
-              on relationship.id = assignment.origin_relationship_id
-            join organizations.organizations as organization
-              on organization.id = relationship.organization_id
-           where assignment.person_id = p_person_id
-             and assignment.program_version_id = version.id
-             and assignment.lifecycle = 'active'
-           order by assignment.assigned_at desc
-           limit 1),
+         managing.display_name,
          -- Hers: one she wrote, or the copy she keeps of one she took.
          coalesce(program.owner_person_id = p_person_id, false)
   from planning.program_versions as version
   -- A gym's programme is not a row she reads, only its version is: `read_my_programs`
   -- joins it the same way, and such a programme answers no cover and no nutrition.
   left join planning.programs as program on program.id = version.program_id
+  -- Her assignment of it that a gym manages: it names the gym and carries what her coach
+  -- adjusted. Given twice, it is the one her week shows first, which Inicio opens.
+  left join lateral (
+    select assignment.id, organization.display_name
+    from planning.program_assignments as assignment
+    join relationships.service_relationships as relationship
+      on relationship.id = assignment.origin_relationship_id
+    join organizations.organizations as organization
+      on organization.id = relationship.organization_id
+    where assignment.person_id = p_person_id
+      and assignment.program_version_id = version.id
+      and assignment.lifecycle = 'active'
+    order by assignment.display_order, assignment.assigned_at desc
+    limit 1
+  ) as managing on true
   join lateral (
     select max(session.week) as weeks,
            count(distinct session.day) filter (where session.week = 1)::integer as days_per_week
@@ -115,9 +127,11 @@ as $function$
     where emphasis.program_version_id = version.id
   ) as emphases on true
   left join lateral (
-    select jsonb_agg(to_jsonb(entry) order by entry.day) as days
+    -- A gym may put two sessions on one day: they keep the order the programme gave them.
+    select jsonb_agg(to_jsonb(entry) - 'position' order by entry.day, entry.position) as days
     from (
       select composed.day as day,
+             composed.position as position,
              template_version.title as title,
              template_version.discipline_code,
              -- La que la rutina lleva puesta, por la región que trabaja: la misma que
@@ -132,7 +146,9 @@ as $function$
                    'position', step.position,
                    'movement_id', movement.id,
                    'movement', movement.name,
-                   'target', coalesce(strength.target, endurance.target, interval_step.target, mobility.target)
+                   -- As her week and her session read it: what her coach adjusted for her.
+                   'target', planning.effective_target(managing.id, step.id,
+                     coalesce(strength.target, endurance.target, interval_step.target, mobility.target))
                  ) order by step.position)
                from planning.planned_steps as step
                left join catalog.movements as movement on movement.id = step.movement_id
@@ -168,7 +184,7 @@ as $function$
       join planning.session_template_versions as template_version
         on template_version.id = composed.template_version_id
       where composed.program_version_id = version.id and composed.week = 1
-      order by composed.day
+      order by composed.day, composed.position
     ) as entry
   ) as split on true
   where version.id = p_program_version_id
@@ -249,10 +265,11 @@ revoke all on function planning.read_program_version(uuid, uuid) from public;
 grant execute on function planning.read_program_version(uuid, uuid) to allfit_api;
 
 comment on function planning.read_program_version(uuid, uuid) is
-  'A published programme version with its whole split, the programme''s cover and each '
-  'day''s routine cover, as keys, and for Allfit''s programmes the nutrition goal sized '
-  'to the person. Answers Allfit''s programmes, her own, and the version a programme of '
-  'hers in force points at, which may be a gym''s: it says whose it is, the gym that '
-  'manages it or herself. Composing the addresses is the surface''s job.';
+  'A programme version with its whole split, the programme''s cover and each day''s '
+  'routine cover, as keys, and for Allfit''s programmes the nutrition goal sized to the '
+  'person. Answers Allfit''s published programmes, her own, and the version a programme '
+  'of hers in force points at, which may be a gym''s: it says whose it is, the gym that '
+  'manages it or herself, and reads each target as her coach adjusted it. Composing the '
+  'addresses is the surface''s job.';
 
 commit;

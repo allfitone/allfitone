@@ -19,7 +19,7 @@
 --   · Ending the relationship detaches what it managed: paused, not deleted.
 begin;
 
-select plan(76);
+select plan(79);
 
 insert into identity.people (id, given_name, family_name, status)
 values
@@ -609,6 +609,19 @@ select ok(
   not planning.is_program_in_force(
     '019f3900-0000-7000-8000-000000000002', '019f3900-0000-7000-8000-000000000332'),
   'T-PLN-RELASSIGN-INT-39 nor is on it');
+
+-- Her coach sees her assignment and the version through his own policies, so asking in
+-- her name is refused by the function alone.
+select pg_temp.act('019f3900-0000-7000-8000-000000000012');
+select set_config('app.actor_org_id', '019f3900-0000-7000-8000-000000000101', true);
+select is(
+  (select count(*)::integer from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  0, 'T-PLN-RELASSIGN-RLS-35 her coach does not open it in her name');
+select ok(
+  not planning.is_program_in_force(
+    '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332'),
+  'T-PLN-RELASSIGN-RLS-36 nor learns from it what she is on');
 select pg_temp.act('019f3900-0000-7000-8000-000000000001');
 
 select is(
@@ -644,6 +657,10 @@ select is(
 
 set local role allfit_api;
 select pg_temp.act('019f3900-0000-7000-8000-000000000001');
+select is(
+  (select managed_by from planning.read_program_version(
+     '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000332')),
+  'Gym A', 'T-PLN-RELASSIGN-RLS-37 the runtime role is the one that reads it');
 select is(
   planning.reorder_my_programs('019f3900-0000-7000-8000-000000000001',
     array[:'finite_id', '019f3900-0000-7000-8000-000000000901', :'open_id', (:'gym_b'::jsonb->>'id')]::uuid[],
