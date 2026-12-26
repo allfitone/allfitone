@@ -21806,6 +21806,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'status',
       'program_day',
       'scheduled_at',
+      'scheduled_on',
       'exercise_count',
       'set_count',
       'done',
@@ -21843,6 +21844,12 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         format: 'date-time',
         description:
           'When the week put this session. The reader has always answered it and the schema did not say so; the library names the day under each routine, and a day the client invented from the order would be a guess.',
+      },
+      scheduled_on: {
+        type: 'string',
+        format: 'date',
+        description:
+          "The day `scheduled_at` falls on, in the zone the session was planned in. It is what says whether a session is today's: `program_day` is the day the programme wrote, and the first week or a coach can move the session off it. The server answers it because a client reading the instant in the phone's zone gets the day before whenever it is west of that zone.",
       },
       exercise_count: {
         type: 'integer',

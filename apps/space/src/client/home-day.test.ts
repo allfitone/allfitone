@@ -18,6 +18,7 @@ function routine(overrides: Partial<WeekRoutine> = {}): WeekRoutine {
     status: 'scheduled',
     program_day: WEDNESDAY,
     scheduled_at: '2026-12-30T10:00:00Z',
+    scheduled_on: '2026-12-30',
     exercise_count: 6,
     set_count: 20,
     done: false,

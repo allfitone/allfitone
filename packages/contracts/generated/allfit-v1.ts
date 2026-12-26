@@ -9394,6 +9394,11 @@ export interface components {
        * @description When the week put this session. The reader has always answered it and the schema did not say so; the library names the day under each routine, and a day the client invented from the order would be a guess.
        */
       scheduled_at: string
+      /**
+       * Format: date
+       * @description The day `scheduled_at` falls on, in the zone the session was planned in. It is what says whether a session is today's: `program_day` is the day the programme wrote, and the first week or a coach can move the session off it. The server answers it because a client reading the instant in the phone's zone gets the day before whenever it is west of that zone.
+       */
+      scheduled_on: string
       exercise_count: number
       set_count: number
       /** @description Whether it was ever closed. It marks, it does not bar: starting it again creates another attempt and the first one keeps what it earned. */

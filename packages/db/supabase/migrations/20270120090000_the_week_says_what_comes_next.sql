@@ -17,6 +17,12 @@
 --     planned session because there is none yet. Reading it plants nothing.
 --   · Null when the programme asks for nothing more.
 --
+-- Each session of the week also answers `scheduled_on`, the day it falls on in its own
+-- zone. Its `program_day` is not that day: the first week is moved forward to the day
+-- the programme starts, and a coach can move a session inside its week. Inicio asks
+-- «what is today's», and a client working it out from an instant would get the day
+-- before whenever the phone is west of the zone the programme was taken in.
+--
 -- The return type changes, so the function is dropped and created again with the grants
 -- it had. Its body is otherwise the one `20261105101100` left.
 
@@ -58,6 +64,8 @@ begin
              planning.session_hold_of(session.id) as hold,
              session.program_day,
              session.scheduled_at,
+             -- The day it falls on, which the first week and a coach can move off its programme day.
+             (session.scheduled_at at time zone session.timezone)::date as scheduled_on,
              (select count(*)::integer from planning.planned_steps as step
                where step.template_version_id = session.template_version_id) as exercise_count,
              -- The sets she will be asked for: the program's, with her coach's adjustments.
@@ -168,7 +176,8 @@ begin
         where attempt.planned_session_id = session.id
           and executed.execution_status = 'completed'
       )
-    order by session.scheduled_at
+    -- Sessions moved to one day share an instant: the programme's own order decides.
+    order by session.scheduled_at, session.program_day, session.id
     limit 1
   ) as planted on true
   -- A programme without an end plants one week at a time (`plant_my_open_week`), so past

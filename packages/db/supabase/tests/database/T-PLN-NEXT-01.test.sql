@@ -7,12 +7,16 @@
 -- A programme without an end plants one week at a time, so past the planted week the
 -- answer is what the next week's planting will put first, with no planned session yet.
 --
+-- Each session of the week also says the day it falls on, in its own zone: the first
+-- week is moved forward and a coach can move a session, so its programme day does not
+-- say it. And of two sessions on one instant, the programme's order decides which is next.
+--
 -- Written before `read_week_plan` carried the field and seen failing: the column did not
 -- exist. Days are placed from today and not from the calendar, so the assertions hold on
 -- any weekday; the week a session belongs to is always the Monday of its own day.
 begin;
 
-select plan(10);
+select plan(12);
 
 insert into identity.people (id, given_name, family_name)
 values ('019ed000-0000-7000-8000-000000000001', 'Quien', 'Sigue');
@@ -145,6 +149,27 @@ select is(
   :'push_version_id'::uuid,
   'T-PLN-NEXT-05 and which routine, so the client can open it');
 
+-- One the week moved: its programme day is another, and it lives in a zone of its own.
+insert into planning.planned_sessions (
+  id, assignment_id, person_id, template_version_id, program_day, week_starts_on,
+  scheduled_at, timezone
+)
+select '019ed000-0000-7000-8000-000000000606', :'assignment_id'::uuid,
+       '019ed000-0000-7000-8000-000000000001', :'leg_version_id'::uuid,
+       (extract(isodow from today.day)::integer % 7 + 1)::smallint,
+       date_trunc('week', today.day::timestamp)::date,
+       today.day::timestamp at time zone 'Asia/Tokyo',
+       'Asia/Tokyo'
+from (select (clock_timestamp() at time zone 'America/Bogota')::date as day) as today;
+
+select is(
+  (select (entry->>'scheduled_on')::date
+   from planning.read_week_plan('019ed000-0000-7000-8000-000000000001', 'America/Bogota') as plan
+   cross join lateral jsonb_array_elements(plan.sessions) as entry
+   where entry->>'planned_session_id' = '019ed000-0000-7000-8000-000000000606'),
+  (clock_timestamp() at time zone 'America/Bogota')::date,
+  'T-PLN-NEXT-11 each session of the week says the day it falls on, in its own zone');
+
 -- Done ahead of its day: it is no longer what comes next.
 select execution.start_planned_session_attempt(
   '019ed000-0000-7000-8000-000000000001', '019ed000-0000-7000-8000-000000000602',
@@ -176,6 +201,29 @@ select is(
    from planning.read_week_plan('019ed000-0000-7000-8000-000000000001', 'America/Bogota') as plan),
   null::jsonb,
   'T-PLN-NEXT-07 and a cancelled session is never what comes next');
+
+-- Two sessions the first week moved to one day share an instant.
+insert into planning.planned_sessions (
+  id, assignment_id, person_id, template_version_id, program_day, week_starts_on,
+  scheduled_at, timezone
+)
+select tied.id, :'assignment_id'::uuid, '019ed000-0000-7000-8000-000000000001',
+       tied.template_version_id, tied.program_day,
+       date_trunc('week', ahead.day::timestamp)::date,
+       ahead.day::timestamp at time zone 'America/Bogota',
+       'America/Bogota'
+from (select (clock_timestamp() at time zone 'America/Bogota')::date + 3 as day) as ahead
+cross join (
+  values
+    ('019ed000-0000-7000-8000-000000000604'::uuid, :'leg_version_id'::uuid, 5::smallint),
+    ('019ed000-0000-7000-8000-000000000605'::uuid, :'push_version_id'::uuid, 2::smallint)
+) as tied(id, template_version_id, program_day);
+
+select is(
+  (select plan.next_session->>'title'
+   from planning.read_week_plan('019ed000-0000-7000-8000-000000000001', 'America/Bogota') as plan),
+  'Empuje',
+  'T-PLN-NEXT-12 of two sessions on one instant, the earlier programme day comes next');
 
 -- A programme without an end: a cycle of two weeks, «Pierna» then «Empuje» on Tuesday.
 select (planning.create_my_program(
