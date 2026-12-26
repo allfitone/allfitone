@@ -34,8 +34,6 @@ function confirmation(overrides: Partial<WaitlistEmailDelivery> = {}): WaitlistE
     name: 'Ana Ruiz',
     email: 'ana.ruiz@gmail.com',
     language: 'es',
-    referralCode: 'KEVN7QHX',
-    referrals: 0,
     confirmationTokenId: CONFIRMATION_TOKEN_ID,
     privateTokenId: PRIVATE_TOKEN_ID,
     tokenKeyVersion: 1,
@@ -91,36 +89,28 @@ test('T-WRK-WL-01 the confirmation email carries its links, each with the right 
   expect(sent[0]?.text).toContain(
     `http://localhost:3002/es/waitlist/confirm#token=${confirmationToken}`,
   )
-  expect(sent[0]?.text).toContain(
-    `http://localhost:3002/es/waitlist/referrals#token=${privateToken}`,
-  )
-  expect(sent[0]?.text).toContain('http://localhost:3002/es/waitlist?ref=KEVN7QHX')
+  // The list has no referrals: no code, no link to share, no page of counts.
+  expect(sent[0]?.text).not.toMatch(/[?&]ref=|waitlist\/referrals/)
   // Leaving is authorized by the private token, never by the confirmation one.
   expect(sent[0]?.text).toContain(`http://localhost:3002/es/waitlist/leave#token=${privateToken}`)
   expect(sent[0]?.text).not.toContain(`waitlist/leave#token=${confirmationToken}`)
   expect(confirmationToken).not.toBe(privateToken)
 })
 
-test('T-WRK-WL-02 a confirmed address gets its link in its own language, and no confirmation', async () => {
+test('T-WRK-WL-02 a confirmed address is told it is on the list, in its own language, and gets no confirmation', async () => {
   const sent: EmailMessage[] = []
   const {
     confirmationTokenId: _id,
     confirmationExpiresAt: _expiry,
     ...link
-  } = confirmation({
-    kind: 'link',
-    language: 'en',
-    referrals: 9,
-    activeReferrals: 4,
-  })
+  } = confirmation({ kind: 'link', language: 'en' })
 
   await processor(link, { sent })()
 
-  expect(sent[0]?.subject).toBe('Your Allfit Space waitlist link')
-  expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist?ref=KEVN7QHX')
-  expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist/referrals#token=')
-  expect(sent[0]?.text).toContain('Signed up with your link: 9.')
-  expect(sent[0]?.text).toContain('Active: 4. 1 more for 1 month of Allfit Pro.')
+  const privateToken = createWaitlistToken(PRIVATE_TOKEN_ID, KEY)
+  expect(sent[0]?.subject).toBe('You’re already on the Allfit Space waitlist')
+  expect(sent[0]?.text).toContain(`http://localhost:3002/en/waitlist/place#token=${privateToken}`)
+  expect(sent[0]?.text).not.toMatch(/[?&]ref=|waitlist\/referrals|Signed up|Active:/)
   expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist/leave#token=')
   expect(sent[0]?.text).not.toContain('waitlist/confirm')
 })

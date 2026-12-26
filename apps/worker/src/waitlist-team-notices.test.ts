@@ -20,7 +20,6 @@ function confirmed(
     email: 'ana.ruiz@gmail.com',
     source: 'instagram',
     language: 'es',
-    referred: true,
     confirmedTotal: 41,
     ...overrides,
   }
@@ -102,7 +101,6 @@ test('T-WRK-WL-07 a confirmed sign-up is told to the team in one notice, by name
         { label: 'Correo', value: 'ana.ruiz@gmail.com' },
         { label: 'Canal', value: 'Instagram' },
         { label: 'Idioma', value: 'Español' },
-        { label: 'Cómo llegó', value: 'Invitada por alguien' },
         { label: 'Confirmadas en la lista', value: '41' },
       ],
     },
@@ -117,7 +115,6 @@ test('T-WRK-WL-08 the notice reads each fact as the team says it', async () => {
     name: 'Bruno Díaz',
     email: 'bruno@example.com',
     language: 'en' as const,
-    referred: false,
     confirmedTotal: 1,
   }
 
@@ -134,12 +131,11 @@ test('T-WRK-WL-08 the notice reads each fact as the team says it', async () => {
     { label: 'Correo', value: 'bruno@example.com' },
     { label: 'Canal', value: 'Directo' },
     { label: 'Idioma', value: 'Inglés' },
-    { label: 'Cómo llegó', value: 'Por su cuenta' },
     { label: 'Confirmadas en la lista', value: '1' },
   ])
   // A channel from a link stays on one line, and thousands are grouped as in Colombia.
   expect(posted[1]?.facts[1]).toEqual({ label: 'Canal', value: 'Tiktok Canal: falso' })
-  expect(posted[1]?.facts[4]).toEqual({ label: 'Confirmadas en la lista', value: '1.240' })
+  expect(posted[1]?.facts[3]).toEqual({ label: 'Confirmadas en la lista', value: '1.240' })
   expect(posted[1]?.summary).toBe(
     'Ana Ruiz se unió a la lista de espera de Allfit Space · 1.240 confirmadas',
   )
@@ -159,7 +155,6 @@ test('T-WRK-WL-09 a projection without what the notice needs is dead, not retrie
     without('name'),
     without('email'),
     without('language'),
-    without('referred'),
     without('confirmedTotal'),
     confirmed({ confirmedTotal: 0 }),
     confirmed({ confirmedTotal: 1.5 }),
@@ -168,9 +163,9 @@ test('T-WRK-WL-09 a projection without what the notice needs is dead, not retrie
   const posted: TeamNotice[] = []
 
   await expect(processor(broken, { rejected, posted })()).resolves.toEqual({
-    claimed: 7,
+    claimed: 6,
     delivered: 0,
-    deadOrDelayed: 7,
+    deadOrDelayed: 6,
     skipped: 0,
   })
 

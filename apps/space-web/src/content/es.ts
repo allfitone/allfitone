@@ -26,6 +26,9 @@ export const es = {
     language: 'Idioma',
     home: 'Allfit Space, inicio',
     join: 'Únete a la lista',
+    openMenu: 'Abrir el menú',
+    closeMenu: 'Cerrar el menú',
+    menu: 'Secciones de la página',
   },
   stores: {
     soon: 'Próximamente en',
@@ -37,6 +40,15 @@ export const es = {
     lines: ['SUPERA', 'TU ÚLTIMA', 'SESIÓN.'],
     lead: 'Un programa para tu objetivo, cada serie anotada y lo que comes frente a tu meta. Todo en una app, para que tu próxima sesión le gane a esta.',
     join: 'Únete a la lista de espera',
+    note: 'Gratis. Próximamente en App Store y Google Play.',
+    sessionAlt:
+      'Sesión de Tirón en curso: cuatro series de dominadas con 35 kg, frente a los 32,5 kg de la vez anterior.',
+    today: {
+      label: '4 de 4 series',
+      // The figure is drawn large and the rest beside it: the page splits at the first space.
+      value: '35 kg × 6, hoy',
+      previous: '32,5 la vez anterior',
+    },
     todayAlt: 'Pantalla Hoy de Allfit Space: la sesión de Tirón del día y el resumen de la semana.',
     programAlt:
       'Detalle del programa Torso y pierna: 10 semanas, 4 días por semana y sus sesiones.',
@@ -75,6 +87,13 @@ export const es = {
     title: ['TUS DATOS', 'SON TUYOS.'],
     lead: 'Tu gimnasio y tu entrenador ven solo lo que tú aceptes, categoría por categoría. Y se lo quitas cuando quieras, sin perder nada tuyo.',
     alt: 'Pantalla Lo que compartes: cada gimnasio con las categorías que puede ver.',
+    demo: {
+      label: 'Tu gimnasio ve',
+      hint: 'Prueba a cambiarlo',
+      items: ['Tu entrenamiento con ellos', 'Tus medidas y fotos', 'Tus comidas'],
+      on: 'Lo ve',
+      off: 'No lo ve',
+    },
     pillars: [
       {
         title: 'Nada se comparte solo',
@@ -92,6 +111,8 @@ export const es = {
   },
   records: {
     title: ['CADA', 'RÉCORD', 'SE CUENTA.'],
+    tabs: ['Músculos', 'Récord', 'Tu foto'],
+    pick: 'Elige la tarjeta',
     lead: 'Terminas el entreno y la app ya tiene tu tarjeta lista: tu récord, los músculos que trabajaste o tu propia foto. A un toque de tus historias.',
     steps: [
       { verb: 'TERMINAS', text: 'La tarjeta se arma con tus datos reales.' },
@@ -111,19 +132,6 @@ export const es = {
       published: 'Compartida en tu historia',
     },
   },
-  // The referral levels as the landing shows them, keyed by `REFERRAL_LEVELS`; the
-  // waitlist page carries the full rule.
-  invite: {
-    title: ['INVITA AMIGOS,', 'GANA PRO.'],
-    highlight: 'PRO',
-    text: 'Cada amigo que entra con tu código y usa la app suma, pague o no.',
-    rewards: {
-      5: '1 mes de Pro',
-      15: '2 meses de Pro',
-      30: '3 meses de Pro',
-      100: '1 año de Pro + merch',
-    },
-  },
   pro: {
     title: ['¿TU GIMNASIO PAGA', 'ALLFIT STUDIO?', 'PRO VA INCLUIDO.'],
     highlight: 'ALLFIT STUDIO',
@@ -137,6 +145,7 @@ export const es = {
   },
   closing: {
     title: ['CADA SEMANA,', 'UN POCO MÁS.'],
+    weeks: { first: 'Semana 1', last: 'Semana 10' },
   },
   // The waitlist follows the owner's launch strategy (November 2026). The landing's
   // section is only the title, the lead and the form; the offer lives on `/waitlist`.
@@ -149,7 +158,6 @@ export const es = {
     emailLabel: 'Tu correo',
     // Ley 1581 de 2012: joining needs the person's authorization. The brackets mark the link.
     consent: 'Autorizo a Allfit One a tratar mis datos según su [política de privacidad].',
-    referredBy: 'Te unes con el código {code}.',
     submit: 'Unirme a la lista',
     pending: 'Un momento…',
     errorNameEmpty: 'Escribe tu nombre para unirte.',
@@ -161,28 +169,13 @@ export const es = {
     joinedBody:
       'Te enviamos un correo a {email}. Ábrelo y confirma: tu lugar en la lista cuenta desde ese momento.',
     joinedSpam: '¿No lo ves? Búscalo en spam o en promociones.',
-    codeLabel: 'Tu código',
-    linkLabel: 'Tu link',
-    copy: 'Copiar',
-    copied: 'Copiado',
-    copiedAnnouncement: 'Link copiado.',
-    whatsapp: 'Compartir por WhatsApp',
-    share: 'Compartir',
-    shareMessage:
-      'Me uní a la lista de espera de Allfit Space, la app de entrenamiento y nutrición de Allfit One. Únete con mi link: {link}',
-    registered: 'Registrados con tu link: {count}.',
-    active: 'Activos: {count}. Te faltan {missing} para {reward}.',
-    activeOne: 'Activos: {count}. Te falta 1 para {reward}.',
-    activeAll: 'Activos: {count}. Alcanzaste todos los niveles.',
-    rewardRule:
-      'Para los premios de Allfit Pro cuentan los activos: desde el lanzamiento crean su cuenta y registran entrenamientos o comidas en 5 días distintos de sus primeros 14 días.',
     reset: 'Usar otro correo',
     errorEmailDisposable:
       'Ese correo es desechable. Usa uno que revises: ahí te llega la confirmación.',
     rateLimited: 'Hubo demasiados intentos desde esta conexión. Inténtalo de nuevo en una hora.',
     listedTitle: 'Ya estabas en la lista, {name}.',
     listedBody:
-      'Te escribimos de nuevo a {email}: ese correo trae tu link, o el enlace para confirmar si te falta.',
+      'Te escribimos de nuevo a {email}: ese correo trae el enlace a tu lugar en la lista, o el de confirmar si te falta.',
   },
   founding: {
     title: 'Founding Members',
@@ -201,37 +194,19 @@ export const es = {
         value:
           'Precio de fundador en el plan mensual, de por vida mientras no canceles. Es tuyo si te suscribes en los 6 meses siguientes al lanzamiento.',
       },
-      {
-        term: 'El equipo',
-        value:
-          'Un canal directo con quienes construyen Allfit Space, para proponer mejoras y conocer primero lo que viene.',
-      },
     ],
-  },
-  referrals: {
-    title: 'Invita y gana Allfit Pro',
-    text: 'Al unirte recibes tu propio link. Cada persona que se une con él suma a tu nivel cuando está activa: crea su cuenta en Allfit Space después del lanzamiento y registra entrenamientos o comidas en 5 días distintos de sus primeros 14 días.',
-    people: '{count} referidos activos',
-    // Keyed by the level (`REFERRAL_LEVELS`), never by position.
-    rewards: {
-      5: '1 mes de Allfit Pro',
-      15: '2 meses de Allfit Pro',
-      30: '3 meses de Allfit Pro',
-      100: '1 año de Allfit Pro y merch de Allfit One',
-    },
-    note: 'Cada nivel que alcanzas suma su premio: con 30 referidos activos recibes 6 meses de Allfit Pro.',
   },
   waitlistPage: {
     meta: {
       title: 'Lista de espera | Allfit Space',
       description:
-        'Únete a la lista de espera de Allfit Space: las primeras 100 personas que confirmen su correo serán Founding Members, y cada persona que invites te acerca a meses de Allfit Pro.',
+        'Únete a la lista de espera de Allfit Space: las primeras 100 personas que confirmen su correo serán Founding Members.',
       shareImageAlt:
         'Lista de espera de Allfit Space: tres pantallas de la app con una sesión en curso, el entrenamiento de hoy y las comidas del día.',
     },
     title: ['LOS PRIMEROS 100 SON', 'FOUNDING MEMBERS.'],
     highlight: 'FOUNDING MEMBERS',
-    lead: 'Únete a la lista de espera y te avisamos cuando abra Allfit Space. Si estás entre las primeras 100 personas que confirman su correo, entras como Founding Member. Y cada persona que se une con tu link te acerca a meses de Allfit Pro.',
+    lead: 'Únete a la lista de espera y te avisamos cuando abra Allfit Space. Si estás entre las primeras 100 personas que confirman su correo, entras como Founding Member.',
     joinTitle: 'Únete a la lista de espera',
     pro: {
       title: 'Qué es Allfit Pro',
@@ -261,11 +236,8 @@ export const es = {
         'Tu número queda reservado desde que confirmas tu correo. Para activarlo, crea tu cuenta en Allfit Space con el mismo correo durante la beta cerrada o en los 7 días siguientes al lanzamiento. Si no la creas en ese plazo, tu número pasa a la siguiente persona de la lista.',
         'El precio de fundador aplica al plan mensual de Allfit Pro si te suscribes en los 6 meses siguientes al lanzamiento, y se mantiene mientras no canceles, aunque el precio suba. Si cancelas, lo pierdes; un pago fallido mientras la tienda lo reintenta no cuenta como cancelación.',
         'El estatus es personal y no se transfiere. Solo se pierde si borras tu cuenta o por fraude comprobado.',
-        'Una persona que invitas suma a tu contador cuando se une con tu link o tu código y confirma su correo. Para los premios cuenta cuando está activa: crea su cuenta en Allfit Space después del lanzamiento, con el mismo correo, y registra entrenamientos o comidas en al menos 5 días distintos de sus primeros 14 días. Cuenta una sola vez.',
-        'Los niveles se suman: recibes el premio de cada nivel que alcances. Con 30 referidos activos son 1 + 2 + 3 = 6 meses de Allfit Pro. Ser Founding Member no impide ganarlos.',
-        'Los meses de Allfit Pro llegan como un código de oferta de App Store o Google Play. Al terminar, la suscripción se renueva sola, salvo que la canceles antes en la tienda.',
-        'No cuentan los correos desechables, los registros repetidos desde un mismo dispositivo ni las invitaciones a ti mismo.',
-        'Nada se sortea: los lugares se asignan por orden y los premios por el número de referidos activos.',
+        'No cuentan los correos desechables ni los registros repetidos desde un mismo dispositivo.',
+        'Nada se sortea: los lugares se asignan por orden.',
       ],
     },
   },
@@ -319,13 +291,13 @@ export const es = {
       alreadyTitle: 'Tu correo ya estaba confirmado.',
       alreadyBody: 'Tu lugar en la lista sigue contando. Te escribimos cuando abra Allfit Space.',
     },
-    referrals: {
+    place: {
       meta: {
-        title: 'Tu link | Allfit Space',
-        description: 'Tu código, tu link y cuántas personas se unieron con él.',
+        title: 'Tu lugar en la lista | Allfit Space',
+        description: 'Tu lugar en la lista de espera de Allfit Space.',
       },
-      title: 'Tu link de Allfit Space',
-      body: 'Cada persona que se une con tu link y confirma su correo suma a tu contador.',
+      title: 'Tu lugar en la lista',
+      body: 'Tu lugar en la lista sigue contando. Te escribimos cuando abra Allfit Space.',
       foundingLabel: 'Founding Member',
       unconfirmedTitle: 'Te falta confirmar tu correo.',
       unconfirmedBody:
@@ -338,7 +310,7 @@ export const es = {
         description: 'Sal de la lista de espera de Allfit Space y borra tus datos.',
       },
       title: '¿Seguro que quieres salir de la lista?',
-      body: 'Borramos tu nombre, tu correo y tu código. Pierdes tu lugar, y las personas que invitaste siguen en la lista pero dejan de contar para ti. No se puede deshacer.',
+      body: 'Borramos tu nombre y tu correo. Pierdes tu lugar. No se puede deshacer.',
       submit: 'Sí, salir de la lista',
       pending: 'Saliendo…',
       stay: 'Quedarme en la lista',

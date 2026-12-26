@@ -25,6 +25,9 @@ export const es = {
     language: 'Idioma',
     enter: 'Entrar',
     skip: 'Saltar al contenido',
+    openMenu: 'Abrir el menú',
+    closeMenu: 'Cerrar el menú',
+    menu: 'Secciones de la página',
   },
   links: {
     newTab: '(se abre en una pestaña nueva)',
@@ -47,6 +50,13 @@ export const es = {
   },
   hero: {
     title: ['Tus clientes', 'entrenan.', 'Tú ves cada', 'sesión.'],
+    shots: {
+      weeks:
+        'Pantalla Progreso de Ana Álvarez en Allfit Studio: sesiones, tiempo, series y volumen de cada semana.',
+      sets: 'Resultado de una sesión de Ana Álvarez: cada serie con sus repeticiones, su carga y su esfuerzo.',
+      lifts:
+        'Lo que está levantando Ana Álvarez: su mejor carga en cada movimiento y cuánto subió.',
+    },
     lead: 'Allfit Studio reúne a tus clientes, sus programas y lo que registran en cada sesión. Comparas el plan con lo que pasó y ajustas sin perder el hilo.',
     cta: 'Empezar con Studio',
     account: '¿Ya tienes cuenta?',
@@ -84,6 +94,13 @@ export const es = {
   },
   how: {
     title: ['Del plan', 'a lo que pasó.'],
+    shots: {
+      invite:
+        'Pantalla Clientes de Allfit Gym, con el botón «Invitar cliente» y seis personas activas.',
+      versions:
+        'Programa «Fuerza general · bloque de otoño» asignado a una clienta: versión 3, con seis de ocho sesiones hechas.',
+      week: 'Prescripción de una clienta: lo que pide la rutina y lo que su entrenador ajustó para ella.',
+    },
     steps: {
       invite: {
         title: 'Invita a tus clientes',
@@ -116,6 +133,7 @@ export const es = {
   },
   privacy: {
     title: ['Solo ves lo que', 'te comparten.'],
+    shot: 'Ficha de Ana Álvarez: te autorizó su entrenamiento y su contexto de salud, y retiró su progreso corporal.',
     lead: 'Cada persona decide qué categorías ve tu organización y puede retirarlas cuando quiera. Studio lo respeta en cada pantalla.',
     pillars: {
       consent: {
@@ -134,6 +152,7 @@ export const es = {
   },
   modules: {
     title: ['Lo que gestionas', 'desde Studio.'],
+    shot: 'Pantalla Inicio de Allfit Studio en Allfit Gym: clientes activos, adherencia de la semana y pendientes.',
     lead: 'Lo que hoy llevas en hojas de cálculo y chats, en un solo lugar.',
     items: {
       people: {
@@ -165,6 +184,12 @@ export const es = {
     title: ['Tu próximo cliente', 'empieza con una invitación.'],
     cta: 'Empezar con Studio',
     note: 'Tu cuenta de Allfit One sirve para Studio y para Space.',
+    shot: 'Formulario «Invita a una persona»: su correo y lo que quieres poder ver.',
+    price: {
+      label: 'Precio',
+      text: 'Escríbenos y te decimos el precio para tu caso.',
+      cta: 'Hablar con ventas',
+    },
   },
   signIn: {
     metaTitle: 'Allfit Studio | Entrar',

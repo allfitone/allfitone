@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   renderWaitlistConfirmationEmail,
   renderWaitlistFoundingEmail,
-  renderWaitlistLinkEmail,
+  renderWaitlistListedEmail,
 } from './index.js'
 
 // What a reader sees: the shell keeps names together with non-breaking spaces.
@@ -11,11 +11,7 @@ const readable = (html: string) => html.replaceAll('&nbsp;', ' ')
 
 const BASE = {
   name: 'Laura',
-  code: 'LAURA7K',
-  referralUrl: 'https://space.allfit.one/es/waitlist?ref=LAURA7K',
-  referrals: 0,
-  activeReferrals: 0,
-  referralsPageUrl: 'https://space.allfit.one/es/waitlist/me?token=private-token',
+  placePageUrl: 'https://space.allfit.one/es/waitlist/place#token=private-token',
   leaveUrl: 'https://space.allfit.one/es/waitlist/leave#token=private-token',
   brandAssetUrl: 'https://studio.allfit.one/email/allfit-one-lockup-on-light.png',
 }
@@ -26,8 +22,11 @@ const CONFIRMATION = {
   expiresAt: new Date('2026-11-16T15:00:00.000Z'),
 }
 
+// The dark panel is the only table the shell draws with a 16px radius.
+const DARK_PANEL = 'border-radius:16px;border-collapse:separate;'
+
 describe('waitlist confirmation email', () => {
-  test('asks for the one click first, in Spanish, with the code, the link and the count', () => {
+  test('asks for the one click, in Spanish, and for nothing else', () => {
     const { subject, text, html } = renderWaitlistConfirmationEmail({
       ...CONFIRMATION,
       language: 'es',
@@ -41,26 +40,20 @@ describe('waitlist confirmation email', () => {
       'href="https://space.allfit.one/es/waitlist/confirm?token=confirm-token"',
     )
     expect(readable(html)).toContain('El enlace vence el 16 de noviembre de 2026.')
-    expect(readable(html)).toContain('TU CÓDIGO')
-    expect(readable(html)).toContain('LAURA7K')
-    // Shown without the scheme, and breaking before the query so the code stays whole.
-    expect(readable(html)).toContain('space.allfit.one/es/waitlist<wbr>?ref=LAURA7K')
-    expect(readable(html)).toContain('Registrados con tu link: 0.')
-    expect(readable(html)).toContain('Ver mis referidos')
+    expect(readable(html)).toContain('las primeras 100 personas en confirmar son Founding Members')
+    expect(readable(html)).toContain('Te escribimos a este correo cuando abra Allfit Space.')
     expect(readable(html)).toContain('¿No te uniste tú?')
     expect(readable(html)).not.toContain('¿No esperabas esta invitación?')
-    // The action comes before the panel that holds the code.
-    expect(html.indexOf('Confirmar mi correo')).toBeLessThan(html.indexOf('TU CÓDIGO'))
+    // No fact to show, so no dark panel under the action.
+    expect(html).not.toContain(DARK_PANEL)
 
     expect(text).toContain(`Confirmar mi correo: ${CONFIRMATION.confirmationUrl}`)
-    expect(text).toContain(`Tu link para invitar: ${BASE.referralUrl}`)
-    expect(text).toContain(`no lo compartas): ${BASE.referralsPageUrl}`)
+    expect(text).toContain('El enlace vence el 16 de noviembre de 2026.')
   })
 
   test('speaks English to someone who joined in English', () => {
     const { subject, html } = renderWaitlistConfirmationEmail({
       ...CONFIRMATION,
-      referralUrl: 'https://space.allfit.one/en/waitlist?ref=LAURA7K',
       language: 'en',
     })
 
@@ -68,10 +61,8 @@ describe('waitlist confirmation email', () => {
     expect(readable(html)).toContain('<html lang="en">')
     expect(readable(html)).toContain('Confirm my email')
     expect(readable(html)).toContain('The link expires on 16 November 2026.')
-    expect(readable(html)).toContain('YOUR CODE')
-    expect(readable(html)).toContain('Signed up with your link: 0.')
-    expect(readable(html)).toContain('See my referrals')
-    expect(readable(html)).not.toContain('Registrados')
+    expect(readable(html)).toContain('We’ll email you here when Allfit Space opens.')
+    expect(readable(html)).not.toContain('Confirmar')
     expect(readable(html)).not.toContain('VÁLIDA')
   })
 
@@ -86,14 +77,6 @@ describe('waitlist confirmation email', () => {
     expect(readable(html)).toContain('El enlace vence el 16 de noviembre de 2026.')
   })
 
-  test('never offers the private page as something to share', () => {
-    const { html } = renderWaitlistConfirmationEmail({ ...CONFIRMATION, language: 'es' })
-
-    // It is a link to open, once, and the copy says it is theirs alone.
-    expect(html.split(BASE.referralsPageUrl.replace('&', '&amp;')).length - 1).toBe(1)
-    expect(readable(html)).toContain('ese enlace es solo tuyo, no lo compartas')
-  })
-
   test('loads nothing from outside the logo origin', () => {
     const { html } = renderWaitlistConfirmationEmail({ ...CONFIRMATION, language: 'es' })
     const origins = new Set(
@@ -104,30 +87,38 @@ describe('waitlist confirmation email', () => {
   })
 })
 
-describe('waitlist link email', () => {
-  test('sends the link to the inbox, and says the place did not change', () => {
-    const { subject, text, html } = renderWaitlistLinkEmail({
-      ...BASE,
-      referrals: 3,
-      language: 'es',
-    })
+describe('waitlist «already on the list» email', () => {
+  test('says the place did not change, and opens the person’s place on the list', () => {
+    const { subject, text, html } = renderWaitlistListedEmail({ ...BASE, language: 'es' })
 
-    expect(subject).toBe('Tu link de la lista de espera de Allfit Space')
-    expect(readable(html)).toContain('Este es tu link, Laura')
+    expect(subject).toBe('Ya estás en la lista de espera de Allfit Space')
+    expect(readable(html)).toContain('Ya estás en la lista, Laura')
     expect(readable(html)).toContain('ya estaba en la lista de espera de Allfit Space')
-    expect(readable(html)).toContain('Registrados con tu link: 3.')
-    expect(readable(html)).toContain(`href="${BASE.referralsPageUrl}"`)
+    expect(readable(html)).toContain('Tu lugar sigue igual.')
+    expect(readable(html)).toContain(`href="${BASE.placePageUrl}"`)
+    expect(readable(html)).toContain('Ver mi lugar en la lista')
     expect(readable(html)).toContain('¿No pediste este correo?')
     expect(readable(html)).not.toContain('Confirmar mi correo')
-    expect(text).toContain(`Tu código: ${BASE.code}`)
+    expect(html).not.toContain(DARK_PANEL)
+    expect(text).toContain(`no lo compartas): ${BASE.placePageUrl}`)
+  })
+
+  test('never offers the private page as something to share', () => {
+    const { html } = renderWaitlistListedEmail({ ...BASE, language: 'es' })
+
+    // It is a link to open, once, and the copy says it is theirs alone.
+    expect(html.split(BASE.placePageUrl).length - 1).toBe(1)
+    expect(readable(html)).toContain(
+      'Es solo tuya: no reenvíes este correo ni compartas ese enlace.',
+    )
   })
 
   test('speaks English to someone who joined in English', () => {
-    const { subject, html } = renderWaitlistLinkEmail({ ...BASE, referrals: 3, language: 'en' })
+    const { subject, html } = renderWaitlistListedEmail({ ...BASE, language: 'en' })
 
-    expect(subject).toBe('Your Allfit Space waitlist link')
+    expect(subject).toBe('You’re already on the Allfit Space waitlist')
     expect(readable(html)).toContain('<html lang="en">')
-    expect(readable(html)).toContain('Signed up with your link: 3.')
+    expect(readable(html)).toContain('See my place on the list')
     expect(readable(html)).toContain('Didn’t ask for this?')
   })
 })
@@ -136,7 +127,6 @@ describe('waitlist Founding Member email', () => {
   test('says the number, that it is reserved and how to activate it', () => {
     const { subject, text, html } = renderWaitlistFoundingEmail({
       ...BASE,
-      referrals: 2,
       foundingNumber: 37,
       language: 'es',
     })
@@ -147,16 +137,17 @@ describe('waitlist Founding Member email', () => {
     expect(readable(html)).toContain('TU NÚMERO')
     expect(readable(html)).toContain('#037')
     expect(readable(html)).toContain('queda reservado para ti')
-    expect(readable(html)).toContain('en los 7 días siguientes al lanzamiento')
-    expect(readable(html)).toContain('TU CÓDIGO')
-    expect(readable(html)).toContain('LAURA7K')
-    expect(readable(html)).toContain('Registrados con tu link: 2.')
-    expect(readable(html)).toContain(`href="${BASE.referralsPageUrl}"`)
+    expect(readable(html)).toContain(
+      'crea tu cuenta en Allfit Space con este mismo correo durante la beta cerrada o en los 7 días siguientes al lanzamiento',
+    )
+    expect(html).toContain(DARK_PANEL)
+    expect(readable(html)).toContain(`href="${BASE.placePageUrl}"`)
+    expect(readable(html)).toContain('Ver mi lugar en la lista')
     expect(readable(html)).toContain(`href="${BASE.leaveUrl}"`)
     expect(readable(html)).not.toContain('Confirmar mi correo')
 
     expect(text).toContain('Tu número: #037')
-    expect(text).toContain(`Tu código: ${BASE.code}`)
+    expect(text).toContain(`no lo compartas): ${BASE.placePageUrl}`)
     expect(text).toContain(`Salir de la lista de espera y borrar tus datos: ${BASE.leaveUrl}`)
   })
 
@@ -179,7 +170,9 @@ describe('waitlist Founding Member email', () => {
     expect(readable(html)).toContain('<html lang="en">')
     expect(readable(html)).toContain('You’re a Founding Member, Laura')
     expect(readable(html)).toContain('YOUR NUMBER')
-    expect(readable(html)).toContain('within 7 days of launch')
+    expect(readable(html)).toContain(
+      'with this same email during the closed beta or within 7 days of launch',
+    )
     expect(text).toContain('Your number: #037')
   })
 
@@ -196,110 +189,69 @@ describe('waitlist Founding Member email', () => {
   })
 })
 
-describe('waitlist referral count', () => {
-  // Rewards need referrals active after launch (TECH-301), so a sign-up is never progress.
-  test('counts the sign-ups and says what makes a referral count for rewards', () => {
-    const email = (referrals: number) =>
-      renderWaitlistLinkEmail({ ...BASE, referrals, language: 'es' })
+describe('the list has no referrals', () => {
+  // The owner dropped them in December 2026. What the first hundred get stayed.
+  const emails = (language: 'es' | 'en') => [
+    renderWaitlistConfirmationEmail({ ...CONFIRMATION, language }),
+    renderWaitlistListedEmail({ ...BASE, language }),
+    renderWaitlistFoundingEmail({ ...BASE, foundingNumber: 37, language }),
+  ]
 
-    for (const referrals of [5, 30, 140]) {
-      const { text, html } = email(referrals)
-      expect(readable(html)).toContain(`Registrados con tu link: ${String(referrals)}.`)
-      expect(text).toContain(`Registrados con tu link: ${String(referrals)}.`)
-      expect(readable(html)).toContain(
-        'Para los premios de Allfit Pro cuentan los activos: desde el lanzamiento crean su cuenta y registran entrenamientos o comidas en 5 días distintos de sus primeros 14 días.',
-      )
-      expect(text).toContain('Para los premios de Allfit Pro cuentan los activos')
-    }
-  })
+  test.each(['es', 'en'] as const)(
+    'no %s email offers a code, a link to share, a count or a reward',
+    (language) => {
+      for (const { subject, text, html } of emails(language)) {
+        for (const part of [subject, text, readable(html)]) {
+          expect(part).not.toMatch(
+            /referid|referral|invit|[?&]ref=|c[oó]digo|\bcode\b|Registrados|Signed up|Activos|Active:|nivel|level|premio|reward|Allfit Pro|merch/i,
+          )
+        }
+      }
+    },
+  )
 
-  test('says the same rule in English: five different days, not a number of records', () => {
-    const { text, html } = renderWaitlistLinkEmail({ ...BASE, referrals: 5, language: 'en' })
-    const rule =
-      'Allfit Pro rewards count active referrals: from launch, they create an account and log workouts or meals on 5 different days in their first 14 days.'
-
-    expect(readable(html)).toContain(rule)
-    expect(text).toContain(rule)
-  })
-
-  test('draws no steps toward a level, since nobody is active before launch', () => {
-    const { html } = renderWaitlistLinkEmail({ ...BASE, referrals: 3, language: 'es' })
-
-    expect(html).not.toMatch(/height="6" bgcolor/)
-    expect(readable(html)).not.toContain('Llevas')
-  })
-
-  // TECH-334: the level is said beside the active count, never beside the sign-ups.
-  test('says the active count and how many it lacks for the next level', () => {
-    const lines: [number, string][] = [
-      [0, 'Activos: 0. Te faltan 5 para 1 mes de Allfit Pro.'],
-      [4, 'Activos: 4. Te falta 1 para 1 mes de Allfit Pro.'],
-      [5, 'Activos: 5. Te faltan 10 para 2 meses de Allfit Pro.'],
-      [15, 'Activos: 15. Te faltan 15 para 3 meses de Allfit Pro.'],
-      [30, 'Activos: 30. Te faltan 70 para 1 año de Allfit Pro y merch de Allfit One.'],
-      [100, 'Activos: 100. Alcanzaste todos los niveles.'],
-      [140, 'Activos: 140. Alcanzaste todos los niveles.'],
-    ]
-    for (const [activeReferrals, line] of lines) {
-      const { text, html } = renderWaitlistLinkEmail({
-        ...BASE,
-        referrals: 140,
-        activeReferrals,
-        language: 'es',
-      })
-      expect(readable(html)).toContain(line)
-      expect(text).toContain(line)
-    }
-  })
-
-  test('says it in English, in every email that shows the counter', () => {
-    const input = { ...BASE, referrals: 9, activeReferrals: 4, language: 'en' as const }
-    const line = 'Active: 4. 1 more for 1 month of Allfit Pro.'
-    const emails = [
-      renderWaitlistLinkEmail(input),
-      renderWaitlistFoundingEmail({ ...input, foundingNumber: 37 }),
-    ]
-    for (const { text, html } of emails) {
-      expect(readable(html)).toContain(line)
-      expect(text).toContain(line)
-    }
-    expect(renderWaitlistLinkEmail({ ...input, activeReferrals: 100 }).text).toContain(
-      'Active: 100. You reached every level.',
-    )
-  })
+  test.each(['es', 'en'] as const)(
+    'no %s email offers a direct channel with the team',
+    (language) => {
+      for (const { text, html } of emails(language)) {
+        for (const part of [text, readable(html)]) {
+          expect(part).not.toMatch(/canal|channel|equipo|\bteam\b/i)
+        }
+      }
+    },
+  )
 })
 
 describe('waitlist emails keep names whole', () => {
-  test('so a narrow screen never splits Allfit from Space or Pro', () => {
-    const { html } = renderWaitlistLinkEmail({ ...BASE, referrals: 3, language: 'en' })
+  test('so a narrow screen never splits Allfit from Space', () => {
+    const { html } = renderWaitlistListedEmail({ ...BASE, language: 'en' })
 
     expect(html).toContain('the Allfit&nbsp;Space waitlist')
-    expect(html).toContain('Allfit&nbsp;Pro rewards count active referrals')
     expect(html).not.toContain('Allfit Space waitlist, so')
   })
 })
 
 describe('waitlist emails escape what a person typed', () => {
-  test('in the name, the code and every link', () => {
+  test('in the name and every link', () => {
     const { html } = renderWaitlistConfirmationEmail({
       ...CONFIRMATION,
       name: '<b>Ana & "Co"</b>',
-      referralUrl: 'https://space.allfit.one/es/waitlist?ref=ANA1&x="y"',
       confirmationUrl: 'https://space.allfit.one/es/waitlist/confirm?token=a&next="b"',
+      leaveUrl: 'https://space.allfit.one/es/waitlist/leave?x="y"',
       language: 'es',
     })
 
     expect(readable(html)).not.toContain('<b>Ana')
     expect(readable(html)).toContain('&lt;b&gt;Ana &amp; &quot;Co&quot;&lt;/b&gt;')
-    expect(readable(html)).toContain('ref=ANA1&amp;x=&quot;y&quot;')
     expect(readable(html)).toContain('token=a&amp;next=&quot;b&quot;')
+    expect(readable(html)).toContain('leave?x=&quot;y&quot;')
   })
 })
 
 describe('the way out of the waitlist', () => {
   test.each([
     ['confirmation', () => renderWaitlistConfirmationEmail({ ...CONFIRMATION, language: 'es' })],
-    ['link', () => renderWaitlistLinkEmail({ ...BASE, language: 'es' })],
+    ['already on the list', () => renderWaitlistListedEmail({ ...BASE, language: 'es' })],
   ] as const)(
     'the %s email links to leaving, once, and says what leaving does',
     (_name, render) => {
@@ -314,7 +266,7 @@ describe('the way out of the waitlist', () => {
   )
 
   test('says it in English to someone who joined in English', () => {
-    const { text, html } = renderWaitlistLinkEmail({ ...BASE, language: 'en' })
+    const { text, html } = renderWaitlistListedEmail({ ...BASE, language: 'en' })
 
     expect(readable(html)).toContain('leave the waitlist</a> whenever you like')
     expect(text).toContain(`Leave the waitlist and delete your data: ${BASE.leaveUrl}`)

@@ -18,6 +18,9 @@ export const en: Dictionary = {
     language: 'Language',
     enter: 'Sign in',
     skip: 'Skip to content',
+    openMenu: 'Open the menu',
+    closeMenu: 'Close the menu',
+    menu: 'Sections of the page',
   },
   links: {
     newTab: '(opens in a new tab)',
@@ -40,6 +43,12 @@ export const en: Dictionary = {
   },
   hero: {
     title: ['Your clients', 'train.', 'You see every', 'session.'],
+    shots: {
+      weeks:
+        'Progress screen of Ana Álvarez in Allfit Studio: sessions, time, sets and volume of each week.',
+      sets: 'Result of one of Ana Álvarez’s sessions: every set with its reps, its load and its effort.',
+      lifts: 'What Ana Álvarez is lifting: her best load in each movement and how much it went up.',
+    },
     lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',
     cta: 'Start with Studio',
     account: 'Already have an account?',
@@ -77,6 +86,13 @@ export const en: Dictionary = {
   },
   how: {
     title: ['From the plan', 'to what happened.'],
+    shots: {
+      invite:
+        'Clients screen of Allfit Gym, with the «Invite client» button and six active people.',
+      versions:
+        'Programme «Fuerza general · bloque de otoño» assigned to a client: version 3, six of eight sessions done.',
+      week: 'A client’s prescription: what the routine asks for and what her coach adjusted for her.',
+    },
     steps: {
       invite: {
         title: 'Invite your clients',
@@ -109,6 +125,7 @@ export const en: Dictionary = {
   },
   privacy: {
     title: ['You only see what', 'they share.'],
+    shot: 'Ana Álvarez’s card: she authorized her training and her health context, and withdrew her body progress.',
     lead: 'Each person decides which categories your organization sees and can withdraw them whenever they want. Studio respects that on every screen.',
     pillars: {
       consent: {
@@ -127,6 +144,7 @@ export const en: Dictionary = {
   },
   modules: {
     title: ['What you manage', 'from Studio.'],
+    shot: 'Home screen of Allfit Studio at Allfit Gym: active clients, the week’s adherence and what is pending.',
     lead: 'What you keep in spreadsheets and chats today, in one place.',
     items: {
       people: {
@@ -158,6 +176,12 @@ export const en: Dictionary = {
     title: ['Your next client', 'starts with an invitation.'],
     cta: 'Start with Studio',
     note: 'Your Allfit One account works in both Studio and Space.',
+    shot: '«Invite a person» form: their email and what you want to be able to see.',
+    price: {
+      label: 'Pricing',
+      text: 'Write to us and we will tell you the price for your case.',
+      cta: 'Talk to sales',
+    },
   },
   signIn: {
     metaTitle: 'Allfit Studio | Sign in',

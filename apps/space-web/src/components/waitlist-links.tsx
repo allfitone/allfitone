@@ -1,10 +1,10 @@
 'use client'
 
 /**
- * The three pages the waitlist emails link to: confirming the email, «mi link» and
- * leaving the list. Each reads its token from the fragment (`useLinkToken`) and posts it
- * through this app's server; none shows anything about the person before the API has
- * recognised the token.
+ * The three pages the waitlist emails link to: confirming the email, the person's
+ * place on the list and leaving it. Each reads its token from the fragment
+ * (`useLinkToken`) and posts it through this app's server; none shows anything about
+ * the person before the API has recognised the token.
  *
  * Confirming posts as soon as the page opens: opening the link is the action. Leaving
  * never does: it asks first, because the API deletes the sign-up and nothing brings it
@@ -19,7 +19,6 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { around } from '@/components/text'
-import { WaitlistShare } from '@/components/waitlist-share'
 import type { Dictionary } from '@/content'
 import { forgetLinkToken, useLinkToken } from '@/lib/link-token'
 import type { Locale } from '@/lib/locale'
@@ -30,8 +29,8 @@ import {
   isPlausibleEmail,
   LEAVE_PATH,
   leaveWaitlist,
+  PLACE_PATH,
   readWaitlistLink,
-  REFERRALS_PATH,
   requestWaitlistEmail,
   WAITLIST_PATH,
   WaitlistRequestError,
@@ -295,17 +294,12 @@ export function ConfirmEmail({ locale, copy, form }: PageProps) {
   )
 }
 
-type ReferralsState = 'loading' | 'invalid' | WaitlistLink | Failed
+type PlaceState = 'loading' | 'invalid' | WaitlistLink | Failed
 
-export function ReferralsLink({
-  locale,
-  copy,
-  form,
-  rewards,
-  newWindow,
-}: PageProps & { newWindow: string; rewards: Dictionary['referrals']['rewards'] }) {
+/** What the list holds of the person: whether they confirmed, their number, the way out. */
+export function WaitlistPlace({ locale, copy, form }: PageProps) {
   const token = useLinkToken('private')
-  const [state, setState] = useState<ReferralsState>('loading')
+  const [state, setState] = useState<PlaceState>('loading')
   const [attempt, setAttempt] = useState(0)
   const foundingId = useId()
   const send = useRef((value: string) => {
@@ -332,35 +326,27 @@ export function ReferralsLink({
   }
 
   return (
-    <Panel title={copy.referrals.title}>
-      <p className="joined__body">{copy.referrals.body}</p>
-      {state.confirmed ? null : (
+    <Panel title={copy.place.title}>
+      {state.confirmed ? (
+        <p className="joined__body">{copy.place.body}</p>
+      ) : (
         <div className="link-notice" role="note">
-          <p className="link-notice__title">{copy.referrals.unconfirmedTitle}</p>
-          <p>{copy.referrals.unconfirmedBody}</p>
+          <p className="link-notice__title">{copy.place.unconfirmedTitle}</p>
+          <p>{copy.place.unconfirmedBody}</p>
         </div>
       )}
       {state.foundingNumber === null ? null : (
         <div className="founding-number">
           <p className="field__label" id={foundingId}>
-            {copy.referrals.foundingLabel}
+            {copy.place.foundingLabel}
           </p>
           <p className="founding-number__value" aria-labelledby={foundingId}>
             {foundingNumberLabel(state.foundingNumber)}
           </p>
         </div>
       )}
-      <WaitlistShare
-        locale={locale}
-        copy={form}
-        newWindow={newWindow}
-        code={state.code}
-        referrals={state.referrals}
-        activeReferrals={state.activeReferrals}
-        rewards={rewards}
-      />
       <Link className="text-button" href={`/${locale}${LEAVE_PATH}`}>
-        {copy.referrals.leave}
+        {copy.place.leave}
       </Link>
     </Panel>
   )
@@ -418,7 +404,7 @@ export function LeaveWaitlist({ locale, copy, form }: PageProps) {
             copy.leave.submit
           )}
         </button>
-        <Link className="text-button" href={`/${locale}${REFERRALS_PATH}`}>
+        <Link className="text-button" href={`/${locale}${PLACE_PATH}`}>
           {copy.leave.stay}
         </Link>
       </div>

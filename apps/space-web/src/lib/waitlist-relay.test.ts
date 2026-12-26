@@ -105,9 +105,7 @@ describe('the device cookie', () => {
 
 describe('the relay', () => {
   test('forwards a sign-up with the secret, the address, a new device and the policy version', async () => {
-    const { sent, settings } = api(() =>
-      Response.json({ status: 'joined', referral_code: 'KEVIN7QH', referrals: 0 }, { status: 201 }),
-    )
+    const { sent, settings } = api(() => Response.json({ status: 'joined' }, { status: 201 }))
     const response = await relayWaitlist(
       'signups',
       browser({
@@ -115,6 +113,7 @@ describe('the relay', () => {
         email: 'kevin@correo.com',
         language: 'es',
         consent: true,
+        // A page loaded while the list had referrals still sends the code; it is dropped.
         referral_code: 'WAL8ERT',
         utm_source: 'instagram',
         policy_version: 'forged',
@@ -135,17 +134,12 @@ describe('the relay', () => {
       email: 'kevin@correo.com',
       language: 'es',
       consent: true,
-      referral_code: 'WAL8ERT',
       utm_source: 'instagram',
       policy_version: PRIVACY_POLICY_VERSION,
     })
 
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({
-      status: 'joined',
-      referral_code: 'KEVIN7QH',
-      referrals: 0,
-    })
+    expect(await response.json()).toEqual({ status: 'joined' })
     expect(response.headers.get('cache-control')).toBe('no-store')
     const cookie = response.headers.get('set-cookie') ?? ''
     expect(cookie).toContain(`${DEVICE_COOKIE}=${device};`)
