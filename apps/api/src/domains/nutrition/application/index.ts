@@ -21,11 +21,24 @@
  * estimate stand in, marked `estimated` for the app to say so (ADR-041 as amended). What
  * the person should look at twice — low confidence, no catalogue food, a whole dish next
  * to its own parts — is marked for review.
+ *
+ * **Which model reads it is the route's to say** (ADR-057, decision 6). PostgreSQL names it
+ * when it claims the recognition, and the recogniser is asked as that model. With no route
+ * recognition is closed. Whatever the model answers, the request is closed with its tokens, so
+ * a photo always leaves what it cost.
  */
 
 import { randomUUID } from 'node:crypto'
 import { nutrientValue } from '@allfitone/contracts/nutrients'
-import { DETAIL_CODES, type Estimate, type FoodRecognition } from '@allfitone/food-recognition'
+import {
+  CONTRACT,
+  DETAIL_CODES,
+  RecognitionError,
+  type Estimate,
+  type FoodRecognition,
+  type Recognition,
+  type RecognitionFailure,
+} from '@allfitone/food-recognition'
 import type { ObjectStore } from '@allfitone/object-store'
 
 import type {
@@ -49,6 +62,7 @@ import type {
   NutritionMealPage,
   NutritionMealPatch,
   PhotoSanitizer,
+  RecognitionClosing,
   SelfGoalCreate,
 } from '../domain/index.js'
 
@@ -58,7 +72,21 @@ const SIGNED_SECONDS = 300
 const RECOGNITION_SIDE = 1024
 const SURE_ENOUGH = 0.6
 
-/** Recognition was asked for before the person accepted its current consent. */
+/** What each failure of a recogniser leaves on record. */
+const ENDINGS: Record<RecognitionFailure, RecognitionClosing['outcome']> = {
+  unavailable: 'unavailable',
+  'invalid-answer': 'refused',
+  'nothing-recognised': 'nothing-recognised',
+}
+
+/** No model may read a photo now: none passed the evaluation of the prompt in use. */
+export class RecognitionClosed extends Error {
+  constructor() {
+    super('no model reads photos now')
+    this.name = 'RecognitionClosed'
+  }
+}
+
 /** The day's recognitions are used up (TECH-405): the next one frees up in this many seconds. */
 export class RecognitionQuotaExhausted extends Error {
   constructor(readonly retryAfterSeconds: number) {
@@ -67,6 +95,7 @@ export class RecognitionQuotaExhausted extends Error {
   }
 }
 
+/** Recognition was asked for before the person accepted its current consent. */
 export class ConsentRequired extends Error {
   constructor() {
     super('recognition consent is required')
@@ -154,7 +183,7 @@ export function createSpaceNutritionService(
   database: NutritionDatabase,
   store: ObjectStore,
   sanitizer: PhotoSanitizer,
-  { recognizer, consent: currentConsent, assistantConsentCovers }: FoodRecognition,
+  { recognizer, consent: currentConsent }: FoodRecognition,
   holdsAssistantConsent: (input: { personId: string; requestId: string }) => Promise<boolean>,
 ): SpaceNutritionService {
   const consentOf = async (
@@ -166,8 +195,8 @@ export function createSpaceNutritionService(
       current_version: currentConsent,
       accepted_version: row?.accepted_version ?? null,
       accepted_at: row?.accepted_at ?? null,
-      covered_by_assistant:
-        assistantConsentCovers && (await holdsAssistantConsent({ personId, requestId })),
+      // The assistant's consent speaks of this photo, and of where it goes.
+      covered_by_assistant: await holdsAssistantConsent({ personId, requestId }),
     }
   }
 
@@ -181,6 +210,29 @@ export function createSpaceNutritionService(
         }))
       : null
     return { ...meal, photo, applied_scopes: [] }
+  }
+
+  /** The model's answer to a photo, with its request closed and paid for whatever it says. */
+  const read = async (
+    personId: string,
+    opened: { runId: string; model: string },
+    photo: Uint8Array,
+  ): Promise<Recognition> => {
+    const close = (ending: Pick<RecognitionClosing, 'outcome' | 'tokens'>) =>
+      database.finishRecognition({ personId, ...opened, ...ending })
+    let seen: Recognition
+    try {
+      seen = await recognizer.recognize(photo, opened.model)
+    } catch (cause) {
+      const failed = cause instanceof RecognitionError ? cause : null
+      await close({
+        outcome: failed ? ENDINGS[failed.failure] : 'unavailable',
+        tokens: failed?.tokens ?? null,
+      })
+      throw cause
+    }
+    await close({ outcome: 'answered', tokens: seen.tokens })
+    return seen
   }
 
   // After the commit, and never in its way: what is left stays queued for a sweep.
@@ -272,9 +324,10 @@ export function createSpaceNutritionService(
       const clean = await sanitizer.sanitize(Buffer.from(photo.content, 'base64'), RECOGNITION_SIDE)
       // Claimed just before the model, which is what is paid for: a photo that does not
       // decode costs nothing and takes nothing from the quota.
-      const wait = await database.claimRecognition({ personId, requestId })
-      if (wait > 0) throw new RecognitionQuotaExhausted(wait)
-      const seen = await recognizer.recognize(clean)
+      const opening = await database.beginRecognition({ personId, contract: CONTRACT, requestId })
+      if (opening.state === 'closed') throw new RecognitionClosed()
+      if (opening.state === 'over-ceiling') throw new RecognitionQuotaExhausted(opening.waitSeconds)
+      const seen = await read(personId, { runId: opening.runId, model: opening.model }, clean)
       const foods = await database.matchFoods({
         personId,
         names: seen.items.map((item) => item.name),
