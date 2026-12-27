@@ -137,10 +137,27 @@ import { volumeLabel } from '../../src/client/history'
 import { announceRestEnd, cancelRestEnd } from '../../src/client/rest-alert'
 import { adjusted, rememberRest, restFor, started, type Rest } from '../../src/client/rest-timer'
 import { chainLetters } from '../../src/client/chain-order'
+import { assistant } from '../../src/client/assistant-transport'
+import {
+  adviceAfterSet,
+  adviceAtStart,
+  createTipsSender,
+  exerciseKey as keyOf,
+  withAnswer,
+  withoutMoment,
+  withSuggestedLoad,
+  withTip,
+  workingDone,
+  type Advice,
+  type RestTaken,
+  type SessionTip,
+  type SessionTipContext,
+} from '../../src/client/session-tips'
 import { DraggableRow } from '../../src/components/draggable-row'
 import { SessionLoading } from '../../src/components/loading-shapes'
 import { RestBar } from '../../src/components/rest-bar'
 import { SessionScoreboard } from '../../src/components/session-scoreboard'
+import { SessionTipCard } from '../../src/components/session-tip-card'
 import { RestSheetBody } from '../../src/components/rest-sheet'
 import { RpeSheetBody } from '../../src/components/rpe-sheet'
 import { SheetChoice } from '../../src/components/sheet-choice'
@@ -251,6 +268,9 @@ const REFLOW_MS = 480
 /** How long «¡A darle!», or a superset's next, stays on the bar before it goes. */
 const RESTED_MS = 2_400
 
+/** A number corrected in a done set is read once its typing stops, not digit by digit. */
+const RECHECK_MS = 900
+
 /** How far a done set steps back: still legible, no longer leading. */
 const DIMMED = 0.5
 /** A column header: one line, shrunk to fit its column rather than wrapped. */
@@ -324,6 +344,26 @@ export default function Session() {
     { readonly kind: 'done' | 'chain'; readonly next: string } | undefined
   >(undefined)
 
+  /** What the assistant advises with: undefined until read, and then she trains without it. */
+  const [advising, setAdvising] = useState<SessionTipContext | undefined>(undefined)
+  const [advised, setAdvised] = useState<Advice | undefined>(undefined)
+  /** A done set whose numbers are being corrected: read again when the typing stops. */
+  const [corrected, setCorrected] = useState<{ position: number; order: number } | undefined>(
+    undefined,
+  )
+  /** All that was said in the session, kept and sent with it. */
+  const tips = useRef<readonly SessionTip[]>([])
+  /** The set the last advice was worked out for, with the rest that came before it. */
+  const judged = useRef<
+    | { readonly key: string; readonly order: number; readonly rest: RestTaken | undefined }
+    | undefined
+  >(undefined)
+  /** Each exercise's last rest, by its key, and which of them is the one counting. */
+  const rests = useRef(new Map<string, { at: number; planned: number; taken?: number }>())
+  const restingFor = useRef<string | undefined>(undefined)
+  /** The exercises the advice was read for: one added later needs another read. */
+  const advisedFor = useRef<string | undefined>(undefined)
+
   const [dragging, setDragging] = useState(false)
   /** Set for the moment a deleted exercise's gap closes; see `REFLOW`. */
   const [reflowing, setReflowing] = useState(false)
@@ -370,6 +410,7 @@ export default function Session() {
         if (!open) forgetSessionCopy(executionId)
         // What the server never confirmed is newer than what it has.
         const kept = open && copy?.pending ? copy.state : undefined
+        tips.current = open ? (copy?.state.tips ?? []) : []
         setUnit(kept?.unit ?? opensIn)
         const options = { names, unit: opensIn, locale: readIn, unnamed }
         // A past session opens with what it recorded; there is no clock to run.
@@ -416,7 +457,7 @@ export default function Session() {
     (next: readonly WorkingExercise[]) => {
       // Editing holds every change until «Guardar».
       if (editing) return
-      sync.current?.update({ exercises: next, unit })
+      sync.current?.update({ exercises: next, unit, tips: tips.current })
     },
     [editing, unit],
   )
@@ -437,6 +478,75 @@ export default function Session() {
     }, [exercises, save]),
   )
 
+  // Read as it opens, and again once an exercise added since is on the server. A failed read
+  // costs the advice and nothing else; the next save asks again.
+  const trained = exercises.map((exercise) => exercise.movementId ?? '').join()
+  useEffect(() => {
+    if (!loaded || editing || saving !== 'saved' || trained === '') return
+    if (advisedFor.current === trained) return
+    let active = true
+    advisedFor.current = trained
+    assistant.sessionTips(executionId).then(
+      (context) => {
+        if (active) setAdvising(context)
+      },
+      () => {
+        advisedFor.current = undefined
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [loaded, editing, saving, trained, executionId])
+
+  /** Works out what to say of a done set, over what was said of it and not answered. */
+  const advise = (
+    list: readonly WorkingExercise[],
+    position: number,
+    order: number,
+    before: RestTaken | undefined,
+  ) => {
+    const exercise = list.find((one) => one.position === position)
+    if (!exercise) return
+    judged.current = { key: keyOf(exercise), order, rest: before }
+    const { movementId } = exercise
+    if (!advising || !movementId) return
+    const at = workingDone(exercise)
+    const said = withoutMoment(tips.current, movementId, at)
+    if (said.some((tip) => tip.movement_id === movementId && tip.after_set === at)) return
+    const next = adviceAfterSet(exercise, order, before, {
+      unit,
+      context: advising,
+      movements: catalogue.movements,
+      said,
+    })
+    tips.current = next ? withTip(said, next.tip) : said
+    setAdvised(next)
+  }
+
+  const opened = exercises.find((exercise) => keyOf(exercise) === openKey)
+  useEffect(() => {
+    if (!opened || !advising || editing) return
+    const start = adviceAtStart(opened, Date.now(), {
+      unit,
+      context: advising,
+      movements: catalogue.movements,
+      said: tips.current,
+    })
+    if (!start) return
+    tips.current = withTip(tips.current, start.tip)
+    setAdvised(start)
+  }, [opened, advising, editing, unit, catalogue])
+
+  const answerTip = (answer: 'used' | 'kept') => {
+    if (!advised) return
+    tips.current = withAnswer(tips.current, advised.tip, answer)
+    const next = answer === 'used' ? withSuggestedLoad(exercises, advised) : exercises
+    setExercises(next)
+    setAdvised(undefined)
+    save(next)
+  }
+
   const addExercise = () => {
     declareAlreadyIn(exercises.flatMap((exercise) => exercise.movementId ?? []))
     declareReplacing(undefined)
@@ -448,6 +558,9 @@ export default function Session() {
     order: number,
     change: Partial<{ load: string; reps: string; done: boolean }>,
   ) => {
+    if (judged.current?.order === order && change.done === undefined) {
+      setCorrected({ position, order })
+    }
     setExercises((current) => {
       const next = current.map((exercise) =>
         exercise.position !== position
@@ -472,6 +585,35 @@ export default function Session() {
       .find((exercise) => exercise.position === position)
       ?.sets.find((set) => set.order === order)
     if (changed?.done) save(next)
+  }
+
+  const recheck = useRef<(position: number, order: number) => void>(() => undefined)
+  recheck.current = (position, order) => {
+    const exercise = exercises.find((one) => one.position === position)
+    const at = judged.current
+    if (!exercise || at?.key !== keyOf(exercise) || at.order !== order) return
+    if (!exercise.sets.some((set) => set.order === order && set.done)) return
+    advise(exercises, position, order, at.rest)
+    save(exercises)
+  }
+  useEffect(() => {
+    if (!corrected) return
+    const again = setTimeout(() => {
+      setCorrected(undefined)
+      recheck.current(corrected.position, corrected.order)
+    }, RECHECK_MS)
+    return () => clearTimeout(again)
+  }, [corrected, exercises])
+
+  // Said after the tick, as a rule: how hard it felt can change the advice.
+  const feel = (position: number, order: number, rpe: number | undefined) => {
+    const next = withSetRpe(exercises, position, order, rpe)
+    const exercise = next.find((one) => one.position === position)
+    const at = judged.current
+    if (exercise && at?.key === keyOf(exercise) && at.order === order) {
+      advise(next, position, order, at.rest)
+    }
+    reshape(next, position, order)
   }
 
   // Removing, moving and chaining change the list, and the list is saved like a tick.
@@ -545,16 +687,44 @@ export default function Session() {
     else void cancelRestEnd()
   }
 
+  /** How long she rested before a set: until she skipped it, or until this set was done. */
+  const restBefore = (key: string): RestTaken | undefined => {
+    const last = rests.current.get(key)
+    return last && { planned: last.planned, taken: last.taken ?? (Date.now() - last.at) / 1000 }
+  }
+
+  const skipRest = () => {
+    const last = rests.current.get(restingFor.current ?? '')
+    if (last) last.taken = (Date.now() - last.at) / 1000
+    restWith(undefined)
+  }
+
+  /** A set unticked takes back what was said of it. */
+  const unsay = (exercise: WorkingExercise) => {
+    judged.current = undefined
+    setAdvised(undefined)
+    if (!exercise.movementId) return
+    tips.current = withoutMoment(tips.current, exercise.movementId, workingDone(exercise) + 1)
+  }
+
   // A tick is always a write, and it fills an empty weight from last time or the set above.
   // Ticking one done starts the rest that follows it; unticking leaves the rest alone.
   const tick = (position: number, order: number) => {
     const next = withTick(exercises, position, order)
     setExercises(next)
-    save(next)
-    const ticked = next
-      .find((one) => one.position === position)
-      ?.sets.find((set) => set.order === order)?.done
+    const exercise = next.find((one) => one.position === position)
+    const ticked = exercise?.sets.find((set) => set.order === order)?.done
     const seconds = restAfter(next, position)
+    if (exercise && !editing) {
+      const key = keyOf(exercise)
+      if (ticked) {
+        advise(next, position, order, restBefore(key))
+        if (seconds === undefined) rests.current.delete(key)
+        else rests.current.set(key, { at: Date.now(), planned: seconds })
+        restingFor.current = key
+      } else unsay(exercise)
+    }
+    save(next)
     // Nobody rests between the sets of a session that already happened.
     if (!ticked || editing) return
     const after = resumesWith(next, position)
@@ -651,7 +821,7 @@ export default function Session() {
   const finish = () => {
     const syncing = sync.current
     if (!syncing) return
-    syncing.update({ exercises, unit })
+    syncing.update({ exercises, unit, tips: tips.current })
     end('completed', () => syncing.flush().then(() => flow.finish(executionId)))
   }
 
@@ -976,6 +1146,16 @@ export default function Session() {
         ) : null}
       </Sheet>
 
+      {/* An exercise taken out takes what was said of it. */}
+      {!editing && advised && exercises.some((one) => keyOf(one) === advised.exercise) ? (
+        <SessionTipCard
+          key={`${advised.exercise}-${advised.tip.kind}-${String(advised.tip.after_set)}`}
+          advice={advised}
+          onAnswer={answerTip}
+          onRead={() => setAdvised(undefined)}
+        />
+      ) : null}
+
       {!editing && (rest || aside) ? (
         <RestBar
           moment={
@@ -984,7 +1164,7 @@ export default function Session() {
           onAdjust={(by) => {
             if (rest) restWith(adjusted(rest, by, Date.now()))
           }}
-          onSkip={() => restWith(undefined)}
+          onSkip={skipRest}
         />
       ) : null}
 
@@ -1038,11 +1218,7 @@ export default function Session() {
           value={askedSet?.rpe}
           onChoose={(rpe) => {
             if (asking?.about === 'effort') {
-              reshape(
-                withSetRpe(exercises, asking.position, asking.order, rpe),
-                asking.position,
-                asking.order,
-              )
+              feel(asking.position, asking.order, rpe)
             }
             // One tap is the answer; the sheet has nothing else to say.
             setAsking(undefined)
@@ -1128,11 +1304,6 @@ export default function Session() {
   )
 }
 
-/** What a row is known by across moves; a list read before ADR-034 has only places. */
-function keyOf(exercise: WorkingExercise): string {
-  return exercise.key ?? `place-${exercise.position}`
-}
-
 /** The session in progress, kept on this phone and sent whole (`OP-EXE-005`). */
 function syncFor(
   flow: ExecutionFlow,
@@ -1140,9 +1311,15 @@ function syncFor(
   revision: number,
   openedWith: SessionCopy,
 ): SessionSync<SessionCopy> {
+  const sendTips = createTipsSender((tips) => assistant.keepSessionTips(executionId, tips))
   return createSessionSync<SessionCopy>(
     {
-      send: (at, copy) => flow.save(executionId, at, resultsFrom(copy.exercises, copy.unit)),
+      // What was advised follows the session, and never holds it back.
+      send: (at, copy) =>
+        flow.save(executionId, at, resultsFrom(copy.exercises, copy.unit)).then((saved) => {
+          void sendTips(copy.tips ?? [])
+          return saved
+        }),
       readRevision: () => flow.readExecution(executionId).then((one) => one.revision_number),
       kindOf: saveFailureOf,
       keep: (copy) => keepSessionCopy(executionId, copy),

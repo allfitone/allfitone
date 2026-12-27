@@ -1,6 +1,6 @@
 /**
  * The native half of the assistant in Space (OP-ITL-001, 002, 004 to 006, 010 to 012, 016
- * to 020, 024, 028, 029): the stored session, the bearer header and `expo-crypto`. Split
+ * to 020, 024, 028 to 031): the stored session, the bearer header and `expo-crypto`. Split
  * from the rules (`assistant.ts`, `assistant-said.ts`, `assistant-proposals.ts`,
  * `assistant-memory.ts`, `meal-suggestion.ts`) so those files stay loadable by the test
  * runner.
@@ -39,6 +39,7 @@ import { authorizedAsk, authorizedGet, authorizedPost, authorizedSend } from './
 import type { MealSuggestionAnswer, SuggestedMealType } from './meal-suggestion'
 import type { NutritionMeal } from './nutrition'
 import { authenticated } from './session'
+import type { SessionTip, SessionTipContext } from './session-tips'
 
 /** The contract's ceiling per page, and more weeks than a year has. */
 const PAGE_SIZE = 50
@@ -212,6 +213,24 @@ export const assistant = {
     authenticated((token) =>
       authorizedGet<ProfessionalChangeList>('/space/v1/intelligence/changes', token),
     ).then((list) => list.data),
+
+  /** What the phone needs to advise in this session, read once as it opens. */
+  sessionTips: (executionId: string) =>
+    authenticated((token) =>
+      authorizedGet<SessionTipContext>(`/space/v1/intelligence/session-tips/${executionId}`, token),
+    ),
+
+  /** Everything said in the session so far, and what she answered. */
+  keepSessionTips: (executionId: string, tips: readonly SessionTip[]) =>
+    authenticated((token) =>
+      authorizedSend<undefined>(
+        'PUT',
+        `/space/v1/intelligence/session-tips/${executionId}`,
+        command(),
+        { tips },
+        token,
+      ),
+    ),
 
   level: () =>
     authenticated((token) =>

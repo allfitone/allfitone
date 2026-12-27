@@ -338,6 +338,26 @@ export const assistant: Dictionary['assistant'] = {
     },
     unreadable: "I couldn't read the changes in your plan. Check your connection and try again.",
   },
+  /** What is said between two sets: short, because it is read mid-rest. */
+  tips: {
+    raise: (spare: number, load: string) =>
+      `You had ${String(spare)} to spare. Go up to ${load} next.`,
+    hold: (load: string) => `You are right where you should be. Stay at ${load}.`,
+    lower: (load: string, reps: number) => `Drop to ${load} and finish all ${String(reps)}.`,
+    rest: (rest: string, load: string) => `That was a short rest. Take ${rest} and repeat ${load}.`,
+    restOf: (seconds: number) =>
+      seconds === 60
+        ? 'the full minute'
+        : seconds % 60 === 0
+          ? `the full ${String(seconds / 60)} minutes`
+          : `the full ${String(seconds)} seconds`,
+    record: (reps: number, load: string) => `${String(reps)} reps beat your best set at ${load}.`,
+    start: (load: string, reps: number, suggested: string) =>
+      `Last time you did ${load} × ${String(reps)} on every set. Try ${suggested} today.`,
+    use: (load: string) => `Use ${load}`,
+    keep: (load: string) => `Stay at ${load}`,
+    read: 'Got it',
+  },
   meal: {
     screen: 'Suggested meal',
     nouns: {

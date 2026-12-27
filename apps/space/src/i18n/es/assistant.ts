@@ -359,6 +359,27 @@ export const assistant = {
     },
     unreadable: 'No pude leer los cambios de tu plan. Revisa tu conexión e inténtalo otra vez.',
   },
+  /** What is said between two sets: short, because it is read mid-rest. */
+  tips: {
+    raise: (spare: number, load: string) =>
+      `Te sobraron ${String(spare)}. Sube a ${load} en la próxima.`,
+    hold: (load: string) => `Vas en tu punto. Quédate en ${load}.`,
+    lower: (load: string, reps: number) => `Baja a ${load} y cierra las ${String(reps)}.`,
+    rest: (rest: string, load: string) => `Descansaste poco. Toma ${rest} y repite con ${load}.`,
+    restOf: (seconds: number) =>
+      seconds === 60
+        ? 'el minuto completo'
+        : seconds % 60 === 0
+          ? `los ${String(seconds / 60)} minutos`
+          : `los ${String(seconds)} segundos`,
+    record: (reps: number, load: string) =>
+      `Con ${String(reps)} repeticiones superas tu mejor serie en ${load}.`,
+    start: (load: string, reps: number, suggested: string) =>
+      `La última vez hiciste ${load} × ${String(reps)} en todas. Hoy prueba ${suggested}.`,
+    use: (load: string) => `Usar ${load}`,
+    keep: (load: string) => `Seguir con ${load}`,
+    read: 'Entendido',
+  },
   meal: {
     screen: 'Comida sugerida',
     /** «¿Te armo una cena…?»: the meal with its article. */
