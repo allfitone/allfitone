@@ -3,7 +3,8 @@
  * never holds an email or a payment (ADR-057, decision 13).
  *
  * It looks at its inbox every thirty seconds and says how far it is let out and how late the
- * inbox runs, which is what the alarms read. Let out, it measures the people who consented:
+ * inbox runs and how the models do, which is what the alarms read. Let out, it measures the
+ * people who consented:
  * at each look, those whose events went quiet, and every hour, those whose local day ended.
  * What it finds is kept as signals and the gate decides about each. What the gate allows is
  * written, one run at a time, and kept: nobody is told yet.
@@ -33,6 +34,14 @@ export const WRITING_MS = 60_000
 export type Entry =
   | { event: 'level'; level: string }
   | { event: 'inbox'; level: string; pending: number; late_seconds: number; dead_last_day: number }
+  | {
+      event: 'models'
+      spent_percent: number
+      by_rule_percent: number | null
+      refused_percent: number | null
+      retiring: number
+    }
+  | { event: 'models_failed'; code: string }
   | { event: 'waiting'; code: string }
   | { event: 'census'; days: number }
   | { event: 'census_failed'; code: string }
@@ -89,6 +98,24 @@ export function createLook(inbox: Pick<Inbox, 'read'>, log: (entry: Entry) => vo
       log({ event: 'waiting', code: reasonOf(error) })
     }
     return known
+  }
+}
+
+/** Says how the models do. Without that figure the assistant goes on with its work. */
+export function createWatch(inbox: Pick<Inbox, 'readModels'>, log: (entry: Entry) => void) {
+  return async (): Promise<void> => {
+    try {
+      const health = await inbox.readModels()
+      log({
+        event: 'models',
+        spent_percent: health.spentPercent,
+        by_rule_percent: health.byRulePercent,
+        refused_percent: health.refusedPercent,
+        retiring: health.retiring,
+      })
+    } catch (error) {
+      log({ event: 'models_failed', code: reasonOf(error) })
+    }
   }
 }
 
@@ -219,6 +246,7 @@ export function startService(options: {
 }): Service {
   const stopping = new AbortController()
   const look = createLook(options.inbox, options.log)
+  const watch = createWatch(options.inbox, options.log)
   const chores = createChores(options.inbox, options.log)
   const rounds = createRounds(options.inbox, options.log, { signal: stopping.signal })
   const writing =
@@ -232,6 +260,8 @@ export function startService(options: {
       if (level && level !== 'off' && !stopping.signal.aborted) {
         await rounds()
         await writing?.()
+        // After writing, so that what this look spent and wrote is already counted.
+        await watch()
       }
       if (!stopping.signal.aborted) await chores()
       if (!stopping.signal.aborted) await pause(options.everyMs ?? LOOK_EVERY_MS, stopping.signal)
