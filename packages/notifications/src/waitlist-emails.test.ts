@@ -248,6 +248,21 @@ describe('waitlist emails escape what a person typed', () => {
   })
 })
 
+describe('an email with private links says they are personal', () => {
+  test.each([
+    ['es', 'no reenvíes este correo', 'no lo reenvíes ni los compartas'],
+    ['en', 'don’t forward this email', 'don’t forward it or share them'],
+  ] as const)('in %s, in the HTML and in the plain text', (language, listedHtml, warning) => {
+    const listed = renderWaitlistListedEmail({ ...BASE, language })
+    const founding = renderWaitlistFoundingEmail({ ...BASE, foundingNumber: 37, language })
+
+    expect(readable(listed.html)).toContain(listedHtml)
+    expect(listed.text).toContain(warning)
+    expect(readable(founding.html)).toContain(warning)
+    expect(founding.text).toContain(warning)
+  })
+})
+
 describe('the way out of the waitlist', () => {
   test.each([
     ['confirmation', () => renderWaitlistConfirmationEmail({ ...CONFIRMATION, language: 'es' })],

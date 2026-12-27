@@ -19,8 +19,9 @@
  * here any more. What a Founding Member gets (the number, the early access, the founder
  * price) is not part of that and stays as it was.
  *
- * The page of the person's place holds a bearer token, so the copy says it is theirs
- * alone and never offers it for sharing.
+ * The page of the person's place holds a bearer token, and so does the way out: whoever
+ * gets a forwarded email can delete the sign-up. So every email with the place on the
+ * list says its links are theirs alone, in the HTML and in the plain text.
  *
  * `name` is the one the person gave when they first joined. The «already on the list»
  * email must not take it from the repeated sign-up, or anybody could put their own words
@@ -49,6 +50,7 @@ const WORDS = {
     leave: (link: (label: string) => string) =>
       `Puedes ${link('salir de la lista de espera')} cuando quieras: al salir borramos tus datos.`,
     leaveText: 'Salir de la lista de espera y borrar tus datos',
+    personal: 'Los enlaces de este correo son solo tuyos: no lo reenvíes ni los compartas.',
     confirmation: {
       subject: 'Confirma tu correo para la lista de Allfit Space',
       preheader: 'Tu lugar en la lista de espera cuenta desde que confirmas.',
@@ -90,6 +92,7 @@ const WORDS = {
     leave: (link: (label: string) => string) =>
       `You can ${link('leave the waitlist')} whenever you like: leaving deletes your data.`,
     leaveText: 'Leave the waitlist and delete your data',
+    personal: 'The links in this email are yours alone: don’t forward it or share them.',
     confirmation: {
       subject: 'Confirm your email for the Allfit Space waitlist',
       preheader: 'Your place on the waitlist counts once you confirm.',
@@ -188,6 +191,7 @@ export function renderWaitlistListedEmail(input: WaitlistRecipient): {
     text: [
       `${copy.heading(input.name)}.`,
       copy.lead,
+      words.personal,
       `${words.text.placePage}: ${input.placePageUrl}`,
       `${copy.footerQuestion} ${copy.footer}`,
       `${words.leaveText}: ${input.leaveUrl}`,
@@ -224,6 +228,7 @@ export function renderWaitlistFoundingEmail(
       copy.lead(number),
       `${copy.numberText}: ${number}`,
       copy.note,
+      words.personal,
       `${words.text.placePage}: ${input.placePageUrl}`,
       `${copy.footerQuestion} ${copy.footer}`,
       `${words.leaveText}: ${input.leaveUrl}`,
@@ -240,7 +245,7 @@ export function renderWaitlistFoundingEmail(
       actionLabel: words.placePage,
       actionUrl: escapeHtml(input.placePageUrl),
       brandAssetUrl: input.brandAssetUrl,
-      note: copy.note,
+      note: `${copy.note} ${words.personal}`,
       footerQuestion: copy.footerQuestion,
       footer: `${copy.footer} ${leaveSentence(input)}`,
     }),

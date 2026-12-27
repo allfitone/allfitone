@@ -16852,8 +16852,6 @@ export interface components {
     WaitlistSecret: string
     /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
     WaitlistVisitorAddress: string
-    /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-    WaitlistVisitorDevice: string
     BreakGlassRequestId: components['schemas']['UuidV7']
     /** @description Only your own requests. Absent means the whole tray. */
     BreakGlassMine: boolean
@@ -30557,8 +30555,6 @@ export interface operations {
         'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
         /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
         'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
-        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
       }
       path?: never
       cookie?: never
@@ -30603,8 +30599,6 @@ export interface operations {
         'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
         /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
         'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
-        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
       }
       path?: never
       cookie?: never
@@ -30638,8 +30632,6 @@ export interface operations {
         'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
         /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
         'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
-        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
       }
       path?: never
       cookie?: never
@@ -30671,8 +30663,6 @@ export interface operations {
         'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
         /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
         'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
-        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
       }
       path?: never
       cookie?: never
@@ -30706,8 +30696,6 @@ export interface operations {
         'X-Allfit-Waitlist-Secret': components['parameters']['WaitlistSecret']
         /** @description The visitor's IP address as space-web saw it. It is believed only next to the secret, and stored only as a keyed hash. */
         'X-Allfit-Visitor-Address': components['parameters']['WaitlistVisitorAddress']
-        /** @description The random identifier space-web keeps in a first-party cookie. Stored only as a keyed hash. */
-        'X-Allfit-Visitor-Device'?: components['parameters']['WaitlistVisitorDevice']
       }
       path?: never
       cookie?: never

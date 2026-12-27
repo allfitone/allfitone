@@ -14,14 +14,14 @@
  *   where each hop appends the address it saw: CloudFront appends the visitor's, then
  *   the load balancer appends CloudFront's. Anything to the left of the visitor's entry
  *   is whatever the visitor chose to send, and is never read.
- * - **The device**: a random identifier kept in a first-party cookie, which the API
- *   turns into a keyed hash before storing. The privacy policy names it.
+ *
+ * It sets no cookie. While the list had referrals it kept a device identifier in one, to
+ * discard repeated invitations; nothing has read it since they ended in December 2026.
  *
  * The browser hears less than the API says: the status and, on a failure, one word it
  * can act on. Nothing about the secret, the API or its request ids reaches it.
  */
 
-import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 
 /** What the pages ask for, named as the API names its routes. */
@@ -39,11 +39,6 @@ export type WaitlistOperation = (typeof WAITLIST_OPERATIONS)[number]
  * describes the waitlist, as of 15 November 2026. Change it whenever that text changes.
  */
 export const PRIVACY_POLICY_VERSION = '2026-11-15'
-
-export const DEVICE_COOKIE = 'allfit_space_device'
-/** Long enough to outlast the waitlist, which closes when Allfit Space opens. */
-const DEVICE_COOKIE_MAX_AGE = 180 * 24 * 60 * 60
-const DEVICE = /^[A-Za-z0-9_-]{16,128}$/
 
 /** The API rejects a shorter secret as if none were set; this module does the same. */
 const MIN_SECRET_LENGTH = 32
@@ -88,46 +83,15 @@ export function visitorAddress(headers: Headers): string | null {
   return address && isIP(address) !== 0 ? address : null
 }
 
-/** The device identifier the cookie holds, or `null` when there is none worth trusting. */
-export function deviceFromCookies(cookieHeader: string | null): string | null {
-  for (const part of (cookieHeader ?? '').split(';')) {
-    const [name, ...value] = part.trim().split('=')
-    if (name === DEVICE_COOKIE) {
-      const device = value.join('=')
-      return DEVICE.test(device) ? device : null
-    }
-  }
-  return null
-}
-
-export function newDevice(): string {
-  return randomBytes(24).toString('base64url')
-}
-
-function deviceCookie(device: string): string {
-  return `${DEVICE_COOKIE}=${device}; Path=/; Max-Age=${String(DEVICE_COOKIE_MAX_AGE)}; HttpOnly; Secure; SameSite=Lax`
-}
-
-/** A device issued by this answer goes out as its cookie. */
-interface AnswerOptions {
-  headers?: Record<string, string>
-  device?: string | undefined
-}
-
-function answer(
-  status: number,
-  body: unknown,
-  { headers = {}, device }: AnswerOptions = {},
-): Response {
+function answer(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   const response = body === null ? new Response(null, { status }) : Response.json(body, { status })
   response.headers.set('cache-control', 'no-store')
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value)
-  if (device) response.headers.append('set-cookie', deviceCookie(device))
   return response
 }
 
-function problem(status: number, error: WaitlistProblem, options: AnswerOptions = {}) {
-  return answer(status, { error }, options)
+function problem(status: number, error: WaitlistProblem, headers: Record<string, string> = {}) {
+  return answer(status, { error }, headers)
 }
 
 /** `undefined` when the text is not JSON: the API always answers JSON or nothing. */
@@ -192,9 +156,6 @@ export async function relayWaitlist(
   const body = await readBody(request)
   if (!body) return problem(400, 'invalid-request')
 
-  const known = deviceFromCookies(request.headers.get('cookie'))
-  const device = known ?? newDevice()
-
   let response: Response
   try {
     response = await settings.fetch(new URL(`space/v1/waitlist/${operation}`, withSlash(apiUrl)), {
@@ -203,7 +164,6 @@ export async function relayWaitlist(
         'content-type': 'application/json',
         'x-allfit-waitlist-secret': secret,
         'x-allfit-visitor-address': address,
-        'x-allfit-visitor-device': device,
       },
       body: JSON.stringify(forwardedBody(operation, body)),
       cache: 'no-store',
@@ -213,8 +173,6 @@ export async function relayWaitlist(
     return problem(502, 'unavailable')
   }
 
-  // The cookie goes out with any answer the API gave, so the next attempt is the same device.
-  const issued = known ? undefined : device
   if (response.ok) {
     const text = await response.text()
     const parsed = text ? parseJson(text) : null
@@ -222,22 +180,21 @@ export async function relayWaitlist(
       console.error('waitlist: the API answered something that is not JSON', { operation })
       return problem(502, 'unavailable')
     }
-    return answer(response.status, parsed, { device: issued })
+    return answer(response.status, parsed)
   }
 
   switch (response.status) {
     case 400:
-      return problem(400, 'invalid-request', { device: issued })
+      return problem(400, 'invalid-request')
     case 404:
-      return problem(404, 'not-found', { device: issued })
+      return problem(404, 'not-found')
     case 422:
       return (await problemDetail(response)) === 'disposable-email'
-        ? problem(422, 'disposable-email', { device: issued })
-        : problem(400, 'invalid-request', { device: issued })
+        ? problem(422, 'disposable-email')
+        : problem(400, 'invalid-request')
     case 429:
       return problem(429, 'rate-limited', {
-        headers: { 'retry-after': response.headers.get('retry-after') ?? '3600' },
-        device: issued,
+        'retry-after': response.headers.get('retry-after') ?? '3600',
       })
     default:
       console.error('waitlist: the API failed', { operation, status: response.status })

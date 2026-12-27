@@ -205,7 +205,7 @@ export const en: Dictionary = {
         "Your number is reserved from the moment you confirm your email. To activate it, create your Allfit Space account with the same email during the closed beta or within 7 days of launch. If you don't create it in that time, your number passes to the next person on the list.",
         "The founder price applies to the monthly Allfit Pro plan if you subscribe within 6 months of launch, and stays yours while you don't cancel, even if the price goes up. If you cancel, you lose it; a failed payment while the store retries it is not a cancellation.",
         "The status is personal and can't be transferred. You only lose it if you delete your account or for proven fraud.",
-        "Disposable emails and repeated sign-ups from the same device don't count.",
+        "Disposable emails don't count.",
         'Nothing is drawn by lot: places go by order.',
       ],
     },

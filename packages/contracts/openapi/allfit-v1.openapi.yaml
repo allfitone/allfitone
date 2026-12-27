@@ -19014,7 +19014,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WaitlistSecret'
         - $ref: '#/components/parameters/WaitlistVisitorAddress'
-        - $ref: '#/components/parameters/WaitlistVisitorDevice'
       requestBody:
         required: true
         content:
@@ -19064,7 +19063,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WaitlistSecret'
         - $ref: '#/components/parameters/WaitlistVisitorAddress'
-        - $ref: '#/components/parameters/WaitlistVisitorDevice'
       requestBody:
         required: true
         content:
@@ -19103,7 +19101,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WaitlistSecret'
         - $ref: '#/components/parameters/WaitlistVisitorAddress'
-        - $ref: '#/components/parameters/WaitlistVisitorDevice'
       requestBody:
         required: true
         content:
@@ -19137,7 +19134,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WaitlistSecret'
         - $ref: '#/components/parameters/WaitlistVisitorAddress'
-        - $ref: '#/components/parameters/WaitlistVisitorDevice'
       requestBody:
         required: true
         content:
@@ -19175,7 +19171,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WaitlistSecret'
         - $ref: '#/components/parameters/WaitlistVisitorAddress'
-        - $ref: '#/components/parameters/WaitlistVisitorDevice'
       requestBody:
         required: true
         content:
@@ -19238,16 +19233,6 @@ components:
       schema:
         type: string
         maxLength: 64
-    WaitlistVisitorDevice:
-      name: X-Allfit-Visitor-Device
-      in: header
-      required: false
-      description: >-
-        The random identifier space-web keeps in a first-party cookie. Stored only
-        as a keyed hash.
-      schema:
-        type: string
-        pattern: '^[A-Za-z0-9_-]{16,128}$'
     BreakGlassRequestId:
       name: requestId
       in: path
