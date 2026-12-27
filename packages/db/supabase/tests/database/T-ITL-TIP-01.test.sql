@@ -33,8 +33,11 @@ insert into intelligence.consent_versions (version) values ('2099-11-01'), ('209
 insert into intelligence.consents (person_id, text_version) values
   (pg_temp.id('001', 1), '2099-11-01'), (pg_temp.id('001', 2), '2099-11-01');
 
-create temp table lift as select id, name, row_number() over (order by id)::integer as n
-from (select id, name from catalog.movements order by id limit 3) as chosen;
+insert into catalog.movements (id, discipline_code, name, normalized_name, content_scope, status)
+select pg_temp.id('00e', n), 'test_strength', 'Press de prueba ' || n, 'press de prueba ' || n, 'global', 'published'
+from generate_series(1, 3) as n;
+create temp table lift as select pg_temp.id('00e', n) as id, 'Press de prueba ' || n as name, n
+from generate_series(1, 3) as n;
 grant select on lift to allfit_api;
 create function pg_temp.lift(which integer) returns uuid language sql as $$ select id from lift where n = which $$;
 
