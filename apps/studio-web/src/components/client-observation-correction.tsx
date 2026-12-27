@@ -35,6 +35,7 @@ import {
   FieldLabel,
 } from '@allfitone/react/components/field'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
@@ -302,9 +303,13 @@ export function ClientObservationCorrection({
 
       {/* Empty until a correction lands, and it takes no room until then: the
           row behind the dialog is the proof a sighted reader gets. */}
-      <p role="status" aria-live="polite" data-client-observation-correction-outcome>
-        {outcome}
-      </p>
+      <div role="status" aria-live="polite" data-client-observation-correction-outcome>
+        {outcome ? (
+          <Text size="sm" color="muted">
+            {outcome}
+          </Text>
+        ) : null}
+      </div>
     </div>
   )
 }

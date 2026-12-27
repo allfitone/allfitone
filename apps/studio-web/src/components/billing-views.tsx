@@ -24,6 +24,7 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import { RadioGroup, RadioGroupItem } from '@allfitone/react/components/radio-group'
+import { Text } from '@allfitone/react/components/text'
 import Link from 'next/link'
 import { useId } from 'react'
 
@@ -177,7 +178,9 @@ export function PublishConsequences({
         {publishPreview(draft)}
       </p>
       <section aria-labelledby={id} data-billing-consequence="happens">
-        <h3 id={id}>Qué pasa al publicarlo</h3>
+        <Text as="h3" role="label" size="xs" color="muted" uppercase id={id}>
+          Qué pasa al publicarlo
+        </Text>
         <ul>
           {lines.map((line) => (
             <li key={line}>{line}</li>

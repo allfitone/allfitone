@@ -77,6 +77,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -458,7 +459,9 @@ function Consequences({
   return (
     <div data-billing-consequences>
       <section aria-labelledby={happensId} data-billing-consequence="happens">
-        <h3 id={happensId}>Qué pasa</h3>
+        <Text as="h3" role="label" size="xs" color="muted" uppercase id={happensId}>
+          Qué pasa
+        </Text>
         <ul>
           {happens.map((line) => (
             <li key={line}>{line}</li>
@@ -466,7 +469,9 @@ function Consequences({
         </ul>
       </section>
       <section aria-labelledby={staysId} data-billing-consequence="stays">
-        <h3 id={staysId}>Qué no cambia</h3>
+        <Text as="h3" role="label" size="xs" color="muted" uppercase id={staysId}>
+          Qué no cambia
+        </Text>
         <ul>
           {stays.map((line) => (
             <li key={line}>{line}</li>
@@ -496,7 +501,9 @@ function SubscriptionRow({ subscription, onAct }: SubscriptionEntryProps) {
       </TableCell>
       <TableCell>
         {subscription.plan_name}
-        <span data-billing-amount>{price(subscription)}</span>
+        <Text as="span" size="xs" color="muted" data-billing-amount>
+          {price(subscription)}
+        </Text>
       </TableCell>
       <TableCell>
         <StateBadge status={subscription.status} />
@@ -524,9 +531,9 @@ function SubscriptionCard({ subscription, onAct }: SubscriptionEntryProps) {
             <strong role="heading" aria-level={3} data-billing-name>
               {subscription.person_name}
             </strong>
-            <span data-billing-amount>
+            <Text as="span" size="xs" color="muted" data-billing-amount>
               {subscription.plan_name} · {price(subscription)}
-            </span>
+            </Text>
           </div>
         </div>
         {hasActions ? (
@@ -537,7 +544,9 @@ function SubscriptionCard({ subscription, onAct }: SubscriptionEntryProps) {
       </CardHeader>
       <CardFooter data-billing-card-foot>
         <StateBadge status={subscription.status} />
-        <span data-billing-card-date>{cardDateLine(subscription)}</span>
+        <Text as="span" size="xs" color="muted" data-billing-card-date>
+          {cardDateLine(subscription)}
+        </Text>
       </CardFooter>
     </Card>
   )

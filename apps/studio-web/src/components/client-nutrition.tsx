@@ -47,6 +47,7 @@ import {
 } from '@allfitone/react/components/empty'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -189,10 +190,24 @@ export function ClientNutritionScreen() {
                       <Fragment key={day.day}>
                         {index > 0 ? <Separator aria-hidden data-divider /> : null}
                         <section data-client-nutrition-summary-day>
-                          <h3 data-client-nutrition-summary-day-name>
+                          <Text
+                            as="h3"
+                            role="label"
+                            size="xs"
+                            color="muted"
+                            uppercase
+                            data-client-nutrition-summary-day-name
+                          >
                             {nutritionDayHeading(day.day)}
-                          </h3>
-                          <span data-client-nutrition-summary-meals>{day.meals}</span>
+                          </Text>
+                          <Text
+                            as="span"
+                            size="sm"
+                            color="muted"
+                            data-client-nutrition-summary-meals
+                          >
+                            {day.meals}
+                          </Text>
                           {day.totals.length > 0 ? (
                             <dl data-client-nutrition-totals>
                               {day.totals.map((total) => (
@@ -271,7 +286,16 @@ function MealsCard({
             <Fragment key={day.day}>
               {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <section data-client-nutrition-day>
-                <h3 data-client-nutrition-day-name>{nutritionDayHeading(day.day)}</h3>
+                <Text
+                  as="h3"
+                  role="label"
+                  size="xs"
+                  color="muted"
+                  uppercase
+                  data-client-nutrition-day-name
+                >
+                  {nutritionDayHeading(day.day)}
+                </Text>
                 <ul data-client-nutrition-meal-list>
                   {day.meals.map((meal, index) => (
                     <li key={meal.id}>
@@ -351,9 +375,9 @@ function RangeForm({
         <Button type="submit" size="sm" variant="outline">
           Consultar
         </Button>
-        <span data-client-nutrition-range-note>
+        <Text as="span" size="sm" color="muted" data-client-nutrition-range-note>
           Hasta {NUTRITION_RANGE_LIMIT} días, contados en los días de ella.
-        </span>
+        </Text>
       </div>
     </form>
   )
@@ -380,7 +404,11 @@ function MealEntry({
       <div data-client-nutrition-meal-head>
         <div data-client-nutrition-meal-identity>
           <strong data-client-nutrition-meal-title>{mealTitle(meal.meal_type)}</strong>
-          {time ? <span data-client-nutrition-meal-time>{time}</span> : null}
+          {time ? (
+            <Text as="span" size="sm" color="muted" data-client-nutrition-meal-time>
+              {time}
+            </Text>
+          ) : null}
         </div>
         {/* Null draws nothing: it means she shares no photos, not that there is none. */}
         {photo === 'attached' ? (
@@ -388,7 +416,9 @@ function MealEntry({
             {open ? 'Ocultar la foto' : 'Ver la foto'}
           </Button>
         ) : photo === 'none' ? (
-          <span data-client-nutrition-meal-photo>Sin foto</span>
+          <Text as="span" size="sm" color="muted" data-client-nutrition-meal-photo>
+            Sin foto
+          </Text>
         ) : null}
       </div>
       {open ? (
@@ -406,7 +436,9 @@ function MealEntry({
             <li key={row.item.position} data-client-nutrition-item>
               {row.line ? <span data-client-nutrition-item-line>{row.line}</span> : null}
               {row.nutrients ? (
-                <span data-client-nutrition-item-nutrients>{row.nutrients}</span>
+                <Text as="span" size="sm" color="muted" data-client-nutrition-item-nutrients>
+                  {row.nutrients}
+                </Text>
               ) : null}
             </li>
           ))}

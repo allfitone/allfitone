@@ -26,6 +26,7 @@ import {
   TableRow,
   TableState,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -403,18 +404,26 @@ function InvitationCard({
       </CardHeader>
       <CardContent>
         <dl data-team-member-facts>
-          <dt>Rol</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Rol
+          </Text>
           <dd>{intent ? invitationRoleLabel(intent.proposed_role_code) : '—'}</dd>
 
-          <dt>Estado</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Estado
+          </Text>
           <dd>
             <InvitationStatusBadge status={item.status} />
           </dd>
 
-          <dt>Creada</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Creada
+          </Text>
           <dd>{formatDate(item.created_at)}</dd>
 
-          <dt>Vence</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Vence
+          </Text>
           <dd>{formatDate(item.expires_at)}</dd>
         </dl>
         {item.status === 'pending' ? (

@@ -52,6 +52,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
@@ -184,7 +185,9 @@ export function ClientProgramAssignment({
       </CardHeader>
       <CardContent>
         {programsQuery.isPending ? (
-          <p data-client-program-assignment-loading>Cargando los programas de la organización…</p>
+          <Text size="sm" color="muted" data-client-program-assignment-loading>
+            Cargando los programas de la organización…
+          </Text>
         ) : programsQuery.isError ? (
           <Alert variant="danger" live="polite" data-client-program-assignment-catalog-failed>
             <AlertTitle>No pudimos cargar los programas</AlertTitle>

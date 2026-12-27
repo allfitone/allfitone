@@ -90,9 +90,9 @@ export function OrganizationAssistant({
             </span>
           </WorkspaceTitle>
           {/* One string: a name set apart would be a second match for the gym's own name. */}
-          <p data-workspace-section-lead>
+          <Text color="muted" data-workspace-section-lead>
             {`Lo máximo que Spot hace por cualquier profesional de ${organizationName}. Cada quien elige su nivel en «Mi cuenta», sin pasar de este.`}
-          </p>
+          </Text>
         </div>
       </header>
 
@@ -122,12 +122,14 @@ export function OrganizationAssistant({
           </Button>
         )}
         {maximum ? (
-          <p data-organization-assistant-sentence>
+          <Text size="sm" color="secondary" data-organization-assistant-sentence>
             {teamMaximumSentence(maximum)} Si lo bajas, cada profesional conserva lo que eligió y lo
             recupera cuando vuelvas a subirlo.
-          </p>
+          </Text>
         ) : query.isPending ? null : (
-          <p data-organization-assistant-sentence>No pudimos leer el máximo del equipo.</p>
+          <Text size="sm" color="secondary" data-organization-assistant-sentence>
+            No pudimos leer el máximo del equipo.
+          </Text>
         )}
         {failure ? (
           <div role="alert">

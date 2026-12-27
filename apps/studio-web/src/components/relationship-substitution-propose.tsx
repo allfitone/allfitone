@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 
@@ -162,10 +163,10 @@ export function RelationshipSubstitutionPropose({
         </DialogHeader>
 
         {nobodyElse ? (
-          <p data-relationship-no-other-coaches>
+          <Text size="sm" color="muted" data-relationship-no-other-coaches>
             No hay otro entrenador activo en esta organización que pueda cubrir. Invita a uno desde
             Equipo.
-          </p>
+          </Text>
         ) : (
           <>
             <Field>

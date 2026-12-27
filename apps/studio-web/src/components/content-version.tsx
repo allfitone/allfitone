@@ -30,6 +30,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -138,20 +139,28 @@ export function SessionTemplateVersionView() {
         <CardContent>
           <dl data-version-details>
             <div>
-              <dt>Disciplina</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Disciplina
+              </Text>
               <dd>{disciplineName(version.discipline_code, disciplinesQuery.data?.items)}</dd>
             </div>
             <div>
-              <dt>Tipo de actividad</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Tipo de actividad
+              </Text>
               <dd>{activityType?.name ?? 'Cargando…'}</dd>
             </div>
             <div>
-              <dt>Pasos</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Pasos
+              </Text>
               <dd>{version.steps.length}</dd>
             </div>
             {version.derived_from_version_id ? (
               <div>
-                <dt>Origen</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Origen
+                </Text>
                 <dd>Adaptada de otra versión</dd>
               </div>
             ) : null}
@@ -271,20 +280,28 @@ export function ProgramVersionView() {
         <CardContent>
           <dl data-version-details>
             <div>
-              <dt>Sesiones</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Sesiones
+              </Text>
               <dd>{version.session_count}</dd>
             </div>
             <div>
-              <dt>Semanas</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Semanas
+              </Text>
               <dd>{weeks.length}</dd>
             </div>
             <div>
-              <dt>Al terminar</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Al terminar
+              </Text>
               <dd>{version.repeats_forever ? 'Vuelve a empezar' : 'Termina'}</dd>
             </div>
             {version.notes ? (
               <div>
-                <dt>Notas</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Notas
+                </Text>
                 <dd>{version.notes}</dd>
               </div>
             ) : null}

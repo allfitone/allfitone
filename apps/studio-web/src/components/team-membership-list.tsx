@@ -17,6 +17,7 @@ import {
   TableRow,
   TableState,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -345,22 +346,30 @@ function MembershipCard({
             "Activo" with nothing saying which was a role and which a state.
             Same five facts as the row, in the same order, each one named. */}
         <dl data-team-member-facts>
-          <dt>Estado</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Estado
+          </Text>
           <dd>
             <StatusBadge item={item} />
           </dd>
 
-          <dt>Roles</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Roles
+          </Text>
           <dd>
             <RoleBadges item={item} />
           </dd>
 
-          <dt>Ingreso</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Ingreso
+          </Text>
           <dd>{formatDate(item.joined_at)}</dd>
 
           {item.ended_at ? (
             <>
-              <dt>Finalización</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Finalización
+              </Text>
               <dd>{formatDate(item.ended_at)}</dd>
             </>
           ) : null}

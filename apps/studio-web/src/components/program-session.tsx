@@ -42,6 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import Link from 'next/link'
 import { useId, useState } from 'react'
@@ -126,10 +127,10 @@ export function ProgramSession({
         <PopoverTrigger data-program-chip>
           <span data-program-chip-title>{title}</span>
           {version ? (
-            <span data-program-chip-meta>
+            <Text as="span" size="xs" color="muted" data-program-chip-meta>
               Versión {version.versionNumber}
               {version.retired ? <Badge variant="outline">Retirada</Badge> : null}
-            </span>
+            </Text>
           ) : null}
         </PopoverTrigger>
         <PopoverContent align="start" collisionPadding={CLEAR_OF_THE_CORNER} data-program-panel>

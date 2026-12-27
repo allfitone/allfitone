@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -312,7 +313,9 @@ function SiteRow({ site, editPath }: { site: OrganizationSite; editPath: string 
     >
       <div data-organization-site-identity>
         <strong data-organization-site-name>{site.name}</strong>
-        <span data-organization-site-address>{site.address ?? 'Sin dirección registrada'}</span>
+        <Text as="span" size="sm" color="muted" data-organization-site-address>
+          {site.address ?? 'Sin dirección registrada'}
+        </Text>
       </div>
       <Badge variant={site.status === 'active' ? 'success' : 'secondary'}>
         {siteStatusLabel(site.status)}
@@ -359,7 +362,9 @@ function SiteTableRow({
         <strong data-organization-site-name>{site.name}</strong>
       </TableCell>
       <TableCell>
-        <span data-organization-site-address>{site.address ?? 'Sin dirección registrada'}</span>
+        <Text as="span" size="sm" color="muted" data-organization-site-address>
+          {site.address ?? 'Sin dirección registrada'}
+        </Text>
       </TableCell>
       <TableCell>
         <Badge variant={site.status === 'active' ? 'success' : 'secondary'}>
@@ -397,8 +402,12 @@ function DetailFact({
 }) {
   return (
     <div data-organization-fact>
-      <dt>{label}</dt>
-      <dd {...(absent ? { 'data-fact-absent': '' } : {})}>{value}</dd>
+      <Text as="dt" size="sm" color="muted">
+        {label}
+      </Text>
+      <Text as="dd" color={absent ? 'muted' : 'primary'}>
+        {value}
+      </Text>
     </div>
   )
 }

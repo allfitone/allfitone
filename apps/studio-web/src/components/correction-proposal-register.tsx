@@ -40,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -204,21 +205,25 @@ function ProposalRow({
       </p>
 
       {/* Her own words are not here; his are, because she read them. */}
-      <p data-correction-proposal-reason>«{proposal.reason}»</p>
+      <Text size="sm" color="muted" data-correction-proposal-reason>
+        «{proposal.reason}»
+      </Text>
 
       <p data-correction-proposal-state>{proposalStatusNote(proposal.status)}</p>
 
       {proposal.status === 'cancelled' && proposal.cancel_reason ? (
-        <p data-correction-proposal-cancel>{proposalCancelNote(proposal.cancel_reason)}</p>
+        <Text size="sm" color="muted" data-correction-proposal-cancel>
+          {proposalCancelNote(proposal.cancel_reason)}
+        </Text>
       ) : null}
 
-      <p data-correction-proposal-when>
+      <Text size="sm" color="muted" data-correction-proposal-when>
         Propuesta el {formatInstant(proposal.created_at)}
         {proposal.status === 'pending' ? ` · vence el ${formatInstant(proposal.expires_at)}` : ''}
         {proposal.settled_at === null
           ? ''
           : ` · se resolvió el ${formatInstant(proposal.settled_at)}`}
-      </p>
+      </Text>
 
       {target ? (
         <Link
@@ -231,7 +236,9 @@ function ProposalRow({
           Abrir esa sesión
         </Link>
       ) : (
-        <p data-correction-proposal-unreachable>{proposalUnreachableNote()}</p>
+        <Text size="sm" color="muted" data-correction-proposal-unreachable>
+          {proposalUnreachableNote()}
+        </Text>
       )}
     </article>
   )

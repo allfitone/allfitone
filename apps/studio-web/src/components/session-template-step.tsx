@@ -40,6 +40,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Separator } from '@allfitone/react/components/separator'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useState, type ReactNode } from 'react'
@@ -110,7 +111,9 @@ export function TemplateStep({
             <span data-template-step-name data-empty={step.movementId ? undefined : 'true'}>
               {name}
             </span>
-            <span data-template-step-summary>{stepSummary(step.target)}</span>
+            <Text as="span" size="sm" color="muted" data-template-step-summary>
+              {stepSummary(step.target)}
+            </Text>
             <FoundationIcon name="expand" decorative data-template-step-chevron />
           </CollapsibleTrigger>
         </div>

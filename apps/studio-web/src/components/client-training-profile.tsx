@@ -45,6 +45,7 @@ import {
 } from '@allfitone/react/components/empty'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -160,11 +161,15 @@ export function ClientTrainingProfileScreen() {
 function BiologicalSexGroup({ sex }: { sex: ClientBiologicalSex }) {
   return (
     <section data-client-profile-group>
-      <h3 data-client-profile-group-name>Sexo biológico</h3>
+      <Text as="h3" role="label" size="xs" color="muted" uppercase data-client-profile-group-name>
+        Sexo biológico
+      </Text>
       <ul data-client-profile-claims>
         <li data-client-profile-claim>
           <strong>{biologicalSexLine(sex.value)}</strong>
-          <span data-client-profile-origin>{provenanceLine(sex.provenance)}</span>
+          <Text as="span" size="sm" color="muted" data-client-profile-origin>
+            {provenanceLine(sex.provenance)}
+          </Text>
         </li>
       </ul>
     </section>
@@ -183,7 +188,7 @@ function AttributeGroup({ group }: { group: ProfileAttributeGroup }) {
   const readable = readableClaims(group)
   return (
     <section data-client-profile-group>
-      <h3 data-client-profile-group-name>
+      <Text as="h3" role="label" size="xs" color="muted" uppercase data-client-profile-group-name>
         {group.name}
         {/* Why two rows follow, said before the reader wonders which one is
             right: both are, and that is the answer. */}
@@ -192,19 +197,23 @@ function AttributeGroup({ group }: { group: ProfileAttributeGroup }) {
             {readable.length} vigentes
           </Badge>
         ) : null}
-      </h3>
+      </Text>
       {readable.length === 0 ? (
-        <p data-client-profile-unreadable>
+        <Text size="sm" color="muted" data-client-profile-unreadable>
           Comparte este dato, y su valor no viaja con la versión del permiso que tienes.
-        </p>
+        </Text>
       ) : (
         <ul data-client-profile-claims>
           {readable.map(({ claim, value }) => (
             <li key={claim.id} data-client-profile-claim>
               <strong>{value}</strong>
-              <span data-client-profile-origin>{provenanceLine(claim.provenance)}</span>
+              <Text as="span" size="sm" color="muted" data-client-profile-origin>
+                {provenanceLine(claim.provenance)}
+              </Text>
               {claim.valid_from ? (
-                <span data-client-profile-since>Desde {formatDate(claim.valid_from)}</span>
+                <Text as="span" size="sm" color="muted" data-client-profile-since>
+                  Desde {formatDate(claim.valid_from)}
+                </Text>
               ) : null}
             </li>
           ))}

@@ -51,6 +51,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -189,7 +190,9 @@ export function PlanDetail() {
       <PlanSummary plan={plan} />
 
       {canManage ? null : (
-        <p data-editor-meta-note>Cambiar un plan corresponde a quienes administran los cobros.</p>
+        <Text size="sm" color="muted" data-editor-meta-note>
+          Cambiar un plan corresponde a quienes administran los cobros.
+        </Text>
       )}
       {/* Last, so the room the section keeps between its parts falls under them. */}
       <LibraryToaster />
@@ -273,9 +276,13 @@ function PlanBar({ plan, organizationId }: { plan: OrganizationPlan; organizatio
           <PlanStateBadge plan={plan} />
         </form>
         <div data-editor-actions>
-          <p data-plan-save-status role="status" aria-live="polite">
-            {saved && !dirty ? 'Nombre guardado.' : ''}
-          </p>
+          <div data-plan-save-status role="status" aria-live="polite">
+            {saved && !dirty ? (
+              <Text size="sm" color="muted">
+                Nombre guardado.
+              </Text>
+            ) : null}
+          </div>
           {/* Offered only once the name differs: nothing to save is no button. */}
           {dirty ? (
             <Button type="submit" form={RENAME_FORM} disabled={rename.isPending}>
@@ -358,11 +365,21 @@ function PlanSummary({ plan }: { plan: OrganizationPlan }) {
   return (
     <div data-plan-summary>
       <section aria-labelledby={offerId} data-plan-offer={state}>
-        <h2 id={offerId} data-plan-section-title>
+        <Text
+          as="h2"
+          role="label"
+          size="xs"
+          color="muted"
+          uppercase
+          id={offerId}
+          data-plan-section-title
+        >
           {planStateLabel(state)}
-        </h2>
+        </Text>
         {note ? (
-          <p data-plan-offer-note>{note}</p>
+          <Text color="secondary" data-plan-offer-note>
+            {note}
+          </Text>
         ) : (
           <p data-plan-offer-price>{planPriceLine(plan)}</p>
         )}
@@ -370,9 +387,17 @@ function PlanSummary({ plan }: { plan: OrganizationPlan }) {
 
       {plan.versions.length > 0 ? (
         <section aria-labelledby={pricesId} data-plan-prices>
-          <h2 id={pricesId} data-plan-section-title>
+          <Text
+            as="h2"
+            role="label"
+            size="xs"
+            color="muted"
+            uppercase
+            id={pricesId}
+            data-plan-section-title
+          >
             Precios
-          </h2>
+          </Text>
           <PlanPrices versions={plan.versions} />
         </section>
       ) : null}
@@ -392,7 +417,9 @@ function PlanPrices({ versions }: { versions: readonly PlanVersion[] }) {
               {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <div data-plan-price-entry>
                 <span data-plan-price-line>{planVersionLine(version)}</span>
-                <span data-plan-price-span>{versionSpan(version)}</span>
+                <Text as="span" size="xs" color="muted" data-plan-price-span>
+                  {versionSpan(version)}
+                </Text>
                 <span data-plan-price-state>
                   <VersionBadge version={version} />
                 </span>

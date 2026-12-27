@@ -61,9 +61,9 @@ export function AccountAssistant({ memberships }: { memberships: readonly Member
             Spot
           </CardTitle>
         </div>
-        <p data-account-assistant-note>
+        <Text size="sm" color="secondary" data-account-assistant-note>
           Cuánto hace Spot por ti en cada organización. Lo eliges tú y nadie más del equipo lo ve.
-        </p>
+        </Text>
         <ul data-account-assistant-gyms>
           {active.map((membership) => (
             <GymAssistant key={membership.organization_id} membership={membership} />
@@ -183,11 +183,13 @@ function GymAssistant({ membership }: { membership: Membership }) {
         </div>
 
         {level ? (
-          <p data-account-assistant-sentence>
+          <Text size="sm" color="secondary" data-account-assistant-sentence>
             {heldByGymSentence(level, membership.display_name) ?? ownLevelSentence(level.level)}
-          </p>
+          </Text>
         ) : levelQuery.isPending ? null : (
-          <p data-account-assistant-sentence>No pudimos leer tu nivel en esta organización.</p>
+          <Text size="sm" color="secondary" data-account-assistant-sentence>
+            No pudimos leer tu nivel en esta organización.
+          </Text>
         )}
 
         {emailQuery.data ? (

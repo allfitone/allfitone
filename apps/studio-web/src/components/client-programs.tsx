@@ -52,6 +52,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -296,25 +297,35 @@ function AssignmentPanel({
       </CardHeader>
       <CardContent>
         <dl data-client-program-facts>
-          <dt>Empieza</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Empieza
+          </Text>
           <dd>{formatCalendarDay(assignment.starts_on)}</dd>
 
-          <dt>Sesiones</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Sesiones
+          </Text>
           <dd data-client-program-progress>{progressLine(assignment)}</dd>
 
           {span ? (
             <>
-              <dt>Agenda</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Agenda
+              </Text>
               <dd>{span}</dd>
             </>
           ) : null}
 
-          <dt>Administración</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Administración
+          </Text>
           <dd data-client-program-managed>{managedLine(assignment)}</dd>
 
           {adjustments ? (
             <>
-              <dt>Ajustes</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Ajustes
+              </Text>
               <dd data-client-program-adjustments>{adjustments}</dd>
             </>
           ) : null}
@@ -333,9 +344,9 @@ function AssignmentPanel({
         </Link>
 
         {sessions.length === 0 ? (
-          <p data-client-program-no-sessions>
+          <Text size="sm" color="muted" data-client-program-no-sessions>
             Todavía no hay sesiones sembradas para este programa.
-          </p>
+          </Text>
         ) : (
           <div ref={measuredRef} data-client-program-calendar>
             {compact ? (
@@ -464,7 +475,9 @@ function SessionState({ session }: { session: RelationshipAssignmentSession }) {
         {sessionStatusLabel(session.status)}
       </Badge>
       {session.started && !done ? (
-        <span data-client-program-session-started>Ya la empezó</span>
+        <Text as="span" size="xs" color="muted" data-client-program-session-started>
+          Ya la empezó
+        </Text>
       ) : null}
     </span>
   )

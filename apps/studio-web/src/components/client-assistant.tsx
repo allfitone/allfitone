@@ -75,6 +75,7 @@ import { RadioGroup, RadioGroupItem } from '@allfitone/react/components/radio-gr
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -239,9 +240,13 @@ export function ClientAssistantScreen() {
             ))}
           </div>
         )}
-        <p role="status" aria-live="polite" data-client-assistant-said>
-          {said}
-        </p>
+        <div role="status" aria-live="polite" data-client-assistant-said>
+          {said ? (
+            <Text size="sm" color="muted">
+              {said}
+            </Text>
+          ) : null}
+        </div>
       </section>
 
       {settled.length > 0 ? <SettledPanel proposals={settled} reader={reader} /> : null}
@@ -446,10 +451,10 @@ function ProposalCard({
           <dl data-client-assistant-changes>
             {proposal.changes.map((change) => (
               <div key={change.kind} data-client-assistant-change>
-                <dt>
+                <Text as="dt" size="sm" color="secondary">
                   {movement ? `${movement} · ` : ''}
                   {changeLabel(change.kind)}
-                </dt>
+                </Text>
                 <dd>
                   {/* One labelled image: a strike and an arrow say nothing when read aloud. */}
                   <span
@@ -502,11 +507,11 @@ function ProposalCard({
           </div>
         ) : null}
 
-        <p data-client-assistant-meta>
+        <Text size="xs" color="muted" data-client-assistant-meta>
           Generado por Spot el {instantDay(proposal.created_at)} · vence el{' '}
           {instantDay(proposal.expires_at)}
           {muted ? ' · ya no te aviso de esto' : ''}
-        </p>
+        </Text>
       </AssistantCardContent>
 
       {failure ? (
@@ -882,10 +887,10 @@ function NoticeCard({
         {painted(notice.message, notice, reader)}
       </AssistantCardTitle>
       <AssistantCardContent>
-        <p data-client-assistant-meta>
+        <Text size="xs" color="muted" data-client-assistant-meta>
           Generado por Spot el {instantDay(notice.created_at)}
           {muted ? ' · ya no te aviso de esto' : ''}
-        </p>
+        </Text>
       </AssistantCardContent>
       <AssistantCardActions>
         <Button
@@ -974,11 +979,18 @@ function SettledPanel({
                     </p>
                   ) : null}
                   {proposal.message ? (
-                    <p data-client-assistant-row-text lang={proposal.language}>
+                    <Text
+                      size="sm"
+                      color="secondary"
+                      data-client-assistant-row-text
+                      lang={proposal.language}
+                    >
                       {painted(proposal.message, proposal, reader)}
-                    </p>
+                    </Text>
                   ) : null}
-                  <p data-client-assistant-meta>{settledSentence(proposal)}</p>
+                  <Text size="xs" color="muted" data-client-assistant-meta>
+                    {settledSentence(proposal)}
+                  </Text>
                   {proposal.outcome ? (
                     <p data-client-assistant-outcome data-result={proposal.outcome.result}>
                       <strong>{outcomeLabel(proposal.outcome.result)}.</strong>{' '}
@@ -1017,11 +1029,18 @@ function SeenPanel({ notices, reader }: { notices: readonly AssistantNotice[]; r
               <div data-client-assistant-row>
                 <div data-client-assistant-row-head>
                   <strong>{signalLabel(notice.signal_kind)}</strong>
-                  <span data-client-assistant-meta>{instantDay(notice.created_at)}</span>
+                  <Text as="span" size="xs" color="muted" data-client-assistant-meta>
+                    {instantDay(notice.created_at)}
+                  </Text>
                 </div>
-                <p data-client-assistant-row-text lang={notice.language}>
+                <Text
+                  size="sm"
+                  color="secondary"
+                  data-client-assistant-row-text
+                  lang={notice.language}
+                >
                   {painted(notice.message, notice, reader)}
-                </p>
+                </Text>
               </div>
             </li>
           ))}
@@ -1080,7 +1099,9 @@ function MuteRow({
     <div data-client-assistant-row data-client-assistant-mute-row>
       <div>
         <strong>{signalLabel(mute.signal_kind)}</strong>
-        <p data-client-assistant-meta>Callado el {instantDay(mute.muted_at)}</p>
+        <Text size="xs" color="muted" data-client-assistant-meta>
+          Callado el {instantDay(mute.muted_at)}
+        </Text>
       </div>
       <Button
         size="sm"

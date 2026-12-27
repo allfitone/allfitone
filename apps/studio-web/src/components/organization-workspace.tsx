@@ -747,7 +747,9 @@ function ChipText({ name, detail }: { name: string; detail: string }) {
   return (
     <span data-today-chip-text>
       <strong data-today-chip-name>{name}</strong>
-      <span data-today-chip-detail>{detail}</span>
+      <Text as="span" size="xs" color="muted" data-today-chip-detail>
+        {detail}
+      </Text>
     </span>
   )
 }
@@ -767,7 +769,9 @@ function Remainder({ count, href }: { count: number; href: string | null }) {
           {words}
         </Link>
       ) : (
-        <span data-today-chip>{words}</span>
+        <Text as="span" size="xs" color="muted" data-today-chip>
+          {words}
+        </Text>
       )}
     </li>
   )

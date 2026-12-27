@@ -46,6 +46,7 @@ import {
 } from '@allfitone/react/components/empty'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -167,31 +168,41 @@ export function ClientExecutionDetailScreen() {
         </CardHeader>
         <CardContent>
           <dl data-client-execution-facts>
-            <dt>Cuándo</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Cuándo
+            </Text>
             <dd>{when.line}</dd>
 
             {when.zone ? (
               <>
-                <dt>Zona horaria</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Zona horaria
+                </Text>
                 <dd>{when.zone}</dd>
               </>
             ) : null}
 
             {durationLine(sessionSeconds(execution)) ? (
               <>
-                <dt>Duración</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Duración
+                </Text>
                 <dd>{durationLine(sessionSeconds(execution))}</dd>
               </>
             ) : null}
 
             {levelLabel(execution.achieved_level) ? (
               <>
-                <dt>Registro</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Registro
+                </Text>
                 <dd>{levelLabel(execution.achieved_level)}</dd>
               </>
             ) : null}
 
-            <dt>Permiso</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Permiso
+            </Text>
             <dd data-client-execution-scope>
               Se te mostró con {execution.applied_scope.code}, versión{' '}
               {String(execution.applied_scope.version)}
@@ -289,9 +300,9 @@ export function ClientExecutionDetailScreen() {
                 ))}
               </ul>
             ) : (
-              <p data-client-execution-observations-none>
+              <Text size="sm" color="muted" data-client-execution-observations-none>
                 Todavía nadie de este vínculo anotó nada sobre esta sesión.
-              </p>
+              </Text>
             )}
             <ClientObservationForm
               offers={offers}

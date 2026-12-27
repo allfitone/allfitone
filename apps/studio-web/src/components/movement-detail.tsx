@@ -24,6 +24,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -146,14 +147,16 @@ export function MovementDetail() {
           <header data-editor-bar>
             <MovementTitle movement={movement} />
           </header>
-          <p data-editor-meta-note>{whose}</p>
+          <Text size="sm" color="muted" data-editor-meta-note>
+            {whose}
+          </Text>
           <MovementDetails movement={movement} disciplines={disciplinesQuery.data?.items} />
           {/* HU-065 criterion 2: a global movement is read here, never edited. */}
-          <p data-editor-meta-note>
+          <Text size="sm" color="muted" data-editor-meta-note>
             {own
               ? 'Está archivado: ya no se edita ni se puede sumar a contenido nuevo. Las versiones y las sesiones que lo usan siguen mostrando su nombre.'
               : 'Los movimientos del catálogo de Allfit no se editan desde aquí. Si necesitas otro nombre o una variante, crea un movimiento propio.'}
-          </p>
+          </Text>
         </>
       )}
     </section>

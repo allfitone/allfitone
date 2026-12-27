@@ -62,6 +62,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, Fragment, useState } from 'react'
 
@@ -213,11 +214,11 @@ export function ClientScopeRequestPanel({
             {state.last_answered ? <LastAnswer state={state} name={name} /> : null}
 
             {askable.length === 0 ? (
-              <p data-client-scope-request-nothing>
+              <Text size="sm" color="muted" data-client-scope-request-nothing>
                 {blocked.length > 0
                   ? 'Ahora mismo no hay nada que se le pueda pedir.'
                   : 'Ya te autorizó todo lo que se le puede pedir.'}
-              </p>
+              </Text>
             ) : !choosing ? (
               <div data-card-footer-actions>
                 <Button
@@ -314,7 +315,7 @@ export function ClientScopeRequestPanel({
             )}
 
             {blocked.length > 0 && (choosing || askable.length === 0) ? (
-              <p data-client-scope-request-blocked>
+              <Text size="sm" color="muted" data-client-scope-request-blocked>
                 No se le puede pedir todavía, porque dijo que no o lo retiró hace menos de treinta
                 días:{' '}
                 {blocked
@@ -324,7 +325,7 @@ export function ClientScopeRequestPanel({
                   )
                   .join(', ')}
                 .
-              </p>
+              </Text>
             ) : null}
           </>
         )}
@@ -508,9 +509,9 @@ function ScopeRequestConfirm({
           ))}
         </ul>
         {requestConsequences(lines.length).map((line) => (
-          <p key={line} data-client-scope-request-consequence>
+          <Text size="sm" color="muted" key={line} data-client-scope-request-consequence>
             {line}
-          </p>
+          </Text>
         ))}
         {failure ? (
           <Alert variant="danger" live="assertive" data-client-scope-request-failure>
