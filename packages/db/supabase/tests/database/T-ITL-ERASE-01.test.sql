@@ -22,6 +22,7 @@ insert into answers values
   ('weekly_summaries', 'erased'),
   ('meal_suggestions', 'erased'),
   ('meal_suggestion_items', 'erased'),
+  ('session_tips', 'erased'),
   ('inbox', 'erased'),
   ('subject_state', 'erased'),
   ('signals', 'erased'),
@@ -175,6 +176,9 @@ select pg_temp.kept_about(1, '019f5b00-0000-7000-8000-000000000701');
 select pg_temp.kept_about(2, null);
 -- What that run did and left. The plan a change points to is not made: it is not looked at.
 set local session_replication_role = replica;
+insert into intelligence.session_tips (person_id, executed_session_id, position, movement_id, kind, after_set, load_value, load_unit_code)
+select ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, extensions.uuid_generate_v7(), 1, extensions.uuid_generate_v7(), 'hold', 1, 60, 'kg'
+from generate_series(1, 2) as n;
 insert into intelligence.run_steps (run_id, position, subject_person_id, attempt, kind, outcome, duration_ms, content)
 select id, 1, subject_person_id, 1, 'context', 'read', 40, '{"signal":"missed-sessions"}' from intelligence.runs where capability = 'signal-response';
 insert into intelligence.notices (run_id, subject_person_id, signal_kind, written_by, language, message, figures, is_shadow)
@@ -233,7 +237,7 @@ select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'erased'),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 0, "mutes": 0, "subject_state": 0,
-    "weekly_summaries": 0, "meal_suggestions": 0, "meal_suggestion_items": 0,
+    "weekly_summaries": 0, "meal_suggestions": 0, "meal_suggestion_items": 0, "session_tips": 0,
     "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
   'T-ITL-ERASE-09 what is said to be erased is');
 select is(
@@ -262,9 +266,9 @@ select lives_ok(
   'T-ITL-ERASE-13 her neighbour takes back the consent');
 select is(pg_temp.rows_about(2),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 1, "mutes": 1, "subject_state": 0,
-    "weekly_summaries": 1, "meal_suggestions": 0, "meal_suggestion_items": 0,
+    "weekly_summaries": 1, "meal_suggestions": 0, "meal_suggestion_items": 0, "session_tips": 0,
     "runs": 3, "consents": 1, "run_steps": 1, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
-  'T-ITL-ERASE-14 what was waiting goes and so do the meals put together; the summaries stay until deleted one by one');
+  'T-ITL-ERASE-14 what was waiting goes and so do the meals put together and what was advised; the summaries stay until deleted one by one');
 
 -- ---------------------------------------------------------------------------
 -- The account of a professional
