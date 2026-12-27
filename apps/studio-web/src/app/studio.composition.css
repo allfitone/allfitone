@@ -6030,7 +6030,12 @@
     var(--afo-color-ink-void);
 }
 
-/* The landing's body is light; under the sign-in screen it must not show. */
+/* The landing's page is light; under the sign-in screen neither its body nor its
+   scrollbar must show. */
+:root:has([data-studio-sign-in]) {
+  color-scheme: dark;
+}
+
 :root:has([data-studio-sign-in]) body {
   background: var(--afo-color-ink-void);
 }
@@ -6850,6 +6855,10 @@
     var(--afo-color-background-surface) 70%,
     var(--afo-color-neutral-abyss)
   );
+}
+
+:root:has([data-studio-sign-in][data-afo-theme='light']) {
+  color-scheme: light;
 }
 
 :root:has([data-studio-sign-in][data-afo-theme='light']) body {

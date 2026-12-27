@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
 import { Card, CardContent, CardHeader } from '@allfitone/react/components/card'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -206,20 +206,21 @@ export function ClientDirectoryList({ initialFilter = 'all' }: { initialFilter?:
           already states. What is left is the note below, which only appears
           when there is something exceptional to say. */}
       <div data-client-toolbar>
-        <Input
-          id="client-directory-search"
-          name="q"
-          type="search"
-          autoComplete="off"
-          maxLength={SEARCH_RAW_LIMIT}
-          aria-label="Buscar por nombre"
-          placeholder="Nombre de la persona"
-          value={searchBox}
-          disabled={!searchAllowed}
-          onChange={(event) => setSearchBox(event.target.value)}
-          aria-describedby={searchNote ? 'client-directory-search-note' : undefined}
-          data-client-search
-        />
+        <div data-client-search>
+          <SearchField
+            id="client-directory-search"
+            name="q"
+            autoComplete="off"
+            maxLength={SEARCH_RAW_LIMIT}
+            aria-label="Buscar por nombre"
+            placeholder="Nombre de la persona"
+            clearLabel="Borrar la búsqueda"
+            value={searchBox}
+            disabled={!searchAllowed}
+            onValueChange={setSearchBox}
+            aria-describedby={searchNote ? 'client-directory-search-note' : undefined}
+          />
+        </div>
 
         {/* A picker, like the library's, and not a row of four buttons: four
             of them took a third of the toolbar and wrapped onto a line of

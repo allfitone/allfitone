@@ -64,7 +64,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { IconButton } from '@allfitone/react/components/icon-button'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
@@ -265,16 +265,17 @@ export function OrganizationSubscriptions() {
       <SummaryFigures summary={summary} />
 
       <div data-billing-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label="Buscar persona"
-          placeholder="Buscar persona…"
-          value={filters.term}
-          onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-          data-billing-search
-        />
+        <div data-billing-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label="Buscar persona"
+            placeholder="Buscar persona…"
+            clearLabel="Borrar la búsqueda"
+            value={filters.term}
+            onValueChange={(term) => setFilters({ ...filters, term })}
+          />
+        </div>
         <ToggleGroup
           value={[filters.status]}
           onValueChange={chooseState}
