@@ -42,6 +42,23 @@ module "budget" {
   emails           = var.budget_alert_emails
 }
 
+# What the models cost, apart from the rest of the bill: a rise there would hide in the total.
+module "model_budget" {
+  source = "../modules/budget"
+
+  name             = "allfitone-models"
+  monthly_limit    = var.model_budget_monthly_limit
+  alert_thresholds = var.model_budget_alert_thresholds
+  emails           = var.budget_alert_emails
+  # AWS bills each Claude as a service of its own: a model that is added goes here too.
+  services = [
+    "Amazon Bedrock",
+    "Amazon Bedrock Service",
+    "Claude Sonnet 4.6 (Amazon Bedrock Edition)",
+    "Claude Haiku 4.5 (Amazon Bedrock Edition)",
+  ]
+}
+
 module "network" {
   source = "../modules/network"
 
@@ -616,6 +633,43 @@ locals {
       evaluations = 1
       description = "The assistant could not delete what outlived its term: inbox rows of a month and signals of a year. It tries again every hour."
     }
+    # The four below read `intelligence.model_health()`, which says a share only with enough behind it.
+    spend = {
+      field       = "spent_percent"
+      event       = "models"
+      metric      = "DaySpentPercent"
+      statistic   = "Maximum"
+      threshold   = 80
+      evaluations = 1
+      description = "A role of the assistant spent 80 % of what it may in a day. At 100 % a rule writes in place of the model and no meal is suggested, until midnight UTC. The Backoffice says which role, in «Cifras de Spot»."
+    }
+    by-rule = {
+      field       = "by_rule_percent"
+      event       = "models"
+      metric      = "WrittenByRulePercent"
+      statistic   = "Maximum"
+      threshold   = 21
+      evaluations = 1
+      description = "More than 20 % of the last runs of the assistant were written by a rule because no model did. The Backoffice says why, in «Ejecuciones de Spot»."
+    }
+    refused = {
+      field       = "refused_percent"
+      event       = "models"
+      metric      = "RefusedDraftsPercent"
+      statistic   = "Maximum"
+      threshold   = 16
+      evaluations = 1
+      description = "The check refused more than 15 % of the drafts of the last day. Either the model got worse or the check is too strict: intelligence.run_steps keeps what each refusal said."
+    }
+    retiring = {
+      field       = "retiring"
+      event       = "models"
+      metric      = "ModelsRetiring"
+      statistic   = "Maximum"
+      threshold   = 1
+      evaluations = 1
+      description = "A model in use may be retired within 90 days. Look at its lifecycle in Bedrock: move intelligence.model_catalog.retires_not_before if it was not announced, or evaluate another model."
+    }
   }
 }
 
@@ -624,7 +678,12 @@ resource "aws_cloudwatch_log_metric_filter" "assistant" {
 
   name           = "allfitone-production-assistant-${each.key}"
   log_group_name = module.services.log_group_names["assistant"]
-  pattern        = "{ $.service = \"assistant\" && $.event = \"${each.value.event}\" }"
+  # A share the assistant could not say is null, and null is not a figure.
+  pattern = join("", [
+    "{ $.service = \"assistant\" && $.event = \"${each.value.event}\"",
+    each.value.event == "models" ? " && $.${each.value.field} >= 0" : "",
+    " }",
+  ])
 
   metric_transformation {
     name      = each.value.metric
@@ -644,6 +703,22 @@ resource "aws_cloudwatch_metric_alarm" "assistant" {
   period              = 300
   threshold           = each.value.threshold
   evaluation_periods  = each.value.evaluations
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.email.alerts_topic_arn]
+  ok_actions          = [module.email.alerts_topic_arn]
+}
+
+# Bedrock counts it for every model and every feature, the photo of a meal included.
+resource "aws_cloudwatch_metric_alarm" "models_throttled" {
+  alarm_name          = "allfitone-production-models-throttled"
+  alarm_description   = "Bedrock refused requests because the account reached its quota. Whoever asked got no answer from the model. Service Quotas says the limit of each model."
+  namespace           = "AWS/Bedrock"
+  metric_name         = "InvocationThrottles"
+  statistic           = "Sum"
+  period              = 300
+  threshold           = 1
+  evaluation_periods  = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [module.email.alerts_topic_arn]
