@@ -2,7 +2,6 @@
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { AssistantMark } from '@allfitone/react/components/assistant-mark'
-import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import { Card, CardContent } from '@allfitone/react/components/card'
@@ -13,6 +12,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { IconTile } from '@allfitone/react/components/icon-tile'
+import { MiniBars } from '@allfitone/react/components/mini-bars'
+import { PersonChip, PersonChipMore } from '@allfitone/react/components/person-chip'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon, type IconName } from '@allfitone/react/icons'
@@ -317,7 +319,7 @@ function Metric({
           >
             {value}
           </Text>
-          <MiniBars values={bars} />
+          <MiniBars values={bars} max={100} />
         </div>
         <div data-today-metric-detail>
           {change ? (
@@ -330,34 +332,6 @@ function Metric({
       </CardContent>
     </Card>
   )
-}
-
-/**
- * The recent shape of a figure, one bar per month or week, as a percentage of
- * its own height. Hidden from assistive technology: the figure says the number.
- */
-function MiniBars({ values }: { values: readonly (number | null)[] }) {
-  if (values.length === 0) return <span aria-hidden="true" />
-  return (
-    <span data-today-metric-bars aria-hidden="true">
-      {values.map((value, index) => (
-        // Position is identity here: the bars are a series, never reordered.
-        <span
-          key={index}
-          data-today-metric-bar={value === null ? 'none' : ''}
-          data-today-metric-bar-level={barLevel(value)}
-        />
-      ))}
-    </span>
-  )
-}
-
-/**
- * A bar's height in tenths, from 1 to 10. Studio styles no element inline, so
- * the stylesheet holds one height per level; an empty bar keeps the lowest.
- */
-function barLevel(value: number | null): number {
-  return Math.min(10, Math.max(1, Math.round((value ?? 0) / 10)))
 }
 
 function NoticeGroup({
@@ -473,7 +447,7 @@ function UnassignedNotice({
       note="Aceptaron la invitación y nadie las acompaña todavía."
     >
       {notice.items.map((item) => (
-        <PersonChip
+        <NoticePerson
           key={item.relationship_id}
           href={noticeRowHref(notice.link, organizationId, item)}
           name={item.display_name}
@@ -504,7 +478,7 @@ function TerminationNotice({
       note="Esperan una decisión de la organización."
     >
       {notice.items.map((item) => (
-        <PersonChip
+        <NoticePerson
           key={item.request_id}
           href={noticeRowHref(notice.link, organizationId, item)}
           name={item.display_name}
@@ -552,18 +526,16 @@ function InvitationsNotice({
     >
       {notice.items.map((item) => (
         <li key={item.invitation_id}>
-          <span data-today-chip>
-            <ChipText
-              name={item.contact}
-              detail={[
-                item.proposed_role_code ? organizationRoleName(item.proposed_role_code) : null,
-                invitationStateLabel(item.state),
-                `${invitationExpiryPhrase(item.state).toLowerCase()} ${formatDate(item.expires_at)}`,
-              ]
-                .filter((part) => part !== null)
-                .join(' · ')}
-            />
-          </span>
+          <PersonChip
+            name={item.contact}
+            detail={[
+              item.proposed_role_code ? organizationRoleName(item.proposed_role_code) : null,
+              invitationStateLabel(item.state),
+              `${invitationExpiryPhrase(item.state).toLowerCase()} ${formatDate(item.expires_at)}`,
+            ]
+              .filter((part) => part !== null)
+              .join(' · ')}
+          />
         </li>
       ))}
       <Remainder count={hiddenCount(notice)} href={href} />
@@ -598,7 +570,7 @@ function AssistantNotice({
       note="Cambios listos para confirmar y avisos que no has visto. Nada cambia hasta que decidas."
     >
       {notice.items.map((item) => (
-        <PersonChip
+        <NoticePerson
           key={item.person_id}
           href={assistantRowHref(organizationId, item)}
           name={item.display_name}
@@ -627,7 +599,7 @@ function TrainingNotice({
       note="Revisar esta lista queda en el registro de accesos de cada cliente."
     >
       {notice.items.map((item) => (
-        <PersonChip
+        <NoticePerson
           key={item.person_id}
           // With something of the assistant waiting, the row opens where he decides it.
           href={
@@ -665,7 +637,7 @@ function NewClientsNotice({
       action={href ? <NoticeAction href={href}>Ver clientes</NoticeAction> : null}
     >
       {notice.items.map((item) => (
-        <PersonChip
+        <NoticePerson
           key={item.relationship_id}
           href={null}
           name={item.display_name}
@@ -716,9 +688,11 @@ function NoticeCard({
       data-today-notice-waiting={waiting ? '' : undefined}
     >
       <CardContent data-today-notice-body>
-        <span data-today-notice-icon aria-hidden="true">
-          {mark ?? (icon ? <FoundationIcon name={icon} decorative /> : null)}
-        </span>
+        {mark ?? (
+          <IconTile tone={waiting ? 'warning' : 'accent'} data-today-notice-icon>
+            {icon ? <FoundationIcon name={icon} decorative /> : null}
+          </IconTile>
+        )}
         <div data-today-notice-text>
           <Text as="h3" role="control" size="sm" data-today-notice-title>
             {count} {count === 1 ? one : many}
@@ -739,37 +713,24 @@ function NoticeCard({
  * a `null` destination means this app has no screen for it, so the chip stays
  * readable rather than becoming a dead link.
  */
-function PersonChip({ href, name, detail }: { href: string | null; name: string; detail: string }) {
-  const body = (
-    <>
-      <Avatar decorative size="sm">
-        <AvatarFallback>{clientInitials(name)}</AvatarFallback>
-      </Avatar>
-      <ChipText name={name} detail={detail} />
-    </>
-  )
-
+function NoticePerson({
+  href,
+  name,
+  detail,
+}: {
+  href: string | null
+  name: string
+  detail: string
+}) {
   return (
     <li>
-      {href ? (
-        <Link href={href} data-today-chip data-today-chip-link>
-          {body}
-        </Link>
-      ) : (
-        <span data-today-chip>{body}</span>
-      )}
+      <PersonChip
+        name={name}
+        initials={clientInitials(name)}
+        detail={detail}
+        render={href ? <Link href={href} /> : undefined}
+      />
     </li>
-  )
-}
-
-function ChipText({ name, detail }: { name: string; detail: string }) {
-  return (
-    <span data-today-chip-text>
-      <strong data-today-chip-name>{name}</strong>
-      <Text as="span" size="xs" color="muted" data-today-chip-detail>
-        {detail}
-      </Text>
-    </span>
   )
 }
 
@@ -782,16 +743,8 @@ function Remainder({ count, href }: { count: number; href: string | null }) {
 
   const words = `y ${count} más`
   return (
-    <li data-today-chip-remainder>
-      {href ? (
-        <Link href={href} data-today-chip data-today-chip-link>
-          {words}
-        </Link>
-      ) : (
-        <Text as="span" size="xs" color="muted" data-today-chip>
-          {words}
-        </Text>
-      )}
+    <li>
+      <PersonChipMore render={href ? <Link href={href} /> : undefined}>{words}</PersonChipMore>
     </li>
   )
 }

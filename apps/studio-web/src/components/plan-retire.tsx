@@ -23,6 +23,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -124,7 +125,9 @@ export function PlanRetireDialog({
         {/* Criteria 1 and 2, both halves, before the click. */}
         <ul data-billing-consequence-list>
           {retireConsequences().map((line) => (
-            <li key={line}>{line}</li>
+            <Text as="li" size="sm" key={line}>
+              {line}
+            </Text>
           ))}
         </ul>
 

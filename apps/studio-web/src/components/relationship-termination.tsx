@@ -106,7 +106,9 @@ export function RelationshipTermination({
   return (
     <section data-relationship-termination>
       <Separator aria-hidden data-divider />
-      <h2 data-relationship-subheading>Terminar el vínculo</h2>
+      <Text as="h2" size="lg" weight="bold">
+        Terminar el vínculo
+      </Text>
       {/* The sentence outside the dialog is the short one: enough to know
           whether to open it, not enough to decide. The deciding happens inside,
           where there is room to say what is kept and what stops. */}

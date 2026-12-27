@@ -190,7 +190,7 @@ test('the strip carries her screens, so moving between two of them is one press'
 
   // Where the reader stands is marked and is not a link: pressing it would
   // reload the page he is already on.
-  const strip = page.locator('[data-client-screen-strip]')
+  const strip = page.getByRole('navigation', { name: 'Pantallas de esta persona' })
   await expect(strip.locator('[aria-current]')).toHaveText('Ficha')
   await expect(strip.getByRole('link', { name: 'Ficha', exact: true })).toHaveCount(0)
 

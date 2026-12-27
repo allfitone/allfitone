@@ -464,7 +464,9 @@ function Consequences({
         </Text>
         <ul>
           {happens.map((line) => (
-            <li key={line}>{line}</li>
+            <Text as="li" size="sm" key={line}>
+              {line}
+            </Text>
           ))}
         </ul>
       </section>
@@ -474,11 +476,15 @@ function Consequences({
         </Text>
         <ul>
           {stays.map((line) => (
-            <li key={line}>{line}</li>
+            <Text as="li" size="sm" key={line}>
+              {line}
+            </Text>
           ))}
         </ul>
       </section>
-      <p data-billing-notice>{notice}</p>
+      <Text size="sm" weight="semibold">
+        {notice}
+      </Text>
     </div>
   )
 }
@@ -528,9 +534,9 @@ function SubscriptionCard({ subscription, onAct }: SubscriptionEntryProps) {
           </Avatar>
           <div data-billing-card-name>
             {/* The heading role, so a list of cards can be navigated by name. */}
-            <strong role="heading" aria-level={3} data-billing-name>
+            <Text as="h3" size="sm" weight="semibold" data-billing-name>
               {subscription.person_name}
-            </strong>
+            </Text>
             <Text as="span" size="xs" color="muted" data-billing-amount>
               {subscription.plan_name} · {price(subscription)}
             </Text>

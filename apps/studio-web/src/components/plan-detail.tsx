@@ -179,9 +179,9 @@ export function PlanDetail() {
       ) : (
         <header data-editor-bar>
           <div data-editor-title>
-            <p role="heading" aria-level={2} data-editor-heading>
+            <Text as="h2" size="xl" weight="bold" data-editor-heading>
               {plan.name}
-            </p>
+            </Text>
             <PlanStateBadge plan={plan} />
           </div>
         </header>
@@ -381,7 +381,9 @@ function PlanSummary({ plan }: { plan: OrganizationPlan }) {
             {note}
           </Text>
         ) : (
-          <p data-plan-offer-price>{planPriceLine(plan)}</p>
+          <Text role="data" size="3xl" weight="bold">
+            {planPriceLine(plan)}
+          </Text>
         )}
       </section>
 
@@ -416,7 +418,9 @@ function PlanPrices({ versions }: { versions: readonly PlanVersion[] }) {
             <li key={version.plan_version_id}>
               {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <div data-plan-price-entry>
-                <span data-plan-price-line>{planVersionLine(version)}</span>
+                <Text as="span" size="sm" weight="medium">
+                  {planVersionLine(version)}
+                </Text>
                 <Text as="span" size="xs" color="muted" data-plan-price-span>
                   {versionSpan(version)}
                 </Text>

@@ -148,9 +148,9 @@ function GymAssistant({ membership }: { membership: Membership }) {
       <Separator aria-hidden data-divider />
       <div data-account-assistant-gym>
         <div data-account-assistant-row>
-          <strong id={titleId} data-account-assistant-name>
+          <Text as="strong" size="sm" weight="semibold" id={titleId} data-account-assistant-name>
             {membership.display_name}
-          </strong>
+          </Text>
           {level ? (
             <ToggleGroup
               // What is in force, not what they chose: a gym's ceiling may hold them under it.

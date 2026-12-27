@@ -71,11 +71,13 @@ import {
   FieldSet,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { Quote } from '@allfitone/react/components/quote'
 import { RadioGroup, RadioGroupItem } from '@allfitone/react/components/radio-group'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -209,9 +211,9 @@ export function ClientAssistantScreen() {
       {note ? <StateNote note={note} /> : null}
 
       <section data-client-assistant-section="waiting" aria-labelledby="assistant-waiting">
-        <h2 id="assistant-waiting" data-client-assistant-heading>
+        <Text as="h2" role="control" id="assistant-waiting">
           Espera por ti
-        </h2>
+        </Text>
         {waiting.length === 0 && unseen.length === 0 ? (
           <AssistantLine state="rest" data-client-assistant-quiet>
             {note
@@ -455,18 +457,22 @@ function ProposalCard({
                   {movement ? `${movement} · ` : ''}
                   {changeLabel(change.kind)}
                 </Text>
-                <dd>
+                <Text as="dd" size="sm" tabular>
                   {/* One labelled image: a strike and an arrow say nothing when read aloud. */}
                   <span
                     role="img"
                     aria-label={`Hoy pide ${changeValue(change.from, change.unit)}, pasaría a ${changeValue(change.to, change.unit)}`}
                     data-client-assistant-pair
                   >
-                    <s>{changeValue(change.from, change.unit)}</s>
+                    <Text as="span" size="sm" color="muted" tabular>
+                      <s>{changeValue(change.from, change.unit)}</s>
+                    </Text>
                     <span>→</span>
-                    <strong>{changeValue(change.to, change.unit)}</strong>
+                    <Text as="strong" size="md" weight="bold" tabular>
+                      {changeValue(change.to, change.unit)}
+                    </Text>
                   </span>
-                </dd>
+                </Text>
               </div>
             ))}
           </dl>
@@ -474,33 +480,46 @@ function ProposalCard({
 
         {proposal.for_person ? (
           <figure data-client-assistant-for-person>
-            <figcaption>
+            <Text as="figcaption" size="xs" weight="bold" color="muted">
               {observation
                 ? `Lo que le llegaría a ${reader.person}`
                 : 'Lo que ella leerá del cambio'}
-            </figcaption>
-            <blockquote lang={proposal.language}>
-              {painted(proposal.for_person, proposal, reader)}
-            </blockquote>
+            </Text>
+            <Quote lang={proposal.language}>
+              <Text size="sm">{painted(proposal.for_person, proposal, reader)}</Text>
+            </Quote>
           </figure>
         ) : null}
 
         {proposal.sessions.length > 0 ? (
           <div data-client-assistant-evidence>
-            <p data-client-assistant-evidence-title>
+            <Text size="xs" weight="bold" color="muted">
               {proposal.sessions.length === 1
                 ? 'Se apoya en esta sesión'
                 : `Se apoya en estas ${String(proposal.sessions.length)} sesiones`}
-            </p>
+            </Text>
             <ul>
               {proposal.sessions.map((session) => (
                 <li key={session.id}>
-                  <Link
-                    href={clientExecutionPath(reader.organizationId, reader.personId, session.id)}
-                  >
-                    {calendarDay(session.trained_on)}
-                  </Link>
-                  <span>{sessionLine(session, unit)}</span>
+                  <Text as="span" size="sm">
+                    <TextLink
+                      tone="inherit"
+                      render={
+                        <Link
+                          href={clientExecutionPath(
+                            reader.organizationId,
+                            reader.personId,
+                            session.id,
+                          )}
+                        />
+                      }
+                    >
+                      {calendarDay(session.trained_on)}
+                    </TextLink>
+                  </Text>
+                  <Text as="span" size="sm" color="secondary" tabular>
+                    {sessionLine(session, unit)}
+                  </Text>
                 </li>
               ))}
             </ul>
@@ -969,14 +988,14 @@ function SettledPanel({
                     </Badge>
                   </div>
                   {proposal.changes.length > 0 ? (
-                    <p data-client-assistant-row-changes>
+                    <Text size="sm" tabular data-client-assistant-row-changes>
                       {proposal.changes
                         .map(
                           (change) =>
                             `${changeLabel(change.kind)}: ${changeValue(change.from, change.unit)} → ${changeValue(change.confirmed ?? change.to, change.unit)}`,
                         )
                         .join(' · ')}
-                    </p>
+                    </Text>
                   ) : null}
                   {proposal.message ? (
                     <Text
@@ -992,16 +1011,20 @@ function SettledPanel({
                     {settledSentence(proposal)}
                   </Text>
                   {proposal.outcome ? (
-                    <p data-client-assistant-outcome data-result={proposal.outcome.result}>
+                    <Text
+                      size="sm"
+                      color={proposal.outcome.result === 'unknown' ? 'muted' : 'primary'}
+                      data-client-assistant-outcome
+                    >
                       <strong>{outcomeLabel(proposal.outcome.result)}.</strong>{' '}
                       {outcomeSentence(proposal.outcome, unit)}
-                    </p>
+                    </Text>
                   ) : proposal.status === 'confirmed' &&
                     proposal.change !== 'observation' &&
                     proposal.settled_at ? (
-                    <p data-client-assistant-outcome data-result="waiting">
+                    <Text size="sm" color="muted" data-client-assistant-outcome>
                       El resultado se mide el {measuredOn(proposal.settled_at)}.
-                    </p>
+                    </Text>
                   ) : null}
                 </div>
               </li>

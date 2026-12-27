@@ -50,6 +50,8 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -213,9 +215,15 @@ export function MovementLibrary({
             {movements.map((movement) => (
               <TableRow key={movement.id} data-library-row="movements">
                 <TableCell>
-                  <Link href={`${basePath}/${movement.id}`} data-library-entry-link>
-                    {movement.name}
-                  </Link>
+                  <Text as="span" size="sm" weight="semibold">
+                    <TextLink
+                      tone="inherit"
+                      underline="hover"
+                      render={<Link href={`${basePath}/${movement.id}`} />}
+                    >
+                      {movement.name}
+                    </TextLink>
+                  </Text>
                 </TableCell>
                 <TableCell>{disciplineName(movement.discipline_code, disciplines)}</TableCell>
                 <TableCell>
@@ -234,9 +242,14 @@ export function MovementLibrary({
               <Card size="sm" data-library-card="movements">
                 <CardHeader>
                   <CardTitle role="heading" aria-level={2}>
-                    <Link href={`${basePath}/${movement.id}`} data-library-entry-link>
+                    <TextLink
+                      tone="inherit"
+                      underline="hover"
+                      cover
+                      render={<Link href={`${basePath}/${movement.id}`} />}
+                    >
                       {movement.name}
-                    </Link>
+                    </TextLink>
                   </CardTitle>
                   <CardDescription>
                     {disciplineName(movement.discipline_code, disciplines)}

@@ -1,6 +1,6 @@
 'use client'
 
-import { Separator } from '@allfitone/react/components/separator'
+import { NavTabs, NavTabsLink } from '@allfitone/react/components/nav-tabs'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -17,8 +17,8 @@ import { clientCardQueryOptions } from '@/lib/studio-query'
  * to the card and choosing again — twenty controls across the block whose only
  * job was to undo a navigation, and not one that moved sideways.
  *
- * **It is not a tab strip, and deliberately not a fixed one.** These are ten
- * addresses, not one with panels, and which of them exist depends on what she
+ * **It looks like tabs and is made of links, and deliberately not a fixed
+ * strip.** These are ten addresses, and which of them exist depends on what she
  * authorized. A fixed strip with the rest disabled would turn her screen into
  * an inventory of what she withheld, which is the opposite of how this product
  * treats her data.
@@ -59,24 +59,22 @@ export function ClientScreenStrip({
   })
 
   return (
-    <nav data-client-screen-strip aria-label="Pantallas de esta persona">
+    <NavTabs aria-label="Pantallas de esta persona">
       {doors.map((door) =>
         door.here && !nested ? (
-          <span key={door.href} data-client-screen-door aria-current="page">
+          <NavTabsLink key={door.href} render={<span />} aria-current="page">
             {door.label}
-          </span>
+          </NavTabsLink>
         ) : (
-          <Link
+          <NavTabsLink
             key={door.href}
-            href={door.href}
-            data-client-screen-door
+            render={<Link href={door.href} />}
             aria-current={door.here ? 'true' : undefined}
           >
             {door.label}
-          </Link>
+          </NavTabsLink>
         ),
       )}
-      <Separator aria-hidden data-divider />
-    </nav>
+    </NavTabs>
   )
 }

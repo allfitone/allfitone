@@ -30,6 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Quote } from '@allfitone/react/components/quote'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
@@ -205,9 +206,11 @@ function ProposalRow({
       </p>
 
       {/* Her own words are not here; his are, because she read them. */}
-      <Text size="sm" color="muted" data-correction-proposal-reason>
-        «{proposal.reason}»
-      </Text>
+      <Quote>
+        <Text size="sm" color="muted">
+          «{proposal.reason}»
+        </Text>
+      </Quote>
 
       <p data-correction-proposal-state>{proposalStatusNote(proposal.status)}</p>
 

@@ -66,6 +66,7 @@ import {
 } from '@allfitone/react/components/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -548,9 +549,9 @@ function ContentCard({ item, kind, basePath, disciplines }: ContentEntryProps) {
       <CardHeader>
         <CardTitle role="heading" aria-level={2}>
           {href ? (
-            <Link href={href} data-library-entry-link>
+            <TextLink tone="inherit" underline="hover" cover render={<Link href={href} />}>
               {item.title}
-            </Link>
+            </TextLink>
           ) : (
             item.title
           )}
@@ -583,9 +584,11 @@ function ContentRow({ item, kind, basePath, disciplines }: ContentEntryProps) {
     <TableRow data-library-row={kind}>
       <TableCell>
         {href ? (
-          <Link href={href} data-library-entry-link>
-            {item.title}
-          </Link>
+          <Text as="span" size="sm" weight="semibold">
+            <TextLink tone="inherit" underline="hover" render={<Link href={href} />}>
+              {item.title}
+            </TextLink>
+          </Text>
         ) : (
           item.title
         )}

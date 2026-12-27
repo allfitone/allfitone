@@ -61,6 +61,7 @@ import {
 import { Spinner } from '@allfitone/react/components/spinner'
 import { toast } from '@allfitone/react/components/sonner'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -376,20 +377,19 @@ function CredentialCard({
             </div>
           ) : null}
         </dl>
-        {/* A plain link, like every other link in Studio content
-            (`data-legal-link`, `data-analytics-notice-link`). It used to be
-            dressed as a `link` button, and a button's horizontal padding
-            indented it from the list of fields it belongs under. Nothing here
-            is an action: it opens the evidence the person declared. */}
+        {/* A link and not a `link` button: a button's padding indented it from
+            the fields it belongs under. */}
         {credential.verification_url ? (
-          <a
-            data-credential-evidence
-            href={credential.verification_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Abrir evidencia declarada
-          </a>
+          <Text as="div" size="sm">
+            <TextLink
+              standalone
+              href={credential.verification_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir evidencia declarada
+            </TextLink>
+          </Text>
         ) : null}
         {onRevise && onRetire ? (
           <div data-credential-actions>

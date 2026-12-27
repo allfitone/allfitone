@@ -34,6 +34,7 @@ import {
 } from '@allfitone/react/components/card'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -230,9 +231,15 @@ function GatewayDisconnectDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul data-billing-consequence-list>
-          <li>Allfit deja de usar la autorización de esa cuenta en el acto.</li>
-          <li>Lo que ya se cobró no cambia, y no se toca nada en Mercado Pago.</li>
-          <li>Se puede volver a conectar cuando quieras.</li>
+          <Text as="li" size="sm">
+            Allfit deja de usar la autorización de esa cuenta en el acto.
+          </Text>
+          <Text as="li" size="sm">
+            Lo que ya se cobró no cambia, y no se toca nada en Mercado Pago.
+          </Text>
+          <Text as="li" size="sm">
+            Se puede volver a conectar cuando quieras.
+          </Text>
         </ul>
 
         {failure ? (

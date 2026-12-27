@@ -226,7 +226,9 @@ function PeriodCard({ entry, period }: { entry: ClientProgressPeriod; period: Pr
   const time = trainedTimeLine(entry.trained_seconds)
   return (
     <article data-client-progress-period>
-      <h3 data-client-progress-period-name>{periodLabel(period, entry)}</h3>
+      <Text as="h3" weight="bold" data-client-progress-period-name>
+        {periodLabel(period, entry)}
+      </Text>
       <dl data-client-progress-facts>
         <Text as="dt" role="label" size="xs" color="muted" uppercase>
           Sesiones

@@ -61,16 +61,13 @@ export function BillingTrail({
     <Breadcrumb aria-label="Ruta">
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink render={<Link href={billingPath(organizationId)} />} data-editor-crumb>
+          <BreadcrumbLink render={<Link href={billingPath(organizationId)} />}>
             Cobros
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbLink
-            render={<Link href={billingPath(organizationId, 'plans')} />}
-            data-editor-crumb
-          >
+          <BreadcrumbLink render={<Link href={billingPath(organizationId, 'plans')} />}>
             Planes
           </BreadcrumbLink>
         </BreadcrumbItem>
@@ -174,16 +171,20 @@ export function PublishConsequences({
   return (
     <>
       {/* Always there, empty until the amount is one, so the dialog does not jump. */}
-      <p aria-live="polite" data-plan-price-preview>
-        {publishPreview(draft)}
-      </p>
+      <div aria-live="polite">
+        <Text role="data" size="2xl" weight="bold" data-plan-price-preview>
+          {publishPreview(draft)}
+        </Text>
+      </div>
       <section aria-labelledby={id} data-billing-consequence="happens">
         <Text as="h3" role="label" size="xs" color="muted" uppercase id={id}>
           Qué pasa al publicarlo
         </Text>
         <ul>
           {lines.map((line) => (
-            <li key={line}>{line}</li>
+            <Text as="li" size="sm" key={line}>
+              {line}
+            </Text>
           ))}
         </ul>
       </section>
