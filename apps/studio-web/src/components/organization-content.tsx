@@ -48,7 +48,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { IconButton } from '@allfitone/react/components/icon-button'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -65,6 +65,7 @@ import {
   TableRow,
 } from '@allfitone/react/components/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -404,16 +405,17 @@ function ContentRegister({
   return (
     <div data-content-panel ref={measuredRef}>
       <div data-library-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label={copy.search}
-          placeholder="Buscar por nombre"
-          value={filters.term}
-          onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-          data-library-search
-        />
+        <div data-library-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label={copy.search}
+            placeholder="Buscar por nombre"
+            clearLabel="Borrar la búsqueda"
+            value={filters.term}
+            onValueChange={(term) => setFilters({ ...filters, term })}
+          />
+        </div>
         {disciplines ? (
           <Select
             value={filters.disciplineCode ?? EVERY_DISCIPLINE}
@@ -564,7 +566,11 @@ function ContentCard({ item, kind, basePath, disciplines }: ContentEntryProps) {
       </CardHeader>
       <CardFooter data-library-card-foot>
         <ContentStatusBadge item={item} kind={kind} />
-        {edited ? <span data-library-edited>Edición: {formatDate(edited)}</span> : null}
+        {edited ? (
+          <Text as="span" size="xs" color="muted" data-library-edited>
+            Edición: {formatDate(edited)}
+          </Text>
+        ) : null}
       </CardFooter>
     </Card>
   )

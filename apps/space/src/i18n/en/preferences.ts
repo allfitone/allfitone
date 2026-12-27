@@ -12,9 +12,14 @@ export const preferences: Dictionary['preferences'] = {
       consent: 'Permissions',
       correction: 'Corrections',
       nutrition: 'Nutrition',
+      assistant: 'Spot',
       security: 'Security',
     },
     alwaysOn: 'Always on',
+    assistant: {
+      note: "Turning a channel off doesn't turn Spot off: how much it tells you is chosen in “How much Spot does”.",
+      action: 'How much Spot does',
+    },
     note: 'Email turns on once you verify it, and push once you allow it on your phone. No gym sees or changes these preferences.',
     enablePush: {
       title: 'Turn on push on this phone',

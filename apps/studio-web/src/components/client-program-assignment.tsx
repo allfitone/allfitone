@@ -44,7 +44,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
 import {
   Select,
   SelectContent,
@@ -53,9 +52,11 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
+import { DayField } from './day-field'
 import { useStudioSessionMutation } from './studio-query-provider'
 import { todayIn } from '@/lib/calendar-day'
 import {
@@ -184,7 +185,9 @@ export function ClientProgramAssignment({
       </CardHeader>
       <CardContent>
         {programsQuery.isPending ? (
-          <p data-client-program-assignment-loading>Cargando los programas de la organización…</p>
+          <Text size="sm" color="muted" data-client-program-assignment-loading>
+            Cargando los programas de la organización…
+          </Text>
         ) : programsQuery.isError ? (
           <Alert variant="danger" live="polite" data-client-program-assignment-catalog-failed>
             <AlertTitle>No pudimos cargar los programas</AlertTitle>
@@ -228,27 +231,29 @@ export function ClientProgramAssignment({
                   </SelectContent>
                 </Select>
                 {chosen ? <ChosenVersionNote version={chosen} /> : null}
+                {problem && draft.programVersionId === '' ? (
+                  <FieldError>{problem}</FieldError>
+                ) : null}
               </Field>
 
-              <Field data-invalid={Boolean(problem) && draft.programVersionId !== ''}>
-                <FieldLabel htmlFor="client-program-start">Empieza</FieldLabel>
-                <Input
-                  id="client-program-start"
-                  type="date"
-                  value={draft.startsOn}
-                  {...(today ? { min: today } : {})}
-                  aria-invalid={Boolean(problem) && draft.programVersionId !== ''}
-                  onChange={(event) => change({ startsOn: event.target.value })}
-                />
-                <FieldDescription data-client-program-zone>
-                  {zone
-                    ? zoneIsHers
-                      ? `El día se resuelve en la zona de ella, ${zone}, que es la de su último programa.`
-                      : `No sabemos su zona todavía, así que el día se propone en la nuestra, ${zone}. El servidor lo compara con el día de ella.`
-                    : 'No sabemos en qué zona está, así que elige el día a conciencia: el servidor lo compara con el día de ella.'}
-                </FieldDescription>
-                {problem ? <FieldError>{problem}</FieldError> : null}
-              </Field>
+              <DayField
+                id="client-program-start"
+                label="Empieza"
+                value={draft.startsOn}
+                min={today}
+                error={problem && draft.programVersionId !== '' ? problem : undefined}
+                onChange={(startsOn) => change({ startsOn })}
+                onEdit={() => setSubmitted(false)}
+                description={
+                  <span data-client-program-zone>
+                    {zone
+                      ? zoneIsHers
+                        ? `El día se resuelve en la zona de ella, ${zone}, que es la de su último programa.`
+                        : `No sabemos su zona todavía, así que el día se propone en la nuestra, ${zone}. El servidor lo compara con el día de ella.`
+                      : 'No sabemos en qué zona está, así que elige el día a conciencia: el servidor lo compara con el día de ella.'}
+                  </span>
+                }
+              />
 
               <Button type="submit" disabled={assign.isPending}>
                 Asignar el programa

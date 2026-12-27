@@ -22,3 +22,9 @@ variable "emails" {
     error_message = "A budget nobody hears about protects nothing. Give at least one recipient."
   }
 }
+
+variable "services" {
+  description = "Names of the AWS services it counts, as Cost Explorer writes them. Empty counts the whole account."
+  type        = list(string)
+  default     = []
+}

@@ -45,8 +45,8 @@ request to `NEXT_PUBLIC_API_URL` with what only the server has:
 - The visitor's address, read from `X-Forwarded-For`: behind CloudFront it is the
   second entry from the right (CloudFront appends the visitor, the load balancer
   appends CloudFront). Entries further left are the visitor's own and never read.
-- The device: a random identifier in the `allfit_space_device` cookie
-  (HttpOnly, Secure, SameSite=Lax), which the API stores only as a keyed hash.
+
+The relay sets no cookie and identifies no device.
 
 The waitlist emails link to three pages, each with its token in the fragment
 (`#token=…`), so it never reaches a server log or a `Referer`:
@@ -57,9 +57,11 @@ The waitlist emails link to three pages, each with its token in the fragment
 | `/{lang}/waitlist/place`   | The person's place: confirmed or not, and the number they hold |
 | `/{lang}/waitlist/leave`   | Asks first, then deletes the sign-up; it cannot be undone      |
 
-The emails sent while the list had referrals link to `/{lang}/waitlist/referrals`,
-which `next.config.ts` redirects to `/{lang}/waitlist/place`; the browser keeps
-the fragment across the redirect.
+The emails link to the person's place as `/{lang}/waitlist/referrals`, its address
+while the list had referrals, and `next.config.ts` redirects it to
+`/{lang}/waitlist/place`; the browser keeps the fragment across the redirect. The
+worker is deployed before this app, so it may only write the new address once a
+release that serves it is live.
 
 The page reads the token, takes it off the address bar and keeps it in session
 storage for the tab. A link the API does not recognise shows one message

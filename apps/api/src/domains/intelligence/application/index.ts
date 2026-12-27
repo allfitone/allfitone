@@ -1,9 +1,11 @@
 /**
  * The assistant's use cases for the person herself: her AI consent (HU-SP-124,
- * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the proposals over
+ * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the meal it puts
+ * together from her own foods (`meal-suggestion.ts`), the proposals over
  * her own routine (`proposals.ts`, which also holds the coach's side), how much she asked
  * to be told (`settings.ts`, which also holds a professional's and a gym's) and what the
- * assistant said and knows (`notes.ts`, which also holds what a coach was told).
+ * assistant said and knows (`notes.ts`, which also holds what a coach was told) and what
+ * it says between two sets (`session-tips.ts`, which also holds what a coach reads of it).
  *
  * The rules live in PostgreSQL: one consent in force, history kept, only the person
  * decides. This layer adds the one thing the database cannot know, which text is in
@@ -15,6 +17,7 @@
  * her without her having decided anything.
  */
 
+import type { MealSuggester } from '@allfitone/meal-suggestion'
 import type { WeeklySummarizer } from '@allfitone/weekly-summary'
 
 import {
@@ -26,8 +29,10 @@ import {
   type IntelligenceDatabase,
   type NotesDatabase,
   type ProposalDatabase,
+  type SessionTipsDatabase,
   type SettingsDatabase,
 } from '../domain/index.js'
+import { createMealSuggestionService, type MealSuggestionService } from './meal-suggestion.js'
 import {
   createClientNoticesService,
   createMyNotesService,
@@ -40,6 +45,12 @@ import {
   type ClientProposalsService,
   type MyProposalsService,
 } from './proposals.js'
+import {
+  createClientSessionTipsService,
+  createMySessionTipsService,
+  type ClientSessionTipsService,
+  type MySessionTipsService,
+} from './session-tips.js'
 import {
   createMySettingsService,
   createProfessionalSettingsService,
@@ -58,14 +69,17 @@ export interface ConsentService {
 
 export type SpaceIntelligenceService = ConsentService &
   WeeklySummaryService &
+  MealSuggestionService &
   MyProposalsService &
   MySettingsService &
-  MyNotesService
+  MyNotesService &
+  MySessionTipsService
 
 /** What Studio asks of the assistant: no consent text and no model sit behind any of it. */
 export type StudioIntelligenceService = ClientProposalsService &
   ProfessionalSettingsService &
-  ClientNoticesService
+  ClientNoticesService &
+  ClientSessionTipsService
 
 export function createConsentService(
   database: ConsentDatabase,
@@ -95,23 +109,27 @@ export function createConsentService(
 export function createSpaceIntelligenceService(
   database: IntelligenceDatabase,
   currentConsent: string | null,
-  summarizer: WeeklySummarizer | null,
+  summarizer: WeeklySummarizer,
+  suggester: MealSuggester,
 ): SpaceIntelligenceService {
   return {
     ...createConsentService(database, currentConsent),
     ...createWeeklySummaryService(database, currentConsent, summarizer),
+    ...createMealSuggestionService(database, currentConsent, suggester),
     ...createMyProposalsService(database),
     ...createMySettingsService(database),
     ...createMyNotesService(database),
+    ...createMySessionTipsService(database, currentConsent),
   }
 }
 
 export function createStudioIntelligenceService(
-  database: ProposalDatabase & SettingsDatabase & NotesDatabase,
+  database: ProposalDatabase & SettingsDatabase & NotesDatabase & SessionTipsDatabase,
 ): StudioIntelligenceService {
   return {
     ...createClientProposalsService(database),
     ...createProfessionalSettingsService(database),
     ...createClientNoticesService(database),
+    ...createClientSessionTipsService(database),
   }
 }

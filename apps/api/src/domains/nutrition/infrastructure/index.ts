@@ -24,7 +24,19 @@ import type {
   NutritionGoalDecision,
   NutritionGoals,
   NutritionGoalVersion,
+  RecognitionOpening,
 } from '../domain/index.js'
+
+type OpeningRow =
+  | { state: 'closed' }
+  | { state: 'over-ceiling'; wait_seconds: number }
+  | { state: 'opened'; run_id: string; model: string }
+
+function openingOf(row: OpeningRow): RecognitionOpening {
+  if (row.state === 'opened') return { state: 'opened', runId: row.run_id, model: row.model }
+  if (row.state === 'over-ceiling') return { state: row.state, waitSeconds: row.wait_seconds }
+  return { state: 'closed' }
+}
 
 export function createNutritionDatabase(): NutritionDatabase {
   const sql = database()
@@ -180,12 +192,23 @@ export function createNutritionDatabase(): NutritionDatabase {
         await transaction`select nutrition.require_recognition(${input.personId}::uuid)`
       }),
 
-    claimRecognition: (input) =>
+    beginRecognition: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
-        const [row] = await transaction<{ wait: number }[]>`
-          select nutrition.claim_recognition(${input.personId}::uuid) as wait
+        const [row] = await transaction<{ opening: OpeningRow | null }[]>`
+          select nutrition.begin_recognition(${input.personId}::uuid, ${input.contract}) as opening
         `
-        return row?.wait ?? 0
+        if (!row?.opening) throw new Error('PostgreSQL did not say who reads the photo')
+        return openingOf(row.opening)
+      }),
+
+    finishRecognition: (input) =>
+      transact(sql, input.personId, '', async (transaction) => {
+        await transaction`
+          select nutrition.finish_recognition(
+            ${input.personId}::uuid, ${input.runId}::uuid, ${input.outcome}, ${input.model},
+            ${input.tokens?.input ?? null}::integer, ${input.tokens?.output ?? null}::integer
+          )
+        `
       }),
 
     readConsent: (input) =>

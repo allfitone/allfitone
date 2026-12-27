@@ -12,8 +12,9 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { invitationExpiry, type PendingInvitation } from '../client/gym-affiliation'
-import { createSpaceInvitationFlow } from '../client/gym-affiliation-transport'
+import { createSpaceInvitationFlow, scopeRequests } from '../client/gym-affiliation-transport'
 import { holdsLinkToken } from '../client/invitation-draft'
+import { isAnswered, type ScopeRequest, waitingRequests } from '../client/scope-requests'
 import { useLocale, useText } from '../i18n/use-text'
 
 const SCOPE_ICON: Record<string, IconName> = {
@@ -139,6 +140,66 @@ export function PendingInvitationCard({ style }: { readonly style?: StyleProp<Vi
       {...(style ? { style } : {})}
     />
   )
+}
+
+/**
+ * What a gym asked her for after the relationship began, one row each, until she
+ * answers or it lapses (HU-SP-134). Only she can answer, and not answering shares nothing.
+ *
+ * With `answered`, also the ones she answered with a no while that no may still
+ * become a yes (TECH-454): «Tus gimnasios» shows them, «Hoy» does not.
+ */
+export function PendingScopeRequestCards({
+  style,
+  answered = false,
+}: {
+  readonly style?: StyleProp<ViewStyle>
+  readonly answered?: boolean
+}) {
+  const router = useRouter()
+  const text = useText()
+  const locale = useLocale()
+  const [listed, setListed] = useState<readonly ScopeRequest[]>([])
+  const pending = answered ? listed : waitingRequests(listed)
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true
+      scopeRequests
+        .listMine()
+        .then((list) => {
+          if (active) setListed(list)
+        })
+        .catch(() => undefined)
+      return () => {
+        active = false
+      }
+    }, []),
+  )
+
+  return pending.map((request) => {
+    const expiry = invitationExpiry(request.expires_at, text.invitation, locale)
+    const words = text.gyms.request
+    return (
+      <ContentRow
+        key={request.id}
+        preview={<GymMark name={request.organization_name} size={40} />}
+        name={
+          isAnswered(request)
+            ? words.answered(request.organization_name)
+            : words.asks(request.organization_name)
+        }
+        caption={isAnswered(request) ? words.stillYes(expiry) : text.gyms.seeAndDecide(expiry)}
+        onPress={() =>
+          router.push({
+            pathname: '/scope-requests/[scopeRequestId]',
+            params: { scopeRequestId: request.id },
+          })
+        }
+        {...(style ? { style } : {})}
+      />
+    )
+  })
 }
 
 const styles = StyleSheet.create({

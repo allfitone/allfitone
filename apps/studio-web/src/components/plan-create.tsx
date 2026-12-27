@@ -36,6 +36,7 @@ import {
   FieldLabel,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
@@ -234,9 +235,9 @@ function PlanCreateForm() {
           draft={price}
           lines={publishConsequences(NEW_PLAN, request, gateway.data?.status === 'connected')}
         />
-        <p data-billing-dialog-note>
+        <Text size="sm" color="muted" data-billing-dialog-note>
           Sin precio queda en borrador: nadie puede suscribirse hasta que publiques uno.
-        </p>
+        </Text>
       </div>
 
       {failure ? <FieldError data-plan-error>{failure}</FieldError> : null}

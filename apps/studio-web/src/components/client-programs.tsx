@@ -41,6 +41,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import {
@@ -51,6 +52,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -58,6 +60,7 @@ import { useParams } from 'next/navigation'
 
 import { ClientProgramAssignment } from './client-program-assignment'
 import { ClientProgramCancellation } from './client-program-cancellation'
+import { AssignPermissionAsk } from './client-scope-request'
 import { ClientSessionReschedule } from './client-session-reschedule'
 import { ClientScreenStrip } from './client-screen-strip'
 import { useOrganizationContext } from './organization-context'
@@ -66,7 +69,6 @@ import { formatCalendarDay } from '@/lib/calendar-day'
 import { clientProgramsPath, clientCardPath } from '@/lib/client-card'
 import {
   assignPermission,
-  assignPermissionNote,
   plantedZone,
   type AssignPermission,
 } from '@/lib/client-program-assignment'
@@ -232,10 +234,12 @@ export function ClientProgramsScreen() {
           zoneIsHers={her.fromHer}
         />
       ) : (
-        <Alert variant="warning" live="polite" data-client-programs-cannot-assign>
-          <AlertTitle>No le puedes asignar un programa</AlertTitle>
-          <AlertDescription>{assignPermissionNote(permission)}</AlertDescription>
-        </Alert>
+        <AssignPermissionAsk
+          organizationId={organizationId}
+          relationshipId={card.relationship.id}
+          displayName={card.display_name}
+          permission={permission}
+        />
       )}
     </div>
   )
@@ -293,25 +297,35 @@ function AssignmentPanel({
       </CardHeader>
       <CardContent>
         <dl data-client-program-facts>
-          <dt>Empieza</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Empieza
+          </Text>
           <dd>{formatCalendarDay(assignment.starts_on)}</dd>
 
-          <dt>Sesiones</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Sesiones
+          </Text>
           <dd data-client-program-progress>{progressLine(assignment)}</dd>
 
           {span ? (
             <>
-              <dt>Agenda</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Agenda
+              </Text>
               <dd>{span}</dd>
             </>
           ) : null}
 
-          <dt>Administración</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Administración
+          </Text>
           <dd data-client-program-managed>{managedLine(assignment)}</dd>
 
           {adjustments ? (
             <>
-              <dt>Ajustes</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Ajustes
+              </Text>
               <dd data-client-program-adjustments>{adjustments}</dd>
             </>
           ) : null}
@@ -330,15 +344,16 @@ function AssignmentPanel({
         </Link>
 
         {sessions.length === 0 ? (
-          <p data-client-program-no-sessions>
+          <Text size="sm" color="muted" data-client-program-no-sessions>
             Todavía no hay sesiones sembradas para este programa.
-          </p>
+          </Text>
         ) : (
           <div ref={measuredRef} data-client-program-calendar>
             {compact ? (
               <ul data-client-program-session-cards>
-                {sessions.map((session) => (
+                {sessions.map((session, index) => (
                   <li key={session.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <SessionCard
                       session={session}
                       assignment={assignment}
@@ -460,7 +475,9 @@ function SessionState({ session }: { session: RelationshipAssignmentSession }) {
         {sessionStatusLabel(session.status)}
       </Badge>
       {session.started && !done ? (
-        <span data-client-program-session-started>Ya la empezó</span>
+        <Text as="span" size="xs" color="muted" data-client-program-session-started>
+          Ya la empezó
+        </Text>
       ) : null}
     </span>
   )

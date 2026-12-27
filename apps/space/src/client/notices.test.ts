@@ -37,6 +37,9 @@ const SUBJECT_OF: Record<NoticeKind, Notice['subject']['type']> = {
   goal_proposed: 'nutrition_goal_version',
   password_changed: 'password_change',
   email_changed: 'identity_action_request',
+  assistant_proposal: 'assistant_proposal',
+  assistant_alert: 'assistant_notice',
+  assistant_note: 'assistant_notice',
 }
 
 const KINDS = Object.keys(SUBJECT_OF) as NoticeKind[]
@@ -119,9 +122,9 @@ describe('what each notice says (TECH-44, HU-SP-091)', () => {
 
   test('T-SPC-UNIT-704 the kinds that ask for a decision are tinted; the rest are quiet', () => {
     expect(noticeLook('client_invitation')).toEqual({ icon: 'organization', tone: 'accent' })
-    expect(noticeLook('cover_proposed').tone).toBe('warning')
-    expect(noticeLook('correction_proposed').tone).toBe('sport')
-    expect(noticeLook('goal_proposed').tone).toBe('success')
+    expect(noticeLook('cover_proposed')).toMatchObject({ tone: 'warning' })
+    expect(noticeLook('correction_proposed')).toMatchObject({ tone: 'sport' })
+    expect(noticeLook('goal_proposed')).toMatchObject({ tone: 'success' })
     expect(noticeLook('password_changed')).toEqual({ icon: 'permissions', tone: 'quiet' })
   })
 })
@@ -213,10 +216,11 @@ describe('the inbox', () => {
     expect(bellHasDot(undefined)).toBe(false)
   })
 
-  test('T-SPC-UNIT-712 the listing path carries the filter and the opaque cursor, encoded', () => {
-    expect(noticesPath('all')).toBe('/space/v1/notices?filter=all')
+  // What the assistant left is listed only to a build that asks, and this one has its words.
+  test('T-SPC-UNIT-712 the listing path carries the filter, the assistant’s kinds and the cursor, encoded', () => {
+    expect(noticesPath('all')).toBe('/space/v1/notices?filter=all&include=assistant')
     expect(noticesPath('awaiting', 'abc+/=')).toBe(
-      '/space/v1/notices?filter=awaiting&cursor=abc%2B%2F%3D',
+      '/space/v1/notices?filter=awaiting&include=assistant&cursor=abc%2B%2F%3D',
     )
   })
 
@@ -275,28 +279,76 @@ describe('where each notice opens', () => {
 
   test('T-SPC-UNIT-867 a page keeps only the kinds this build has words for', () => {
     const known = notice('plan_paused')
+    const left = notice('assistant_note', { category: 'assistant' })
     const page = knownNotices({
       items: [
         known,
-        {
-          ...known,
-          id: '019f9000-0000-7000-8000-000000000009',
-          kind: 'assistant_note',
-          category: 'assistant',
-          subject: { type: 'assistant_notice', id },
-        },
+        left,
+        // A kind a later API adds: this build has no words for it, so it is not drawn.
+        { ...known, id: '019f9000-0000-7000-8000-000000000009', kind: 'plan_refunded' as never },
       ],
       next_cursor: 'abc',
       awaiting_count: 1,
       unread_count: 2,
     })
 
-    expect(page).toEqual({ items: [known], next_cursor: 'abc', awaiting_count: 1, unread_count: 2 })
+    expect(page).toEqual({
+      items: [known, left],
+      next_cursor: 'abc',
+      awaiting_count: 1,
+      unread_count: 2,
+    })
   })
 
-  test('T-SPC-UNIT-868 what the assistant left opens nothing in a build with no screen for it', () => {
-    const left = { ...notice('plan_paused'), subject: { type: 'assistant_proposal' as const, id } }
-    expect(noticeDestination(left)).toBeNull()
-    expect(noticeDestination({ ...left, subject: { type: 'assistant_notice', id } })).toBeNull()
+  test('T-SPC-UNIT-868 what the assistant left opens the screen where it is read or decided', () => {
+    const waiting = notice('assistant_proposal', { awaiting: true })
+    expect(noticeDestination(waiting)).toEqual({
+      pathname: '/assistant/proposals/[proposalId]',
+      params: { proposalId: id },
+    })
+    // One already decided, or expired, has nothing left to decide: it opens the assistant.
+    expect(noticeDestination(notice('assistant_proposal'))).toEqual({ pathname: '/assistant' })
+    expect(noticeDestination(notice('assistant_alert'))).toEqual({ pathname: '/assistant' })
+    expect(noticeDestination(notice('assistant_note'))).toEqual({ pathname: '/assistant' })
+    // A note about a proposal is a change her professional confirmed, or how it went.
+    const confirmed = notice('assistant_note', { subject: { type: 'assistant_proposal', id } })
+    expect(noticeDestination(confirmed)).toEqual({ pathname: '/assistant/changes' })
+  })
+
+  /* A notice never carries her data: a figure or an exercise is read where it opens. */
+  test('T-SPC-UNIT-930 the assistant’s notices say that something waits, and nothing of what', () => {
+    const proposal = noticeWords(notice('assistant_proposal', { awaiting: true }), es.notices)
+    expect(proposal).toEqual({
+      title: 'Spot te propone un cambio',
+      line: 'Mira qué cambiaría en tu rutina y decide.',
+      action: 'Decidir',
+    })
+    expect(noticeWords(notice('assistant_proposal'), es.notices)).toEqual({
+      title: 'Spot te propone un cambio',
+      line: 'Ya no espera tu respuesta.',
+    })
+    expect(noticeWords(notice('assistant_alert'), es.notices).title).toBe(
+      'Spot te avisa algo de tu entreno',
+    )
+    expect(noticeWords(notice('assistant_note'), es.notices).title).toBe('Spot te dejó una nota')
+  })
+
+  test('T-SPC-UNIT-931 a change her professional confirmed says who, with words when the name is missing', () => {
+    const confirmed = notice('assistant_note', { subject: { type: 'assistant_proposal', id } })
+    expect(noticeWords(confirmed, es.notices)).toEqual({
+      title: 'Cambió tu plan',
+      line: 'Laura Gómez confirmó un cambio que propuso Spot.',
+    })
+    const unnamed = { ...confirmed, names: { ...confirmed.names, professional: null } }
+    expect(noticeWords(unnamed, en.notices).line).toBe(
+      'Your coach confirmed a change Spot proposed.',
+    )
+  })
+
+  test('T-SPC-UNIT-932 the assistant’s notices carry its mark, an alert drawn as one', () => {
+    expect(noticeLook('assistant_proposal')).toEqual({ assistant: 'proposing' })
+    expect(noticeLook('assistant_alert')).toEqual({ assistant: 'alert' })
+    expect(noticeLook('assistant_note')).toEqual({ assistant: 'rest' })
+    expect(noticeLook('plan_paused')).toEqual({ icon: 'warning', tone: 'warning' })
   })
 })

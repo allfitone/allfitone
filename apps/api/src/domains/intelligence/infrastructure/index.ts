@@ -1,7 +1,8 @@
 /**
  * PostgreSQL access for the assistant: the AI consent and the weekly summary here, the
- * proposals in `proposals.ts`, the levels and mutes in `settings.ts` and what it said in
- * `notes.ts`.
+ * meal it puts together in `meal-suggestions.ts`, the proposals in `proposals.ts`, the
+ * levels and mutes in `settings.ts`, what it said in `notes.ts` and what it says between
+ * two sets in `session-tips.ts`.
  *
  * Every call is a closed function: the runtime role has no privilege on the tables of
  * `intelligence`. Each runs in a transaction that names the person as the actor, and the
@@ -16,17 +17,18 @@ import type { GoalNutrient, WeeksLogged } from '@allfitone/weekly-summary'
 
 import { database } from '../../../platform/db/index.js'
 import {
-  ConsentRequired,
   type ConsentRow,
   type IntelligenceDatabase,
   type RunOutcome,
   type SummaryOpening,
   type WeeklySummary,
 } from '../domain/index.js'
+import { createMealSuggestionDatabase } from './meal-suggestions.js'
 import { createNotesDatabase } from './notes.js'
 import { createProposalDatabase } from './proposals.js'
+import { createSessionTipsDatabase } from './session-tips.js'
 import { createSettingsDatabase } from './settings.js'
-import { transact } from './transaction.js'
+import { nameConsentRefusal, transact } from './transaction.js'
 
 interface LoggedRow {
   week_starts_on: string
@@ -60,7 +62,8 @@ interface LoggedRow {
 }
 
 type OpeningRow =
-  | { state: 'opened'; run_id: string; logged: LoggedRow }
+  | { state: 'closed' }
+  | { state: 'opened'; run_id: string; model: string; logged: LoggedRow }
   | { state: 'over-ceiling'; renews_at: string }
   | { state: 'replayed'; outcome: RunOutcome; week_starts_on: string; renews_at: string }
 
@@ -161,21 +164,16 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
         `
       }),
 
+    ...createMealSuggestionDatabase(sql),
     ...createProposalDatabase(sql),
     ...createSettingsDatabase(sql),
     ...createNotesDatabase(sql),
+    ...createSessionTipsDatabase(sql),
   }
-}
-
-/** AF432 is «she does not hold the consent in force»; every other failure keeps its own. */
-function nameConsentRefusal(cause: unknown): never {
-  if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'AF432') {
-    throw new ConsentRequired()
-  }
-  throw cause
 }
 
 function openingOf(row: OpeningRow): SummaryOpening {
+  if (row.state === 'closed') return { state: 'closed' }
   if (row.state === 'over-ceiling') return { state: 'over-ceiling', renewsAt: row.renews_at }
   if (row.state === 'replayed') {
     return {
@@ -185,7 +183,12 @@ function openingOf(row: OpeningRow): SummaryOpening {
       renewsAt: row.renews_at,
     }
   }
-  return { state: 'opened', runId: row.run_id, logged: loggedOf(row.logged) }
+  return {
+    state: 'opened',
+    runId: row.run_id,
+    model: row.model,
+    logged: loggedOf(row.logged),
+  }
 }
 
 function loggedOf(row: LoggedRow): WeeksLogged {

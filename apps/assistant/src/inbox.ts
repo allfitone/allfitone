@@ -27,6 +27,16 @@ export interface Measure {
   failed: string | null
 }
 
+/** How the models do. A share is null while too little ended to say anything. */
+export interface ModelHealth {
+  /** What the role nearest to its day has spent of it. */
+  spentPercent: number
+  byRulePercent: number | null
+  refusedPercent: number | null
+  /** Models in use that may be retired within ninety days. */
+  retiring: number
+}
+
 const NOTHING: Measure = {
   opened: 0,
   closed: 0,
@@ -38,6 +48,7 @@ const NOTHING: Measure = {
 
 export interface Inbox {
   read(): Promise<InboxState>
+  readModels(): Promise<ModelHealth>
   /** Counts the closed days nobody counted, and answers how many it counted. */
   takeCensus(): Promise<number>
   /** The next person whose events went quiet, or null when nobody waits. */
@@ -92,6 +103,27 @@ export function createInbox(sql: postgres.Sql): Inbox {
           deadLastDay: row.dead_last_day,
         }
       })
+    },
+    async readModels() {
+      const [row] = await ask(
+        (transaction) => transaction<
+          {
+            spent_percent: number
+            by_rule_percent: number | null
+            refused_percent: number | null
+            retiring: number
+          }[]
+        >`
+          select spent_percent, by_rule_percent, refused_percent, retiring
+          from intelligence.model_health()`,
+      )
+      if (!row) throw new Error('the models answered nothing')
+      return {
+        spentPercent: row.spent_percent,
+        byRulePercent: row.by_rule_percent,
+        refusedPercent: row.refused_percent,
+        retiring: row.retiring,
+      }
     },
     async takeCensus() {
       return ask(async (transaction) => {

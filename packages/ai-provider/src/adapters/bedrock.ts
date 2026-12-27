@@ -68,7 +68,6 @@ import {
   type Turn,
   type TurnRequest,
   type TurnUsage,
-  type Usage,
 } from '../port.js'
 import { shapeReason, vendorReason } from '../reason.js'
 import { ANSWER, checkTools, readCalls } from '../turn.js'
@@ -86,6 +85,26 @@ export interface BedrockSettings {
   readonly shape?: 'output' | 'tool' | undefined
   /** A model's own request fields, such as `reasoning_effort`; Converse passes them on. */
   readonly modelFields?: Readonly<Record<string, string>> | undefined
+}
+
+/**
+ * The inference profile of a routed model, or null when Bedrock in the United States is not
+ * where it answers. A route names a model with its way in, `bedrock/us.<vendor>.<model>`: such a
+ * profile keeps a request inside the country (ADR-042), and no other is asked.
+ */
+export function bedrockProfile(routed: string): string | null {
+  return /^bedrock\/us\.[a-z0-9-]+\.[a-z0-9.-]+$/.test(routed)
+    ? routed.slice('bedrock/'.length)
+    : null
+}
+
+/** The region a task asks from: the one its setting names, inside the United States. */
+export function bedrockRegion(env: Record<string, string | undefined>, setting: string): string {
+  const region = env[setting]?.trim() || 'us-east-1'
+  if (!/^us-[a-z]+-[0-9]$/.test(region)) {
+    throw new Error(`${setting} must be a us- region: models are asked in the United States`)
+  }
+  return region
 }
 
 const CONNECT_TIMEOUT_MS = 3_000
@@ -139,10 +158,9 @@ export function createBedrockModel(settings: BedrockSettings): LanguageModel & C
     async answer(request) {
       const schema = jsonSchema(request.schema, !asTool)
       const deadline = AbortSignal.timeout(request.timeoutMs)
-      let raw: unknown
-      let usage: Usage | null
+      let response: ConverseCommandOutput
       try {
-        const response = await client.send(
+        response = await client.send(
           new ConverseCommand({
             modelId: request.model,
             messages: [{ role: 'user', content: request.parts.map(content) }],
@@ -152,22 +170,26 @@ export function createBedrockModel(settings: BedrockSettings): LanguageModel & C
           }),
           { abortSignal: request.signal ? AbortSignal.any([request.signal, deadline]) : deadline },
         )
-        if (response.stopReason !== (asTool ? 'tool_use' : 'end_turn')) {
-          throw new ModelError('invalid-answer', `stopped: ${String(response.stopReason)}`)
-        }
-        const blocks = response.output?.message?.content ?? []
-        raw = asTool
-          ? blocks.find((block) => block.toolUse)?.toolUse?.input
-          : parsed(blocks.map((block) => block.text ?? '').join(''))
-        const { inputTokens, outputTokens } = response.usage ?? {}
-        const counted = inputTokens !== undefined && outputTokens !== undefined
-        usage = counted ? { inputTokens, outputTokens } : null
       } catch (cause) {
-        throw cause instanceof ModelError ? cause : failed(cause)
+        throw failed(cause)
       }
+      // From here on it was paid for: whatever is wrong with the answer says what it spent.
+      const spent = turnUsage(response)
+      const invalid = (reason: string) => new ModelError('invalid-answer', reason, spent)
+      if (response.stopReason !== (asTool ? 'tool_use' : 'end_turn')) {
+        throw invalid(`stopped: ${String(response.stopReason)}`)
+      }
+      const blocks = response.output?.message?.content ?? []
+      const raw = asTool
+        ? blocks.find((block) => block.toolUse)?.toolUse?.input
+        : parsed(blocks.map((block) => block.text ?? '').join(''))
+      if (raw === NOT_JSON) throw invalid('the answer was not JSON')
       const checked = request.schema.safeParse(raw)
-      if (!checked.success) throw new ModelError('invalid-answer', shapeReason(checked.error))
-      return { value: checked.data, usage }
+      if (!checked.success) throw invalid(shapeReason(checked.error))
+      return {
+        value: checked.data,
+        usage: spent && { inputTokens: spent.inputTokens, outputTokens: spent.outputTokens },
+      }
     },
     async turn(request) {
       checkTools(request)
@@ -285,11 +307,13 @@ function throughTool(schema: string): Pick<ConverseCommandInput, 'toolConfig'> {
   }
 }
 
+const NOT_JSON = Symbol('not JSON')
+
 function parsed(text: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
-    throw new ModelError('invalid-answer', 'the answer was not JSON')
+    return NOT_JSON
   }
 }
 

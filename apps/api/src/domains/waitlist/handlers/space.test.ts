@@ -30,7 +30,6 @@ const HEADERS = {
   'content-type': 'application/json',
   'x-allfit-waitlist-secret': SECRET,
   'x-allfit-visitor-address': '203.0.113.7',
-  'x-allfit-visitor-device': 'device-0123456789abcdef',
 }
 const SIGNUP = {
   name: ' Ana Ruiz ',
@@ -159,7 +158,7 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
           policyVersion: '2026-11-10',
           utmSource: 'instagram',
         },
-        visitor: { address: '203.0.113.7', device: 'device-0123456789abcdef' },
+        visitor: { address: '203.0.113.7' },
       },
     ])
   })
@@ -219,11 +218,13 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
     expect(calls.join).toEqual([])
   })
 
-  test('a visitor without the device cookie still joins', async () => {
+  test('the device an earlier space-web still sends is not read', async () => {
     const { calls, post } = setup()
-    const { 'x-allfit-visitor-device': _device, ...withoutDevice } = HEADERS
 
-    const response = await post('/waitlist/signups', SIGNUP, withoutDevice)
+    const response = await post('/waitlist/signups', SIGNUP, {
+      ...HEADERS,
+      'x-allfit-visitor-device': 'device-0123456789abcdef',
+    })
 
     expect(response.status).toBe(201)
     expect(calls.join[0]?.visitor).toEqual({ address: '203.0.113.7' })

@@ -9,7 +9,13 @@ import { plural } from '../plural'
 
 export const training = {
   expired: 'Tu sesión venció. Vuelve a entrar para continuar.',
-  tabs: { today: 'Hoy', train: 'Entrenamiento', food: 'Comida', profile: 'Perfil' },
+  tabs: {
+    today: 'Inicio',
+    train: 'Entrenamiento',
+    food: 'Comida',
+    progress: 'Progreso',
+    profile: 'Perfil',
+  },
   header: { close: 'Cerrar', rename: 'Cambiar el nombre' },
   week: {
     today: 'HOY',
@@ -48,6 +54,7 @@ export const training = {
     days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
     yours: 'Tuyo',
     allfits: 'De Allfit One',
+    from: (gym: string) => `De ${gym}`,
     noEnd: 'sin fecha de fin',
     weeks: (count: number) => plural(count, 'semana', 'semanas'),
     dayCount: (count: number) => plural(count, 'día', 'días'),
@@ -125,6 +132,9 @@ export const training = {
       choose: 'No pudimos guardar tu programa. Inténtalo otra vez.',
     },
     eyebrow: 'PROGRAMA DE ALLFIT ONE',
+    /** The same heading for a programme a gym gave her, and for her own. */
+    eyebrowFrom: (name: string) => `PROGRAMA DE ${name.toUpperCase()}`,
+    eyebrowOwn: 'TU PROGRAMA',
     endless: 'Sin fin',
     weeks: 'Semanas',
     daysPerWeek: 'Días por semana',
@@ -139,7 +149,7 @@ export const training = {
     adopt: 'Usar también su meta de nutrición',
     adoptNote: 'Reemplaza tu meta actual; la anterior queda en el historial',
     take: 'Tomar este programa',
-    takeNote: 'Se añade a tu agenda y lo empiezas desde Hoy.',
+    takeNote: 'Se añade a tu agenda y lo empiezas desde Inicio.',
     /** The programme the person is already on: nothing to take, only to follow. */
     goTrain: 'Ir a Entrenamiento',
     takenNote: 'Ya estás en este programa. Lo encuentras en Entrenamiento.',
@@ -196,7 +206,7 @@ export const training = {
     signIn: 'Iniciar sesión',
     loading: 'Cargando tu día…',
     free: 'Entrenamiento libre',
-    freeOffer: 'Sin programa, registras sobre la marcha',
+    freeOffer: 'Registras sobre la marcha',
     freeWaiting: 'Tienes uno en curso: tócalo para volver',
     history: 'Historial',
     seeEverything: 'Ver todo',
@@ -218,6 +228,53 @@ export const training = {
     training: 'Entrenando',
     sets: (count: number): string => (count === 1 ? 'Serie' : 'Series'),
     lifted: 'Levantado',
+    /** «2 sesiones»: a week the plan asks nothing of is counted, not measured against it. */
+    sessions: (count: number): string => (count === 1 ? '1 sesión' : `${String(count)} sesiones`),
+    /**
+     * «viernes 1», or «lunes 18 de enero» when the weekday alone would not say which;
+     * `weekday` counts from Sunday and `month` from zero.
+     */
+    dayAhead: (weekday: number, day: number, month: number | null): string =>
+      `${
+        ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][weekday] ?? ''
+      } ${String(day)}${
+        month === null
+          ? ''
+          : ` de ${
+              [
+                'enero',
+                'febrero',
+                'marzo',
+                'abril',
+                'mayo',
+                'junio',
+                'julio',
+                'agosto',
+                'septiembre',
+                'octubre',
+                'noviembre',
+                'diciembre',
+              ][month] ?? ''
+            }`
+      }`,
+    startsOn: (day: string) => `Empieza el ${day}`,
+    /** Who gave her the programme: «De Allfit Gym». */
+    from: (name: string) => `De ${name}`,
+    firstSession: 'Primera sesión',
+    seeProgram: 'Ver el programa',
+    doneToday: 'Hecha hoy',
+    seeSummary: 'Ver resumen',
+    /** Around the routine's name, which the screen draws stronger: «Sigue Glúteo B, el viernes 1». */
+    next: (day: string) => ({ before: 'Sigue ', after: `, el ${day}` }),
+    restToday: 'Hoy descansas',
+    food: {
+      /** What the figure is when there is no goal to measure it against. */
+      today: 'Hoy',
+      log: 'Registrar una comida',
+      open: (figure: string, line: string) => `Comida: ${figure} kcal. ${line}`,
+    },
+    /** Read before the assistant's note, which opens what it knows of her. */
+    openNote: 'Abrir lo que Spot anotó',
   },
   train: {
     title: 'Entrenamiento',

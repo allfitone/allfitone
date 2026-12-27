@@ -5,6 +5,7 @@ type SignalCensus = AllfitV1Schemas['SignalCensus']
 type AssistantRuns = AllfitV1Schemas['AssistantRuns']
 type AssistantFigures = AllfitV1Schemas['AssistantFigures']
 type AssistantFiguresLine = AllfitV1Schemas['AssistantFiguresLine']
+type AssistantSpend = AllfitV1Schemas['AssistantSpend']
 
 const BACKOFFICE_ORIGIN = 'http://127.0.0.1:3102'
 
@@ -44,6 +45,7 @@ export interface BackofficeFixture {
   signalCensus?: SignalCensusFixture
   assistantRuns?: AssistantRunsFixture
   assistantFigures?: AssistantFiguresFixture
+  assistantSpend?: AssistantSpendFixture
   verification?: VerificationFixture
   breakGlass?: BreakGlassFixture
   requests: MockRequest[]
@@ -1209,6 +1211,69 @@ export interface AssistantRunsFixture {
 export interface AssistantFiguresFixture {
   refusal?: { status: number; code: string }
   figures?: AssistantFigures
+}
+
+export interface AssistantSpendFixture {
+  refusal?: { status: number; code: string }
+  spend?: AssistantSpend
+}
+
+/** A month of beta: proposals cost the most, and photos and the summary have no ceiling. */
+export function assistantSpendRecord(overrides: Partial<AssistantSpend> = {}): AssistantSpend {
+  const model = 'bedrock/us.anthropic.claude-sonnet-4-6'
+  return {
+    generated_at: '2026-12-27T15:00:00.000Z',
+    day: '2026-12-27',
+    month_starts_on: '2026-12-01',
+    previous_month_starts_on: '2026-11-01',
+    total: {
+      month_requests: 1418,
+      today_usd: 0.5527,
+      month_usd: 19.3374,
+      previous_month_usd: 4.31,
+    },
+    lines: [
+      {
+        role: 'signal-response',
+        model,
+        month_requests: 942,
+        today_usd: 0.41,
+        month_usd: 11.8023,
+        previous_month_usd: 3.1,
+      },
+      {
+        role: 'food-recognition',
+        model,
+        month_requests: 210,
+        today_usd: 0.09,
+        month_usd: 5.12,
+        previous_month_usd: 0.4,
+      },
+      {
+        role: 'meal-suggestion',
+        model,
+        month_requests: 171,
+        today_usd: 0.05,
+        month_usd: 1.62,
+        previous_month_usd: 0,
+      },
+      {
+        role: 'weekly-summary',
+        model,
+        month_requests: 95,
+        today_usd: 0.0027,
+        month_usd: 0.7951,
+        previous_month_usd: 0.81,
+      },
+    ],
+    ceilings: [
+      { role: 'food-recognition', today_usd: 0.09, usd_a_day: null },
+      { role: 'meal-suggestion', today_usd: 0.05, usd_a_day: 5 },
+      { role: 'signal-response', today_usd: 0.41, usd_a_day: 5 },
+      { role: 'weekly-summary', today_usd: 0.0027, usd_a_day: null },
+    ],
+    ...overrides,
+  }
 }
 
 /** A line nobody decided anything on: counts at zero, and nothing to divide by. */
@@ -2493,6 +2558,12 @@ export async function mockBackofficeApi(
       const { refusal, figures } = fixture.assistantFigures ?? {}
       if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
       else await fulfill(route, 200, figures ?? assistantFiguresRecord())
+      return
+    }
+    if (request.path === '/backoffice/v1/support/assistant-spend') {
+      const { refusal, spend } = fixture.assistantSpend ?? {}
+      if (refusal) await fulfillProblem(route, refusal.status, refusal.code)
+      else await fulfill(route, 200, spend ?? assistantSpendRecord())
       return
     }
     if (

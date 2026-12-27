@@ -60,6 +60,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
+import { AccountAssistant } from './account-assistant'
 import { AccountTheme } from './account-theme'
 import { LogoutForm } from './logout-form'
 import { ProfessionalCredentials } from './professional-credentials'
@@ -294,7 +295,10 @@ function AccountSections({
           <ProfessionalMemberships memberships={me.memberships} />
         </TabsContent>
         <TabsContent value="preferences">
-          <AccountTheme />
+          <div data-account-preferences>
+            <AccountTheme />
+            <AccountAssistant memberships={me.memberships} />
+          </div>
         </TabsContent>
       </Tabs>
     </>

@@ -38,6 +38,7 @@ import {
 import { BackofficeApiError, BackofficeNetworkError, backofficeApi } from '@/lib/backoffice-api'
 import { figure, share } from '@/lib/signal-census'
 
+import { AssistantSpendCard } from './assistant-spend'
 import { PageHeader } from './page-header'
 import { ScreenFailure, ScreenLoading } from './screen-state'
 
@@ -179,6 +180,8 @@ export function AssistantFiguresPanel() {
           </Table>
         </CardContent>
       </Card>
+
+      <AssistantSpendCard />
     </div>
   )
 }

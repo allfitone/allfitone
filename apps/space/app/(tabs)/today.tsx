@@ -1,25 +1,30 @@
 /**
- * Hoy — HU-SP-100 y HU-SP-089.
+ * Inicio — HU-SP-100 and HU-SP-089. The centre of the bar and where the app opens.
  *
  * One route, two screens, because it is one question: what am I doing today.
  *
- * **Without a program it is `H-D · primer día`**: three cards, one per frequency, and
- * choosing is the only thing on offer. Same goal and same level, and the only thing
- * that changes is how many days a week somebody can commit — the one thing the
- * onboarding never asked.
+ * **Without a programme it is the first day**: the catalogue, and choosing is the main
+ * thing on offer, beside writing her own and training off any plan.
  *
- * **With a program it is `H-D · oscuro con imagen`**: the session, the week behind it,
- * and one way in. The photograph is not decoration; it is what makes the session read
- * as today rather than as a row in a list, and the veil under it is the contrast the
- * type depends on.
+ * **With a programme it answers the day, in one order.** What only she can answer
+ * (an invitation, a request to see her data); what the assistant noted; the session;
+ * today's food in one row; the week. `home-day.ts` decides what the session block is:
+ * the week's carousel when there is something to start or continue, the same card
+ * saying «Hecha hoy» once it is done, a programme that has not started with the day it
+ * starts, or a rest day that names what follows. The screen used to draw the week and
+ * leave the day to be worked out, and a programme starting on Monday read as
+ * «Semana libre».
  *
- * **Nothing on this screen is invented.** The canvas carries a time and a venue, a
- * calorie count and a per-session duration, and none of those exist: there are no
- * bookings, no nutrition tables, and no stored session length. They are left out
- * rather than filled with plausible numbers, which is the one thing a screen somebody
- * trusts must never do. The week is seven days ending today, in the person's zone —
- * not a calendar week, which would reset the count on a Monday nobody trained
- * differently.
+ * **Training off the plan follows the day.** When nothing can be started today it
+ * sits right under the session block, because it is then the one way to train; when
+ * there is a session, it waits at the end.
+ *
+ * **The history left for Progreso**, which has its own tab again. Inicio keeps what
+ * is about today and this week.
+ *
+ * **Nothing on this screen is invented.** A figure nobody answered is left out rather
+ * than filled with a plausible number: the food row waits for its read, and a server
+ * that does not yet name the next session leaves the line unwritten.
  *
  * **Two blurred panels, against the Design System's budget of one.** The dock and the
  * bell both ask for glass on the canvas, and the bell is 42 points across; the cost is
@@ -35,7 +40,7 @@ import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Platform,
   Pressable,
@@ -68,15 +73,19 @@ import {
   type ProgramSummary,
   type TrainingProfile,
 } from '../../src/client/program-catalogue'
-import { trainedParts, type FigurePart } from '../../src/client/week'
-import { weekGroups, type HistoryItem } from '../../src/client/history'
+import { noteForHome } from '../../src/client/assistant-said'
+import { recordsLine, type HistoryItem } from '../../src/client/history'
+import { dayAhead, doneDetail, homeDay, homeWeek } from '../../src/client/home-day'
+import { homeFood } from '../../src/client/home-food'
+import { eatenFor, type GoalTarget } from '../../src/client/nutrition'
+import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { createStartedSessions } from '../../src/client/started-sessions'
 import { programmeOf } from '../../src/client/today-programme'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { readMuscleTerms } from '../../src/client/exercise-library'
 import type { MuscleTerm, MyRoutine } from '../../src/client/content'
-import type { WeekPlan } from '../../src/client/programs'
+import type { MyProgram, WeekPlan } from '../../src/client/programs'
 import { routineFigures, routineOfVersion } from '../../src/client/library'
 import {
   cardsFor as weekCards,
@@ -84,19 +93,24 @@ import {
   firstCardShown,
   heldNotice,
   lastTimeShown,
-  programDayOf,
   startable,
   startLabel,
-  tonnageFigure,
-  weekDays,
   type RoutineCard,
-  type WeekDay,
 } from '../../src/client/week-plan'
 import { openFor } from '../../src/client/session-form'
 import { forgetSessionCopy } from '../../src/client/session-copies'
-import { HistoryGroupHeader, HistoryPanel, HistoryRow } from '../../src/components/history-row'
-import { PendingInvitationCard } from '../../src/components/gym-ui'
-import { HomeCard } from '../../src/components/home-card'
+import { utcDay } from '../../src/client/local-day'
+import { AssistantNoteLine } from '../../src/components/assistant-note-line'
+import { PendingInvitationCard, PendingScopeRequestCards } from '../../src/components/gym-ui'
+import { CARD_SHORT, CARD_TALL, HomeCard } from '../../src/components/home-card'
+import {
+  DoneCard,
+  HomeFoodRow,
+  NextLine,
+  RestCard,
+  UpcomingCard,
+  WeekSummary,
+} from '../../src/components/home-day'
 import { CarouselLoading, TodayLoading } from '../../src/components/loading-shapes'
 import { NoticesBell } from '../../src/components/notices-ui'
 import { OfferRow } from '../../src/components/offer-row'
@@ -104,17 +118,18 @@ import { PHOTO_COVER } from '../../src/client/routine-cover'
 import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { ProgramPoster } from '../../src/components/program-poster'
-import type { Locale } from '../../src/i18n'
+import { useLocalDay } from '../../src/components/use-local-day'
 import { useLocale, useText } from '../../src/i18n/use-text'
-import type { MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
 
-/** How many of the latest sessions Hoy shows before «Ver todo». */
-const HOME_HISTORY = 4
+/** Her latest sessions, enough to hold a whole week of them: the week's days are lit from these. */
+const HOME_HISTORY = 14
 
-/** Today's calendar date in the person's zone, which is how history rows are dated. */
-const localToday = (timezone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
+/** Today's energy: what she ate, and the goal it is read against when she has one. */
+interface FoodToday {
+  readonly eaten: number
+  readonly goal: GoalTarget | undefined
+}
 
 type Failure = 'expired' | 'read' | 'week' | 'start' | 'discard'
 
@@ -147,12 +162,22 @@ export default function Today() {
   const programs = useMemo(() => createSpaceProgramFlow(), [])
   const content = useMemo(() => createSpaceContentFlow(), [])
   const training = useMemo(() => createSpaceExecutionFlow(), [])
+  const nutrition = useMemo(() => createSpaceNutritionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
+  // Kept current: the tab stays mounted, and a day read once would be yesterday's by morning.
+  const { iso: todayIso, programDay: todayIs } = useLocalDay(timezone)
   const started = useMemo(() => createStartedSessions(), [])
+  const locale = useLocale()
+  const { mass } = useUnits()
 
   const [today, setToday] = useState<TodayPayload | undefined>(undefined)
-  /** The latest finished sessions for the history section; undefined until read. */
+  /** The latest finished sessions: what was done today and which days were trained. */
   const [recent, setRecent] = useState<readonly HistoryItem[] | undefined>(undefined)
+  /** The history did not answer: the day stops waiting for it and falls back to the week. */
+  const [historyFailed, setHistoryFailed] = useState(false)
+  const [food, setFood] = useState<FoodToday | undefined>(undefined)
+  /** Her programmes, read only for one that has not started: it says whose it is and how long. */
+  const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<ProgramCatalogue | undefined>(undefined)
   // La semana y la biblioteca, que es de donde sale el carrusel: la agenda dice qué
   // sesiones hay y la biblioteca con qué portada se dibuja cada una.
@@ -212,6 +237,16 @@ export default function Today() {
         const history = training.listHistory({ timezone, limit: HOME_HISTORY })
         for (const pending of [week, mine, covers, history]) pending.catch(() => undefined)
 
+        // Whatever the programme: the row is about her day, and it stays silent if this fails.
+        Promise.all([nutrition.readDays(todayIso, todayIso, timezone), nutrition.readGoals()])
+          .then(([days, goals]) => {
+            if (!active) return
+            const summary = days.data.find((one) => one.local_date === todayIso)
+            const goal = goals.active?.targets.find((one) => one.nutrient_code === 'energy')
+            setFood((held) => keepIfSame(held, { eaten: eatenFor(summary, 'energy'), goal }))
+          })
+          .catch(() => undefined)
+
         training
           .readToday(timezone)
           .then((current) => {
@@ -239,10 +274,14 @@ export default function Today() {
               .catch(() => undefined)
             void covers.then((read) => active && setMuscles(read)).catch(() => undefined)
             // Apart from the rest: a history that fails to load must not take the week with it.
-            // Nor read as empty: what is drawn stays, and with nothing drawn the section waits.
+            // Nor read as empty: what is drawn stays, and the day stops waiting for it.
             void history
-              .then((page) => active && setRecent((held) => keepIfSame(held, page.data)))
-              .catch(() => undefined)
+              .then((page) => {
+                if (!active) return
+                setRecent((held) => keepIfSame(held, page.data))
+                setHistoryFailed(false)
+              })
+              .catch(() => active && setHistoryFailed(true))
             return undefined
           })
           .then((available) => {
@@ -267,7 +306,8 @@ export default function Today() {
         clearTimeout(timer)
       }
       // `attempt` is read by nothing inside: it is here so «Reintentar» runs this again.
-    }, [content, programs, started, training, timezone, attempt]),
+      // And the day, so that a new one reads again: every answer here is about today.
+    }, [content, nutrition, programs, started, training, timezone, attempt, todayIso]),
   )
 
   const retry = () => {
@@ -290,9 +330,9 @@ export default function Today() {
   )
   // A line on its own under the greeting, so it opens with a capital.
   const date = useMemo(() => {
-    const now = new Date()
-    return words.date(now.getDay(), now.getDate(), now.getMonth())
-  }, [words])
+    const now = utcDay(todayIso)
+    return words.date(now.getUTCDay(), now.getUTCDate(), now.getUTCMonth())
+  }, [words, todayIso])
   const assigned = today?.current_assignment ?? null
   // Only a read answer can say there is no programme; while it is on its way, there may be.
   const unassigned = programmeOf(today) === 'none'
@@ -303,9 +343,33 @@ export default function Today() {
    * la biblioteca sabe con qué portada se dibuja; dos rutinas pueden llamarse igual, y
    * emparejarlas por el rótulo dibujaría la portada de la otra.
    */
-  const todayIs = useMemo(() => programDayOf(new Date()), [])
   const week = useMemo(() => weekCards(plan, todayIs), [plan, todayIs])
-  const days = useMemo(() => weekDays(week, todayIs), [week, todayIs])
+  const weekly = useMemo(() => homeWeek(week, recent, todayIso), [week, recent, todayIso])
+  const day = useMemo(
+    () =>
+      homeDay({
+        programme: programmeOf(today),
+        plan,
+        cards: week,
+        todayIso,
+        startsOn: today?.current_assignment?.starts_on,
+        trained: historyFailed ? (recent ?? []) : recent,
+      }),
+    [today, plan, week, todayIso, recent, historyFailed],
+  )
+  // Whose it is and how long it lasts live in her programmes, read only when it is drawn.
+  const upcoming = day.kind === 'upcoming' ? plan?.assignment_id : undefined
+  useEffect(() => {
+    if (upcoming === undefined) return undefined
+    let active = true
+    programs
+      .readMyPrograms()
+      .then((list) => active && setMine(list))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [programs, upcoming])
   // From Today and not from the week: it may be of another week or programme (TECH-421).
   const openSession = today?.open_session ?? null
   const openFree = today?.open_free_session_id ?? null
@@ -379,6 +443,42 @@ export default function Today() {
     (templateId: string) => router.push(`/routines/${templateId}`),
     [router],
   )
+  const openSummary = useCallback(
+    (executionId: string) =>
+      router.push({ pathname: '/history/[executionId]', params: { executionId } }),
+    [router],
+  )
+
+  // A session done today is drawn on the card of the week it closed, when it closed one.
+  const doneToday = day.kind === 'done' ? day.trained : undefined
+  const doneCard = day.kind === 'done' ? day.card : null
+  const doneInWeek = doneToday !== undefined && doneCard !== null
+  const following =
+    (day.kind === 'done' || day.kind === 'rest') && day.next
+      ? { title: day.next.title, day: dayAhead(day.next.scheduled_on, todayIso, words) }
+      : null
+  const nextRoutine =
+    day.kind === 'rest' && day.next
+      ? routineOfVersion(routines, day.next.template_version_id)
+      : undefined
+  const program =
+    day.kind === 'upcoming' && plan
+      ? mine?.find((one) => one.assignment_id === plan.assignment_id)
+      : undefined
+  // Nothing of the plan can be started today, so training off it moves up.
+  const freeFirst = day.kind === 'upcoming' || day.kind === 'rest' || day.kind === 'free'
+  const freeRow = today ? (
+    // Not before today answers: it is what says whether a free session is already
+    // open, and without it a tap would start a second one.
+    <OfferRow
+      icon="freestyle"
+      label={words.free}
+      caption={openFree ? words.freeWaiting : words.freeOffer}
+      captionColor={openFree ? 'accent' : 'muted'}
+      tone="quiet"
+      onPress={trainFree}
+    />
+  ) : null
 
   return (
     <Screen
@@ -440,26 +540,77 @@ export default function Today() {
         {/* Above everything: only she can answer it, and it expires. */}
         {/* Without a programme the list starts flush under the greeting, so it gets air. */}
         <PendingInvitationCard style={unassigned ? styles.invitation : null} />
+        <PendingScopeRequestCards style={unassigned ? styles.invitation : null} />
 
-        {/* `FIN-2b`. El carrusel es la semana: una tarjeta por sesión, con la portada
-            que su programa le puso, y la de hoy marcada. Sustituye al titular único de
-            la sesión de hoy, que dejaba el resto de la semana sin enseñar. */}
-        {assigned && week.length > 0 ? (
+        {/* Silent when the assistant noted nothing, so most days it is not here. */}
+        <AssistantNoteLine
+          pick={noteForHome}
+          testID="assistant-home-note"
+          style={unassigned ? styles.invitation : null}
+        />
+
+        {/* The session block: one of these, as `home-day.ts` reads the day. The carousel
+            is the week — a card per session, today's marked — and stays when today's is
+            done, with that card saying how it went. */}
+        {day.kind === 'session' || doneInWeek ? (
           <Carousel
             week={week}
             routines={routines}
             muscles={muscles}
             today={todayIs}
             starting={starting}
+            done={doneInWeek ? doneToday : undefined}
+            doneCard={doneCard}
             onOpen={openRoutine}
             onStart={start}
+            onSummary={openSummary}
           />
         ) : null}
-        {assigned && plan === undefined && !failure ? (
+        {assigned && day.kind === 'loading' && !failure ? (
           <CarouselLoading label={words.loading} />
         ) : null}
 
-        {assigned && plan !== undefined && week.length === 0 ? (
+        {day.kind === 'upcoming' && plan ? (
+          <UpcomingCard
+            title={plan.program_title}
+            coverUrl={program?.cover_url}
+            startsOn={words.startsOn(dayAhead(day.startsOn, todayIso, words))}
+            facts={
+              program
+                ? [
+                    ...(program.managed_by ? [words.from(program.managed_by)] : []),
+                    ...(program.weeks === null ? [] : [text.training.load.weeks(program.weeks)]),
+                    text.training.load.daysPerWeek(program.days_per_week),
+                  ]
+                : []
+            }
+            first={day.next?.title ?? null}
+            onOpen={() => router.push(`/programs/${plan.program_version_id}`)}
+          />
+        ) : null}
+
+        {doneToday && !doneInWeek ? (
+          <DoneCard
+            // A free session has no title of its own.
+            title={doneToday.title ?? words.free}
+            coverUrl={doneToday.thumbnail_url}
+            detail={doneDetail(doneToday, locale, mass, text.session)}
+            records={recordsLine(doneToday.record_count, text.session)}
+            onOpen={() => openSummary(doneToday.executed_session_id)}
+          />
+        ) : null}
+        {day.kind === 'done' && following ? (
+          <NextLine title={following.title} day={following.day} />
+        ) : null}
+
+        {day.kind === 'rest' ? (
+          <RestCard
+            next={following}
+            onOpen={nextRoutine ? () => openRoutine(nextRoutine.template_id) : undefined}
+          />
+        ) : null}
+
+        {day.kind === 'free' ? (
           <View style={styles.heading}>
             <Text role="display" size="2xl" uppercase accessibilityRole="header">
               {words.freeWeek}
@@ -523,13 +674,11 @@ export default function Today() {
 
         {today === undefined && !failure ? <TodayLoading label={words.loading} /> : null}
 
-        {assigned && today ? <Week week={today.week} days={days} /> : null}
-
         {/* Sin «Ver catálogo completo»: el catálogo ya está aquí y lo abre «Ver todos».
             Queda la otra salida, que es la que no cabe en ninguna lista de Allfit, y
-            lleva la misma forma que «Entrenamiento libre» en la pantalla con programa:
-            las dos son lo mismo —algo que se puede hacer ahora, con sitio para decir
-            qué pasa si se hace— y dos formas distintas serían dos promesas distintas. */}
+            lleva la misma forma que «Entrenamiento libre»: las dos son lo mismo —algo
+            que se puede hacer ahora, con sitio para decir qué pasa si se hace— y dos
+            formas distintas serían dos promesas distintas. */}
         {unassigned ? (
           <OfferRow
             icon="create"
@@ -540,71 +689,22 @@ export default function Today() {
           />
         ) : null}
 
-        {/* En lugar de los cuatro accesos rápidos, de los que ninguno llevaba a
-            ninguna parte. Entrenar libre es lo único de aquellos cuatro que es un acto
-            y no una pestaña, así que se queda, con su sitio propio encima del
-            historial. Sin programa también: no tener plan no impide entrenar
-            (`HU-SP-089` criterio 4). */}
-        {/* Not before today answers: it is what says whether a free session is already
-            open, and without it a tap would start a second one. */}
-        {today ? (
-          <OfferRow
-            icon="freestyle"
-            label={words.free}
-            caption={openFree ? words.freeWaiting : words.freeOffer}
-            captionColor={openFree ? 'accent' : 'muted'}
-            tone="quiet"
-            onPress={trainFree}
+        {/* Entrenar libre es un acto y no una pestaña, así que tiene su sitio. Sin
+            programa también: no tener plan no impide entrenar (`HU-SP-089` criterio 4). */}
+        {unassigned || freeFirst ? freeRow : null}
+
+        {food ? (
+          <HomeFoodRow
+            food={homeFood(food.goal, food.eaten, locale)}
+            onOpen={() => router.navigate('/food')}
+            onLog={() => router.push({ pathname: '/nutrition/capture', params: { day: todayIso } })}
+            onSetGoal={() => router.push('/nutrition/goal')}
           />
         ) : null}
 
-        {assigned && today && recent ? (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <Text role="control" size="md">
-                {words.history}
-              </Text>
-              {recent.length > 0 ? (
-                <Button
-                  label={words.seeEverything}
-                  variant="ghost"
-                  size="sm"
-                  accessibilityLabel={words.seeHistory}
-                  onPress={() => router.push('/history')}
-                />
-              ) : null}
-            </View>
-            {recent.length > 0 ? (
-              // Grouped by week, each week its own panel: H-2 draws the break between
-              // them, so «semana pasada» reads as a heading and not as another row.
-              weekGroups(recent, localToday(timezone), text.session).map((group) => (
-                <View key={group.weekStartsOn} style={styles.historyGroup}>
-                  <HistoryGroupHeader label={group.label} />
-                  <HistoryPanel>
-                    {group.items.map((item) => (
-                      <HistoryRow
-                        key={item.executed_session_id}
-                        item={item}
-                        onPress={() =>
-                          router.push({
-                            pathname: '/history/[executionId]',
-                            params: { executionId: item.executed_session_id },
-                          })
-                        }
-                      />
-                    ))}
-                  </HistoryPanel>
-                </View>
-              ))
-            ) : (
-              // The section stays rather than disappearing: an absent section reads as
-              // a screen that is still loading, and "nothing yet" is an answer.
-              <Text role="body" size="sm" color="muted">
-                {words.noHistory}
-              </Text>
-            )}
-          </View>
-        ) : null}
+        {assigned && today ? <WeekSummary week={today.week} days={weekly} /> : null}
+
+        {unassigned || freeFirst ? null : freeRow}
       </ScrollView>
 
       {openSession ? (
@@ -715,19 +815,6 @@ function open(router: ReturnType<typeof useRouter>, program: ProgramSummary) {
 }
 
 /**
- * The week, counted in the sessions it asks for.
- *
- * One bar per planned session, not per day: the week is the unit and the day is a
- * suggestion, so seven bars would be counting something nobody is trying to fill.
- */
-/**
- * La semana: cuántas van, en qué días, y lo que se llevan medido.
- *
- * **Siete tramos y no uno por sesión.** Una barra por sesión decía cuántas van de
- * cuántas, que es justo lo que la cifra de al lado ya dice; siete dicen además **cuándo**,
- * que es lo que deja ver la forma de la semana — dónde entrena y dónde descansa.
- */
-/**
  * El carrusel de la semana: una tarjeta por sesión, la de hoy marcada.
  *
  * **Se desliza por posiciones y no por páginas.** La tarjeta mide menos que la pantalla
@@ -745,16 +832,24 @@ const Carousel = memo(function Carousel({
   muscles,
   today,
   starting,
+  done,
+  doneCard,
   onOpen,
   onStart,
+  onSummary,
 }: {
   readonly week: readonly RoutineCard[]
   readonly routines: readonly MyRoutine[]
   readonly muscles: readonly MuscleTerm[] | undefined
   readonly today: number
   readonly starting: string | undefined
+  /** Today's session as it was trained: its card says how it went instead of offering it. */
+  readonly done: HistoryItem | undefined
+  /** The planned session that card is. */
+  readonly doneCard: string | null
   readonly onOpen: (templateId: string) => void
   readonly onStart: (card: RoutineCard) => void
+  readonly onSummary: (executionId: string) => void
 }) {
   const theme = useTheme()
   const text = useText()
@@ -764,6 +859,12 @@ const Carousel = memo(function Carousel({
   const card = Math.min(CARD_MAX, width - DECK_GUTTER - PEEK)
   const step = card + CARD_GAP
 
+  const doneAt = done ? week.findIndex((one) => one.routine.planned_session_id === doneCard) : -1
+  // Opens on the card done today, on today's, or on the next day's: moved to, never reordered.
+  const opening = useMemo(
+    () => (doneAt >= 0 ? doneAt : firstCardShown(week, today)),
+    [doneAt, week, today],
+  )
   /**
    * Dónde va el carrusel, en tarjetas y con decimales.
    *
@@ -771,8 +872,6 @@ const Carousel = memo(function Carousel({
    * dedo, así que el valor cambia en cada fotograma; guardarlo con `useState` sería un
    * render por cuadro justo mientras se arrastra, que es de donde venía la latencia.
    */
-  // Opens on today's card, or the next day's: moved to, never reordered.
-  const opening = useMemo(() => firstCardShown(week, today), [week, today])
   const at = useSharedValue(opening)
   const follow = useAnimatedScrollHandler((event) => {
     at.set(event.contentOffset.x / step)
@@ -812,8 +911,24 @@ const Carousel = memo(function Carousel({
         onScroll={follow}
         scrollEventThrottle={16}
       >
-        {week.map((one) => {
+        {week.map((one, index) => {
           const routine = routineOfVersion(routines, one.routine.template_version_id)
+          const cover = routine?.cover ?? PHOTO_COVER
+          if (done && index === doneAt) {
+            return (
+              <DoneCard
+                key={one.routine.planned_session_id}
+                width={card}
+                // As tall as the cards beside it, which are all of one programme's kind.
+                height={cover.kind === 'photo' && routine?.cover_url ? CARD_TALL : CARD_SHORT}
+                title={one.routine.title}
+                coverUrl={routine?.cover_url ?? done.thumbnail_url}
+                detail={doneDetail(done, locale, mass, text.session)}
+                records={recordsLine(done.record_count, text.session)}
+                onOpen={() => onSummary(done.executed_session_id)}
+              />
+            )
+          }
           return (
             <HomeCard
               key={one.routine.planned_session_id}
@@ -832,7 +947,7 @@ const Carousel = memo(function Carousel({
               // hace que una rutina se reconozca antes de leer su nombre. El servidor
               // responde su dirección para toda rutina que diga qué trabaja; si no la
               // hay, la tarjeta cae sola en la letra. Elegir otra es del programa.
-              cover={routine?.cover ?? PHOTO_COVER}
+              cover={cover}
               coverUrl={routine?.cover_url}
               worked={routine?.muscles ?? []}
               muscles={muscles}
@@ -872,136 +987,6 @@ const Carousel = memo(function Carousel({
   )
 })
 
-function Week({
-  week,
-  days,
-}: {
-  readonly week: TodayPayload['week']
-  readonly days: readonly WeekDay[]
-}) {
-  const theme = useTheme()
-  const words = useText().training.today
-  const locale = useLocale()
-  const { mass } = useUnits()
-  const planned = Math.max(week.sessions_planned, 1)
-  const done = Math.min(week.sessions_completed, planned)
-  // The week's own work sets. Adding up `history` counted the latest sessions of any
-  // week, so a quiet week could show last month's sets.
-  const sets = week.work_sets
-
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <Text role="control" size="md">
-          {words.thisWeek}
-        </Text>
-        <Text
-          role="body"
-          size="sm"
-          color={week.sessions_planned > 0 && done === planned ? 'success' : 'secondary'}
-        >
-          {words.of(week.sessions_completed, week.sessions_planned)}
-        </Text>
-      </View>
-      <View style={styles.bars}>
-        {days.map((day) => (
-          <View
-            key={day.day}
-            style={[
-              styles.bar,
-              {
-                backgroundColor: day.done
-                  ? theme.color.icon.accent
-                  : theme.color.background.surfaceMuted,
-              },
-              // El de hoy se reconoce por su filo, no por su color: el color ya está
-              // diciendo si se cumplió, y un tercer tono haría de la barra un acertijo.
-              day.today ? { borderWidth: 1, borderColor: theme.color.border.accent } : null,
-            ]}
-          />
-        ))}
-      </View>
-      {/* Tres tarjetas y no tres renglones: el lienzo las dibuja como cifras que se
-          miran de un vistazo, y en una fila de texto la unidad se lee como parte del
-          número de al lado. */}
-      <View style={styles.figures}>
-        <Figure parts={trainedParts(week.trained_seconds)} unit={words.training} />
-        {/* Las series de verdad en lugar de las calorías que el lienzo dibuja: no hay
-            tablas de nutrición, así que aquello sólo podía ser un cero o una
-            estimación, y esto es lo que la semana registró. */}
-        <Figure parts={[{ value: String(sets) }]} unit={words.sets(sets)} />
-        {/* El peso que levantaste, no el que pesas. Lo segundo es una medida del
-            cuerpo y vive en tu progreso; esta fila resume lo que hiciste. */}
-        <Figure parts={liftedParts(week.tonnage_kg, mass, locale)} unit={words.lifted} />
-      </View>
-    </View>
-  )
-}
-
-/**
- * Lo levantado en la semana, en la unidad que no obligue a contar ceros.
- *
- * Por encima de la tonelada se cuenta en toneladas con un decimal: «5.120 kg» son cinco
- * cifras que hay que leer despacio para saber si fue mucho. Nulo es que no se registró
- * carga, y eso es una raya y no un cero: cero diría que se entrenó sin mover nada.
- */
-function liftedParts(kilos: number | null, mass: MassUnit, locale: Locale): readonly FigurePart[] {
-  if (kilos === null || kilos <= 0) return [{ value: '—' }]
-  const tonnage = tonnageFigure(kilos, mass, locale)
-  return [{ value: tonnage.value, unit: tonnage.unit }]
-}
-
-/** Una cifra de la semana: el glifo arriba, el número, y de qué es. */
-function Figure({ parts, unit }: { readonly parts: readonly FigurePart[]; readonly unit: string }) {
-  const theme = useTheme()
-
-  return (
-    <View
-      style={[
-        styles.figure,
-        {
-          backgroundColor: theme.color.background.surface,
-          borderColor: theme.color.border.subtle,
-        },
-      ]}
-    >
-      {/* What it is first, then the figure, and no glyph: the glyph only repeated the
-          word (option D, prototype 67, approved 1 Dec 2026). */}
-      {/* Shrinks before it is cut: «Entrenando» did not fit a third of the row at 1.15×. */}
-      <Text
-        role="body"
-        size="xs"
-        color="muted"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-      >
-        {unit}
-      </Text>
-      {/* The number in the straight data face, its unit small in the body face (prototype
-          66, approved 1 Dec 2026); the italic poster crowded «0m», this face does not. */}
-      <Text
-        role="data"
-        size="3xl"
-        numberOfLines={1}
-        accessibilityLabel={parts.map((part) => `${part.value}${part.unit ?? ''}`).join(' ')}
-      >
-        {parts.map((part, index) => (
-          <Fragment key={index}>
-            {index > 0 ? ' ' : ''}
-            {part.value}
-            {part.unit ? (
-              <Text role="body" size="sm" color="secondary">
-                {`\u2009${part.unit}`}
-              </Text>
-            ) : null}
-          </Fragment>
-        ))}
-      </Text>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   // The photograph runs to the top edge, so the screen keeps no inset of its own and
   // the scroll pays for the status bar instead.
@@ -1035,24 +1020,7 @@ const styles = StyleSheet.create({
   greeting: { flex: 1, gap: 4 },
   heading: { gap: 8 },
   invitation: { marginTop: 16 },
-  // The photograph carries the space above it, so the session sits well down the frame.
-  session: { gap: 8, paddingTop: 124 },
-  sessionTitle: { lineHeight: 44 },
-  start: { marginTop: 12, height: 50 },
   // Lo mismo que separa una tarjeta de otra en el carrusel, sólo que en vertical.
   posters: { gap: CARD_GAP },
-  section: { gap: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bars: { flexDirection: 'row', gap: 6 },
-  bar: { flex: 1, height: 7, borderRadius: 3.5 },
-  figures: { flexDirection: 'row', gap: 10 },
-  figure: {
-    flex: 1,
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-  },
-  historyGroup: { gap: 10 },
 })

@@ -3,9 +3,9 @@
  *
  * These are the only routes of the API a visitor with no account reaches, and they are
  * not reached directly: space-web calls them from its server, with a secret, and says
- * who the visitor is in two headers. Without the secret the routes answer `not-found`,
- * as if they were not there, because those headers decide what the attempt limits
- * count: a caller who could write them could choose the address being limited
+ * who the visitor is in a header. Without the secret the routes answer `not-found`,
+ * as if they were not there, because that header decides what the attempt limits
+ * count: a caller who could write it could choose the address being limited
  * (ADR-050, decision 4). The same answer covers a deployment where the secret is not
  * configured, so a missing setting closes the routes instead of opening them.
  *
@@ -33,14 +33,12 @@ import { WaitlistError, type WaitlistJoinInput, type WaitlistVisitor } from '../
 
 const SECRET_HEADER = 'x-allfit-waitlist-secret'
 const ADDRESS_HEADER = 'x-allfit-visitor-address'
-const DEVICE_HEADER = 'x-allfit-visitor-device'
 
 /** RFC 5321 caps the whole address here. */
 const MAX_EMAIL_LENGTH = 254
 const MAX_NAME_LENGTH = 80
 const MAX_UTM_LENGTH = 64
 const POLICY_VERSION = /^[A-Za-z0-9._-]{1,32}$/
-const DEVICE = /^[A-Za-z0-9_-]{16,128}$/
 /** A derived token is 43 base64url characters; anything else is not one of ours. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 
@@ -191,9 +189,7 @@ function failWaitlist(c: Context, cause: unknown) {
 function readVisitor(c: Context): WaitlistVisitor | undefined {
   const address = c.req.header(ADDRESS_HEADER)?.trim()
   if (!address || address.length > 64) return undefined
-  const device = c.req.header(DEVICE_HEADER)?.trim()
-  if (device && !DEVICE.test(device)) return undefined
-  return { address, ...(device ? { device } : {}) }
+  return { address }
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown>> {

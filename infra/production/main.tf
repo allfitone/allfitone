@@ -42,6 +42,23 @@ module "budget" {
   emails           = var.budget_alert_emails
 }
 
+# What the models cost, apart from the rest of the bill: a rise there would hide in the total.
+module "model_budget" {
+  source = "../modules/budget"
+
+  name             = "allfitone-models"
+  monthly_limit    = var.model_budget_monthly_limit
+  alert_thresholds = var.model_budget_alert_thresholds
+  emails           = var.budget_alert_emails
+  # AWS bills each Claude as a service of its own: a model that is added goes here too.
+  services = [
+    "Amazon Bedrock",
+    "Amazon Bedrock Service",
+    "Claude Sonnet 4.6 (Amazon Bedrock Edition)",
+    "Claude Haiku 4.5 (Amazon Bedrock Edition)",
+  ]
+}
+
 module "network" {
   source = "../modules/network"
 
@@ -105,8 +122,6 @@ locals {
     "API_PUBLIC_URL", "STUDIO_WEB_URL", "BACKOFFICE_WEB_URL",
     "SESSION_ENCRYPTION_KEY", "BACKOFFICE_AUTH_ENABLED",
     "CLIENT_INVITATION_ISSUANCE_ENABLED", "STAFF_INVITATION_ISSUANCE_ENABLED",
-    # Unused while food recognition is on Bedrock; kept until the Gateway route is removed.
-    "AI_GATEWAY_API_KEY",
     "OBJECT_STORE_BUCKET", "OBJECT_STORE_REGION", "OBJECT_STORE_ENDPOINT",
     "OBJECT_STORE_ACCESS_KEY_ID", "OBJECT_STORE_SECRET_ACCESS_KEY", "OBJECT_STORE_KMS_KEY_ID",
     "APPLE_APP_APPLE_ID", "APPLE_BUNDLE_ID", "APPLE_ENVIRONMENT",
@@ -247,34 +262,30 @@ resource "aws_ssm_parameter" "image_tag" {
   }
 }
 
-# Meal photos are recognised on Amazon Bedrock (ADR-045). The model is pinned here, in
-# review, because the consent a person is asked follows it; it changes only after the eval
-# in packages/food-recognition passes. Applying this is the switch from the AI Gateway.
+# What the API may ask on Amazon Bedrock (ADR-045, ADR-057, decision 6): food recognised from
+# a photo, the weekly summary and the meal suggestion. This list is the outer lock, changed in
+# review. `intelligence.model_routes` chooses among these and no others, function by function,
+# and takes only a model that passed the evaluation of that function: changing one of them
+# needs no release and nothing here while its model is on the list.
 locals {
-  food_recognition_profile = "us.anthropic.claude-sonnet-4-6"
-  food_recognition_model   = "anthropic.claude-sonnet-4-6"
+  api_profiles = ["us.anthropic.claude-sonnet-4-6"]
+  api_models   = ["anthropic.claude-sonnet-4-6"]
 
   # A `us.` profile answers from any of these and never leaves the country (ADR-042).
-  food_recognition_regions = ["us-east-1", "us-east-2", "us-west-2"]
+  model_regions = ["us-east-1", "us-east-2", "us-west-2"]
 
-  # The weekly summary of Space is written on Bedrock too (ADR-053). Pinned after the eval
-  # in packages/weekly-summary passed with this model; it changes only after it passes again.
-  weekly_summary_profile = "us.anthropic.claude-sonnet-4-6"
-  weekly_summary_model   = "anthropic.claude-sonnet-4-6"
-
-  # What the API may ask follows the pins above: a model pinned there needs no line here.
-  api_model_profile_arns = distinct([
-    for profile in [local.food_recognition_profile, local.weekly_summary_profile] :
+  api_model_profile_arns = [
+    for profile in local.api_profiles :
     "arn:aws:bedrock:${var.region}:${var.account_id}:inference-profile/${profile}"
-  ])
-  api_model_arns = distinct(flatten([
-    for model in [local.food_recognition_model, local.weekly_summary_model] : [
-      for region in local.food_recognition_regions :
+  ]
+  api_model_arns = flatten([
+    for model in local.api_models : [
+      for region in local.model_regions :
       "arn:aws:bedrock:${region}::foundation-model/${model}"
     ]
-  ]))
+  ])
 
-  # The API's own role: ask the pinned models, through their profiles, and nothing else.
+  # The API's own role: ask the models above, through their profiles, and nothing else.
   api_task_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -298,7 +309,7 @@ locals {
 }
 
 # What the assistant may ask, apart from what the API may (ADR-057, decision 6). This list
-# is the outer lock: `intelligence.model_routes` will choose among these and no others.
+# is the outer lock: `intelligence.model_routes` chooses among these and no others.
 locals {
   assistant_profiles = ["us.anthropic.claude-sonnet-4-6"]
   assistant_models   = ["anthropic.claude-sonnet-4-6"]
@@ -309,7 +320,7 @@ locals {
   ]
   assistant_model_arns = flatten([
     for model in local.assistant_models : [
-      for region in local.food_recognition_regions :
+      for region in local.model_regions :
       "arn:aws:bedrock:${region}::foundation-model/${model}"
     ]
   ])
@@ -430,13 +441,12 @@ module "services" {
       secret_keys        = local.api_secret_keys
       environment = {
         PORT                    = "8080"
-        FOOD_RECOGNITION_MODEL  = "bedrock/${local.food_recognition_profile}"
         FOOD_RECOGNITION_REGION = var.region
-        WEEKLY_SUMMARY_MODEL    = "bedrock/${local.weekly_summary_profile}"
         WEEKLY_SUMMARY_REGION   = var.region
+        MEAL_SUGGESTION_REGION  = var.region
       }
       health_command = null
-      # Bedrock with no key: the role asks the models pinned above and nothing else.
+      # Bedrock with no key: the role asks the models listed above and nothing else.
       task_role_policy = local.api_task_policy
     }
     worker = {
@@ -616,6 +626,43 @@ locals {
       evaluations = 1
       description = "The assistant could not delete what outlived its term: inbox rows of a month and signals of a year. It tries again every hour."
     }
+    # The four below read `intelligence.model_health()`, which says a share only with enough behind it.
+    spend = {
+      field       = "spent_percent"
+      event       = "models"
+      metric      = "DaySpentPercent"
+      statistic   = "Maximum"
+      threshold   = 80
+      evaluations = 1
+      description = "A role of the assistant spent 80 % of what it may in a day. At 100 % a rule writes in place of the model and no meal is suggested, until midnight UTC. The Backoffice says which role, in «Cifras de Spot»."
+    }
+    by-rule = {
+      field       = "by_rule_percent"
+      event       = "models"
+      metric      = "WrittenByRulePercent"
+      statistic   = "Maximum"
+      threshold   = 21
+      evaluations = 1
+      description = "More than 20 % of the last runs of the assistant were written by a rule because no model did. The Backoffice says why, in «Ejecuciones de Spot»."
+    }
+    refused = {
+      field       = "refused_percent"
+      event       = "models"
+      metric      = "RefusedDraftsPercent"
+      statistic   = "Maximum"
+      threshold   = 16
+      evaluations = 1
+      description = "The check refused more than 15 % of the drafts of the last day. Either the model got worse or the check is too strict: intelligence.run_steps keeps what each refusal said."
+    }
+    retiring = {
+      field       = "retiring"
+      event       = "models"
+      metric      = "ModelsRetiring"
+      statistic   = "Maximum"
+      threshold   = 1
+      evaluations = 1
+      description = "A model in use may be retired within 90 days. Look at its lifecycle in Bedrock: move intelligence.model_catalog.retires_not_before if it was not announced, or evaluate another model."
+    }
   }
 }
 
@@ -624,7 +671,12 @@ resource "aws_cloudwatch_log_metric_filter" "assistant" {
 
   name           = "allfitone-production-assistant-${each.key}"
   log_group_name = module.services.log_group_names["assistant"]
-  pattern        = "{ $.service = \"assistant\" && $.event = \"${each.value.event}\" }"
+  # A share the assistant could not say is null, and null is not a figure.
+  pattern = join("", [
+    "{ $.service = \"assistant\" && $.event = \"${each.value.event}\"",
+    each.value.event == "models" ? " && $.${each.value.field} >= 0" : "",
+    " }",
+  ])
 
   metric_transformation {
     name      = each.value.metric
@@ -644,6 +696,22 @@ resource "aws_cloudwatch_metric_alarm" "assistant" {
   period              = 300
   threshold           = each.value.threshold
   evaluation_periods  = each.value.evaluations
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.email.alerts_topic_arn]
+  ok_actions          = [module.email.alerts_topic_arn]
+}
+
+# Bedrock counts it for every model and every feature, the photo of a meal included.
+resource "aws_cloudwatch_metric_alarm" "models_throttled" {
+  alarm_name          = "allfitone-production-models-throttled"
+  alarm_description   = "Bedrock refused requests because the account reached its quota. Whoever asked got no answer from the model. Service Quotas says the limit of each model."
+  namespace           = "AWS/Bedrock"
+  metric_name         = "InvocationThrottles"
+  statistic           = "Sum"
+  period              = 300
+  threshold           = 1
+  evaluation_periods  = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [module.email.alerts_topic_arn]

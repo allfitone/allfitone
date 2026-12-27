@@ -14,6 +14,7 @@
  */
 
 import { access } from './es/access'
+import { assistant } from './es/assistant'
 import { common } from './es/common'
 import { corrections } from './es/corrections'
 import { erasure } from './es/erasure'
@@ -33,11 +34,13 @@ import { profile } from './es/profile'
 import { progress } from './es/progress'
 import { session } from './es/session'
 import { hiddenSessions } from './es/hidden-sessions'
+import { historyImport } from './es/history-import'
 import { sharing } from './es/sharing'
 import { training } from './es/training'
 
 export const es = {
   access,
+  assistant,
   common,
   corrections,
   erasure,
@@ -57,6 +60,7 @@ export const es = {
   progress,
   session,
   hiddenSessions,
+  historyImport,
   sharing,
   training,
 }

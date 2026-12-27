@@ -98,6 +98,7 @@ packages/
   contracts/        OpenAPI specification and generated DTOs
   db/               Migrations, schema and types
   food-recognition/ Meal-photo recognition, a task over the model port
+  meal-suggestion/  A meal put together from her own foods, a task over the model port
   notifications/    Notification ports and provider adapters
   object-store/     Port and adapter for private objects
   queue/            Port and adapter for the job queue
@@ -425,6 +426,25 @@ Two consequences worth knowing:
 Read a value from the token source before using it, never from memory: the
 Design System's own `Separator` resolves `bg-border` to
 `--afo-color-border-subtle`, which is what a hairline uses.
+
+### Studio does not draw
+
+**Everything drawn on a Studio screen comes from `@allfitone/react`.** Studio's
+stylesheet places pieces: position, size and spacing. Colour, border, radius,
+shadow, type and motion belong to the Design System, also when the value is one
+of its tokens. `bun run check:composition-drawing` enforces it, inside `bun run
+lint`.
+
+- **A piece the Design System lacks is added there first**, published, and then
+  used here. Do not draw it in the meantime.
+- `scripts/studio-drawing-baseline.json` lists what Studio already drew when the
+  rule arrived. It only gets shorter: after moving a piece, run
+  `bun run check:composition-drawing --prune` and commit the result. No command
+  adds to it, and a line added by hand needs the owner's agreement.
+- A selector whose `data-*` attribute no screen renders fails too. Delete it with
+  the piece it dressed.
+- `className` takes `buttonVariants()` and nothing else, and the libraries the
+  Design System is built with are never imported directly.
 
 ---
 

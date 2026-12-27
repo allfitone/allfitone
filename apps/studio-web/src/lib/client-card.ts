@@ -118,7 +118,7 @@ export function sectionsState(
 type CardRead = ClientCardSection['reads'][number]
 
 export interface SectionDoor {
-  readonly read: CardRead
+  readonly read: CardRead | 'assistant'
   readonly label: string
   readonly href: string
 }
@@ -184,6 +184,13 @@ const DOORS: readonly { read: CardRead; label: string; short: string; segment: s
   },
 ]
 
+/*
+ * What the assistant leaves a coach is computed from her training and from
+ * nothing else, so its door exists exactly where she shares that. It is no read
+ * of the card's: the screen behind it asks for what it shows.
+ */
+const ASSISTANT_SCOPE = 'relationship_training'
+
 /**
  * The doors to draw on each category she shares, keyed by scope code.
  *
@@ -207,6 +214,9 @@ export function doorsBySection(
       if (taken.has(door.read) || !section.reads.includes(door.read)) continue
       taken.add(door.read)
       mine.push({ read: door.read, label: door.label, href: `${base}/${door.segment}` })
+    }
+    if (section.scope_code === ASSISTANT_SCOPE) {
+      mine.push({ read: 'assistant', label: 'Ver lo que dejó Spot', href: `${base}/assistant` })
     }
     if (mine.length > 0) doors.set(section.scope_code, mine)
   }
@@ -252,6 +262,13 @@ export function clientDoors(
       label: door.short,
       href: `${base}/${door.segment}`,
       here: reader.segment === door.segment,
+    })
+  }
+  if (sections.some((section) => section.scope_code === ASSISTANT_SCOPE)) {
+    doors.push({
+      label: 'Spot',
+      href: `${base}/assistant`,
+      here: reader.segment === 'assistant',
     })
   }
   return doors

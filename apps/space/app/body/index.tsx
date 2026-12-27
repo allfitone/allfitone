@@ -15,20 +15,18 @@
  * covers it — and the screen says so where the photos are.
  */
 
-import { Badge, type BadgeTone } from '@allfitone/react-native/badge'
+import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { CoverTile } from '@allfitone/react-native/cover-tile'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Note } from '@allfitone/react-native/note'
-import { OfferRow } from '@allfitone/react-native/offer-row'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
 import { SelectableTile } from '@allfitone/react-native/selectable-tile'
-import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
-import { semanticMotion, withAlpha } from '@allfitone/react-native/tokens'
+import { withAlpha } from '@allfitone/react-native/tokens'
 import type { IconName } from '@allfitone/icons'
 import { BlurView } from 'expo-blur'
 import { Image } from 'expo-image'
@@ -61,18 +59,18 @@ import { selectionTick } from '../../src/client/selection-tick'
 import { opens } from '../../src/client/plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { BodyFigure } from '../../src/components/body-figure'
+import { BodyRecordSheet, useBodyRecording } from '../../src/components/body-record-sheet'
 import { DeleteBodyPhotoSheet } from '../../src/components/delete-body-photo-sheet'
 import { CardGlow, FIGURE_TRACKING } from '../../src/components/nutrition-ui'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
-import type { Dictionary, Locale } from '../../src/i18n'
+import type { Dictionary } from '../../src/i18n'
 import { useLocale, useText } from '../../src/i18n/use-text'
-import { massLabel, type MassUnit } from '../../src/units/units'
+import { massLabel } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
 
 /** A frame past the sheet's exit, so its modal is gone before the next thing appears. */
-const SHEET_SETTLE_MS = 60
 const CHART_HEIGHT = 110
 const FIGURE_SCALE = 0.78
 const FIGURE_WIDTH = 200 * FIGURE_SCALE
@@ -129,14 +127,13 @@ function localToday(timezone: string): string {
 
 export default function BodyScreen() {
   const router = useRouter()
-  const locale = useLocale()
   const text = useText()
   const words = text.progress.body
-  const { mass } = useUnits()
   const today = localToday(deviceTimezone())
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
   const { handled } = upgrade
+  const { choosing, choose, dismiss, record } = useBodyRecording(features, upgrade.offer)
   const measuresOpen = opens(features, 'body_measurements')
   const photosOpen = opens(features, 'body_photos')
 
@@ -144,7 +141,6 @@ export default function BodyScreen() {
   const [photos, setPhotos] = useState<BodyPhoto[]>([])
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const { attempt, retrying, retry, settled } = useRetry()
-  const [choosing, setChoosing] = useState(false)
   const [deletingPhoto, setDeletingPhoto] = useState(false)
 
   // Read again whenever it is looked at: coming back from recording shows the new one.
@@ -168,21 +164,6 @@ export default function BodyScreen() {
     }, [handled, words, attempt, settled]),
   )
 
-  const record = (path: '/body/weight' | '/body/measures' | '/body/photo', feature?: string) => {
-    const go = () => {
-      if (feature && !opens(features, feature)) upgrade.offer(feature)
-      else router.push(path)
-    }
-    if (!choosing) {
-      go()
-      return
-    }
-    // iOS cannot present a screen or a sheet while the «Registrar» modal is still
-    // leaving: it stays mounted, invisible, over everything and swallows every touch.
-    setChoosing(false)
-    setTimeout(go, semanticMotion.exit.duration + SHEET_SETTLE_MS)
-  }
-
   return (
     <Screen edges={['top', 'bottom']} padded={false}>
       <View style={styles.header}>
@@ -194,12 +175,7 @@ export default function BodyScreen() {
         <Text role="control" size="xl" accessibilityRole="header" style={styles.title}>
           {words.title}
         </Text>
-        <IconButton
-          icon="add"
-          variant="solid"
-          accessibilityLabel={words.record}
-          onPress={() => setChoosing(true)}
-        />
+        <IconButton icon="add" variant="solid" accessibilityLabel={words.record} onPress={choose} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {failure ? <RetryAlert message={failure} onRetry={retry} retrying={retrying} /> : null}
@@ -262,53 +238,17 @@ export default function BodyScreen() {
         }}
       />
 
-      <Sheet visible={choosing} onDismiss={() => setChoosing(false)} title={words.record}>
-        <View style={styles.choices}>
-          <Choice
-            icon="weight"
-            title={words.weight}
-            caption={weightCaption(records, mass, locale, text)}
-            tone="strength"
-            onPress={() => record('/body/weight')}
-          />
-          <Choice
-            icon="target"
-            title={words.measures}
-            caption={words.measuresCaption}
-            tone="highIntensity"
-            pro={!measuresOpen}
-            onPress={() => record('/body/measures', 'body_measurements')}
-          />
-          <Choice
-            icon="camera"
-            title={words.progressPhoto}
-            caption={
-              photos[0] ? words.lastPhoto(shortDay(photos[0].taken_on, text)) : words.firstPhoto
-            }
-            tone="rhythm"
-            pro={!photosOpen}
-            onPress={() => record('/body/photo', 'body_photos')}
-          />
-        </View>
-      </Sheet>
+      <BodyRecordSheet
+        visible={choosing}
+        records={records}
+        photos={photos}
+        features={features}
+        onDismiss={dismiss}
+        onRecord={record}
+      />
       {upgrade.sheet}
     </Screen>
   )
-}
-
-function weightCaption(
-  records: readonly BodyRecord[] | undefined,
-  mass: MassUnit,
-  locale: Locale,
-  text: Dictionary,
-): string {
-  const latest = records ? latestOf(records, 'body_weight') : undefined
-  return latest
-    ? text.progress.body.lastWeight(
-        `${tenths(massTenths(latest.value, mass), locale)} ${mass}`,
-        shortDay(latest.measured_on, text),
-      )
-    : text.progress.body.firstRecord
 }
 
 function measuredLine(records: readonly BodyRecord[], text: Dictionary): string | undefined {
@@ -1026,36 +966,6 @@ function PhotoPreview() {
 }
 
 /** One thing to record, as `REG-1` draws it, on the design system's row. */
-function Choice({
-  icon,
-  title,
-  caption,
-  tone,
-  pro = false,
-  onPress,
-}: {
-  readonly icon: IconName
-  readonly title: string
-  readonly caption: string
-  readonly tone: BadgeTone
-  readonly pro?: boolean
-  readonly onPress: () => void
-}) {
-  const words = useText().progress.body
-  return (
-    <OfferRow
-      tone="muted"
-      icon={icon}
-      iconTone={tone}
-      label={title}
-      caption={caption}
-      {...(pro ? { badge: 'Pro' } : {})}
-      onPress={onPress}
-      accessibilityLabel={pro ? words.withPro(title, caption) : words.plain(title, caption)}
-    />
-  )
-}
-
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   title: { flex: 1, textAlign: 'center' },
@@ -1125,6 +1035,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  choices: { gap: 10 },
   grow: { flex: 1 },
 })

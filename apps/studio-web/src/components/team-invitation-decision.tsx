@@ -26,6 +26,7 @@ import {
   SetupPanelNote,
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -366,11 +367,15 @@ export function TeamInvitationDecision() {
                 {/* No "Organización" row: the title above is that same name. */}
                 <dl data-ownership-invitation-summary>
                   <div>
-                    <dt>Tipo</dt>
+                    <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                      Tipo
+                    </Text>
                     <dd>{invitation.organization.type_name}</dd>
                   </div>
                   <div>
-                    <dt>Responsable</dt>
+                    <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                      Responsable
+                    </Text>
                     <dd>
                       {invitation.organization.party_kind === 'legal_entity'
                         ? (invitation.organization.legal_name ?? 'Empresa')
@@ -378,11 +383,15 @@ export function TeamInvitationDecision() {
                     </dd>
                   </div>
                   <div>
-                    <dt>Sede</dt>
+                    <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                      Sede
+                    </Text>
                     <dd>{invitation.organization.site_name ?? 'Sin sede declarada'}</dd>
                   </div>
                   <div>
-                    <dt>Vigencia</dt>
+                    <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                      Vigencia
+                    </Text>
                     <dd>{formatDate(invitation.expires_at)}</dd>
                   </div>
                 </dl>
@@ -422,15 +431,21 @@ export function TeamInvitationDecision() {
                   name, so repeating it here read as two answers to one question. */}
               <dl data-team-invitation-summary>
                 <div>
-                  <dt>Responsable</dt>
+                  <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                    Responsable
+                  </Text>
                   <dd>{invitation.organization.responsible_party.name}</dd>
                 </div>
                 <div>
-                  <dt>Rol propuesto</dt>
+                  <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                    Rol propuesto
+                  </Text>
                   <dd>{intent ? invitationRoleLabel(intent.proposed_role_code) : 'Equipo'}</dd>
                 </div>
                 <div>
-                  <dt>Vigencia</dt>
+                  <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                    Vigencia
+                  </Text>
                   <dd>{formatDate(invitation.expires_at)}</dd>
                 </div>
               </dl>

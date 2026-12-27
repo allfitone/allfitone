@@ -43,12 +43,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
+import { toast } from '@allfitone/react/components/sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
-import { toast } from 'sonner'
 
 import { useOrganizationContext } from './organization-context'
 import { useStudioSessionMutation } from './studio-query-provider'
+import { contactError } from '@/lib/client-invitations'
 import {
   StudioApiError,
   newCommand,
@@ -111,6 +112,7 @@ function TeamInvitationCreateForm({
   const [role, setRole] = useState<TeamInvitationRole>(roleOptions[0]?.value ?? 'staff')
   const [command, setCommand] = useState(newCommand)
   const [error, setError] = useState<string>()
+  const [wrongContact, setWrongContact] = useState<string>()
 
   const createMutation = useStudioSessionMutation({
     mutationFn: (
@@ -127,7 +129,10 @@ function TeamInvitationCreateForm({
   const submitting = createMutation.isPending
 
   function change(next: { contact?: string; role?: TeamInvitationRole }) {
-    if (next.contact !== undefined) setContact(next.contact)
+    if (next.contact !== undefined) {
+      setContact(next.contact)
+      setWrongContact(undefined)
+    }
     if (next.role !== undefined) setRole(next.role)
     // Different data is a different command: reusing the key would replay the
     // first invitation under the second address.
@@ -137,7 +142,10 @@ function TeamInvitationCreateForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting || !contact.trim()) return
+    if (submitting) return
+    const wrong = contactError(contact)
+    setWrongContact(wrong)
+    if (wrong) return
     setError(undefined)
     try {
       const invitation = await createMutation.mutateAsync({
@@ -164,9 +172,9 @@ function TeamInvitationCreateForm({
   }
 
   return (
-    <form data-studio-form onSubmit={submit}>
+    <form data-studio-form onSubmit={submit} noValidate>
       <FieldGroup>
-        <Field>
+        <Field data-invalid={Boolean(wrongContact)}>
           <FieldLabel htmlFor="invitation-email">Correo electrónico</FieldLabel>
           <Input
             id="invitation-email"
@@ -176,9 +184,11 @@ function TeamInvitationCreateForm({
             maxLength={254}
             value={contact}
             onChange={(event) => change({ contact: event.target.value })}
+            aria-invalid={Boolean(wrongContact)}
             required
           />
           <FieldDescription>Solo se usará para entregar esta invitación.</FieldDescription>
+          {wrongContact ? <FieldError>{wrongContact}</FieldError> : null}
         </Field>
         <Field>
           <FieldLabel htmlFor="invitation-role">Rol propuesto</FieldLabel>

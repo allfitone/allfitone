@@ -71,7 +71,12 @@ const kept: WeeklySummary = {
   generated_at: '2026-11-16T15:00:00+00:00',
 }
 
-const opened = (logged: WeeksLogged): SummaryOpening => ({ state: 'opened', runId: RUN, logged })
+const opened = (logged: WeeksLogged): SummaryOpening => ({
+  state: 'opened',
+  runId: RUN,
+  model: MODEL,
+  logged,
+})
 const replayed = (outcome: RunOutcome): SummaryOpening => ({
   state: 'replayed',
   outcome,
@@ -81,7 +86,7 @@ const replayed = (outcome: RunOutcome): SummaryOpening => ({
 
 function harness(
   opening: SummaryOpening | Error,
-  options: { model?: boolean; stored?: WeeklySummary | null; closes?: WeeklySummary | null } = {},
+  options: { stored?: WeeklySummary | null; closes?: WeeklySummary | null } = {},
 ) {
   const begun: unknown[] = []
   const closed: SummaryClosing[] = []
@@ -111,13 +116,9 @@ function harness(
       deleted.push(input)
     },
   }
-  const summarizer = createMemorySummarizer(MODEL)
+  const summarizer = createMemorySummarizer()
   summarizer.answer(WRITTEN, { input: 900, output: 120 })
-  const service = createWeeklySummaryService(
-    database,
-    TEXT,
-    options.model === false ? null : summarizer,
-  )
+  const service = createWeeklySummaryService(database, TEXT, summarizer)
   return { service, summarizer, begun, closed, read, listed, deleted }
 }
 
@@ -151,7 +152,8 @@ describe('the weekly summary, as the person asks for it (HU-SP-126; ADR-053)', (
       },
     ])
     expect(summarizer.seen).toHaveLength(1)
-    expect(summarizer.seen[0]?.language).toBe('es')
+    expect(summarizer.seen[0]?.document.language).toBe('es')
+    expect(summarizer.seen[0]?.model).toBe(MODEL)
     expect(closed).toEqual([
       {
         personId: PERSON,
@@ -296,14 +298,15 @@ describe('the weekly summary, as the person asks for it (HU-SP-126; ADR-053)', (
     expect(await refusalOf(service.requestWeeklySummary(asked))).toBeInstanceOf(SummaryDisposed)
   })
 
-  test('T-ITL-API-UNIT-14 with no model configured the capability is closed: nothing is decided and nothing is read', async () => {
-    const { service, begun } = harness(opened(trained), { model: false })
+  test('T-ITL-API-UNIT-14 with no route the capability is closed: no model is asked and no run is left to close', async () => {
+    const { service, summarizer, closed } = harness({ state: 'closed' })
 
     const refusal = await refusalOf(service.requestWeeklySummary(asked))
 
     expect(refusal).toBeInstanceOf(SummaryUnavailable)
     expect((refusal as SummaryUnavailable).reason).toBe('closed')
-    expect(begun).toEqual([])
+    expect(summarizer.seen).toEqual([])
+    expect(closed).toEqual([])
   })
 
   test('T-ITL-API-UNIT-15 an answer that arrives after its run was closed is not kept, and she is not shown it', async () => {
@@ -327,7 +330,7 @@ describe('the weekly summary, as the person asks for it (HU-SP-126; ADR-053)', (
 
 describe('her summaries, as she lists and deletes them (HU-SP-127)', () => {
   test('T-ITL-API-UNIT-17 listing and deleting need no model and no consent text', async () => {
-    const { service, listed, deleted } = harness(opened(trained), { model: false })
+    const { service, listed, deleted } = harness({ state: 'closed' })
 
     const page = { personId: PERSON, before: null, limit: 20, requestId: 'r-1' }
     expect(await service.listWeeklySummaries(page)).toEqual({ data: [kept], nextBefore: WEEK })

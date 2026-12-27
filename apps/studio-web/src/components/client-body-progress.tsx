@@ -38,7 +38,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -138,18 +140,30 @@ export function ClientBodyProgressScreen() {
           </CardHeader>
           <CardContent>
             <div data-client-body-day-list>
-              {days.map((day) => (
-                <section key={day.day} data-client-body-day>
-                  <h3 data-client-body-day-name>{measuredOnLine(day.day)}</h3>
-                  <dl data-client-body-facts>
-                    {day.rows.map((row) => (
-                      <Fragment key={row.record.id}>
-                        <dt>{metricLabel(row.record.metric_code)}</dt>
-                        <dd data-client-body-measurement>{row.value}</dd>
-                      </Fragment>
-                    ))}
-                  </dl>
-                </section>
+              {days.map((day, index) => (
+                <Fragment key={day.day}>
+                  {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                  <section data-client-body-day>
+                    <Text
+                      as="h3"
+                      role="label"
+                      size="xs"
+                      color="muted"
+                      uppercase
+                      data-client-body-day-name
+                    >
+                      {measuredOnLine(day.day)}
+                    </Text>
+                    <dl data-client-body-facts>
+                      {day.rows.map((row) => (
+                        <Fragment key={row.record.id}>
+                          <dt>{metricLabel(row.record.metric_code)}</dt>
+                          <dd data-client-body-measurement>{row.value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  </section>
+                </Fragment>
               ))}
             </div>
             <MoreControl query={measurements} label="Ver más medidas" />
@@ -182,8 +196,9 @@ export function ClientBodyProgressScreen() {
               </Alert>
             ) : (
               <ul data-client-body-photo-list>
-                {shown.map((photo) => (
+                {shown.map((photo, index) => (
                   <li key={photo.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <BodyPhotoEntry
                       photo={photo}
                       open={openPhoto === photo.id}
@@ -222,7 +237,9 @@ function BodyPhotoEntry({
       <div data-client-body-photo-head>
         <div data-client-body-photo-identity>
           <strong data-client-body-photo-title>{title}</strong>
-          <span data-client-body-photo-shared>{photoSharedLine(photo)}</span>
+          <Text as="span" size="sm" color="muted" data-client-body-photo-shared>
+            {photoSharedLine(photo)}
+          </Text>
         </div>
         <Button size="sm" variant="outline" aria-expanded={open} onClick={onToggle}>
           {open ? 'Ocultar la foto' : 'Ver la foto'}

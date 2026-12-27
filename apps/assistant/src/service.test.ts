@@ -6,6 +6,7 @@ import {
   createChores,
   createLook,
   createRounds,
+  createWatch,
   createWriting,
   healthStatus,
   HOUR_MS,
@@ -19,6 +20,8 @@ import type { Outcome } from './writer.js'
 const quiet: InboxState = { level: 'off', pending: 0, lateSeconds: 0, deadLastDay: 0 }
 
 const idle: Omit<Inbox, 'read' | 'close'> = {
+  readModels: () =>
+    Promise.resolve({ spentPercent: 0, byRulePercent: null, refusedPercent: null, retiring: 0 }),
   takeCensus: () => Promise.resolve(0),
   evaluateNext: () => Promise.resolve(null),
   sweepNext: () => Promise.resolve(null),
@@ -437,4 +440,55 @@ test('T-ITL-SERVICE-18 writing gives the look back when its time ends', async ()
     { now: () => time },
   )()
   expect(left).toHaveLength(1)
+})
+
+test('T-ITL-SERVICE-21 it says how the models do, and a share with too little behind it is null', async () => {
+  const entries: Entry[] = []
+  const healths = [
+    { spentPercent: 82, byRulePercent: null, refusedPercent: 4, retiring: 0 },
+    refused('42883'),
+    { spentPercent: 0, byRulePercent: 40, refusedPercent: null, retiring: 1 },
+  ]
+  const watch = createWatch(
+    {
+      readModels: () => {
+        const next = healths.shift()
+        if (!next || next instanceof Error) return Promise.reject(next)
+        return Promise.resolve(next)
+      },
+    },
+    (entry) => entries.push(entry),
+  )
+  await watch()
+  await watch()
+  await watch()
+  expect(entries).toEqual([
+    { event: 'models', spent_percent: 82, by_rule_percent: null, refused_percent: 4, retiring: 0 },
+    { event: 'models_failed', code: '42883' },
+    { event: 'models', spent_percent: 0, by_rule_percent: 40, refused_percent: null, retiring: 1 },
+  ])
+})
+
+test('T-ITL-SERVICE-22 let out, a reading of the models that fails does not stop the work', async () => {
+  const entries: Entry[] = []
+  let written = 0
+  const service = startService({
+    inbox: {
+      ...idle,
+      read: () => Promise.resolve({ ...quiet, level: 'internal' }),
+      readModels: () => Promise.reject(refused('42883')),
+      close: () => Promise.resolve(),
+    },
+    writer: () => () => {
+      written += 1
+      return Promise.resolve(null)
+    },
+    port: 0,
+    everyMs: 1,
+    log: (entry) => entries.push(entry),
+  })
+  services.push(service)
+  while (written < 2) await new Promise((resolve) => setTimeout(resolve, 5))
+  expect(entries).toContainEqual({ event: 'models_failed', code: '42883' })
+  expect(entries.some((entry) => entry.event === 'waiting')).toBe(false)
 })

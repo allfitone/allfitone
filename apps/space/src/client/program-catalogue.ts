@@ -24,6 +24,7 @@ import type { Dictionary, Locale } from '../i18n'
 import { distanceLabel, kilometresFrom, type DistanceUnit } from '../units/units'
 
 type CatalogueWords = Dictionary['training']['catalogue']
+type ProgramWords = Dictionary['training']['program']
 
 export type ProgramDay = AllfitV1Schemas['SpaceProgramDay']
 export type ProgramStep = AllfitV1Schemas['SpaceProgramStep']
@@ -211,6 +212,19 @@ export function catalogueList(
 function suggestedFirst(cards: readonly ProgramCard[]): readonly ProgramCard[] {
   const marked = cards.filter((card) => card.suggested)
   return marked.length === 0 ? cards : [...marked, ...cards.filter((card) => !card.suggested)]
+}
+
+/**
+ * Whose programme the detail is headed as. The screen was the catalogue's, where every
+ * programme is Allfit One's; Inicio also opens the one she follows, and that one is a
+ * gym's or her own. An answer that says neither is the catalogue's, as it always was.
+ */
+export function programEyebrow(
+  detail: Partial<Pick<AllfitV1Schemas['SpaceProgramDetail'], 'managed_by' | 'owned'>>,
+  words: Pick<ProgramWords, 'eyebrow' | 'eyebrowFrom' | 'eyebrowOwn'>,
+): string {
+  if (detail.managed_by) return words.eyebrowFrom(detail.managed_by)
+  return detail.owned === true ? words.eyebrowOwn : words.eyebrow
 }
 
 /**

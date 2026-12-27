@@ -37,6 +37,7 @@ import {
   TableState,
 } from '@allfitone/react/components/table'
 import { Card, CardContent, CardHeader } from '@allfitone/react/components/card'
+import { Text } from '@allfitone/react/components/text'
 
 import { RegisterCardState } from '@/components/register-card-state'
 import { ClientViewToggle } from './client-views'
@@ -288,20 +289,28 @@ function AuthorizationCard({ entry }: { entry: AuthorizedScopeItem }) {
         {/* Same facts as the row, in the same order, each one named — as the
             team directory's cards do. */}
         <dl data-authorized-scope-facts>
-          <dt>Categoría</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Categoría
+          </Text>
           <dd>{entry.scope_display_name ?? entry.scope_code}</dd>
 
-          <dt>Estado</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Estado
+          </Text>
           <dd>
             <AuthorizationBadge status={entry.status} />
           </dd>
 
-          <dt>Desde</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Desde
+          </Text>
           <dd>{formatDate(entry.granted_at)}</dd>
 
           {entry.revoked_at ? (
             <>
-              <dt>Retirada</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Retirada
+              </Text>
               <dd>{formatDate(entry.revoked_at)}</dd>
             </>
           ) : null}

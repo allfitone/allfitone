@@ -14,8 +14,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The page of a person's place on the list was `/waitlist/referrals` while the list
-      // had referrals. The emails sent then still open it: the browser keeps their token,
-      // which travels in the fragment, across the redirect.
+      // had referrals. The emails still link to it, the ones already sent and the ones the
+      // worker writes: the browser keeps their token, which travels in the fragment, across
+      // the redirect.
       {
         source: '/:locale(es|en)/waitlist/referrals',
         destination: '/:locale/waitlist/place',

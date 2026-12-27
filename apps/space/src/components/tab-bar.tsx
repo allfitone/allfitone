@@ -1,5 +1,14 @@
 /**
- * The four destinations, in one bar.
+ * The five destinations, in one bar.
+ *
+ * **Inicio sits in the centre and wears the brand's «1».** It is the screen the app
+ * opens on and comes back to, so it is the one place of the bar that is not a section:
+ * Entrenamiento and Comida to its left, Progreso and Perfil to its right. It is a tab
+ * like the others — the same column, the same drop — and nothing rides on top of it.
+ *
+ * **No words in the bar.** Each screen says its own name at its top, as Entrenamiento
+ * and Perfil always did, so five columns keep their rhythm on a narrow phone and no
+ * label is ever cut. The name still reaches a screen reader through the tab's label.
  *
  * It used to be two floating objects: a glass pill with four places and the camera
  * on its own beside it, on the reading that registering a meal is an action rather
@@ -26,8 +35,8 @@
  */
 
 import { GlassPanel } from '@allfitone/react-native/glass'
+import { BrandLogo } from '@allfitone/react-native/brand'
 import { FoundationIcon, type IconName } from '@allfitone/react-native/icons'
-import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
@@ -64,12 +73,16 @@ import {
 
 /** The canvas's floating bar, and the room the content has to leave under it. */
 export { DOCK_HEIGHT }
-// Más pegada a los bordes que cuando la cámara le robaba setenta puntos: con cuatro
+// Más pegada a los bordes que cuando la cámara le robaba setenta puntos: con cinco
 // destinos cada columna necesita todo el ancho que la pantalla pueda dar.
 const DOCK_INSET = 8
+// What a destination draws now that it carries no word: a larger glyph, and the mark
+// taller than the glyphs so the centre reads as the home of the bar.
+const GLYPH = 26
+const MARK_HEIGHT = 32
 // Liquid Glass is iOS 26's; asked once, since the answer does not change while the app runs.
 const LIQUID_GLASS = isLiquidGlassAvailable()
-/** How much canvas the veil lays over the glass: enough for the labels to read first. */
+/** How much canvas the veil lays over the glass: enough for the glyphs to read first. */
 const VEIL = 0.6
 // The drop travels on a spring, and its shape answers on a looser one: it lands and keeps
 // quivering a moment, wider then taller, the way a drop of water settles.
@@ -110,7 +123,7 @@ function useReduceTransparency(): boolean {
   return reduce
 }
 
-export type TabKey = 'today' | 'train' | 'food' | 'profile'
+export type TabKey = 'train' | 'food' | 'today' | 'progress' | 'profile'
 
 export interface TabBarProps {
   /** The destinations, already wrapped in whatever the router needs. */
@@ -403,12 +416,17 @@ export function Tab({
   active,
   onPress,
 }: {
-  readonly icon: IconName
+  /** The glyph, or `mark` for Inicio: the brand's «1» instead of a glyph. */
+  readonly icon: IconName | 'mark'
+  /** Not drawn: the screen names itself. It is what a screen reader says of the tab. */
   readonly label: string
   readonly active: boolean
   readonly onPress?: (() => void) | undefined
 }) {
   const theme = useTheme()
+  // The mark keeps the brand's own colours: cyan when it is where she is, and the
+  // neutral of the surface otherwise, which on a light bar is ink.
+  const neutral = theme.name === 'light' ? 'ink' : 'chalk'
 
   return (
     <Pressable
@@ -419,23 +437,20 @@ export function Tab({
       disabled={active}
       style={styles.tab}
     >
-      <FoundationIcon
-        name={icon}
-        size="lg"
-        color={active ? theme.color.icon.accent : theme.color.icon.secondary}
-        decorative
-      />
-      {/* One size for all four, never one shrinking alone. Capped at the normal size,
-          where every label fits: at 1.15× «Entrenamiento» was cut (TECH-407). */}
-      <Text
-        role="control"
-        size="2xs"
-        color={active ? 'accent' : 'muted'}
-        numberOfLines={1}
-        maxFontSizeMultiplier={1}
-      >
-        {label}
-      </Text>
+      {icon === 'mark' ? (
+        <BrandLogo
+          variant={active && theme.name !== 'light' ? 'cyan' : neutral}
+          height={MARK_HEIGHT}
+          decorative
+        />
+      ) : (
+        <FoundationIcon
+          name={icon}
+          customSize={GLYPH}
+          color={active ? theme.color.icon.accent : theme.color.icon.secondary}
+          decorative
+        />
+      )}
     </Pressable>
   )
 }
@@ -467,17 +482,16 @@ const styles = StyleSheet.create({
   // —ciento noventa y tres puntos entre dos y ciento cincuenta y tres entre otros
   // dos— y una barra cuyos iconos no están a la misma distancia se lee rota. El
   // ritmo del icono manda sobre el largo de la palabra.
-  // The whole height of the bar, so the drop wraps icon and word together.
+  // The whole height of the bar, so the drop wraps the glyph with air around it.
   tab: {
     flex: 1,
     alignSelf: 'stretch',
     alignItems: 'center',
-    gap: 3,
     minHeight: 44,
     justifyContent: 'center',
   },
   // The drop: a capsule inset from the bar, placed by its offset; untinted glass, so the
-  // accent stays on the icon and the word and never reads as a stain.
+  // accent stays on the glyph and never reads as a stain.
   drop: { position: 'absolute', top: 7, bottom: 7, left: 2 },
   dropFill: { flex: 1, borderRadius: 28 },
 })

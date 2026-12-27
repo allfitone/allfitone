@@ -122,10 +122,13 @@ export function waitlistRecipient(parts: {
     language: parts.language,
     name: parts.name,
     brandAssetUrl: parts.brandAssetUrl,
+    // The page is `waitlist/place`, but this service is deployed before space-web: until a
+    // release that serves it is live, the new address would be a 404. The old one opens on
+    // both, because space-web redirects it. Write `waitlist/place` in a later release.
     placePageUrl: waitlistPageUrl(
       parts.baseUrl,
       parts.language,
-      'waitlist/place',
+      'waitlist/referrals',
       parts.privateToken,
     ),
     leaveUrl: waitlistPageUrl(parts.baseUrl, parts.language, 'waitlist/leave', parts.privateToken),

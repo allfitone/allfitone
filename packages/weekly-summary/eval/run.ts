@@ -124,14 +124,14 @@ for (const name of models) {
   const region = process.env.AWS_REGION?.trim() || 'us-east-1'
   const summarizer = createWeeklySummarizer(
     createBedrockModel({ region, maxOutputTokens: MAX_OUTPUT_TOKENS }),
-    { model: id, timeoutMs: TIMEOUT_MS },
+    { named: () => id, timeoutMs: TIMEOUT_MS },
   )
 
   const tries = asked.flatMap((one) => Array.from({ length: runs }, (_, run) => ({ ...one, run })))
   const results = await pooled(tries, AT_ONCE, async ({ week, document, run }) => {
     const started = performance.now()
     try {
-      const { summary, tokens } = await summarizer.summarize(document)
+      const { summary, tokens } = await summarizer.summarize(document, `bedrock/${id}`)
       const text = fold(textOf(summary))
       return {
         key: week.key,

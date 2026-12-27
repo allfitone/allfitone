@@ -288,11 +288,15 @@ export type KeptAssistantRuns = Omit<AssistantRuns, 'texts'> & { texts: KeptShad
 /** How the assistant is doing, in five figures: `HU-BO-040`. The same duty, and sums only. */
 export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
 
+/** What the assistant spent, by role and model: `HU-BO-041`. The same duty, and sums only. */
+export type AssistantSpend = AllfitV1Schemas['AssistantSpend']
+
 export interface SupportBusinessDatabase {
   read(input: SupportReader & { requestId: string }): Promise<SupportBusinessPanel>
   readSignalCensus(input: SupportReader & { requestId: string }): Promise<SignalCensus>
   readAssistantRuns(input: SupportReader & { requestId: string }): Promise<KeptAssistantRuns>
   readAssistantFigures(input: SupportReader & { requestId: string }): Promise<AssistantFigures>
+  readAssistantSpend(input: SupportReader & { requestId: string }): Promise<AssistantSpend>
 }
 
 /**

@@ -201,7 +201,9 @@ select is(
      and routine.oid not in (select door::oid from pg_temp.doors() as door)
      -- Her notes tell her of her own mutes through two doors more; T-ITL-NOTE-RLS-06, -13 and -15 prove whose.
      and routine.oid not in ('intelligence.react_to_my_note(uuid, uuid, text, uuid, uuid, bytea)'::regprocedure,
-                             'intelligence.read_my_memory(uuid)'::regprocedure)),
+                             'intelligence.read_my_memory(uuid)'::regprocedure,
+                             -- Hers alone too: T-ITL-TIP-18 and -19.
+                             'intelligence.read_session_tips(uuid, uuid, text)'::regprocedure)),
   false, 'T-ITL-SETTINGS-RLS-02 no other door of the API reads a level or a mute, so her professional learns none of hers');
 
 -- ---------------------------------------------------------------------------

@@ -1,17 +1,30 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  CONTRACT,
   createMemoryRecognizer,
   RecognitionError,
   type MemoryRecognizer,
 } from '@allfitone/food-recognition'
 import { createMemoryObjectStore } from '@allfitone/object-store'
 
-import type { MealRow, NutritionDatabase, PhotoSanitizer } from '../domain/index.js'
+import type {
+  MealRow,
+  NutritionDatabase,
+  PhotoSanitizer,
+  RecognitionClosing,
+} from '../domain/index.js'
 import { PhotoRejected, type NutritionFood } from '../domain/index.js'
-import { ConsentRequired, createSpaceNutritionService, RecognitionQuotaExhausted } from './index.js'
+import {
+  ConsentRequired,
+  createSpaceNutritionService,
+  RecognitionClosed,
+  RecognitionQuotaExhausted,
+} from './index.js'
 
 const PERSON = '019f1000-0000-7000-8000-000000000001'
 const MEAL = '019f1000-0000-7000-8000-000000000101'
+const RUN = '019f1000-0000-7000-8000-000000000501'
+const ROUTED = 'bedrock/us.anthropic.claude-test'
 const command = { idempotencyKey: 'k', commandId: 'c', requestHash: Buffer.alloc(32) }
 
 const row = (overrides: Partial<MealRow> = {}): MealRow => ({
@@ -33,11 +46,13 @@ const CURRENT_CONSENT_VERSION = '2026-10-04'
 function harness(
   database: Partial<NutritionDatabase> = {},
   sanitizer?: PhotoSanitizer,
-  recognizer: MemoryRecognizer = createMemoryRecognizer('google/gemini-3.5-flash-lite'),
+  recognizer: MemoryRecognizer = createMemoryRecognizer(),
   consent = CURRENT_CONSENT_VERSION,
+  assistantHeld = false,
 ) {
   const store = createMemoryObjectStore()
   const sealed: string[] = []
+  const closed: RecognitionClosing[] = []
   const db = {
     reviseMeal: async ({ media }) => ({
       ...row({ media_ref: media && 'set' in media ? media.set : null }),
@@ -48,14 +63,24 @@ function harness(
     },
     readMeal: async () => row({ media_ref: 'nutrition/p/m/photo.jpg' }),
     requireRecognition: async () => {},
-    claimRecognition: async () => 0,
+    beginRecognition: async () => ({ state: 'opened', runId: RUN, model: ROUTED }),
+    finishRecognition: async (input) => {
+      closed.push(input)
+    },
     ...database,
   } as NutritionDatabase
   const clean: PhotoSanitizer = sanitizer ?? { sanitize: async () => new Uint8Array([9, 9]) }
   return {
-    service: createSpaceNutritionService(db, store, clean, { recognizer, consent }),
+    service: createSpaceNutritionService(
+      db,
+      store,
+      clean,
+      { recognizer, consent },
+      async () => assistantHeld,
+    ),
     store,
     sealed,
+    closed,
     recognizer,
   }
 }
@@ -272,12 +297,9 @@ const consented = {
 
 describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
   test('T-NUT-API-UNIT-33 past the daily quota the photo never reaches the model (TECH-405)', async () => {
-    const { service, recognizer } = harness({
-      readConsent: async () => ({
-        accepted_version: CURRENT_CONSENT_VERSION,
-        accepted_at: '2026-10-04T00:00:00Z',
-      }),
-      claimRecognition: async () => 3600,
+    const { service, recognizer, closed } = harness({
+      ...consented,
+      beginRecognition: async () => ({ state: 'over-ceiling', waitSeconds: 3600 }),
     })
     const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
       () => undefined,
@@ -286,6 +308,75 @@ describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
     expect(refusal).toBeInstanceOf(RecognitionQuotaExhausted)
     expect((refusal as RecognitionQuotaExhausted).retryAfterSeconds).toBe(3600)
     expect(recognizer.seen).toHaveLength(0)
+    expect(closed).toEqual([])
+  })
+
+  test('T-NUT-API-UNIT-36 with no route nobody reads the photo, and there is nothing to close', async () => {
+    const { service, recognizer, closed } = harness({
+      ...consented,
+      beginRecognition: async () => ({ state: 'closed' }),
+    })
+    const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    )
+    expect(refusal).toBeInstanceOf(RecognitionClosed)
+    expect(recognizer.seen).toHaveLength(0)
+    expect(closed).toEqual([])
+  })
+
+  test('T-NUT-API-UNIT-37 the photo is asked of the model of the route, for the contract in use, and closed with its tokens', async () => {
+    const contracts: string[] = []
+    const { service, recognizer, closed } = harness({
+      ...consented,
+      beginRecognition: async ({ contract }) => {
+        contracts.push(contract)
+        return { state: 'opened', runId: RUN, model: ROUTED }
+      },
+      matchFoods: async () => [null],
+    })
+    recognizer.answer(
+      { dish: null, items: [{ name: 'arroz', units: 1, grams: 150, confidence: 0.9 }] },
+      { input: 3356, output: 795 },
+    )
+    const seen = await service.recognize({ personId: PERSON, photo, requestId: '' })
+
+    expect(contracts).toEqual([CONTRACT])
+    expect(recognizer.seen.map((one) => one.model)).toEqual([ROUTED])
+    expect(seen.model).toBe(ROUTED)
+    expect(closed).toEqual([
+      {
+        personId: PERSON,
+        runId: RUN,
+        outcome: 'answered',
+        model: ROUTED,
+        tokens: { input: 3356, output: 795 },
+      },
+    ])
+  })
+
+  test('T-NUT-API-UNIT-38 whatever goes wrong, the photo is closed with what it cost', async () => {
+    const consentedNow = harness({ ...consented, matchFoods: async () => [] })
+    const { service, recognizer, closed } = consentedNow
+    const ask = () => service.recognize({ personId: PERSON, photo, requestId: '' })
+
+    recognizer.answer({ dish: null, items: [] }, { input: 3356, output: 9 })
+    await expect(ask()).rejects.toThrow(new RecognitionError('nothing-recognised'))
+    recognizer.failNext('invalid-answer')
+    await expect(ask()).rejects.toThrow(new RecognitionError('invalid-answer'))
+    recognizer.failNext('unavailable')
+    await expect(ask()).rejects.toThrow(new RecognitionError('unavailable'))
+    expect(closed.map(({ outcome, tokens }) => [outcome, tokens])).toEqual([
+      ['nothing-recognised', { input: 3356, output: 9 }],
+      ['refused', null],
+      ['unavailable', null],
+    ])
+
+    // A defect of ours is not the model's, and it does not leave the photo open either.
+    const defect = new TypeError('broken')
+    recognizer.recognize = () => Promise.reject(defect)
+    await expect(ask()).rejects.toBe(defect)
+    expect(closed.at(-1)).toMatchObject({ outcome: 'unavailable', model: ROUTED, tokens: null })
   })
 
   test('T-NUT-API-UNIT-31 a plan without recognition stops the photo before anything else', async () => {
@@ -346,10 +437,10 @@ describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
     const recognition = await service.recognize({ personId: PERSON, photo, requestId: '' })
 
     expect(sizes).toEqual([1024])
-    expect(recognizer.seen).toEqual([new Uint8Array([7])])
+    expect(recognizer.seen).toEqual([{ jpeg: new Uint8Array([7]), model: ROUTED }])
     expect(recognition).toEqual({
       dish: null,
-      model: 'google/gemini-3.5-flash-lite',
+      model: ROUTED,
       items: [
         {
           name: 'arroz',
@@ -410,7 +501,46 @@ describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
       current_version: CURRENT_CONSENT_VERSION,
       accepted_version: null,
       accepted_at: null,
+      covered_by_assistant: false,
     })
+  })
+
+  test('T-NUT-API-UNIT-34 whoever authorized the assistant is not asked again for the photo', async () => {
+    const never = { readConsent: async () => ({ accepted_version: null, accepted_at: null }) }
+    const { service, recognizer } = harness(
+      { ...never, matchFoods: async () => [null] },
+      undefined,
+      undefined,
+      undefined,
+      true,
+    )
+    // What she accepted is said as it is: the photo's own text was never accepted.
+    expect(await service.readConsent({ personId: PERSON, requestId: '' })).toEqual({
+      current_version: CURRENT_CONSENT_VERSION,
+      accepted_version: null,
+      accepted_at: null,
+      covered_by_assistant: true,
+    })
+    recognizer.answer({
+      dish: null,
+      items: [{ name: 'arroz', units: 1, grams: 160, confidence: 0.9 }],
+    })
+    await service.recognize({ personId: PERSON, photo, requestId: '' })
+    expect(recognizer.seen).toHaveLength(1)
+  })
+
+  test('T-NUT-API-UNIT-35 without it the photo asks for its own', async () => {
+    const never = { readConsent: async () => ({ accepted_version: null, accepted_at: null }) }
+    const { service, recognizer } = harness(never)
+    expect(await service.readConsent({ personId: PERSON, requestId: '' })).toMatchObject({
+      covered_by_assistant: false,
+    })
+    const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    )
+    expect(refusal).toBeInstanceOf(ConsentRequired)
+    expect(recognizer.seen).toHaveLength(0)
   })
 
   test('T-NUT-API-UNIT-32 a recogniser that sends the photo elsewhere asks for its own consent', async () => {

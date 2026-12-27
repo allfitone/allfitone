@@ -1,4 +1,5 @@
 export {
+  CONTRACT,
   DETAIL_BOUNDS,
   DETAIL_CODES,
   FOOD_GROUPS,
@@ -10,7 +11,8 @@ export {
   type RecognisedItem,
   type Recognition,
   type RecognitionFailure,
+  type Tokens,
 } from './port.js'
 export { createFoodRecognizer, type RecognizerSettings } from './recognizer.js'
 export { createMemoryRecognizer, type MemoryRecognizer } from './adapters/memory.js'
-export { createFoodRecognitionFromEnv, DEFAULT_MODEL, type FoodRecognition } from './factory.js'
+export { createFoodRecognitionFromEnv, type FoodRecognition } from './factory.js'

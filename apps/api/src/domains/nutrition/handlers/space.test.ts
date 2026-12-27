@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { SpaceActorError, type SpaceActorResolver } from '../../identity/index.js'
 import {
   ConsentRequired,
+  RecognitionClosed,
   RecognitionQuotaExhausted,
   type SpaceNutritionService,
 } from '../application/index.js'
@@ -61,11 +62,13 @@ function harness(overrides: Partial<SpaceNutritionService> = {}, actorFails = fa
       current_version: '2026-10-04',
       accepted_version: null,
       accepted_at: null,
+      covered_by_assistant: false,
     }),
     acceptConsent: async () => ({
       current_version: '2026-10-04',
       accepted_version: '2026-10-04',
       accepted_at: '2026-10-04T12:00:00Z',
+      covered_by_assistant: false,
     }),
     ...overrides,
   }
@@ -493,6 +496,16 @@ describe('the catalogue, recognition and its consent (ADR-041)', () => {
         })
       ).status,
     ).toBe(400)
+    // No model may read photos now: the app offers the search, as when one does not answer.
+    const closed = await send(
+      harness({ recognize: async () => Promise.reject(new RecognitionClosed()) }),
+      'POST',
+      '/recognitions',
+      commanded,
+      photoBody,
+    )
+    expect(closed.status).toBe(503)
+    expect(await closed.json()).toMatchObject({ error: { code: 'upstream-unavailable' } })
     // TECH-405: past the quota, a 429 that says how long until the next one frees up.
     const quota = await send(
       harness({ recognize: async () => Promise.reject(new RecognitionQuotaExhausted(3600)) }),

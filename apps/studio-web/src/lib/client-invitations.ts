@@ -64,21 +64,27 @@ export function canInviteClients(
 }
 
 /**
+ * What is wrong with the address of an invitation, to a client or to the team.
+ *
  * The address is checked for shape only. Whether it belongs to somebody, or to
  * somebody who already has an account, is deliberately not knowable here: the
  * command never reveals it, so a professional cannot use an invitation to find
  * out who is registered.
  */
+export function contactError(value: string): string | undefined {
+  const contact = value.trim()
+  if (!contact) return 'Escribe el correo de la persona que quieres invitar.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(contact)) {
+    return 'Ese correo no parece válido. Revísalo.'
+  }
+  if (contact.length > 254) return 'Ese correo es demasiado largo.'
+  return undefined
+}
+
 export function validateDraft(draft: InvitationDraft): InvitationDraftErrors {
   const errors: InvitationDraftErrors = {}
-  const contact = draft.contact.trim()
-  if (!contact) {
-    errors.contact = 'Escribe el correo de la persona que quieres invitar.'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(contact)) {
-    errors.contact = 'Ese correo no parece válido. Revísalo.'
-  } else if (contact.length > 254) {
-    errors.contact = 'Ese correo es demasiado largo.'
-  }
+  const wrongContact = contactError(draft.contact)
+  if (wrongContact) errors.contact = wrongContact
   if (draft.scopeCodes.length === 0) {
     errors.scopes = 'Marca al menos un permiso. Una invitación que no pide nada no sirve de nada.'
   } else if (

@@ -58,13 +58,14 @@ test('runs the batch after authenticating the scheduler', async () => {
     platformDuties: lapseResult(),
     privacyDispositions: dispositionResult(),
     correctionProposals: expiryResult(),
+    historyImports: expiryResult(),
     pendingSubscriptions: pendingExpiryResult(),
     reconciledSubscriptions: reconciliationResult(),
     refreshedGatewayTokens: tokenRefreshResult(),
     pushDeliveries: pushResult(),
     mediaDisposals: mediaResult(),
   })
-  expect(captured).toHaveLength(12)
+  expect(captured).toHaveLength(13)
   for (const job of [
     'invitation_delivery',
     'backoffice_auth_cleanup',
@@ -72,6 +73,7 @@ test('runs the batch after authenticating the scheduler', async () => {
     'platform_duty_lapse',
     'privacy_disposition',
     'correction_proposal_expiry',
+    'history_import_expiry',
     'pending_subscription_expiry',
     'subscription_reconciliation',
     'gateway_token_refresh',
@@ -85,7 +87,7 @@ test('runs the batch after authenticating the scheduler', async () => {
       }),
     )
   }
-  expect(captured[11]).toMatchObject({
+  expect(captured[12]).toMatchObject({
     event: 'worker.job.completed.v1',
     properties: { job: 'outbox_batch', outcome: 'completed', item_count: 0 },
   })
@@ -307,6 +309,7 @@ test('a sweep that cannot reach the store fails last, after every other job ran'
     ['platform_duty_lapse', 'succeeded'],
     ['privacy_disposition', 'succeeded'],
     ['correction_proposal_expiry', 'succeeded'],
+    ['history_import_expiry', 'succeeded'],
     ['pending_subscription_expiry', 'succeeded'],
     ['subscription_reconciliation', 'succeeded'],
     ['gateway_token_refresh', 'succeeded'],
@@ -371,6 +374,7 @@ test('marks individual and aggregate jobs as retrying when work was delayed', as
     ['platform_duty_lapse', 'completed'],
     ['privacy_disposition', 'completed'],
     ['correction_proposal_expiry', 'completed'],
+    ['history_import_expiry', 'completed'],
     ['pending_subscription_expiry', 'completed'],
     ['subscription_reconciliation', 'completed'],
     ['gateway_token_refresh', 'completed'],
@@ -378,7 +382,7 @@ test('marks individual and aggregate jobs as retrying when work was delayed', as
     ['media_disposal', 'completed'],
     ['outbox_batch', 'retrying'],
   ])
-  expect(captured[11]?.properties.item_count).toBe(2)
+  expect(captured[12]?.properties.item_count).toBe(2)
 })
 
 test('emits failed job and aggregate events without unreliable item counts', async () => {
@@ -455,6 +459,7 @@ function successfulProcessors(): WorkerJobProcessors {
     platformDutyLapse: async () => lapseResult(),
     privacyDisposition: async () => dispositionResult(),
     correctionProposalExpiry: async () => expiryResult(),
+    historyImportExpiry: async () => expiryResult(),
     pendingSubscriptionExpiry: async () => pendingExpiryResult(),
     subscriptionReconciliation: async () => reconciliationResult(),
     gatewayTokenRefresh: async () => tokenRefreshResult(),

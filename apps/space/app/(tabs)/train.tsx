@@ -16,6 +16,9 @@
  * esta pantalla, con sus filtros y su dato: en qué programas está cada rutina, que
  * `OP-PLN-025` responde porque el cliente no podía deducirlo.
  *
+ * **El programa en curso sale siempre**, también la semana en la que no pide nada: dice
+ * qué día empieza, o que esta semana no toca, y lleva a su contenido.
+ *
  * **Sin programa no se dibuja un vacío.** La primera mitad se queda con las dos maneras
  * de llenarla —tomar uno de Allfit o crear el tuyo—, que es lo que un estante vacío
  * tiene que ofrecer. El catálogo entero sigue en su ruta y no se incrusta aquí.
@@ -43,6 +46,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { ApiError } from '../../src/client'
 import { discardFailure } from '../../src/client/save-failure'
 import { keepIfSame } from '../../src/client/same-answer'
+import { dayAhead } from '../../src/client/home-day'
 import { knownEmpty } from '../../src/client/list-state'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
@@ -58,6 +62,7 @@ import {
   programCaption,
   routineCounts,
   routineFigures,
+  shelfOf,
   whereUsed,
   type RoutineFilter,
 } from '../../src/client/library'
@@ -71,12 +76,14 @@ import {
 } from '../../src/client/week-plan'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { RecentPlanChange } from '../../src/components/assistant-in-place'
 import { RoutineMark } from '../../src/components/routine-mark'
 import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useSessionEnded } from '../../src/components/session-ended-frame'
 import { ListLoading, TrainLoading } from '../../src/components/loading-shapes'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
+import { useLocalDay } from '../../src/components/use-local-day'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
 import type { Dictionary } from '../../src/i18n'
@@ -110,12 +117,14 @@ export default function Train() {
   const text = useText()
   const words = text.training.train
   const libraryWords = text.training.library
+  const homeWords = text.training.today
   const programs = useMemo(() => createSpaceProgramFlow(), [])
   const content = useMemo(() => createSpaceContentFlow(), [])
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
   const training = useMemo(() => createSpaceExecutionFlow(), [])
   const timezone = useMemo(() => deviceTimezone(), [])
+  const { iso: todayIso } = useLocalDay(timezone)
 
   const [segment, setSegment] = useState<Segment>('programs')
   const [filter, setFilter] = useState<RoutineFilter>('all')
@@ -235,8 +244,7 @@ export default function Train() {
 
   const cards = cardsFor(plan, programDayOf(new Date()))
   const programmes = mine ?? []
-  const current = programmes.find((one) => one.program_version_id === plan?.program_version_id)
-  const others = programmes.filter((one) => one.program_version_id !== plan?.program_version_id)
+  const { current, startsOn, others } = shelfOf(programmes, plan?.assignment_id, todayIso)
   const counts = routineCounts(routines ?? [])
   const programsPending = (!weekRead || mine === undefined) && !expired
   const routinesPending = routines === undefined && !expired
@@ -427,15 +435,30 @@ export default function Train() {
               <TrainLoading label={text.training.programs.loading} />
             ) : null}
 
-            {current && cards.length > 0 ? (
+            {/* A change her professional confirmed in one of these plans, while it is recent. */}
+            {mine && mine.length > 0 ? (
+              <RecentPlanChange assignmentIds={mine.map((one) => one.assignment_id)} />
+            ) : null}
+
+            {current ? (
               <CurrentProgram
                 program={current}
                 coverUrl={current.cover_url}
                 week={plan?.program_week}
+                startsOn={
+                  startsOn === null
+                    ? null
+                    : homeWords.startsOn(dayAhead(startsOn, todayIso, homeWords))
+                }
                 cards={cards}
                 starting={starting}
                 onStart={start}
-                onMenu={() => setSheet({ kind: 'program', program: current })}
+                onSee={() => router.push(`/programs/${current.program_version_id}`)}
+                onMenu={
+                  current.managed_by === null
+                    ? () => setSheet({ kind: 'program', program: current })
+                    : undefined
+                }
               />
             ) : null}
 
@@ -475,13 +498,18 @@ export default function Train() {
                     onPress={() => select(program.assignment_id)}
                     accessibilityLabel={words.trainProgram(program.title)}
                     /* Los tres puntos y no el lápiz: editar es una de las tres cosas
-                       que se pueden hacer, y las otras dos no tenían dónde vivir. */
-                    trailing={{
-                      kind: 'action',
-                      icon: 'more',
-                      accessibilityLabel: words.more(program.title),
-                      onPress: () => setSheet({ kind: 'program', program }),
-                    }}
+                       que se pueden hacer, y las otras dos no tenían dónde vivir.
+                       El de un gimnasio no lleva: no es suyo para copiarlo ni quitarlo. */
+                    {...(program.managed_by === null
+                      ? {
+                          trailing: {
+                            kind: 'action' as const,
+                            icon: 'more' as const,
+                            accessibilityLabel: words.more(program.title),
+                            onPress: () => setSheet({ kind: 'program', program }),
+                          },
+                        }
+                      : {})}
                   />
                 ))}
               </View>
@@ -667,18 +695,24 @@ function CurrentProgram({
   program,
   coverUrl,
   week,
+  startsOn,
   cards,
   starting,
   onStart,
+  onSee,
   onMenu,
 }: {
   readonly program: MyProgram
   readonly coverUrl: string | null
   readonly week: number | undefined
+  /** «Empieza el lunes 28», already worded; null once it has started. */
+  readonly startsOn: string | null
   readonly cards: readonly RoutineCard[]
   readonly starting: string | undefined
   readonly onStart: (card: RoutineCard) => void
-  readonly onMenu: () => void
+  readonly onSee: () => void
+  /** Absent for a gym's programme: copying and removing are for her own. */
+  readonly onMenu: (() => void) | undefined
 }) {
   const theme = useTheme()
   const text = useText()
@@ -715,16 +749,18 @@ function CurrentProgram({
         )}
 
         <View style={styles.currentHead}>
-          <Badge label={text.training.train.current} tone="accent" variant="quiet" />
-          {/* Siempre, se pueda editar o no: el que estás entrenando también se duplica
-              y también se elimina, y esconderlo dejaba sin salida justo al que más
-              ocupa la pantalla. */}
-          <IconButton
-            icon="more"
-            size="sm"
-            accessibilityLabel={text.training.train.more(program.title)}
-            onPress={onMenu}
-          />
+          <Badge label={startsOn ?? text.training.train.current} tone="accent" variant="quiet" />
+          {/* Se pueda editar o no: el que estás entrenando también se duplica y también
+              se elimina, y esconderlo dejaba sin salida justo al que más ocupa la
+              pantalla. Salvo el de un gimnasio, que el servidor no deja tocar. */}
+          {onMenu === undefined ? null : (
+            <IconButton
+              icon="more"
+              size="sm"
+              accessibilityLabel={text.training.train.more(program.title)}
+              onPress={onMenu}
+            />
+          )}
         </View>
 
         <View style={styles.currentText}>
@@ -732,25 +768,42 @@ function CurrentProgram({
             {program.title}
           </Text>
           <Text role="body" size="sm" color="muted">
-            {programCaption(program, text.training.library, week)}
+            {/* Without sessions the week says nothing: before the start it counts zero. */}
+            {programCaption(program, text.training.library, cards.length > 0 ? week : undefined)}
           </Text>
         </View>
       </View>
 
-      <View style={styles.week}>
-        {cards.map((card, index) => (
-          <View key={card.routine.planned_session_id}>
-            {index === 0 ? null : (
-              <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
-            )}
-            <WeekRow
-              card={card}
-              busy={starting === card.routine.planned_session_id}
-              onPress={() => onStart(card)}
-            />
-          </View>
-        ))}
-      </View>
+      {cards.length === 0 ? (
+        <View style={styles.quiet}>
+          {startsOn === null ? (
+            <Text role="body" size="sm" color="secondary">
+              {text.training.today.freeWeekNote}
+            </Text>
+          ) : null}
+          <Button
+            label={text.training.today.seeProgram}
+            icon="checklist"
+            variant="secondary"
+            onPress={onSee}
+          />
+        </View>
+      ) : (
+        <View style={styles.week}>
+          {cards.map((card, index) => (
+            <View key={card.routine.planned_session_id}>
+              {index === 0 ? null : (
+                <View style={[styles.hairline, { backgroundColor: theme.color.border.subtle }]} />
+              )}
+              <WeekRow
+                card={card}
+                busy={starting === card.routine.planned_session_id}
+                onPress={() => onStart(card)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   )
 }
@@ -822,6 +875,7 @@ const styles = StyleSheet.create({
   heroPhoto: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
 
   week: { paddingHorizontal: 16, paddingBottom: 14 },
+  quiet: { gap: 12, paddingHorizontal: 16, paddingBottom: 16 },
   weekRow: { paddingHorizontal: 0, paddingVertical: 8 },
   hairline: { height: 1 },
   thumbnail: { width: '100%', height: '100%' },

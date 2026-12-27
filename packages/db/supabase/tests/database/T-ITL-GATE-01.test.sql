@@ -5,7 +5,7 @@
 -- have room on both sides. Eva, at the end, has no plan of any kind.
 begin;
 
-select plan(67);
+select plan(69);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -428,13 +428,20 @@ select pg_temp.opens(2, 'performance-drop', 'movement', 50), pg_temp.opens(3, 'm
 select is(pg_temp.with_plan(null, null), 'proposal, allowed', 'T-ITL-GATE-63 in shadow a plan that declares nothing is not asked');
 select is(pg_temp.with_plan('[true,0]', '[true,0]'), 'proposal, allowed', 'T-ITL-GATE-64 nor one that closes them');
 select is(pg_temp.gated(3) ->> 'missed-sessions to her', 'notice, allowed', 'T-ITL-GATE-65 nor who has no plan at all');
+-- While only the team is told it is the team that reads it, and no plan is on sale yet.
 insert into intelligence.exposure (level) values ('internal');
 select is(jsonb_build_array(pg_temp.with_plan(null, null), pg_temp.gated(3) ->> 'missed-sessions to her'),
-  '["suppress, plan", "suppress, plan"]'::jsonb, 'T-ITL-GATE-66 past shadow all of them are, told or not');
+  '["proposal, allowed", "notice, allowed"]'::jsonb, 'T-ITL-GATE-66 nor are they while only the team is told');
+insert into intelligence.exposure (level) values ('beta');
+select is(jsonb_build_array(pg_temp.with_plan(null, null), pg_temp.gated(3) ->> 'missed-sessions to her'),
+  '["suppress, plan", "suppress, plan"]'::jsonb, 'T-ITL-GATE-68 from the first invited gym all of them are, told or not');
 rollback to savepoint unasked;
 select pg_temp.opens(2, 'performance-drop', 'movement', 50), pg_temp.features(null, null), pg_temp.told(2, 'proposal', 4);
 select is(pg_temp.gated(2) ->> 'performance-drop to her', 'notice, proposals_used',
   'T-ITL-GATE-67 and its ceilings are the agreed numbers');
+insert into intelligence.exposure (level) values ('internal');
+select is(pg_temp.gated(2) ->> 'performance-drop to her', 'notice, proposals_used',
+  'T-ITL-GATE-69 the same numbers while only the team is told');
 
 select * from finish();
 rollback;

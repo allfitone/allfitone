@@ -1,15 +1,16 @@
 /**
- * `T-API-LIMIT-01..04` — how much of a request the API reads (TECH-404).
+ * `T-API-LIMIT-01..06` — how much of a request the API reads (TECH-404).
  *
  * Only the three webhooks bounded their bodies. Every other route read whatever arrived,
  * signing in included, so one request of a few hundred megabytes could exhaust the
  * single API task and take Space, Studio and Backoffice down with it. These go through
  * the whole application, because the limit has to hold before any route runs.
  */
+import { MAX_HISTORY_CHARACTERS } from '@allfitone/history-import'
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { createApp } from '../../application.js'
-import { MAX_BODY_BYTES, MAX_PHOTO_BODY_BYTES } from './body-limit.js'
+import { MAX_BODY_BYTES, MAX_HISTORY_BODY_BYTES, MAX_PHOTO_BODY_BYTES } from './body-limit.js'
 
 beforeEach(() => {
   process.env.API_PUBLIC_URL = 'https://api.example.test'
@@ -83,5 +84,35 @@ describe('the size of a request', () => {
     const response = await createApp().request(request)
 
     expect(response.status).toBe(413)
+  })
+
+  // ADR-044: four years of training already weigh a megabyte once JSON escapes them.
+  test('T-API-LIMIT-05 an exported history travels whole, several times the ordinary limit', async () => {
+    const response = await createApp().request('/space/v1/history-imports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: jsonOfSize(2 * MAX_BODY_BYTES),
+    })
+
+    // Not refused for its size: it reaches the route, which asks for a session first.
+    expect(response.status).toBe(401)
+    // The reader's own ceiling fits, with the quotes and line ends JSON escapes in it.
+    expect(MAX_HISTORY_BODY_BYTES).toBeGreaterThanOrEqual(MAX_HISTORY_CHARACTERS * 1.25)
+  })
+
+  test('T-API-LIMIT-06 and only where the file travels: over its limit, or committing it', async () => {
+    const send = (path: string, bytes: number) =>
+      createApp().request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: jsonOfSize(bytes),
+      })
+    const over = await send('/space/v1/history-imports', MAX_HISTORY_BODY_BYTES + 1)
+    const commit = await send(
+      '/space/v1/history-imports/019e4000-0000-7000-8000-000000000601/commit',
+      MAX_BODY_BYTES + 1,
+    )
+
+    expect([over.status, commit.status]).toEqual([413, 413])
   })
 })

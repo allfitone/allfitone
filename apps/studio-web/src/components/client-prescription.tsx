@@ -48,8 +48,10 @@ import {
   FieldSet,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -144,7 +146,9 @@ export function ClientPrescriptionScreen() {
       <ClientScreenStrip segment="programs" nested />
       {/* The first criterion, before any control: this does not touch the gym's
           routine. */}
-      <p data-client-prescription-note>{prescriptionNote()}</p>
+      <Text color="muted" data-client-prescription-note>
+        {prescriptionNote()}
+      </Text>
 
       {prescription.routines.length === 0 ? (
         <p data-client-prescription-empty>Esta versión no tiene rutinas con pasos que ajustar.</p>
@@ -164,6 +168,7 @@ export function ClientPrescriptionScreen() {
               <ul data-client-prescription-step-list>
                 {routine.steps.map((step, index) => (
                   <li key={step.planned_step_id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <PrescriptionStep
                       step={step}
                       position={index + 1}
@@ -217,15 +222,17 @@ function PrescriptionStep({
             const published = publishedValue(step.step, kind)
             return (
               <div key={kind} data-client-prescription-target>
-                <dt>{adjustmentKindLabel(kind)}</dt>
+                <Text as="dt" size="sm" color="muted">
+                  {adjustmentKindLabel(kind)}
+                </Text>
                 <dd>
                   {/* The routine as published and the adjustment in force, side
                       by side: merging them would hide which is which. */}
-                  <span data-client-prescription-published>
+                  <Text as="span" size="sm" color="muted" data-client-prescription-published>
                     {kind === 'side' && typeof published === 'string'
                       ? `La rutina pide ${sideLabelFor(published)}`
                       : adjustedLine(published, unit)}
-                  </span>
+                  </Text>
                   {inForce ? (
                     <span data-client-prescription-in-force>
                       Ajustado a{' '}
@@ -484,9 +491,13 @@ function AdjustStep({
       </Dialog>
 
       {/* Empty until an adjustment lands, and it takes no room until then. */}
-      <p role="status" aria-live="polite" data-client-prescription-outcome>
-        {outcome}
-      </p>
+      <div role="status" aria-live="polite" data-client-prescription-outcome>
+        {outcome ? (
+          <Text size="sm" color="muted">
+            {outcome}
+          </Text>
+        ) : null}
+      </div>
     </div>
   )
 }

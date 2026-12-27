@@ -1,7 +1,7 @@
 /**
  * `/{lang}/waitlist/place#token=…`: the person's place on the list, linked from every
- * waitlist email (OP-WL-004). The emails sent before December 2026 say
- * `/waitlist/referrals`, which `next.config.ts` redirects here; a redirect keeps the fragment.
+ * waitlist email but the confirmation (OP-WL-004). They say `/waitlist/referrals`, which
+ * `next.config.ts` redirects here; a redirect keeps the fragment.
  */
 
 import type { Metadata } from 'next'

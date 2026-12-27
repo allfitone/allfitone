@@ -6,10 +6,10 @@
  * not count, the limits per connection, which token is still good. What happens here is
  * what the database cannot do for itself:
  *
- * - **Fingerprints.** The visitor's address and device are hashed with a key the
- *   database never sees, so a copy of its tables cannot be turned back into either
- *   (ADR-050, invariant 3). An IPv6 address is cut to its `/64`, the block a home or a
- *   phone gets, so one visitor is one connection.
+ * - **Fingerprints.** The visitor's address is hashed with a key the database never
+ *   sees, so a copy of its tables cannot be turned back into it (ADR-050, invariant 3).
+ *   An IPv6 address is cut to its `/64`, the block a home or a phone gets, so one
+ *   visitor is one connection.
  * - **Tokens.** Each email carries tokens derived from fresh identifiers with the
  *   versioned invitation key. Only their hashes travel to the database; the worker
  *   derives them again when it writes the email.
@@ -107,11 +107,8 @@ function fingerprints(
   const connection = connectionOf(visitor.address)
   if (!connection) throw new WaitlistError('invalid-visitor')
   const key = fingerprintKey(environment)
-  const keyed = (label: string, value: string) =>
-    createHmac('sha256', key).update(`${label}\u0000${value}`, 'utf8').digest()
   return {
-    connection: keyed('connection', connection),
-    ...(visitor.device ? { device: keyed('device', visitor.device) } : {}),
+    connection: createHmac('sha256', key).update(`connection\u0000${connection}`, 'utf8').digest(),
   }
 }
 

@@ -8,6 +8,7 @@ import type postgres from 'postgres'
 
 import type { database } from '../../../platform/db/index.js'
 import { measureStudioRequestPhase } from '../../../platform/observability/index.js'
+import { ConsentRequired } from '../domain/index.js'
 
 export function transact<T>(
   sql: ReturnType<typeof database>,
@@ -27,4 +28,12 @@ export function transact<T>(
     })
     return result.value
   })
+}
+
+/** AF432 is «she does not hold the consent in force»; every other failure keeps its own. */
+export function nameConsentRefusal(cause: unknown): never {
+  if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'AF432') {
+    throw new ConsentRequired()
+  }
+  throw cause
 }

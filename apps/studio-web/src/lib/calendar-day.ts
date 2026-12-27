@@ -21,6 +21,31 @@ export function formatCalendarDay(value: string): string {
 }
 
 /**
+ * The `Date` the calendar needs for a `YYYY-MM-DD` day, or undefined when the
+ * text names none. Local parts only, for the reason above.
+ */
+export function dateOfCalendarDay(value: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return undefined
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(year, month - 1, day)
+  // `new Date` rolls 31 February into March; a day that moved was never a day.
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined
+}
+
+/** The `YYYY-MM-DD` of a `Date`, in the reader's own timezone. */
+export function calendarDayOf(date: Date): string {
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+/** A `YYYY-MM-DD` day the way the date fields are typed: `DD/MM/YYYY`. */
+export function writtenDay(value: string): string {
+  return value.split('-').reverse().join('/')
+}
+
+/**
  * `yyyy-mm-dd` in the given zone, which is what the server compares a start
  * date against.
  *

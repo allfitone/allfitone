@@ -24,6 +24,7 @@ import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { dayParts, historyDetail, recordsLine, type HistoryItem } from '../client/history'
+import { sourceName } from '../client/history-import'
 import { useLocale, useText } from '../i18n/use-text'
 import { useUnits } from '../units/use-units'
 
@@ -82,20 +83,23 @@ export function HistoryRow({
   const name = item.title ?? (item.is_free ? text.freeSession : text.history.session)
   const detail = historyDetail(item, locale, mass, text)
   const below = records ?? extra
+  // A session brought from another app says so, wherever the row is drawn (ADR-044).
+  const imported = sourceName(item.source)
+  const shownTag = tag ?? (imported ? { label: imported } : undefined)
 
   return (
     <ContentRow
       name={name}
       caption={detail}
       {...(below === undefined ? {} : { note: below, noteTone: records ? 'accent' : 'quiet' })}
-      {...(tag === undefined ? {} : { tag: tag.label, tagTone: 'neutral' })}
+      {...(shownTag === undefined ? {} : { tag: shownTag.label, tagTone: 'neutral' })}
       preview={
         <View style={[styles.thumb, { backgroundColor: theme.color.background.surfaceMuted }]}>
           {item.thumbnail_url ? (
             <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
             <FoundationIcon
-              name={item.is_free ? 'freestyle' : 'training'}
+              name={imported ? 'history' : item.is_free ? 'freestyle' : 'training'}
               customSize={22}
               color={theme.color.icon.accent}
               decorative

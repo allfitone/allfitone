@@ -1,9 +1,10 @@
 /**
- * Intelligence module composition: its database, the consent text in force and the
- * summariser the environment describes. Without `WEEKLY_SUMMARY_MODEL` there is no
- * summariser, and the weekly summary is closed.
+ * Intelligence module composition: its database, the consent text in force, and the
+ * summariser and the meal suggester. Neither has a switch here: whether a capability is open,
+ * and which model answers, is the route's to say in PostgreSQL.
  */
 
+import { createMealSuggesterFromEnv } from '@allfitone/meal-suggestion'
 import { createWeeklySummarizerFromEnv } from '@allfitone/weekly-summary'
 
 import {
@@ -16,6 +17,7 @@ import { CURRENT_CONSENT_VERSION } from './domain/index.js'
 import { createIntelligenceDatabase } from './infrastructure/index.js'
 import { createNotesDatabase } from './infrastructure/notes.js'
 import { createProposalDatabase } from './infrastructure/proposals.js'
+import { createSessionTipsDatabase } from './infrastructure/session-tips.js'
 import { createSettingsDatabase } from './infrastructure/settings.js'
 
 let cached: SpaceIntelligenceService | undefined
@@ -25,6 +27,7 @@ export function spaceIntelligenceService(): SpaceIntelligenceService {
     createIntelligenceDatabase(),
     CURRENT_CONSENT_VERSION,
     createWeeklySummarizerFromEnv(process.env),
+    createMealSuggesterFromEnv(process.env),
   )
   return cached
 }
@@ -37,6 +40,7 @@ export function studioIntelligenceService(): StudioIntelligenceService {
     ...createProposalDatabase(),
     ...createSettingsDatabase(),
     ...createNotesDatabase(),
+    ...createSessionTipsDatabase(),
   })
   return cachedStudio
 }

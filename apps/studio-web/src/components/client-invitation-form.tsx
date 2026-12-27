@@ -39,11 +39,13 @@ import {
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
+import { DayField } from './day-field'
 import { useOrganizationContext } from './organization-context'
 import { useStudioSessionMutation } from './studio-query-provider'
 import { WorkspacePageHeader } from './workspace-page-header'
@@ -257,17 +259,23 @@ export function ClientInvitationForm() {
           </p>
           <dl data-client-invitation-summary>
             <div>
-              <dt>Permisos pedidos</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Permisos pedidos
+              </Text>
               <dd>{asked.map((scope) => scope.display_name).join(', ')}</dd>
             </div>
             {sent.program_proposal ? (
               <div data-client-invitation-program-sent>
-                <dt>Programa propuesto</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Programa propuesto
+                </Text>
                 <dd>{PROGRAM_NEEDS_THREE_YESES}</dd>
               </div>
             ) : null}
             <div>
-              <dt>Vence</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Vence
+              </Text>
               <dd>
                 {new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' }).format(
                   new Date(sent.expires_at),
@@ -485,27 +493,19 @@ export function ClientInvitationForm() {
 
                   {proposing ? (
                     <>
-                      <Field data-invalid={Boolean(programErrors.startsOn)}>
-                        <FieldLabel htmlFor="client-invitation-program-start">Empieza</FieldLabel>
-                        <Input
-                          id="client-invitation-program-start"
-                          type="date"
-                          value={program.startsOn}
-                          min={today}
-                          aria-invalid={Boolean(programErrors.startsOn)}
-                          onChange={(event) => {
-                            setProgram((draft) => ({ ...draft, startsOn: event.target.value }))
-                            setProgramErrors({})
-                          }}
-                        />
-                        <FieldDescription>
-                          Es tentativo: si acepta después de esa fecha, el programa empieza el día
-                          que acepte.
-                        </FieldDescription>
-                        {programErrors.startsOn ? (
-                          <FieldError>{programErrors.startsOn}</FieldError>
-                        ) : null}
-                      </Field>
+                      <DayField
+                        id="client-invitation-program-start"
+                        label="Empieza"
+                        value={program.startsOn}
+                        min={today}
+                        error={programErrors.startsOn}
+                        onChange={(startsOn) => {
+                          setProgram((draft) => ({ ...draft, startsOn }))
+                          setProgramErrors({})
+                        }}
+                        onEdit={() => setProgramErrors({})}
+                        description="Es tentativo: si acepta después de esa fecha, el programa empieza el día que acepte."
+                      />
 
                       {/* The sentence this block exists for: the invitation
                           stops asking only to read, and she decides it apart. */}

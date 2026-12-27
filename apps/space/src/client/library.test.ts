@@ -20,6 +20,7 @@ import {
   routineOfVersion,
   routinesLostWith,
   routinesNamed,
+  shelfOf,
   showsOlderVersion,
   whereUsed,
   type RoutineFilter,
@@ -112,6 +113,12 @@ describe('programCaption', () => {
     expect(programCaption(program({ editable: false, weeks: 8, days_per_week: 3 }), es)).toBe(
       'De Allfit One · 8 semanas · 3 días',
     )
+  })
+
+  test('T-SPC-UNIT-993 one a gym gave her names the gym, not Allfit One', () => {
+    const given = program({ editable: false, managed_by: 'Allfit Gym', weeks: 8, days_per_week: 3 })
+    expect(programCaption(given, es)).toBe('De Allfit Gym · 8 semanas · 3 días')
+    expect(programCaption(given, en)).toBe('By Allfit Gym · 8 weeks · 3 days')
   })
 
   test('the one in progress adds which week it is on', () => {
@@ -361,5 +368,33 @@ describe('the library in English (TECH-44)', () => {
     expect(whereUsed(three, en).text).toBe('In A, B and C')
     expect(dayName(1, en)).toBe('Mon')
     expect(emptyReason('standalone', en)).toBe('No standalone routines')
+  })
+})
+
+describe('What the tab keeps on its shelf', () => {
+  const TODAY = '2026-12-26'
+  const gym = program({ assignment_id: 'gym', starts_on: '2026-12-28', managed_by: 'Allfit Gym' })
+  const own = program({ assignment_id: 'own', starts_on: '2026-11-02' })
+
+  test('T-SPC-UNIT-994 a programme that starts on Monday is the current one, with its day', () => {
+    const shelf = shelfOf([gym, own], 'gym', TODAY)
+    expect(shelf.current).toBe(gym)
+    expect(shelf.startsOn).toBe('2026-12-28')
+    expect(shelf.others).toEqual([own])
+  })
+
+  test('T-SPC-UNIT-995 once it starts there is no day to announce', () => {
+    expect(shelfOf([gym], 'gym', '2026-12-28').startsOn).toBeNull()
+    expect(shelfOf([own], 'own', TODAY).startsOn).toBeNull()
+  })
+
+  test('T-SPC-UNIT-996 every programme is on the shelf once, whatever the week says', () => {
+    // The same version given twice: matched by version, the second one was in neither part.
+    const twice = program({ assignment_id: 'again', starts_on: '2026-12-28' })
+    for (const week of ['gym', 'own', 'again', 'gone', undefined]) {
+      const shelf = shelfOf([gym, own, twice], week, TODAY)
+      const kept = [...(shelf.current ? [shelf.current] : []), ...shelf.others]
+      expect(kept.map((one) => one.assignment_id).sort()).toEqual(['again', 'gym', 'own'])
+    }
   })
 })

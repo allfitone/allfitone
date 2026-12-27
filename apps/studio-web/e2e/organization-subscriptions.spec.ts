@@ -110,11 +110,31 @@ test('the figures over the list count each state and what the active plans add u
   await installStudioApiMock(page, fixture)
   await open(page, activeMembership.organization_id)
 
-  const figure = (name: string) => page.locator(`[data-billing-figure="${name}"] dd`)
+  const figure = (name: string) =>
+    page.locator(`[data-billing-figure="${name}"] [data-slot="stat-strip-value"]`)
   await expect(figure('active')).toHaveText('1')
   await expect(figure('suspended')).toHaveText('1')
   await expect(figure('ended')).toHaveText('1')
   await expect(figure('monthly')).toHaveText(/^\$\s?120\.000$/)
+})
+
+test('no figure over the list loses part of its word on the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  const fixture = createStudioApiFixture({
+    memberships: [activeMembership],
+    organizationSubscriptions: everyState,
+  })
+  await installStudioApiMock(page, fixture)
+  await open(page, activeMembership.organization_id)
+
+  const cut = await page
+    .locator('[data-billing-figure] [data-slot="stat-strip-label"]')
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => label.scrollWidth > label.clientWidth)
+        .map((label) => label.textContent),
+    )
+  expect(cut).toEqual([])
 })
 
 /*

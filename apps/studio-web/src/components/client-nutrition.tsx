@@ -45,9 +45,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
-import { Field, FieldError, FieldLabel } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -56,6 +56,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react'
 
 import { PhotoFrame } from './authorized-photo'
 import { ClientScreenStrip } from './client-screen-strip'
+import { DayField } from './day-field'
 import { useOrganizationContext } from './organization-context'
 import { WorkspacePageHeader } from './workspace-page-header'
 import { clientCardPath } from '@/lib/client-card'
@@ -185,23 +186,40 @@ export function ClientNutritionScreen() {
                   </Alert>
                 ) : (
                   <div data-client-nutrition-summary-list>
-                    {totals.map((day) => (
-                      <section key={day.day} data-client-nutrition-summary-day>
-                        <h3 data-client-nutrition-summary-day-name>
-                          {nutritionDayHeading(day.day)}
-                        </h3>
-                        <span data-client-nutrition-summary-meals>{day.meals}</span>
-                        {day.totals.length > 0 ? (
-                          <dl data-client-nutrition-totals>
-                            {day.totals.map((total) => (
-                              <Fragment key={total.name}>
-                                <dt>{total.name}</dt>
-                                <dd>{total.amount}</dd>
-                              </Fragment>
-                            ))}
-                          </dl>
-                        ) : null}
-                      </section>
+                    {totals.map((day, index) => (
+                      <Fragment key={day.day}>
+                        {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                        <section data-client-nutrition-summary-day>
+                          <Text
+                            as="h3"
+                            role="label"
+                            size="xs"
+                            color="muted"
+                            uppercase
+                            data-client-nutrition-summary-day-name
+                          >
+                            {nutritionDayHeading(day.day)}
+                          </Text>
+                          <Text
+                            as="span"
+                            size="sm"
+                            color="muted"
+                            data-client-nutrition-summary-meals
+                          >
+                            {day.meals}
+                          </Text>
+                          {day.totals.length > 0 ? (
+                            <dl data-client-nutrition-totals>
+                              {day.totals.map((total) => (
+                                <Fragment key={total.name}>
+                                  <dt>{total.name}</dt>
+                                  <dd>{total.amount}</dd>
+                                </Fragment>
+                              ))}
+                            </dl>
+                          ) : null}
+                        </section>
+                      </Fragment>
                     ))}
                   </div>
                 )}
@@ -264,15 +282,30 @@ function MealsCard({
       </CardHeader>
       <CardContent>
         <div data-client-nutrition-day-list>
-          {days.map((day) => (
-            <section key={day.day} data-client-nutrition-day>
-              <h3 data-client-nutrition-day-name>{nutritionDayHeading(day.day)}</h3>
-              <ul data-client-nutrition-meal-list>
-                {day.meals.map((meal) => (
-                  <li key={meal.id}>{renderMeal(meal)}</li>
-                ))}
-              </ul>
-            </section>
+          {days.map((day, index) => (
+            <Fragment key={day.day}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
+              <section data-client-nutrition-day>
+                <Text
+                  as="h3"
+                  role="label"
+                  size="xs"
+                  color="muted"
+                  uppercase
+                  data-client-nutrition-day-name
+                >
+                  {nutritionDayHeading(day.day)}
+                </Text>
+                <ul data-client-nutrition-meal-list>
+                  {day.meals.map((meal, index) => (
+                    <li key={meal.id}>
+                      {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                      {renderMeal(meal)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </Fragment>
           ))}
         </div>
         {more}
@@ -297,6 +330,10 @@ function RangeForm({
   const [problem, setProblem] = useState<RangeProblem | null>(null)
   const fromId = useId()
   const toId = useId()
+  // The range is measured from «Desde», so «Hasta» carries what is wrong with it
+  // unless the day missing is the first one.
+  const wrongDay = problem === 'missing' && !from ? 'from' : 'to'
+  const message = problem ? rangeProblemText(problem) : undefined
   return (
     <form
       data-client-nutrition-range
@@ -311,43 +348,36 @@ function RangeForm({
       }}
     >
       <div data-client-nutrition-range-dates>
-        <Field data-invalid={problem !== null}>
-          <FieldLabel htmlFor={fromId}>Desde</FieldLabel>
-          <Input
-            id={fromId}
-            type="date"
-            value={from}
-            aria-invalid={problem !== null}
-            onChange={(event) => {
-              setFrom(event.target.value)
-              setProblem(null)
-            }}
-          />
-        </Field>
-        <Field data-invalid={problem !== null}>
-          <FieldLabel htmlFor={toId}>Hasta</FieldLabel>
-          <Input
-            id={toId}
-            type="date"
-            value={to}
-            aria-invalid={problem !== null}
-            onChange={(event) => {
-              setTo(event.target.value)
-              setProblem(null)
-            }}
-          />
-        </Field>
+        <DayField
+          id={fromId}
+          label="Desde"
+          value={from}
+          error={wrongDay === 'from' ? message : undefined}
+          onChange={(day) => {
+            setFrom(day)
+            setProblem(null)
+          }}
+          onEdit={() => setProblem(null)}
+        />
+        <DayField
+          id={toId}
+          label="Hasta"
+          value={to}
+          error={wrongDay === 'to' ? message : undefined}
+          onChange={(day) => {
+            setTo(day)
+            setProblem(null)
+          }}
+          onEdit={() => setProblem(null)}
+        />
       </div>
-      {problem ? (
-        <FieldError data-client-nutrition-range-error>{rangeProblemText(problem)}</FieldError>
-      ) : null}
       <div data-client-nutrition-range-actions>
         <Button type="submit" size="sm" variant="outline">
           Consultar
         </Button>
-        <span data-client-nutrition-range-note>
+        <Text as="span" size="sm" color="muted" data-client-nutrition-range-note>
           Hasta {NUTRITION_RANGE_LIMIT} días, contados en los días de ella.
-        </span>
+        </Text>
       </div>
     </form>
   )
@@ -374,7 +404,11 @@ function MealEntry({
       <div data-client-nutrition-meal-head>
         <div data-client-nutrition-meal-identity>
           <strong data-client-nutrition-meal-title>{mealTitle(meal.meal_type)}</strong>
-          {time ? <span data-client-nutrition-meal-time>{time}</span> : null}
+          {time ? (
+            <Text as="span" size="sm" color="muted" data-client-nutrition-meal-time>
+              {time}
+            </Text>
+          ) : null}
         </div>
         {/* Null draws nothing: it means she shares no photos, not that there is none. */}
         {photo === 'attached' ? (
@@ -382,7 +416,9 @@ function MealEntry({
             {open ? 'Ocultar la foto' : 'Ver la foto'}
           </Button>
         ) : photo === 'none' ? (
-          <span data-client-nutrition-meal-photo>Sin foto</span>
+          <Text as="span" size="sm" color="muted" data-client-nutrition-meal-photo>
+            Sin foto
+          </Text>
         ) : null}
       </div>
       {open ? (
@@ -400,7 +436,9 @@ function MealEntry({
             <li key={row.item.position} data-client-nutrition-item>
               {row.line ? <span data-client-nutrition-item-line>{row.line}</span> : null}
               {row.nutrients ? (
-                <span data-client-nutrition-item-nutrients>{row.nutrients}</span>
+                <Text as="span" size="sm" color="muted" data-client-nutrition-item-nutrients>
+                  {row.nutrients}
+                </Text>
               ) : null}
             </li>
           ))}

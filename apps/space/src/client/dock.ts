@@ -47,7 +47,7 @@ const CONTENT_GAP = 24
 export const contentAboveDock = (insetBottom: number, os: PlatformOSType): number =>
   aboveDock(insetBottom, os, CONTENT_GAP)
 
-/** The bar's inner padding, either side of the four columns. */
+/** The bar's inner padding, either side of its columns. */
 export const BAR_PADDING = 2
 
 /** What the drop is made of: Liquid Glass where the phone draws it and the person wants it. */

@@ -31,7 +31,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Table,
   TableBody,
@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -125,16 +126,17 @@ export function PlanRegister({
   return (
     <div data-content-panel ref={measuredRef}>
       <div data-library-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label="Buscar planes"
-          placeholder="Buscar por nombre"
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          data-library-search
-        />
+        <div data-library-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label="Buscar planes"
+            placeholder="Buscar por nombre"
+            clearLabel="Borrar la búsqueda"
+            value={term}
+            onValueChange={setTerm}
+          />
+        </div>
         <LibraryViewToggle view={view} onChange={setView} />
       </div>
 
@@ -207,7 +209,9 @@ function PlanCard({ plan, organizationId }: PlanEntryProps) {
       <CardFooter data-library-card-foot>
         <PlanStateBadge plan={plan} />
         {plan.versions.length > 0 ? (
-          <span data-library-edited>{priceCountLabel(plan.versions.length)}</span>
+          <Text as="span" size="xs" color="muted" data-library-edited>
+            {priceCountLabel(plan.versions.length)}
+          </Text>
         ) : null}
       </CardFooter>
     </Card>

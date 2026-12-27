@@ -11,8 +11,8 @@
  * It carries a link, unlike what a person is sent about her own data: the link opens
  * Studio's home of that gym, which asks for the session before it shows anything.
  *
- * It does not say where the email is turned off. The switch exists in the API
- * (`OP-ITL-026`) and Studio has no screen for it yet; the sentence comes with that screen.
+ * It does not say where the email is turned off. The switch is in Studio, under the
+ * account's preferences (`OP-ITL-026`); the text was approved without that sentence.
  *
  * The assistant's commercial name appears here, in copy, and nowhere else in this file.
  */

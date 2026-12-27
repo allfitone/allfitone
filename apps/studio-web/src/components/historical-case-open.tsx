@@ -32,6 +32,7 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import { RadioGroup, RadioGroupItem } from '@allfitone/react/components/radio-group'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -516,12 +517,12 @@ function RelationshipPicker({
     <div data-historical-case-picker>
       <Field>
         <FieldLabel htmlFor="historical-case-search">Buscar por nombre</FieldLabel>
-        <Input
+        <SearchField
           id="historical-case-search"
-          type="search"
           maxLength={SEARCH_RAW_LIMIT}
+          clearLabel="Borrar la búsqueda"
           value={searchBox}
-          onChange={(event) => onSearch(event.target.value)}
+          onValueChange={onSearch}
         />
       </Field>
       {pending ? (

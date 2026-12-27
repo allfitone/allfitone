@@ -59,8 +59,10 @@ import {
 } from '../../src/client/finished'
 import { ApiError } from '../../src/client/index'
 import { durationLabel, groupsTitle } from '../../src/client/share-cards'
+import { broughtLine } from '../../src/client/history-import'
 import { deviceTimezone } from '../../src/client/timezone'
 import { ActionRow } from '../../src/components/action-row'
+import { SessionNote } from '../../src/components/assistant-in-place'
 import { SessionVisibilityStep } from '../../src/components/session-visibility-step'
 import { BodyFigure } from '../../src/components/body-figure'
 import { INERT_SLUGS } from '../../src/client/focus-form'
@@ -211,6 +213,8 @@ export default function FinishedSessionScreen() {
           <Hero detail={detail} catalogue={catalogue} timeZone={timeZone} />
           {/* Corrections a coach proposed for this session and still waiting on her. */}
           <PendingCorrections executionId={executionId} />
+          {/* What the assistant noted after this session, when it noted anything. */}
+          <SessionNote endedAt={detail.ended_at} />
           {failure ? <InlineAlert message={failure} /> : null}
           {failure && openSession ? (
             <Button
@@ -400,7 +404,7 @@ function Hero({
   readonly timeZone: string
 }) {
   const locale = useLocale()
-  const words = useText().session
+  const { session: words, historyImport: imports } = useText()
   const said = words.finished
   const { mass } = useUnits()
   const theme = useTheme()
@@ -444,10 +448,19 @@ function Hero({
           </Text>
           <Text role="body" size="sm" color="secondary">
             {[
-              detail.title ? said.routine(detail.title) : words.freeSession,
+              detail.source
+                ? broughtLine(detail.title ?? words.history.session, detail.source, imports)
+                : detail.title
+                  ? said.routine(detail.title)
+                  : words.freeSession,
               whenRange(detail, timeZone, words),
             ].join(' · ')}
           </Text>
+          {detail.source_description ? (
+            <Text role="body" size="sm" color="muted">
+              {detail.source_description}
+            </Text>
+          ) : null}
         </View>
         {lit.length > 0 ? (
           <View style={styles.figures} accessible={false}>
@@ -520,7 +533,7 @@ function ExerciseCard({
         </CoverTile>
         <View style={styles.grow}>
           <Text role="control" size="md" numberOfLines={2}>
-            {exercise.movement ?? words.exercise}
+            {exercise.movement ?? exercise.source_name ?? words.exercise}
           </Text>
           {best ? (
             <Text role="body" size="sm" color="secondary">

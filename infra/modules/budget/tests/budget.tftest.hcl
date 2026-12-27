@@ -41,3 +41,27 @@ run "rejects_an_empty_recipient_list" {
 
   expect_failures = [var.emails]
 }
+
+run "counts_the_whole_account_unless_told_which_services" {
+  command = plan
+
+  assert {
+    condition     = length(aws_budgets_budget.monthly.cost_filter) == 0
+    error_message = "Without services the budget must watch the whole bill."
+  }
+}
+
+run "counts_only_the_services_it_is_given" {
+  command = plan
+
+  variables {
+    services = ["Amazon Bedrock", "Claude Test (Amazon Bedrock Edition)"]
+  }
+
+  assert {
+    condition = one([
+      for f in aws_budgets_budget.monthly.cost_filter : toset(f.values) if f.name == "Service"
+    ]) == toset(["Amazon Bedrock", "Claude Test (Amazon Bedrock Edition)"])
+    error_message = "The budget must count the services given and no other."
+  }
+}

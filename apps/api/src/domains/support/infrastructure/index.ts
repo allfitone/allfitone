@@ -18,6 +18,7 @@ import { database } from '../../../platform/db/index.js'
 import { measureRequestPhase } from '../../../platform/observability/index.js'
 import type {
   AssistantFigures,
+  AssistantSpend,
   BreakGlassDatabase,
   BreakGlassExerciseOutcome,
   BreakGlassRequest,
@@ -403,6 +404,16 @@ export function createSupportBusinessDatabase(): SupportBusinessDatabase {
         `
         if (!row) throw new Error('PostgreSQL did not read the figures of the assistant')
         return row.read_assistant_figures
+      }),
+    readAssistantSpend: (input) =>
+      inTransaction(sql, input.actorPersonId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ read_assistant_spend: AssistantSpend }[]>`
+          select support.read_assistant_spend(
+            ${input.actorPersonId}::uuid, ${input.actorSessionId}::uuid
+          )
+        `
+        if (!row) throw new Error('PostgreSQL did not read the spend of the assistant')
+        return row.read_assistant_spend
       }),
   }
 }

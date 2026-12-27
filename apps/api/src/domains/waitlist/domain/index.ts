@@ -3,8 +3,9 @@
  *
  * A sign-up is not a person: it has no account and arrives through space-web, which is
  * the only caller these operations accept. What identifies the visitor here is never
- * stored as it arrives. The address and the device become keyed hashes before they
- * reach the database, and exist only to discard repeated sign-ups.
+ * stored as it arrives. The address becomes a keyed hash before it reaches the database,
+ * and exists only to limit the attempts of one connection. (`waitlist.join` also keeps it
+ * on the sign-up, for a review of referrals that is gone; that column leaves with them.)
  *
  * The list had referrals until the owner dropped them in December 2026: nobody is
  * recorded as invited by anybody since. The database still gives each sign-up a code
@@ -18,8 +19,6 @@ export type WaitlistLanguage = 'es' | 'en'
 export interface WaitlistVisitor {
   /** The visitor's IP address, as space-web saw it. */
   address: string
-  /** The random identifier space-web keeps in a first-party cookie, when there is one. */
-  device?: string
 }
 
 export interface WaitlistJoinInput {
@@ -83,7 +82,6 @@ export interface WaitlistEmailTokens {
 
 export interface WaitlistFingerprints {
   connection: Uint8Array
-  device?: Uint8Array
 }
 
 export interface WaitlistDatabase {

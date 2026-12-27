@@ -17,7 +17,6 @@ export const profile: Dictionary['profile'] = {
     plan: 'Plan and payments',
   },
   rows: {
-    progress: { title: 'Progress', caption: 'Your training, week by week' },
     body: { title: 'Body', caption: 'Weight, measurements and photos' },
     fitness: { title: 'Fitness profile', caption: 'Your goal, how you train and with what' },
     health: { title: 'Pain and limitations', caption: 'Only visible to those with permission' },

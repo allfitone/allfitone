@@ -109,8 +109,11 @@ test('T-WRK-WL-02 a confirmed address is told it is on the list, in its own lang
 
   const privateToken = createWaitlistToken(PRIVATE_TOKEN_ID, KEY)
   expect(sent[0]?.subject).toBe('You’re already on the Allfit Space waitlist')
-  expect(sent[0]?.text).toContain(`http://localhost:3002/en/waitlist/place#token=${privateToken}`)
-  expect(sent[0]?.text).not.toMatch(/[?&]ref=|waitlist\/referrals|Signed up|Active:/)
+  // The address the web before this release serves too; space-web redirects it to `place`.
+  expect(sent[0]?.text).toContain(
+    `http://localhost:3002/en/waitlist/referrals#token=${privateToken}`,
+  )
+  expect(sent[0]?.text).not.toMatch(/[?&]ref=|Signed up|Active:/)
   expect(sent[0]?.text).toContain('http://localhost:3002/en/waitlist/leave#token=')
   expect(sent[0]?.text).not.toContain('waitlist/confirm')
 })

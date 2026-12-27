@@ -75,7 +75,7 @@ export const invitation = {
     shared: (shared: number, asked: number) =>
       `Compartes ${String(shared)} de ${plural(asked, 'categoría', 'categorías')}`,
     changeLater: 'Las cambias cuando quieras en Perfil',
-    today: 'Ir a Hoy',
+    today: 'Ir a Inicio',
   },
   arrived: {
     title: (gym: string) => `${gym} te invitó`,
@@ -87,6 +87,6 @@ export const invitation = {
     decide: 'Ver y decidir',
     notNow: 'Ahora no, entrar a Allfit One',
     waits: (date: string) =>
-      `Si entras sin decidir, la invitación te espera en Hoy hasta el ${date}.`,
+      `Si entras sin decidir, la invitación te espera en Inicio hasta el ${date}.`,
   },
 }

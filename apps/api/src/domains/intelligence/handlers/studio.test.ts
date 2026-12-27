@@ -22,6 +22,7 @@ import { createApp } from '../../../application.js'
 import type { StudioSessionService } from '../../identity/index.js'
 import type { StudioIntelligenceService } from '../application/index.js'
 import type {
+  ClientSessionTip,
   IntelligenceMute,
   IntelligenceNotice,
   IntelligenceProposal,
@@ -54,6 +55,7 @@ const OPERATIONS = [
   'OP-ITL-015',
   'OP-ITL-023',
   'OP-ITL-025',
+  'OP-ITL-032',
   'OP-ITL-026',
 ]
 const COACH = '019f1400-0000-7000-8000-000000000012'
@@ -155,6 +157,21 @@ const STATE = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intell
 const GYM = `/studio/v1/organizations/${ORGANIZATION}/intelligence`
 const MUTES = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/mutes`
 
+const EXECUTION = '019f1400-0000-7000-8000-000000000701'
+const SESSION_TIPS = `/studio/v1/organizations/${ORGANIZATION}/clients/${CLIENT}/intelligence/session-tips/${EXECUTION}`
+const ADVISED: ClientSessionTip = {
+  movement_id: '019f1400-0000-7000-8000-000000000301',
+  movement_name: 'Press de banca',
+  kind: 'lower',
+  after_set: 2,
+  load_value: 60,
+  suggested_load_value: 55,
+  load_unit_code: 'kg',
+  target_reps: 8,
+  achieved_reps: 6,
+  answer: 'kept',
+}
+
 type Call = { operation: string; input: Record<string, unknown> }
 
 function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceService> = {}) {
@@ -214,6 +231,10 @@ function intelligence(calls: Call[], overrides: Partial<StudioIntelligenceServic
     clientState: async (input) => {
       calls.push({ operation: 'clientState', input: { ...input } })
       return { outcome: 'found', state: 'no_consent' }
+    },
+    clientSessionTips: async (input) => {
+      calls.push({ operation: 'clientSessionTips', input: { ...input } })
+      return { outcome: 'found', tips: [ADVISED] }
     },
     ...overrides,
   }
@@ -297,7 +318,7 @@ describe('the client proposals surface honours the contract', () => {
     const mounted = studioIntelligenceRoutes(intelligence([]), sessionService())
       .routes.filter((route) => route.method !== 'ALL')
       .map((route) => `${route.method} ${route.path}`)
-    expect(declared).toHaveLength(15)
+    expect(declared).toHaveLength(16)
     expect(mounted.sort()).toEqual(declared.map((route) => route.replace('/studio/v1', '')).sort())
     expect(operations.filter((operation) => operation.security.join() !== 'cookieAuth')).toEqual([])
     // And the application serves them, not only the router.
@@ -1179,5 +1200,47 @@ describe('a coach reads whether the assistant watches one client (OP-ITL-025)', 
     const elsewhere = `/studio/v1/organizations/${ORGANIZATION}/clients/nope/intelligence/state`
     expect((await ask(intelligence(calls), 'GET', elsewhere)).status).toBe(400)
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('a coach reads what was advised during one session (OP-ITL-032)', () => {
+  test('T-ITL-API-94 it is read as the coach of the session, about the client and the session of the path', async () => {
+    const calls: Call[] = []
+    const response = await app(intelligence(calls)).request(SESSION_TIPS, { headers: HEADERS })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('ClientSessionTipList', body)
+    expect(body).toEqual({ data: [ADVISED] })
+    expect(calls).toEqual([
+      {
+        operation: 'clientSessionTips',
+        input: {
+          personId: COACH,
+          organizationId: ORGANIZATION,
+          subjectPersonId: CLIENT,
+          executionId: EXECUTION,
+          requestId: expect.any(String),
+        },
+      },
+    ])
+  })
+
+  test('T-ITL-API-95 what she does not share names the category, and any other session is not there', async () => {
+    const closed = intelligence([], {
+      clientSessionTips: async () => ({
+        outcome: 'scope_required',
+        requiredScope: { code: 'relationship_training', level: 'read' },
+      }),
+    })
+    const refused = await app(closed).request(SESSION_TIPS, { headers: HEADERS })
+    expect([refused.status, await code(refused)]).toEqual([403, 'scope-required'])
+    const missing = intelligence([], { clientSessionTips: failing(databaseError('P0002')) })
+    const gone = await app(missing).request(SESSION_TIPS, { headers: HEADERS })
+    expect([gone.status, await code(gone)]).toEqual([404, 'not-found'])
+    const wrong = await app(intelligence([])).request(SESSION_TIPS.replace(EXECUTION, 'nope'), {
+      headers: HEADERS,
+    })
+    expect(wrong.status).toBe(400)
   })
 })
