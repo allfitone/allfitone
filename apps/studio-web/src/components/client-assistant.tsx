@@ -72,6 +72,7 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import { RadioGroup, RadioGroupItem } from '@allfitone/react/components/radio-group'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { Textarea } from '@allfitone/react/components/textarea'
@@ -945,49 +946,52 @@ function SettledPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-assistant-list>
-          {proposals.map((proposal) => {
+          {proposals.map((proposal, index) => {
             const unit = planUnit(proposal.changes)
             const movement = proposal.movement ? movementName(proposal.movement.name) : null
             return (
-              <li key={proposal.id} data-client-assistant-row>
-                <div data-client-assistant-row-head>
-                  <strong>
-                    {proposal.change === 'observation'
-                      ? 'Observación'
-                      : (movement ?? 'Cambio en su plan')}
-                  </strong>
-                  <Badge variant={STATUS_BADGE[proposal.status]}>
-                    {proposalStatusLabel(proposal.status)}
-                  </Badge>
+              <li key={proposal.id}>
+                {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                <div data-client-assistant-row>
+                  <div data-client-assistant-row-head>
+                    <strong>
+                      {proposal.change === 'observation'
+                        ? 'Observación'
+                        : (movement ?? 'Cambio en su plan')}
+                    </strong>
+                    <Badge variant={STATUS_BADGE[proposal.status]}>
+                      {proposalStatusLabel(proposal.status)}
+                    </Badge>
+                  </div>
+                  {proposal.changes.length > 0 ? (
+                    <p data-client-assistant-row-changes>
+                      {proposal.changes
+                        .map(
+                          (change) =>
+                            `${changeLabel(change.kind)}: ${changeValue(change.from, change.unit)} → ${changeValue(change.confirmed ?? change.to, change.unit)}`,
+                        )
+                        .join(' · ')}
+                    </p>
+                  ) : null}
+                  {proposal.message ? (
+                    <p data-client-assistant-row-text lang={proposal.language}>
+                      {painted(proposal.message, proposal, reader)}
+                    </p>
+                  ) : null}
+                  <p data-client-assistant-meta>{settledSentence(proposal)}</p>
+                  {proposal.outcome ? (
+                    <p data-client-assistant-outcome data-result={proposal.outcome.result}>
+                      <strong>{outcomeLabel(proposal.outcome.result)}.</strong>{' '}
+                      {outcomeSentence(proposal.outcome, unit)}
+                    </p>
+                  ) : proposal.status === 'confirmed' &&
+                    proposal.change !== 'observation' &&
+                    proposal.settled_at ? (
+                    <p data-client-assistant-outcome data-result="waiting">
+                      El resultado se mide el {measuredOn(proposal.settled_at)}.
+                    </p>
+                  ) : null}
                 </div>
-                {proposal.changes.length > 0 ? (
-                  <p data-client-assistant-row-changes>
-                    {proposal.changes
-                      .map(
-                        (change) =>
-                          `${changeLabel(change.kind)}: ${changeValue(change.from, change.unit)} → ${changeValue(change.confirmed ?? change.to, change.unit)}`,
-                      )
-                      .join(' · ')}
-                  </p>
-                ) : null}
-                {proposal.message ? (
-                  <p data-client-assistant-row-text lang={proposal.language}>
-                    {painted(proposal.message, proposal, reader)}
-                  </p>
-                ) : null}
-                <p data-client-assistant-meta>{settledSentence(proposal)}</p>
-                {proposal.outcome ? (
-                  <p data-client-assistant-outcome data-result={proposal.outcome.result}>
-                    <strong>{outcomeLabel(proposal.outcome.result)}.</strong>{' '}
-                    {outcomeSentence(proposal.outcome, unit)}
-                  </p>
-                ) : proposal.status === 'confirmed' &&
-                  proposal.change !== 'observation' &&
-                  proposal.settled_at ? (
-                  <p data-client-assistant-outcome data-result="waiting">
-                    El resultado se mide el {measuredOn(proposal.settled_at)}.
-                  </p>
-                ) : null}
               </li>
             )
           })}
@@ -1007,15 +1011,18 @@ function SeenPanel({ notices, reader }: { notices: readonly AssistantNotice[]; r
       </CardHeader>
       <CardContent>
         <ul data-client-assistant-list>
-          {notices.map((notice) => (
-            <li key={notice.id} data-client-assistant-row>
-              <div data-client-assistant-row-head>
-                <strong>{signalLabel(notice.signal_kind)}</strong>
-                <span data-client-assistant-meta>{instantDay(notice.created_at)}</span>
+          {notices.map((notice, index) => (
+            <li key={notice.id}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
+              <div data-client-assistant-row>
+                <div data-client-assistant-row-head>
+                  <strong>{signalLabel(notice.signal_kind)}</strong>
+                  <span data-client-assistant-meta>{instantDay(notice.created_at)}</span>
+                </div>
+                <p data-client-assistant-row-text lang={notice.language}>
+                  {painted(notice.message, notice, reader)}
+                </p>
               </div>
-              <p data-client-assistant-row-text lang={notice.language}>
-                {painted(notice.message, notice, reader)}
-              </p>
             </li>
           ))}
         </ul>
@@ -1047,8 +1054,11 @@ function MutesPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-assistant-list>
-          {mutes.data.map((mute) => (
-            <MuteRow key={mute.signal_kind} mute={mute} reader={reader} onSaid={onSaid} />
+          {mutes.data.map((mute, index) => (
+            <li key={mute.signal_kind}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
+              <MuteRow mute={mute} reader={reader} onSaid={onSaid} />
+            </li>
           ))}
         </ul>
       </CardContent>
@@ -1067,7 +1077,7 @@ function MuteRow({
 }) {
   const toggle = useMute(reader, mute.signal_kind, onSaid)
   return (
-    <li data-client-assistant-row data-client-assistant-mute-row>
+    <div data-client-assistant-row data-client-assistant-mute-row>
       <div>
         <strong>{signalLabel(mute.signal_kind)}</strong>
         <p data-client-assistant-meta>Callado el {instantDay(mute.muted_at)}</p>
@@ -1081,7 +1091,7 @@ function MuteRow({
       >
         Volver a avisarme
       </Button>
-    </li>
+    </div>
   )
 }
 

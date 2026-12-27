@@ -2,6 +2,7 @@
 
 import { AssistantMark } from '@allfitone/react/components/assistant-mark'
 import { Button } from '@allfitone/react/components/button'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
@@ -79,6 +80,7 @@ export function OrganizationAssistant({
 
   return (
     <section data-workspace-section data-organization-assistant aria-labelledby={TITLE_ID}>
+      <Separator aria-hidden data-divider />
       <header data-workspace-section-heading>
         <div data-workspace-section-heading-text>
           <WorkspaceTitle as="h2" id={TITLE_ID}>

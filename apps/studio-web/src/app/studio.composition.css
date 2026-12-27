@@ -169,15 +169,16 @@
   gap: var(--afo-space-4);
 }
 
-/* The closure block is the organization page's third region, so it takes the
-   rule above it. It is named here rather than given the attribute because it
-   keeps a tighter rhythm of its own, and inheriting this one's grid would
-   depend on which rule the file happens to declare last. */
-[data-workspace-section] + [data-workspace-section],
-[data-workspace-section] + [data-relationship-termination],
-[data-workspace-section] + [data-organization-closure] {
-  padding-block-start: var(--afo-space-6);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
+/* A region opens with its line, except the first of the page. The gap under it
+   is the region's own; this is what is missing up to the same 24px. */
+[data-workspace-section] > [data-divider] {
+  margin-block-end: var(--afo-space-1);
+}
+
+[data-relationship-termination] > [data-divider],
+[data-organization-closure] > [data-divider],
+[data-site-status-panel] > [data-divider] {
+  margin-block-end: var(--afo-space-4);
 }
 
 /* 24px, so the space above a section's hairline matches the padding below it
@@ -1710,7 +1711,6 @@
   min-width: 0;
   gap: var(--afo-space-4);
   padding: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-template-step-main] {
@@ -1762,6 +1762,11 @@
   grid-template-columns: 3.25rem minmax(8rem, 1.4fr) repeat(3, minmax(4rem, 1fr)) 2.75rem;
   grid-template-areas: 'number kind reps load rpe remove';
   gap: var(--afo-space-2) var(--afo-space-3);
+}
+
+/* Only where a set takes more than one row, below. */
+[data-template-set] > [data-divider] {
+  display: none;
 }
 
 [data-template-sets-head] {
@@ -1830,9 +1835,13 @@
     display: none;
   }
 
+  [data-template-set] > [data-divider] {
+    display: block;
+    grid-column: 1 / -1;
+    margin-block-start: var(--afo-space-1);
+  }
+
   [data-template-set] {
-    padding-block-end: var(--afo-space-3);
-    border-block-end: 1px solid var(--afo-color-border-subtle);
     grid-template-columns: 1.5rem repeat(3, minmax(0, 1fr)) 2.75rem;
     grid-template-areas:
       'number kind kind kind remove'
@@ -1872,7 +1881,6 @@
   display: flex;
   justify-content: center;
   padding: var(--afo-space-2);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 /* ----------------------------------------------------------------- program */
@@ -2678,14 +2686,16 @@
 }
 
 /* A price stacked, where its table does not fit: what it was, when, and its state. */
-[data-plan-price-list] > li {
+[data-plan-price-entry] {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--afo-space-1) var(--afo-space-3);
-  padding-block-end: var(--afo-space-3);
-  border-block-end: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-divider] + [data-plan-price-entry] {
+  padding-block-start: var(--afo-space-3);
 }
 
 [data-plan-price-line] {
@@ -2853,8 +2863,10 @@
   display: grid;
   gap: var(--afo-space-4);
   margin-block-start: var(--afo-space-6);
-  padding-block-start: var(--afo-space-5);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-client-observation-form] > [data-divider] {
+  margin-block-end: var(--afo-space-1);
 }
 
 /* The alert carries its own frame, so it is set off by space and not by a
@@ -3397,8 +3409,6 @@
   /* 24px, the rung the scale actually has: it jumps from 6 to 8, so the 7 that
      stood here was no value at all and the margin computed to zero. */
   margin-block-start: var(--afo-space-6);
-  padding-block-start: var(--afo-space-6);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-site-status-description],
@@ -3450,8 +3460,10 @@
   display: grid;
   gap: var(--afo-space-3);
   margin-block-start: var(--afo-space-6);
-  padding-block-start: var(--afo-space-5);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
+}
+
+[data-relationship-substitutions] > [data-divider] {
+  margin-block-end: var(--afo-space-2);
 }
 
 /* The person, then the facts about her. CardContent pads sideways only, so
@@ -3477,13 +3489,11 @@
   display: grid;
   gap: var(--afo-space-2);
   padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-client-progress-period-cards] > li:first-child [data-client-progress-period],
 [data-client-progress-movement-cards] > li:first-child [data-client-progress-movement] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 [data-client-progress-movement-head] {
@@ -3537,7 +3547,6 @@
   display: grid;
   gap: var(--afo-space-2);
   padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-client-executions-list] > li:first-child [data-client-execution],
@@ -3547,7 +3556,6 @@
 [data-client-nutrition-meal-list] > li:first-child [data-client-nutrition-meal],
 [data-client-nutrition-goal-list] > li:first-child [data-client-nutrition-goal] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 [data-client-execution-head],
@@ -3728,12 +3736,10 @@
   display: grid;
   gap: var(--afo-space-2);
   padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-client-program-session-cards] > li:first-child [data-client-program-session] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 [data-client-program-session-head] {
@@ -3785,7 +3791,6 @@
   gap: var(--afo-space-2);
   min-width: 0;
   padding-block-start: var(--afo-space-3);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 /* An action under a row's facts stands off them by 16px, the air every other
@@ -3799,7 +3804,6 @@
 [data-client-execution-result-list] > li:first-child [data-client-execution-result],
 [data-client-execution-observation-list] > li:first-child [data-client-execution-observation] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 [data-client-execution-summary-head],
@@ -3859,17 +3863,16 @@
 [data-client-nutrition-summary-day] {
   display: grid;
   gap: var(--afo-space-2);
-  padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
-[data-client-profile-group]:first-child,
-[data-client-health-section]:first-child,
-[data-client-body-day]:first-child,
-[data-client-nutrition-day]:first-child,
-[data-client-nutrition-summary-day]:first-child {
-  padding-block-start: 0;
-  border-block-start: none;
+/* The line between two of them is their sibling, so the list's gap falls on both
+   sides of it; this is what the name keeps under it. */
+[data-divider] + [data-client-profile-group],
+[data-divider] + [data-client-health-section],
+[data-divider] + [data-client-body-day],
+[data-divider] + [data-client-nutrition-day],
+[data-divider] + [data-client-nutrition-summary-day] {
+  padding-block-start: var(--afo-space-1);
 }
 
 /* The doors stand off the facts they follow, the way a footer would have. */
@@ -3891,9 +3894,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--afo-space-1) var(--afo-space-4);
-  padding-block-end: var(--afo-space-3);
-  border-block-end: 1px solid var(--afo-color-border-subtle);
   font-size: var(--afo-font-size-sm);
+}
+
+/* The line under them takes a row of its own. */
+[data-client-screen-strip] > [data-divider] {
+  margin-block-start: var(--afo-space-2);
 }
 
 /* 24px is the floor WCAG 2.2 AA sets for anything you press (2.5.8), and on a
@@ -5384,12 +5390,10 @@
   gap: var(--afo-space-2);
   min-width: 0;
   padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 [data-correction-proposal-list] > li:first-child [data-correction-proposal] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 /* Seis filtros envuelven en vez de estrecharse: a 390 px una fila de seis
@@ -5474,7 +5478,6 @@
   gap: var(--afo-space-3);
   min-width: 0;
   padding-block-start: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
 /* Same 16px standoff as the correction actions — see that rule; the step's
@@ -5485,7 +5488,6 @@
 
 [data-client-prescription-step-list] > li:first-child [data-client-prescription-step] {
   padding-block-start: 0;
-  border-block-start: none;
 }
 
 [data-client-prescription-step-head] {
@@ -5636,11 +5638,15 @@
   padding-block: var(--afo-space-4);
 }
 
-[data-account-assistant-gym] + [data-account-assistant-gym] {
-  border-block-start: 1px solid var(--afo-color-border-subtle);
+[data-account-assistant-gyms] > li {
+  min-width: 0;
 }
 
-[data-account-assistant-gym]:last-child {
+[data-account-assistant-gyms] > li:first-child > [data-divider] {
+  display: none;
+}
+
+[data-account-assistant-gyms] > li:last-child > [data-account-assistant-gym] {
   padding-block-end: 0;
 }
 
@@ -6778,15 +6784,17 @@
   min-width: 0;
   gap: var(--afo-space-1);
   padding-block: var(--afo-space-4);
-  border-block-start: 1px solid var(--afo-color-border-subtle);
 }
 
-[data-client-assistant-row]:first-child {
+[data-client-assistant-list] > li {
+  min-width: 0;
+}
+
+[data-client-assistant-list] > li:first-child > [data-client-assistant-row] {
   padding-block-start: 0;
-  border-block-start: 0;
 }
 
-[data-client-assistant-row]:last-child {
+[data-client-assistant-list] > li:last-child > [data-client-assistant-row] {
   padding-block-end: 0;
 }
 

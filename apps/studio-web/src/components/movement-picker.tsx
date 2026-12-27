@@ -32,6 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@allfitone/react/components/dialog'
+import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -146,17 +147,20 @@ export function MovementPicker({
             ))}
           </CommandList>
           {query.hasNextPage ? (
-            <div data-movement-picker-more>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? 'Cargando…' : 'Ver más'}
-              </Button>
-            </div>
+            <>
+              <Separator aria-hidden data-divider />
+              <div data-movement-picker-more>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={query.isFetchingNextPage}
+                  onClick={() => void query.fetchNextPage()}
+                >
+                  {query.isFetchingNextPage ? 'Cargando…' : 'Ver más'}
+                </Button>
+              </div>
+            </>
           ) : null}
         </Command>
       </DialogContent>

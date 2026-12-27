@@ -38,6 +38,7 @@ import {
 } from '@allfitone/react/components/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Button } from '@allfitone/react/components/button'
+import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { useMutation } from '@tanstack/react-query'
@@ -106,6 +107,7 @@ export function OrganizationClosure({
 
   return (
     <section data-organization-closure aria-labelledby="organization-closure-title">
+      <Separator aria-hidden data-divider />
       {/* `WorkspaceTitle as="h2"`, like the other regions of this page: a bare
           `h2` sized by this app's stylesheet read 18px/700 beside their
           24px/600, which is a rung the scale does not have. */}

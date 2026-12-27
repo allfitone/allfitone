@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
+import { Separator } from '@allfitone/react/components/separator'
 import { useQuery } from '@tanstack/react-query'
 
 import { tipAnswer, tipLine, tipMoment } from '@/lib/client-session-tips'
@@ -46,6 +47,7 @@ export function ClientExecutionTips({
         <ul data-client-execution-result-list>
           {tips.map((tip, index) => (
             <li key={`${tip.movement_id}-${String(index)}`}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <article data-client-execution-result>
                 <div data-client-execution-result-head>
                   <strong data-client-execution-result-name>{tipMoment(tip)}</strong>

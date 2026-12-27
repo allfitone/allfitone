@@ -35,6 +35,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { FoundationIcon } from '@allfitone/react/icons'
@@ -142,8 +143,9 @@ export function HistoricalAccessCasesScreen() {
             </Empty>
           ) : (
             <ul data-historical-cases-list>
-              {cases.map((entry) => (
+              {cases.map((entry, index) => (
                 <li key={entry.id}>
+                  {index > 0 ? <Separator aria-hidden data-divider /> : null}
                   <CaseRow
                     entry={entry}
                     myMembershipId={current.membership_id}

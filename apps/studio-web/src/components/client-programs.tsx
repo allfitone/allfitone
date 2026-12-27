@@ -41,6 +41,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import {
@@ -339,8 +340,9 @@ function AssignmentPanel({
           <div ref={measuredRef} data-client-program-calendar>
             {compact ? (
               <ul data-client-program-session-cards>
-                {sessions.map((session) => (
+                {sessions.map((session, index) => (
                   <li key={session.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <SessionCard
                       session={session}
                       assignment={assignment}

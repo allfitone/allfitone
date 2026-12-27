@@ -38,6 +38,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -138,18 +139,21 @@ export function ClientBodyProgressScreen() {
           </CardHeader>
           <CardContent>
             <div data-client-body-day-list>
-              {days.map((day) => (
-                <section key={day.day} data-client-body-day>
-                  <h3 data-client-body-day-name>{measuredOnLine(day.day)}</h3>
-                  <dl data-client-body-facts>
-                    {day.rows.map((row) => (
-                      <Fragment key={row.record.id}>
-                        <dt>{metricLabel(row.record.metric_code)}</dt>
-                        <dd data-client-body-measurement>{row.value}</dd>
-                      </Fragment>
-                    ))}
-                  </dl>
-                </section>
+              {days.map((day, index) => (
+                <Fragment key={day.day}>
+                  {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                  <section data-client-body-day>
+                    <h3 data-client-body-day-name>{measuredOnLine(day.day)}</h3>
+                    <dl data-client-body-facts>
+                      {day.rows.map((row) => (
+                        <Fragment key={row.record.id}>
+                          <dt>{metricLabel(row.record.metric_code)}</dt>
+                          <dd data-client-body-measurement>{row.value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  </section>
+                </Fragment>
               ))}
             </div>
             <MoreControl query={measurements} label="Ver más medidas" />
@@ -182,8 +186,9 @@ export function ClientBodyProgressScreen() {
               </Alert>
             ) : (
               <ul data-client-body-photo-list>
-                {shown.map((photo) => (
+                {shown.map((photo, index) => (
                   <li key={photo.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <BodyPhotoEntry
                       photo={photo}
                       open={openPhoto === photo.id}

@@ -26,6 +26,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '@allfitone/react/components/field'
+import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
@@ -158,6 +159,7 @@ export function ClientObservationForm({
 
   return (
     <form data-client-observation-form onSubmit={(event) => void submit(event)}>
+      <Separator aria-hidden data-divider />
       {writable.length > 1 ? (
         <FieldSet data-client-observation-kinds>
           <FieldLegend>Qué estás anotando</FieldLegend>

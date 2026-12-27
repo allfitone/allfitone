@@ -36,6 +36,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@allfitone/react/components/card'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
@@ -232,8 +233,11 @@ function SectionFrame<T extends { id: string }>({
           <Skeleton data-historical-reading-placeholder />
         ) : items.length > 0 ? (
           <ul data-historical-entries>
-            {items.map((item) => (
-              <li key={item.id}>{render(item)}</li>
+            {items.map((item, index) => (
+              <li key={item.id}>
+                {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                {render(item)}
+              </li>
             ))}
           </ul>
         ) : failure === null || failure === 'nothing' ? (

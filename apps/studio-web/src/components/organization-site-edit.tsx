@@ -32,6 +32,7 @@ import {
   FieldLabel,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { Separator } from '@allfitone/react/components/separator'
 import {
   SetupPanel,
   SetupPanelActions,
@@ -262,6 +263,7 @@ export function OrganizationSiteEdit() {
       </SetupPanel>
 
       <section data-site-status-panel aria-labelledby="site-status-title">
+        <Separator aria-hidden data-divider />
         {/* `WorkspaceTitle as="h2"`, like every other section opener in Studio:
             a bare `h2` sized by this app's stylesheet was a rung of its own in
             a scale that already has one. It says what the button says, so the

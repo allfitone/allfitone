@@ -39,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@allfitone/react/components/select'
+import { Separator } from '@allfitone/react/components/separator'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useState, type ReactNode } from 'react'
@@ -129,6 +130,7 @@ export function TemplateStep({
       </div>
 
       <CollapsibleContent>
+        <Separator aria-hidden data-divider />
         <div data-template-step-body>
           <div data-template-step-main>
             {step.movementId ? null : (
@@ -454,6 +456,7 @@ function StrengthFields({
                   </IconButton>
                 ) : null}
               </span>
+              <Separator aria-hidden data-divider />
             </li>
           )
         })}
