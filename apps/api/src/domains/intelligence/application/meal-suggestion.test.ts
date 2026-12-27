@@ -250,6 +250,37 @@ describe('the meal the assistant puts together, as the person asks for it (HU-SP
     expect(JSON.stringify(closed)).not.toContain('Cena de')
   })
 
+  test('T-ITL-API-UNIT-41 when her foods give no other option she is told so, and not to try again', async () => {
+    const rice = food({ foodId: EGGS, productId: null }, 'Arroz blanco', 150, 130, 2.7)
+    const poor: DayLogged = { ...day, foods: [rice] }
+    const offered: DayLogged = {
+      ...day,
+      suggestedToday: [
+        [
+          { foodId: EGGS, productId: null },
+          { foodId: null, productId: TUNA },
+        ],
+      ],
+    }
+    const little: DayLogged = { ...day, energyLeftKcal: 100 }
+    for (const [logged, foods] of [
+      [poor, ['f1']],
+      [offered, ['f1', 'f2']],
+      [little, ['f1', 'f2']],
+    ] as const) {
+      const { service, suggester, closed } = harness(opened(logged))
+      suggester.answer({ title: 'Otra opción', foods: [...foods] }, { input: 700, output: 44 })
+      expect(await service.requestMealSuggestion(asked)).toEqual({
+        outcome: 'nothing-new',
+        suggestion: null,
+      })
+      // Refused, so it takes no place under her ceiling, and with what it cost.
+      expect(closed).toMatchObject([
+        { outcome: 'refused', tokens: { input: 700, output: 44 }, suggestion: null },
+      ])
+    }
+  })
+
   test('T-ITL-API-UNIT-33 while nobody answers for it the capability is closed: nothing is read and nobody is asked', async () => {
     const { service, suggester, closed, read } = harness({ state: 'closed' })
 

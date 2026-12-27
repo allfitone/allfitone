@@ -18,6 +18,11 @@
  * failure and she is told no meal can be put together now. What a refused answer said is
  * never kept and never logged; the run keeps its cost.
  *
+ * **Running out of options is an answer, not a failure.** With few foods logged and the
+ * good combinations already offered, what is left brings little protein or repeats one.
+ * Trying again would end the same, so she is told `nothing-new` and can log other foods.
+ * The run is a refused one like any other, and takes no place under her ceiling.
+ *
  * **Adding it is hers to do, and PostgreSQL's to record.** The device names the
  * suggestion and its zone; what was eaten is what the suggestion kept.
  */
@@ -61,6 +66,9 @@ export interface MealSuggestionService {
 
 /** What PostgreSQL says of a meal it will not keep: a food withdrawn since, or a bad shape. */
 const REFUSED_BY_DATABASE = new Set(['23514', '22023'])
+
+/** Refusals that speak of the foods she has logged, and not of how the model wrote. */
+const OUT_OF_OPTIONS = new Set(['too-little-protein', 'repeated-suggestion', 'over-energy'])
 
 export function createMealSuggestionService(
   database: MealSuggestionDatabase,
@@ -115,6 +123,9 @@ export function createMealSuggestionService(
         })
         // Anything but the suggester's own failure is a defect, and stays visible as one.
         if (!failed) throw cause
+        if (failed.reason !== null && OUT_OF_OPTIONS.has(failed.reason)) {
+          return { outcome: 'nothing-new', suggestion: null }
+        }
         throw new MealSuggestionUnavailable(failed.reason ?? failed.failure)
       }
 

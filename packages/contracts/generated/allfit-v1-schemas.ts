@@ -9962,7 +9962,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     properties: {
       outcome: {
         type: 'string',
-        enum: ['suggested', 'nothing-left', 'nothing-logged'],
+        enum: ['suggested', 'nothing-left', 'nothing-logged', 'nothing-new'],
       },
       suggestion: {
         description: 'Null exactly when no meal was put together.',

@@ -48,7 +48,7 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
         // She lacks 117 g: the plate grows to the size nearest what one meal carries.
         items: [
           { foodId: CHICKEN, productId: null, grams: 190 },
-          { foodId: RICE, productId: null, grams: 250 },
+          { foodId: RICE, productId: null, grams: 200 },
         ],
       },
       model: ROUTED,
@@ -179,7 +179,7 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
         title: 'Pollo con arroz',
         items: [
           { foodId: CHICKEN, productId: null, grams: 190 },
-          { foodId: RICE, productId: null, grams: 250 },
+          { foodId: RICE, productId: null, grams: 200 },
         ],
       },
       model: ROUTED,

@@ -28,6 +28,31 @@ const yogurt: Candidate = {
   energyPer100g: 60,
 }
 
+const beans: Candidate = {
+  ref: 'f5',
+  foodId: 'beans',
+  productId: null,
+  usualGrams: 100,
+  proteinPer100g: 9,
+  energyPer100g: 127,
+}
+const avocado: Candidate = {
+  ref: 'f6',
+  foodId: 'avocado',
+  productId: null,
+  usualGrams: 120,
+  proteinPer100g: 2,
+  energyPer100g: 160,
+}
+const oats: Candidate = {
+  ref: 'f7',
+  foodId: 'oats',
+  productId: null,
+  usualGrams: 60,
+  proteinPer100g: 13,
+  energyPer100g: 389,
+}
+
 const grams = (
   picked: readonly Candidate[],
   proteinG: number,
@@ -58,10 +83,10 @@ describe('how much of each food', () => {
   })
 
   test('T-MSG-UNIT-25: a larger one when she lacks more, and never past what one meal carries', () => {
-    // 1.25 of the plate carries 65.4 g and 1 carries 51.9: sixty is nearer the first.
+    // A quarter more chicken carries 64.3 g with the rice and 1 carries 51.9: sixty is nearer the first.
     expect(A_MEAL_CARRIES_G).toBe(60)
-    expect(grams([chicken, rice], 117, null)).toEqual([190, 250])
-    expect(grams([chicken, rice], 400, null)).toEqual([190, 250])
+    expect(grams([chicken, rice], 117, null)).toEqual([190, 200])
+    expect(grams([chicken, rice], 400, null)).toEqual([190, 200])
   })
 
   test('T-MSG-UNIT-26: it never passes the energy her day has room for', () => {
@@ -102,5 +127,16 @@ describe('how much of each food', () => {
     }
     // Three quarters carry 15 g and the whole 20: seventeen and a half is as far from both.
     expect(grams([even], 17.5, null)).toEqual([75])
+  })
+
+  test('T-MSG-UNIT-40: only what brings the protein grows past what she usually has', () => {
+    // Twice her beans and her usual avocado: twice both was 240 g of avocado in a snack.
+    expect(grams([beans, avocado], 78, null)).toEqual([200, 120])
+    expect(grams([avocado, beans], 78, null)).toEqual([120, 200])
+  })
+
+  test('T-MSG-UNIT-41: with nothing rich in protein, the one that carries the most grows', () => {
+    // Twice the oats carry 16 g; the avocado stays, though it has some protein too.
+    expect(grams([oats, avocado], 78, null)).toEqual([120, 120])
   })
 })

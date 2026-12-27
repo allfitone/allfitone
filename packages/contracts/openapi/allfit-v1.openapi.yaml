@@ -13875,7 +13875,10 @@ paths:
         A day whose goal has no protein to reach, that already reached it or that has
         no energy left for a meal answers 200 with `outcome` `nothing-left`; a person
         who has logged no food of the catalogue, `nothing-logged`. Neither asks a
-        model. When the model does not answer, or its answer is not one a person may
+        model. When what was chosen among her foods brings too little protein, does
+        not fit her day or was already offered, the answer is 200 with `nothing-new`:
+        asking again would end the same until she logs other foods, and the try does
+        not count toward the ceiling. When the model does not answer, or its answer is not one a person may
         be shown, the answer is 503 and nothing is kept: no meal is made up in its
         place, and the try does not count toward the ceiling.
 
@@ -33298,7 +33301,7 @@ components:
       properties:
         outcome:
           type: string
-          enum: [suggested, nothing-left, nothing-logged]
+          enum: [suggested, nothing-left, nothing-logged, nothing-new]
         suggestion:
           description: Null exactly when no meal was put together.
           oneOf:

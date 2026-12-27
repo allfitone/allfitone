@@ -360,6 +360,10 @@ export const assistant = {
       body: 'La armo con alimentos del catálogo que ya registraste. Registra una comida buscando sus alimentos y vuelve a pedírmela.',
       action: 'Registrar una comida',
     },
+    nothingNew: {
+      title: 'No tengo otra opción para hoy',
+      body: 'Con los alimentos que has registrado no me sale otra comida con suficiente proteína. Registra otros y te armo más.',
+    },
     needsConsent: {
       title: 'Necesito tu autorización',
       body: 'Para armarte una comida leo lo que registras. Autorízame y vuelve a pedirla.',

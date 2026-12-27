@@ -217,6 +217,16 @@ describe('mealView', () => {
     // Nothing asked yet and nothing answered: the screen is about to ask.
     expect(mealView({ asking: false, outcome: undefined, type: 'lunch' }, es).mark).toBe('thinking')
   })
+
+  test('T-SPC-UNIT-1011 out of options is no alert: it says what to log, and never to try again', () => {
+    const outcome = mealOutcome({ outcome: 'nothing-new', suggestion: null })
+    for (const text of [es, en]) {
+      const view = mealView({ asking: false, outcome, type: 'snack' }, text)
+      expect(view).toMatchObject({ mark: undefined, actions: ['log'] })
+      expect(view.body).toBe(text.assistant.meal.nothingNew.body)
+    }
+    expect(es.assistant.meal.nothingNew.title).toBe('No tengo otra opción para hoy')
+  })
 })
 
 describe('mealFigures', () => {

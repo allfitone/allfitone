@@ -87,6 +87,8 @@ export type MealOutcome =
   | { readonly kind: 'suggested'; readonly suggestion: MealSuggestion }
   | { readonly kind: 'nothing-left' }
   | { readonly kind: 'nothing-logged' }
+  /** Her foods give no other option: trying again would end the same. */
+  | { readonly kind: 'nothing-new' }
   | { readonly kind: 'needs-consent' }
   | { readonly kind: 'needs-plan' }
   | { readonly kind: 'ceiling' }
@@ -149,6 +151,8 @@ export function mealView(input: MealInput, text: Dictionary): MealView {
       return { ...plain, ...words.nothingLeft, actions: [] }
     case 'nothing-logged':
       return { ...plain, ...said(words.nothingLogged), actions: ['log'] }
+    case 'nothing-new':
+      return { ...plain, ...words.nothingNew, actions: ['log'] }
     case 'needs-consent':
       return { ...plain, ...said(words.needsConsent), actions: ['authorize'] }
     case 'needs-plan':

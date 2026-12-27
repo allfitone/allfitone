@@ -340,6 +340,10 @@ export const assistant: Dictionary['assistant'] = {
       body: "I make it from catalogue foods you've already logged. Log a meal by searching its foods and ask me again.",
       action: 'Log a meal',
     },
+    nothingNew: {
+      title: "I don't have another option for today",
+      body: "The foods you've logged don't give me another meal with enough protein. Log others and I'll make you more.",
+    },
     needsConsent: {
       title: 'I need your authorization',
       body: 'To put a meal together I read what you log. Authorize me and ask again.',
