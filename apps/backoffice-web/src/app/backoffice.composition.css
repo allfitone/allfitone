@@ -524,12 +524,24 @@
 /* What each function may spend in a day: the name, and beside it the sentence. */
 [data-spend-ceilings] {
   display: grid;
-  gap: var(--afo-space-2);
-  margin: 0;
+  gap: var(--afo-space-3);
+  margin-block-start: var(--afo-space-5);
   font-size: var(--afo-font-size-sm);
 }
 
-[data-spend-ceilings] > div {
+[data-spend-ceilings] h3 {
+  margin: 0;
+  font-size: var(--afo-font-size-md);
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+[data-spend-ceilings] dl {
+  display: grid;
+  gap: var(--afo-space-2);
+  margin: 0;
+}
+
+[data-spend-ceilings] dl > div {
   display: flex;
   flex-wrap: wrap;
   gap: var(--afo-space-1) var(--afo-space-3);

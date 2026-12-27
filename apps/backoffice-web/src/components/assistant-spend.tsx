@@ -153,14 +153,17 @@ function Spend({ spend }: { spend: AssistantSpend }) {
         </Table>
       ) : null}
 
-      <dl data-spend-ceilings>
-        {ceilingRows(spend).map((row) => (
-          <div key={row.role} data-spend-ceiling={row.role}>
-            <dt>{row.label}</dt>
-            <dd>{row.detail}</dd>
-          </div>
-        ))}
-      </dl>
+      <section data-spend-ceilings aria-labelledby="spend-ceilings">
+        <h3 id="spend-ceilings">Lo que puede gastar cada función en un día</h3>
+        <dl>
+          {ceilingRows(spend).map((row) => (
+            <div key={row.role} data-spend-ceiling={row.role}>
+              <dt>{row.label}</dt>
+              <dd>{row.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </>
   )
 }

@@ -57,8 +57,22 @@ describe('what Spot spends (HU-BO-041)', () => {
 
   test('T-BO-UNIT-SPEND-05 a ceiling says what was spent of it, and what has none says so', () => {
     expect(ceilingRows(spend).map(({ label, detail }) => `${label}: ${detail}`)).toEqual([
-      'Propuestas y avisos: Hasta USD\u00a05,00 al día. Hoy: Menos de USD\u00a00,01.',
-      'Resumen semanal: Sin tope diario. Hoy: USD\u00a00,00.',
+      'Propuestas y avisos: Hasta USD\u00a05,00. Hoy: menos de USD\u00a00,01.',
+      'Resumen semanal: Sin tope. Hoy: USD\u00a00,00.',
+    ])
+  })
+
+  test('T-BO-UNIT-SPEND-07 the ceiling nearest to be reached today is read first', () => {
+    const busy = {
+      ...spend,
+      ceilings: [
+        { role: 'meal-suggestion', today_usd: 0.05, usd_a_day: 5 },
+        { role: 'signal-response', today_usd: 0.41, usd_a_day: 5 },
+      ],
+    }
+    expect(ceilingRows(busy).map(({ role }) => role)).toEqual([
+      'signal-response',
+      'meal-suggestion',
     ])
   })
 

@@ -151,10 +151,10 @@ test('the bill says what Spot cost this month, by function and model, and what m
     'Menos de USD\u00a00,01',
   )
   await expect(page.locator('[data-spend-ceiling="signal-response"]')).toContainText(
-    'Hasta USD\u00a05,00 al día. Hoy: USD\u00a00,41.',
+    'Hasta USD\u00a05,00. Hoy: USD\u00a00,41.',
   )
   await expect(page.locator('[data-spend-ceiling="weekly-summary"]')).toContainText(
-    'Sin tope diario',
+    'Sin tope. Hoy: menos de USD\u00a00,01.',
   )
 
   fixture.assistantSpend = {

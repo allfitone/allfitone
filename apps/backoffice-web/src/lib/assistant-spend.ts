@@ -78,16 +78,19 @@ export interface CeilingRow {
   detail: string
 }
 
-/** What each role may spend in a day, and what happens when it gets there. */
+/** What each role may spend in a day and has spent of it, whoever spent the most first. */
 export function ceilingRows(spend: AssistantSpend): CeilingRow[] {
-  return spend.ceilings.map(({ role, today_usd: today, usd_a_day: ceiling }) => ({
-    role,
-    label: roleName(role),
-    detail:
-      ceiling === null
-        ? `Sin tope diario. Hoy: ${usd(today)}.`
-        : `Hasta ${usd(ceiling)} al día. Hoy: ${usd(today)}.`,
-  }))
+  return [...spend.ceilings]
+    .sort((one, other) => other.today_usd - one.today_usd)
+    .map(({ role, today_usd: today, usd_a_day: ceiling }) => {
+      const spent = usd(today).replace(/^Menos/, 'menos')
+      return {
+        role,
+        label: roleName(role),
+        detail:
+          ceiling === null ? `Sin tope. Hoy: ${spent}.` : `Hasta ${usd(ceiling)}. Hoy: ${spent}.`,
+      }
+    })
 }
 
 export function spendMessage(code: string): string {
