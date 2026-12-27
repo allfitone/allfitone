@@ -1,3 +1,4 @@
+import { typed } from './day-field'
 import { expect, test, type Page } from '@playwright/test'
 
 import {
@@ -116,10 +117,10 @@ test('a start that already passed is refused before anything is sent', async ({ 
 
   await page.getByLabel('Correo electrónico').fill('ana@example.test')
   await chooseTheProgram(page)
-  await page.getByLabel('Empieza').fill('2020-01-01')
+  await page.getByLabel('Empieza').fill(typed('2020-01-01'))
   await page.getByRole('button', { name: 'Enviar invitación' }).click()
 
-  await expect(page.getByText(/Esa fecha ya pasó/)).toBeVisible()
+  await expect(page.getByText(/^Escribe una fecha desde el /)).toBeVisible()
   expect(fixture.requests.some((request) => request.method === 'POST')).toBe(false)
 })
 
@@ -149,7 +150,7 @@ test('the invitation carries the three fields and the raised level', async ({ pa
 
   await page.getByLabel('Correo electrónico').fill('ana@example.test')
   await chooseTheProgram(page)
-  await page.getByLabel('Empieza').fill(START)
+  await page.getByLabel('Empieza').fill(typed(START))
   await page.getByRole('button', { name: 'Enviar invitación' }).click()
 
   await expect(page.getByText('La invitación va en camino')).toBeVisible()
@@ -186,7 +187,7 @@ test('the confirmation names the three conditions the program needs', async ({ p
 
   await page.getByLabel('Correo electrónico').fill('ana@example.test')
   await chooseTheProgram(page)
-  await page.getByLabel('Empieza').fill(START)
+  await page.getByLabel('Empieza').fill(typed(START))
   await page.getByRole('button', { name: 'Enviar invitación' }).click()
 
   await expect(page.getByText('Programa propuesto')).toBeVisible()
@@ -206,7 +207,7 @@ test('a version retired mid-form is explained as a stale list', async ({ page })
 
   await page.getByLabel('Correo electrónico').fill('ana@example.test')
   await chooseTheProgram(page)
-  await page.getByLabel('Empieza').fill(START)
+  await page.getByLabel('Empieza').fill(typed(START))
   await page.getByRole('button', { name: 'Enviar invitación' }).click()
 
   await expect(page.getByText(/haya retirado esa versión/)).toBeVisible()

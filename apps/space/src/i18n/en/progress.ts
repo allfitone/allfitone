@@ -88,6 +88,13 @@ export const progress: Dictionary['progress'] = {
       sampleMovements: ['Squat', 'Bench press', 'Barbell row'],
     },
   },
+  tab: {
+    loading: 'Loading your progress',
+    fullAnalysis: 'See the full analysis',
+    measuresLocked: 'Chest, waist, arm and more',
+    photosLocked: 'Compare them side by side',
+    weightSpoken: (weight, line) => `Weight: ${weight}. ${line}`,
+  },
   share: {
     title: { week: 'Share your week', month: 'Share your month' },
     loadFailed: "We couldn't prepare your cards. Please try again.",

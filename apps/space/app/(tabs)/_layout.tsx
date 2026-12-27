@@ -1,5 +1,5 @@
 /**
- * The three places you go, as a navigator rather than a pile.
+ * The five places you go, as a navigator rather than a pile.
  *
  * They used to be plain `Stack` screens reached with `router.push` and
  * `router.replace`, which meant every visit unmounted the last one and asked the API
@@ -23,24 +23,30 @@
  * this file says where each destination leads.
  *
  * Every destination leads somewhere now: Comida got its screen with nutrition
- * (ADR-040), and Progreso left the bar (1 Oct 2026).
+ * (ADR-040). Progreso left the bar on 1 Oct 2026 and came back on 26 Dec 2026, when
+ * the bar grew to five: Entrenamiento, Comida, Inicio in the centre, Progreso, Perfil.
+ *
+ * **Inicio is the centre and the start.** The app opens on it, Android's back button
+ * returns to it before leaving, and the bar draws it with the brand's «1».
  */
 
 import { useTheme } from '@allfitone/react-native/theme'
-import { usePathname, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useFocusEffect, usePathname, useRouter } from 'expo-router'
+import { useCallback, useEffect, useState } from 'react'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
 
+import { resumeImport } from '../../src/client/history-import-transport'
+import { takeSharedFile } from '../../src/client/shared-file'
 import { Tab, TabBar } from '../../src/components/tab-bar'
 import { TabScene } from '../../src/components/tab-entrance'
 import { useText } from '../../src/i18n/use-text'
 
 // The destinations in the bar's order, for the drop that is dragged between them.
-const PATHS = ['/today', '/train', '/food', '/profile'] as const
+const PATHS = ['/train', '/food', '/today', '/progress', '/profile'] as const
 const WARM_AFTER_MS = 1200
 
-// Android's back button goes to the first tab and then leaves. Unnamed, the first was the
-// first by alphabet, so back on Hoy opened Comida (TECH-427).
+// Android's back button goes to this tab and then leaves. Unnamed, it was the first by
+// alphabet, so back on Inicio opened Comida (TECH-427). Named, the bar's order is free.
 export const unstable_settings = { initialRouteName: 'today' }
 
 export default function TabsLayout() {
@@ -59,6 +65,16 @@ export default function TabsLayout() {
     const timer = setTimeout(() => setWarm(true), WARM_AFTER_MS)
     return () => clearTimeout(timer)
   }, [])
+  // A history import the app was closed in the middle of goes on by itself (ADR-044 §5).
+  useEffect(() => {
+    void resumeImport()
+  }, [])
+  // A file shared from another app waited while the app decided where to go: now it is in.
+  useFocusEffect(
+    useCallback(() => {
+      if (takeSharedFile()) router.push('/history-import')
+    }, [router]),
+  )
 
   return (
     // The canvas behind the screens, so one arriving fades over it and not over white.
@@ -84,9 +100,6 @@ export default function TabsLayout() {
             if (next) router.navigate(next)
           }}
         >
-          <TabTrigger name="today" href="/today" asChild>
-            <Tab icon="home" label={tabs.today} active={path === '/today'} />
-          </TabTrigger>
           <TabTrigger name="train" href="/train" asChild>
             <Tab icon="training" label={tabs.train} active={path === '/train'} />
           </TabTrigger>
@@ -94,6 +107,12 @@ export default function TabsLayout() {
               obturador prometía una foto que no es lo que abre. */}
           <TabTrigger name="food" href="/food" asChild>
             <Tab icon="nutrition" label={tabs.food} active={path === '/food'} />
+          </TabTrigger>
+          <TabTrigger name="today" href="/today" asChild>
+            <Tab icon="mark" label={tabs.today} active={path === '/today'} />
+          </TabTrigger>
+          <TabTrigger name="progress" href="/progress" asChild>
+            <Tab icon="progress" label={tabs.progress} active={path === '/progress'} />
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
             <Tab icon="person" label={tabs.profile} active={path === '/profile'} />

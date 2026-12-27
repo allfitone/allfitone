@@ -27,6 +27,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
 import {
@@ -37,15 +38,18 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 
 import { organizationTypeLabel } from './membership-selector'
+import { OrganizationAssistant } from './organization-assistant'
 import { OrganizationClosure } from './organization-closure'
 import { useOrganizationContext } from './organization-context'
 import { WorkspacePageHeader } from './workspace-page-header'
+import { canSetAssistantMaximum } from '@/lib/assistant-settings'
 import { canCloseOrganization, closureBlockedReason } from '@/lib/organization-closure'
 import { partitionSites, siteStatusLabel } from '@/lib/organization-details'
 import { canManageOrganization } from '@/lib/organization-profile'
@@ -166,6 +170,13 @@ export function OrganizationDetails() {
         }
       />
 
+      {organizationIsActive && canSetAssistantMaximum(current.roles, rolesQuery.data?.items) ? (
+        <OrganizationAssistant
+          organizationId={current.organization_id}
+          organizationName={organization.display_name}
+        />
+      ) : null}
+
       {/* Last, and only for the owner: a destructive action belongs at the end
           of what it destroys, never beside the link that edits it. An already
           closed organization is not offered it again. */}
@@ -202,6 +213,7 @@ function SitesSection({
       data-organization-sites
       aria-labelledby="organization-sites-title"
     >
+      <Separator aria-hidden data-divider />
       <header data-workspace-section-heading>
         <div data-workspace-section-heading-text>
           <WorkspaceTitle as="h2" id="organization-sites-title">
@@ -301,7 +313,9 @@ function SiteRow({ site, editPath }: { site: OrganizationSite; editPath: string 
     >
       <div data-organization-site-identity>
         <strong data-organization-site-name>{site.name}</strong>
-        <span data-organization-site-address>{site.address ?? 'Sin dirección registrada'}</span>
+        <Text as="span" size="sm" color="muted" data-organization-site-address>
+          {site.address ?? 'Sin dirección registrada'}
+        </Text>
       </div>
       <Badge variant={site.status === 'active' ? 'success' : 'secondary'}>
         {siteStatusLabel(site.status)}
@@ -348,7 +362,9 @@ function SiteTableRow({
         <strong data-organization-site-name>{site.name}</strong>
       </TableCell>
       <TableCell>
-        <span data-organization-site-address>{site.address ?? 'Sin dirección registrada'}</span>
+        <Text as="span" size="sm" color="muted" data-organization-site-address>
+          {site.address ?? 'Sin dirección registrada'}
+        </Text>
       </TableCell>
       <TableCell>
         <Badge variant={site.status === 'active' ? 'success' : 'secondary'}>
@@ -386,8 +402,12 @@ function DetailFact({
 }) {
   return (
     <div data-organization-fact>
-      <dt>{label}</dt>
-      <dd {...(absent ? { 'data-fact-absent': '' } : {})}>{value}</dd>
+      <Text as="dt" size="sm" color="muted">
+        {label}
+      </Text>
+      <Text as="dd" color={absent ? 'muted' : 'primary'}>
+        {value}
+      </Text>
     </div>
   )
 }

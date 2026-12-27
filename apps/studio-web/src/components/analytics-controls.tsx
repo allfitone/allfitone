@@ -1,6 +1,8 @@
 'use client'
 
-import { Button } from '@allfitone/react/components/button'
+import { Button, buttonVariants } from '@allfitone/react/components/button'
+import { Card, CardContent, CardTitle } from '@allfitone/react/components/card'
+import { Text } from '@allfitone/react/components/text'
 import { ANALYTICS_PRIVACY_NOTICE_URL } from '@allfitone/telemetry'
 import { usePathname } from 'next/navigation'
 import { useReportWebVitals } from 'next/web-vitals'
@@ -170,30 +172,39 @@ export function AnalyticsControls({
       aria-label={copy.label}
     >
       {open ? (
-        <div data-analytics-panel ref={panel} tabIndex={-1}>
-          <strong data-analytics-title>{copy.title}</strong>
-          <p data-analytics-text>{copy.text}</p>
-          <a
-            data-analytics-notice-link
-            href={ANALYTICS_PRIVACY_NOTICE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {copy.notice}
-          </a>
-          {telemetry.privacySignalDenied ? (
-            <p data-analytics-signal>{copy.privacySignal}</p>
-          ) : (
-            <div data-analytics-actions>
-              <Button type="button" size="sm" variant="outline" onClick={() => decide('granted')}>
-                {copy.allow}
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => decide('denied')}>
-                {copy.deny}
-              </Button>
-            </div>
-          )}
-        </div>
+        <Card size="sm" data-analytics-panel ref={panel} tabIndex={-1}>
+          <CardContent data-analytics-body>
+            <CardTitle data-analytics-title>{copy.title}</CardTitle>
+            <Text size="sm" data-analytics-text>
+              {copy.text}
+            </Text>
+            <a
+              data-analytics-notice-link
+              data-slot="button"
+              data-variant="link"
+              className={buttonVariants({ variant: 'link', size: 'sm' })}
+              href={ANALYTICS_PRIVACY_NOTICE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {copy.notice}
+            </a>
+            {telemetry.privacySignalDenied ? (
+              <Text size="sm" data-analytics-signal>
+                {copy.privacySignal}
+              </Text>
+            ) : (
+              <div data-analytics-actions>
+                <Button type="button" size="sm" variant="outline" onClick={() => decide('granted')}>
+                  {copy.allow}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => decide('denied')}>
+                  {copy.deny}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       ) : (
         // This control is fixed to the viewport, so it lands on whatever the
         // page happens to put behind it. An outline variant is transparent and

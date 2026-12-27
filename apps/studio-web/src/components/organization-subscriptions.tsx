@@ -64,10 +64,11 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { IconButton } from '@allfitone/react/components/icon-button'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
 import {
   Table,
   TableBody,
@@ -76,6 +77,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -265,16 +267,17 @@ export function OrganizationSubscriptions() {
       <SummaryFigures summary={summary} />
 
       <div data-billing-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label="Buscar persona"
-          placeholder="Buscar persona…"
-          value={filters.term}
-          onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-          data-billing-search
-        />
+        <div data-billing-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label="Buscar persona"
+            placeholder="Buscar persona…"
+            clearLabel="Borrar la búsqueda"
+            value={filters.term}
+            onValueChange={(term) => setFilters({ ...filters, term })}
+          />
+        </div>
         <ToggleGroup
           value={[filters.status]}
           onValueChange={chooseState}
@@ -419,26 +422,22 @@ export function OrganizationSubscriptions() {
  */
 function SummaryFigures({ summary }: { summary: BillingSummary }) {
   return (
-    <dl data-billing-summary>
-      <Figure name="active" label="Al día" value={summary.active} />
-      <Figure name="suspended" label="En pausa" value={summary.suspended} />
-      <Figure name="ended" label="Terminadas" value={summary.ended} />
+    <div data-billing-summary>
+      <StatStrip>
+        <StatStripItem data-billing-figure="active" label="Al día" value={summary.active} />
+        <StatStripItem data-billing-figure="suspended" label="En pausa" value={summary.suspended} />
+        <StatStripItem data-billing-figure="ended" label="Terminadas" value={summary.ended} />
+      </StatStrip>
       {summary.monthly ? (
-        <Figure
-          name="monthly"
-          label="Suman al mes"
-          value={formatAmount(summary.monthly.amountMinor, summary.monthly.currencyCode)}
-        />
+        // Its own strip: seven digits do not fit a quarter of a phone.
+        <StatStrip>
+          <StatStripItem
+            data-billing-figure="monthly"
+            label="Suman al mes"
+            value={formatAmount(summary.monthly.amountMinor, summary.monthly.currencyCode)}
+          />
+        </StatStrip>
       ) : null}
-    </dl>
-  )
-}
-
-function Figure({ name, label, value }: { name: string; label: string; value: number | string }) {
-  return (
-    <div data-billing-figure={name}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
     </div>
   )
 }
@@ -460,7 +459,9 @@ function Consequences({
   return (
     <div data-billing-consequences>
       <section aria-labelledby={happensId} data-billing-consequence="happens">
-        <h3 id={happensId}>Qué pasa</h3>
+        <Text as="h3" role="label" size="xs" color="muted" uppercase id={happensId}>
+          Qué pasa
+        </Text>
         <ul>
           {happens.map((line) => (
             <li key={line}>{line}</li>
@@ -468,7 +469,9 @@ function Consequences({
         </ul>
       </section>
       <section aria-labelledby={staysId} data-billing-consequence="stays">
-        <h3 id={staysId}>Qué no cambia</h3>
+        <Text as="h3" role="label" size="xs" color="muted" uppercase id={staysId}>
+          Qué no cambia
+        </Text>
         <ul>
           {stays.map((line) => (
             <li key={line}>{line}</li>
@@ -498,7 +501,9 @@ function SubscriptionRow({ subscription, onAct }: SubscriptionEntryProps) {
       </TableCell>
       <TableCell>
         {subscription.plan_name}
-        <span data-billing-amount>{price(subscription)}</span>
+        <Text as="span" size="xs" color="muted" data-billing-amount>
+          {price(subscription)}
+        </Text>
       </TableCell>
       <TableCell>
         <StateBadge status={subscription.status} />
@@ -526,9 +531,9 @@ function SubscriptionCard({ subscription, onAct }: SubscriptionEntryProps) {
             <strong role="heading" aria-level={3} data-billing-name>
               {subscription.person_name}
             </strong>
-            <span data-billing-amount>
+            <Text as="span" size="xs" color="muted" data-billing-amount>
               {subscription.plan_name} · {price(subscription)}
-            </span>
+            </Text>
           </div>
         </div>
         {hasActions ? (
@@ -539,7 +544,9 @@ function SubscriptionCard({ subscription, onAct }: SubscriptionEntryProps) {
       </CardHeader>
       <CardFooter data-billing-card-foot>
         <StateBadge status={subscription.status} />
-        <span data-billing-card-date>{cardDateLine(subscription)}</span>
+        <Text as="span" size="xs" color="muted" data-billing-card-date>
+          {cardDateLine(subscription)}
+        </Text>
       </CardFooter>
     </Card>
   )

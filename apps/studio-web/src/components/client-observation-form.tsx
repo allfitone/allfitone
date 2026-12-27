@@ -26,7 +26,9 @@ import {
   FieldLegend,
   FieldSet,
 } from '@allfitone/react/components/field'
+import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useQueryClient } from '@tanstack/react-query'
@@ -158,6 +160,7 @@ export function ClientObservationForm({
 
   return (
     <form data-client-observation-form onSubmit={(event) => void submit(event)}>
+      <Separator aria-hidden data-divider />
       {writable.length > 1 ? (
         <FieldSet data-client-observation-kinds>
           <FieldLegend>Qué estás anotando</FieldLegend>
@@ -181,7 +184,9 @@ export function ClientObservationForm({
           </FieldDescription>
         </FieldSet>
       ) : (
-        <p data-client-observation-kind-note>{observationCategoryNote(category)}</p>
+        <Text size="sm" color="muted" data-client-observation-kind-note>
+          {observationCategoryNote(category)}
+        </Text>
       )}
 
       <FieldSet data-client-observation-provenance>

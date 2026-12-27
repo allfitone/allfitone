@@ -4,6 +4,7 @@
  */
 
 import { Badge } from '@allfitone/react/components/badge'
+import { Text } from '@allfitone/react/components/text'
 import type { ReactNode } from 'react'
 
 import { RELATION_LABEL } from '@/lib/movement-form'
@@ -52,15 +53,21 @@ export function MovementDetails({
       {edited ? null : (
         <>
           <div>
-            <dt>Disciplina</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Disciplina
+            </Text>
             <dd>{disciplineName(movement.discipline_code, disciplines)}</dd>
           </div>
           <div>
-            <dt>Otros nombres</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Otros nombres
+            </Text>
             <dd>{movement.aliases.length > 0 ? movement.aliases.join(', ') : 'Ninguno'}</dd>
           </div>
           <div>
-            <dt>Variante de</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Variante de
+            </Text>
             <dd>
               {movement.variant_of
                 ? `${RELATION_LABEL[movement.variant_of.relation]} de ${movement.variant_of.name}${movement.variant_of.note ? `: ${movement.variant_of.note}` : ''}`
@@ -70,12 +77,16 @@ export function MovementDetails({
         </>
       )}
       <div>
-        <dt>Equipo</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Equipo
+        </Text>
         <dd>{movement.equipment.length > 0 ? movement.equipment.join(', ') : 'Ninguno'}</dd>
       </div>
       {movement.scope === 'organization' ? (
         <div>
-          <dt>Uso</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Uso
+          </Text>
           <dd>
             {movement.name_locked
               ? 'Una versión publicada lo usa'

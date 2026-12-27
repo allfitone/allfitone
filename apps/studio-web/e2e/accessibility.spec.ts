@@ -254,6 +254,13 @@ test.describe('layout', () => {
               const right = children[index + 1]
               if (!left || !right) continue
 
+              // Clipped to a pixel for screen readers, like a chart's table: nobody sees it.
+              const clipped = [left, right].some((element) => {
+                const { width, height } = element.getBoundingClientRect()
+                return width <= 1 && height <= 1
+              })
+              if (clipped) continue
+
               const leftText = (left.textContent ?? '').trim()
               const rightText = (right.textContent ?? '').trim()
               if (!leftText || !rightText) continue

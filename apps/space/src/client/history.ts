@@ -108,8 +108,9 @@ export function historyDetail(
   words: HistoryWords,
 ): string {
   const parts = [
-    // A free session already says so in its name; the line repeats it only under a title.
-    row.is_free && row.title !== null ? words.freeSession : null,
+    // A free session says so in its name; the line repeats it only under a title.
+    // An imported one has no plan either, but it was not trained off one here.
+    row.is_free && row.source === null && row.title !== null ? words.freeSession : null,
     `${String(Math.round(row.duration_seconds / 60))} min`,
     row.work_sets > 0 ? words.history.setsCount(row.work_sets) : null,
     row.total_volume_kg === null

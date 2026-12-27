@@ -43,6 +43,10 @@ export interface WorkingSet {
   readonly previous: string
   /** That weight alone, for filling the set when it is ticked empty. */
   readonly previousLoad?: string | undefined
+  /** What the routine asks of this set, whatever was typed over it; absent asks nothing. */
+  readonly targetReps?: number | undefined
+  /** The load it asks for, as the field shows it. */
+  readonly targetLoad?: string | undefined
   /** Proposed by the routine and changed by whoever trained it (ADR-033). */
   readonly kind: SetKind
   /** How hard it felt, 1 to 10. Absent is undeclared, never zero. */
@@ -75,7 +79,7 @@ export function loadInput(value: number, from: MassUnit, unit: MassUnit): string
 }
 
 /** A typed load, with either decimal mark; null for anything that is not one. */
-function typedLoad(text: string): number | null {
+export function typedLoad(text: string): number | null {
   const typed = withoutStray(text.trim())
   const value = Number(typed.replace(',', '.'))
   return typed === '' || !Number.isFinite(value) ? null : value
@@ -102,7 +106,7 @@ export function withoutStray(text: string): string {
 }
 
 /** Whole, because half a repetition is not done; an older copy may still hold one. */
-function typedReps(text: string): number {
+export function typedReps(text: string): number {
   return Number(withoutStray(repsTyped(text.trim())))
 }
 
@@ -153,6 +157,9 @@ interface Source {
   readonly sets?: readonly {
     kind: SetKind
     target_reps: number | null
+    /** Absent from a server older than the routine's loads. */
+    target_load_value?: number | null
+    target_load_unit_code?: string | null
   }[]
 }
 
@@ -166,10 +173,21 @@ function targetSets(step: Source): number {
   return typeof sets === 'number' && sets > 0 ? sets : DEFAULT_SETS
 }
 
-function targetReps(step: Source): string {
+function targetReps(step: Source): number | undefined {
   const target = (step.target ?? {}) as Record<string, unknown>
   const reps = target.target_reps
-  return typeof reps === 'number' ? String(reps) : ''
+  return typeof reps === 'number' ? reps : undefined
+}
+
+/** The load the routine asks of one set, in the unit the session is typed in (TECH-432). */
+function askedLoad(
+  asked: NonNullable<Source['sets']>[number] | undefined,
+  unit: MassUnit,
+): string | undefined {
+  const value = asked?.target_load_value
+  if (typeof value !== 'number' || value <= 0) return undefined
+  const code = asked?.target_load_unit_code
+  return loadInput(value, isMassUnit(code) ? code : 'kg', unit)
 }
 
 /**
@@ -301,14 +319,19 @@ function rowsFor(
   for (let index = 0; index < rows; index += 1) {
     const recorded = done[index]
     const asked = prescribed[index]
-    const askedReps = asked ? (asked.target_reps === null ? '' : String(asked.target_reps)) : reps
+    const askedReps = asked ? (asked.target_reps ?? undefined) : reps
+    const load = askedLoad(asked, reading.unit)
     sets.push({
       order: after + index + 1,
-      ...recordedLoad(recorded, reading.unit),
+      ...(recorded ? recordedLoad(recorded, reading.unit) : { load: load ?? '' }),
+      targetReps: askedReps,
+      targetLoad: load,
       reps:
         recorded && typeof recorded.achieved_reps === 'number'
           ? String(recorded.achieved_reps)
-          : askedReps,
+          : askedReps === undefined
+            ? ''
+            : String(askedReps),
       done: recorded !== undefined,
       previous: previousLabel(source, index, reading),
       previousLoad: previousLoadOf(source, index, reading.unit),
@@ -558,6 +581,8 @@ export function withExtraSet(
               reps: last?.reps ?? '',
               done: false,
               previous: '—',
+              targetReps: last?.kind === 'warmup' ? undefined : last?.targetReps,
+              targetLoad: last?.kind === 'warmup' ? undefined : last?.targetLoad,
               kind: last === undefined || last.kind === 'warmup' ? ('normal' as const) : last.kind,
             },
           ]

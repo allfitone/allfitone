@@ -29,6 +29,7 @@ import { Spinner } from '@allfitone/react/components/spinner'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 
 import { useOrganizationContext } from '@/components/organization-context'
@@ -152,12 +153,22 @@ function HistoryEntry({
        */}
       <time dateTime={event.occurred_at} data-relationship-history-when>
         <span data-history-date>{DATE_FORMATTER.format(occurred)}</span>
-        <span data-history-time>{TIME_FORMATTER.format(occurred)}</span>
+        <Text as="span" size="sm" color="muted" data-history-time>
+          {TIME_FORMATTER.format(occurred)}
+        </Text>
       </time>
       <div data-relationship-history-what>
         <p data-history-title>{historyEventTitle(event, personName)}</p>
-        {reason ? <p data-history-reason>«{reason}»</p> : null}
-        {elsewhere ? <p data-history-note>{elsewhere}</p> : null}
+        {reason ? (
+          <Text size="sm" color="muted" data-history-reason>
+            «{reason}»
+          </Text>
+        ) : null}
+        {elsewhere ? (
+          <Text size="sm" color="muted" data-history-note>
+            {elsewhere}
+          </Text>
+        ) : null}
       </div>
     </article>
   )

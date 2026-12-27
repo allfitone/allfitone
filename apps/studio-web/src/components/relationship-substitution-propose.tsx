@@ -32,8 +32,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@allfitone/react/components/dialog'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
+import { Field, FieldDescription, FieldLabel } from '@allfitone/react/components/field'
 import {
   Select,
   SelectContent,
@@ -42,9 +41,11 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 
+import { DayField } from './day-field'
 import {
   proposalRefusalDescription,
   proposalRefusalFor,
@@ -162,10 +163,10 @@ export function RelationshipSubstitutionPropose({
         </DialogHeader>
 
         {nobodyElse ? (
-          <p data-relationship-no-other-coaches>
+          <Text size="sm" color="muted" data-relationship-no-other-coaches>
             No hay otro entrenador activo en esta organización que pueda cubrir. Invita a uno desde
             Equipo.
-          </p>
+          </Text>
         ) : (
           <>
             <Field>
@@ -198,51 +199,33 @@ export function RelationshipSubstitutionPropose({
             </Field>
 
             <div data-relationship-substitution-dates>
-              <Field data-invalid={problem === 'missing-start'}>
-                <FieldLabel htmlFor={startFieldId}>Desde</FieldLabel>
-                <Input
-                  id={startFieldId}
-                  type="date"
-                  value={startsOn}
-                  min={today}
-                  aria-invalid={problem === 'missing-start'}
-                  onChange={(event) => {
-                    setStartsOn(event.target.value)
-                    setProblem(null)
-                  }}
-                />
-              </Field>
-              <Field
-                data-invalid={
-                  problem === 'missing-end' ||
-                  problem === 'ends-before-start' ||
-                  problem === 'ends-in-past'
+              <DayField
+                id={startFieldId}
+                label="Desde"
+                value={startsOn}
+                min={today}
+                error={problem === 'missing-start' ? windowProblemMessage(problem) : undefined}
+                onChange={(day) => {
+                  setStartsOn(day)
+                  setProblem(null)
+                }}
+                onEdit={() => setProblem(null)}
+              />
+              <DayField
+                id={endFieldId}
+                label="Hasta"
+                value={endsOn}
+                min={startsOn || today}
+                error={
+                  problem && problem !== 'missing-start' ? windowProblemMessage(problem) : undefined
                 }
-              >
-                <FieldLabel htmlFor={endFieldId}>Hasta</FieldLabel>
-                <Input
-                  id={endFieldId}
-                  type="date"
-                  value={endsOn}
-                  min={startsOn || today}
-                  aria-invalid={
-                    problem === 'missing-end' ||
-                    problem === 'ends-before-start' ||
-                    problem === 'ends-in-past'
-                  }
-                  onChange={(event) => {
-                    setEndsOn(event.target.value)
-                    setProblem(null)
-                  }}
-                />
-              </Field>
+                onChange={(day) => {
+                  setEndsOn(day)
+                  setProblem(null)
+                }}
+                onEdit={() => setProblem(null)}
+              />
             </div>
-
-            {problem ? (
-              <FieldError data-relationship-substitution-dates-error>
-                {windowProblemMessage(problem)}
-              </FieldError>
-            ) : null}
           </>
         )}
 

@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useId, useState, type FormEvent } from 'react'
@@ -295,7 +296,11 @@ function TargetRow({
         </Select>
         {fields.map((field, at) => (
           <Fragment key={field}>
-            {at > 0 ? <span data-goal-proposal-joiner>y</span> : null}
+            {at > 0 ? (
+              <Text as="span" size="sm" color="muted" data-goal-proposal-joiner>
+                y
+              </Text>
+            ) : null}
             <Input
               value={target[field]}
               inputMode="decimal"
@@ -312,7 +317,11 @@ function TargetRow({
             />
           </Fragment>
         ))}
-        {fields.length > 0 ? <span data-goal-proposal-unit>{unit}</span> : null}
+        {fields.length > 0 ? (
+          <Text as="span" size="sm" color="muted" data-goal-proposal-unit>
+            {unit}
+          </Text>
+        ) : null}
       </div>
       {problem ? <FieldError>{targetProblemText(problem, target.mode)}</FieldError> : null}
     </Field>

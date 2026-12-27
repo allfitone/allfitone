@@ -333,6 +333,32 @@ export type Database = {
         }
         Relationships: []
       }
+      external_movement_names: {
+        Row: {
+          external_name: string
+          movement_id: string
+          source: string
+        }
+        Insert: {
+          external_name: string
+          movement_id: string
+          source: string
+        }
+        Update: {
+          external_name?: string
+          movement_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fk_external_movement_names_movement'
+            columns: ['movement_id']
+            isOneToOne: false
+            referencedRelation: 'movements'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       movement_aliases: {
         Row: {
           id: string
@@ -1173,6 +1199,7 @@ export type Database = {
           result: Json
         }[]
       }
+      suggest_movement: { Args: { p_name: string }; Returns: string }
       update_organization_movement: {
         Args: {
           p_changes: Json
@@ -7222,8 +7249,10 @@ export type Database = {
           emphases: string[]
           goals: string[]
           levels: string[]
+          managed_by: string
           notes: string
           nutrition: Json
+          owned: boolean
           program_version_id: string
           sex_affinity: string
           title: string
@@ -7267,6 +7296,7 @@ export type Database = {
         Args: { p_person_id: string; p_timezone: string }
         Returns: {
           assignment_id: string
+          next_session: Json
           program_title: string
           program_version_id: string
           program_week: number

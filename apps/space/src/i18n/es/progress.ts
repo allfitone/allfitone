@@ -107,6 +107,16 @@ export const progress = {
       sampleMovements: ['Sentadilla', 'Press banca', 'Remo con barra'],
     },
   },
+  /** The Progreso tab: the period, the body and the history in one place. */
+  tab: {
+    loading: 'Cargando tu progreso',
+    fullAnalysis: 'Ver el análisis completo',
+    /** What Pro adds, where the row cannot yet say what she recorded. */
+    measuresLocked: 'Pecho, cintura, brazo y más',
+    photosLocked: 'Compáralas lado a lado',
+    /** `line` is how it moved, or when it was recorded. */
+    weightSpoken: (weight: string, line: string) => `Peso: ${weight}. ${line}`,
+  },
   share: {
     title: { week: 'Comparte tu semana', month: 'Comparte tu mes' },
     loadFailed: 'No pudimos preparar tus tarjetas. Inténtalo otra vez.',

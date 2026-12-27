@@ -9,7 +9,7 @@
  * may send anything to a model, and each brings its own runs, ceiling and what it keeps.
  *
  * **The text in force is the API's to say, not the database's.** A version is a text, and
- * the text names where a person's data goes. So the version in force belongs with the
+ * the text goes with where a person's data is sent. So the version in force belongs with the
  * code that decides where data goes, exactly as the meal-photo consent follows its
  * recogniser (ADR-045, decision 10): data cannot reach a vendor she did not accept,
  * whatever order code and migrations are released in. PostgreSQL keeps what is published
@@ -22,6 +22,8 @@
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
+import type { BodyArea } from '@allfitone/coaching-proposals'
+import type { DayLogged, MealItem, MealType, Nutrient } from '@allfitone/meal-suggestion'
 import type { Source, WeeklySummary as SummaryText, WeeksLogged } from '@allfitone/weekly-summary'
 
 export type IntelligenceConsent = AllfitV1Schemas['IntelligenceConsent']
@@ -36,7 +38,22 @@ export type ConsentRow = Omit<IntelligenceConsent, 'current_version'>
  * it. Its words are in `allfitone-docs`, with the stories of Space. Another text is another
  * version here and the migration that publishes it; null closes the consent for everyone.
  */
-export const CURRENT_CONSENT_VERSION: string | null = '2026-12-23'
+export const CURRENT_CONSENT_VERSION: string | null = '2026-12-26'
+
+/** The texts that say the photo of a meal is sent, when she asks to recognise it. */
+const TEXTS_WITH_MEAL_PHOTOS: ReadonlySet<string> = new Set([
+  '2026-12-23',
+  '2026-12-25',
+  '2026-12-26',
+])
+
+/**
+ * Whether what she accepted already allows recognising a photo, so nobody asks her twice.
+ * It holds under an earlier text too: she agreed to the photo then, and withdrawing ends it.
+ */
+export function coversMealPhotos(consent: ConsentRow): boolean {
+  return consent.accepted_version !== null && TEXTS_WITH_MEAL_PHOTOS.has(consent.accepted_version)
+}
 
 export interface IntelligenceCommand {
   idempotencyKey: string
@@ -103,6 +120,67 @@ export interface WeeklySummaryDatabase {
   deleteWeeklySummary(
     input: IntelligenceCommand & { personId: string; weekStartsOn: string },
   ): Promise<void>
+}
+
+export type MealSuggestion = AllfitV1Schemas['MealSuggestion']
+export type MealSuggestionAnswer = AllfitV1Schemas['MealSuggestionAnswer']
+/** The meal a suggestion became: a meal of hers like any other, as nutrition reads it. */
+export type SuggestedMeal = AllfitV1Schemas['NutritionMeal']
+
+/** How a run of a meal suggestion ends. `over-ceiling` is PostgreSQL's to say. */
+export type MealRunOutcome =
+  'answered' | 'unavailable' | 'refused' | 'over-ceiling' | 'nothing-logged' | 'nothing-left'
+
+/**
+ * What the first half of `OP-ITL-028` answers. `closed` is said before anything is decided
+ * or read: no model has passed its evaluation for it, or it spent what it may in a day. A
+ * refusal that leaves nothing behind (her plan, her consent) is raised instead.
+ */
+export type MealOpening =
+  | { state: 'closed' }
+  | { state: 'opened'; runId: string; model: string; day: DayLogged }
+  | { state: 'over-ceiling'; renewsAt: string }
+  | { state: 'replayed'; outcome: MealRunOutcome; runId: string; renewsAt: string }
+
+export interface MealClosing {
+  personId: string
+  runId: string
+  outcome: Exclude<MealRunOutcome, 'over-ceiling'>
+  /** The exact model asked; null when none was. */
+  model: string | null
+  tokens: { input: number; output: number } | null
+  /** What was put together and for which day of hers, exactly when the model answered. */
+  suggestion: {
+    localDate: string
+    mealType: MealType
+    title: string
+    /** What the meal is for. */
+    aim: Nutrient
+    /** Null when her goal has no protein left to reach. */
+    proteinLeftG: number | null
+    energyLeftKcal: number | null
+    items: readonly MealItem[]
+  } | null
+}
+
+export interface MealSuggestionDatabase {
+  /** Decides, reads her day as herself and opens the run, in one transaction. */
+  beginMealSuggestion(
+    input: IntelligenceCommand & {
+      personId: string
+      timezone: string
+      mealType: MealType
+      consentVersion: string | null
+      contract: string
+    },
+  ): Promise<MealOpening>
+  /** Closes the run and keeps the meal put together, in another transaction. */
+  finishMealSuggestion(input: MealClosing): Promise<MealSuggestion | null>
+  readMealSuggestion(input: { personId: string; runId: string }): Promise<MealSuggestion | null>
+  /** `OP-ITL-029`. The meal is recorded as herself; the command's id is the meal's. */
+  addSuggestedMeal(
+    input: IntelligenceCommand & { personId: string; suggestionId: string; timezone: string },
+  ): Promise<SuggestedMeal>
 }
 
 export type IntelligenceProposal = AllfitV1Schemas['IntelligenceProposal']
@@ -356,11 +434,63 @@ export interface NotesDatabase {
   readClientState(input: ClientProposalQuery & { requestId: string }): Promise<ClientState>
 }
 
+export type SessionTip = AllfitV1Schemas['SessionTip']
+export type SessionTipKind = AllfitV1Schemas['SessionTipKind']
+export type ClientSessionTip = AllfitV1Schemas['ClientSessionTip']
+export type SessionTipContext = AllfitV1Schemas['SessionTipContext']
+
+export const SESSION_TIP_KINDS: readonly SessionTipKind[] = [
+  'start',
+  'raise',
+  'hold',
+  'lower',
+  'rest',
+  'record',
+]
+export const SESSION_TIPS_AT_MOST = 100
+
+/** What PostgreSQL answers: where it hurts, which this layer turns into muscles to hold. */
+export interface SessionTipReading {
+  enabled: boolean
+  managed: boolean
+  discomforts: (BodyArea | null)[]
+  movements: SessionTipContext['movements']
+}
+
+export type ClientSessionTips =
+  | { outcome: 'found'; tips: ClientSessionTip[] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
+/** What the assistant says between two sets (ADR-057; HU-SP-136, HU-STUDIO-096). */
+export interface SessionTipsDatabase {
+  /** `OP-ITL-030`. Not enabled answers nothing of hers, whatever the reason. */
+  readSessionTips(input: {
+    personId: string
+    executionId: string
+    consentVersion: string
+  }): Promise<SessionTipReading>
+  /** `OP-ITL-031`. The whole list of the session. */
+  keepSessionTips(
+    input: IntelligenceCommand & {
+      personId: string
+      executionId: string
+      consentVersion: string
+      tips: readonly SessionTip[]
+    },
+  ): Promise<{ replayed: boolean }>
+  /** `OP-ITL-032`. The read is recorded, allowed or refused, before it answers. */
+  listClientSessionTips(
+    input: ClientProposalQuery & { executionId: string; requestId: string },
+  ): Promise<ClientSessionTips>
+}
+
 export type IntelligenceDatabase = ConsentDatabase &
   WeeklySummaryDatabase &
+  MealSuggestionDatabase &
   ProposalDatabase &
   SettingsDatabase &
-  NotesDatabase
+  NotesDatabase &
+  SessionTipsDatabase
 
 export interface WeeklySummaryList {
   data: WeeklySummary[]
@@ -419,5 +549,32 @@ export class SummaryDisposed extends Error {
   constructor() {
     super('the weekly summary this request wrote was deleted')
     this.name = 'SummaryDisposed'
+  }
+}
+
+/** Her ceiling of the day is reached. Nothing of hers was read. */
+export class MealCeilingReached extends Error {
+  constructor(readonly renewsAt: string) {
+    super('the meal suggestion ceiling is reached')
+    this.name = 'MealCeilingReached'
+  }
+}
+
+/**
+ * No meal can be put together now: nobody answers for it yet, the model did not answer, or
+ * its answer may not be shown. `reason` is a closed value and never anything a model wrote.
+ */
+export class MealSuggestionUnavailable extends Error {
+  constructor(readonly reason: string) {
+    super(`the meal suggestion is unavailable: ${reason}`)
+    this.name = 'MealSuggestionUnavailable'
+  }
+}
+
+/** The request ran, and the suggestion it kept is gone since. */
+export class MealSuggestionDisposed extends Error {
+  constructor() {
+    super('the meal suggestion this request kept is gone')
+    this.name = 'MealSuggestionDisposed'
   }
 }

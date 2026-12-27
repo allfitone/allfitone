@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
 import { Badge } from '@allfitone/react/components/badge'
 import { Button } from '@allfitone/react/components/button'
 import { Card, CardContent, CardHeader } from '@allfitone/react/components/card'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -25,6 +25,7 @@ import {
   TableRow,
   TableState,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -206,20 +207,21 @@ export function ClientDirectoryList({ initialFilter = 'all' }: { initialFilter?:
           already states. What is left is the note below, which only appears
           when there is something exceptional to say. */}
       <div data-client-toolbar>
-        <Input
-          id="client-directory-search"
-          name="q"
-          type="search"
-          autoComplete="off"
-          maxLength={SEARCH_RAW_LIMIT}
-          aria-label="Buscar por nombre"
-          placeholder="Nombre de la persona"
-          value={searchBox}
-          disabled={!searchAllowed}
-          onChange={(event) => setSearchBox(event.target.value)}
-          aria-describedby={searchNote ? 'client-directory-search-note' : undefined}
-          data-client-search
-        />
+        <div data-client-search>
+          <SearchField
+            id="client-directory-search"
+            name="q"
+            autoComplete="off"
+            maxLength={SEARCH_RAW_LIMIT}
+            aria-label="Buscar por nombre"
+            placeholder="Nombre de la persona"
+            clearLabel="Borrar la búsqueda"
+            value={searchBox}
+            disabled={!searchAllowed}
+            onValueChange={setSearchBox}
+            aria-describedby={searchNote ? 'client-directory-search-note' : undefined}
+          />
+        </div>
 
         {/* A picker, like the library's, and not a row of four buttons: four
             of them took a third of the toolbar and wrapped onto a line of
@@ -251,9 +253,9 @@ export function ClientDirectoryList({ initialFilter = 'all' }: { initialFilter?:
           control that disappears leaves the reader hunting for why. The reason
           has to be said, so it is said here. */}
       {searchNote ? (
-        <p id="client-directory-search-note" data-client-search-note>
+        <Text size="sm" color="muted" id="client-directory-search-note" data-client-search-note>
           {searchNote}
-        </p>
+        </Text>
       ) : null}
 
       {query.isFetching && !loading && !loadingMore ? (
@@ -389,17 +391,23 @@ function ClientCard({
         {/* Every fact is named, so a badge reading "Invitado" is never left
             beside a date with nothing saying what the date is. */}
         <dl data-client-facts>
-          <dt>Estado</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Estado
+          </Text>
           <dd>
             <EntryStatusBadge entry={entry} />
           </dd>
 
-          <dt>{entry.kind === 'invitation' ? 'Invitación enviada' : 'Vínculo desde'}</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            {entry.kind === 'invitation' ? 'Invitación enviada' : 'Vínculo desde'}
+          </Text>
           <dd>{formatDate(entry.kind === 'invitation' ? entry.invited_at : entry.started_at)}</dd>
 
           {entry.kind === 'relationship' && entry.ended_at ? (
             <>
-              <dt>Finalización</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Finalización
+              </Text>
               <dd>{formatDate(entry.ended_at)}</dd>
             </>
           ) : null}

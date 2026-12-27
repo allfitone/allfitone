@@ -20,6 +20,7 @@
  * "assign a substitute" reads like it takes effect.
  */
 
+import { calendarDayOf } from './calendar-day'
 import type { OrganizationMembership, RelationshipSubstitution } from './studio-api'
 
 const COACH = 'coach'
@@ -95,12 +96,9 @@ export function windowProblemMessage(problem: WindowProblem): string {
   return 'Esa suplencia ya habría terminado. Elige una fecha de fin futura.'
 }
 
-/** Today as the date inputs write it, in the reader's own timezone. */
+/** Today as the date fields keep it, in the reader's own timezone. */
 export function todayAsCalendarDay(now: Date = new Date()): string {
-  const year = now.getFullYear()
-  const month = `${now.getMonth() + 1}`.padStart(2, '0')
-  const day = `${now.getDate()}`.padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return calendarDayOf(now)
 }
 
 export type ProposalRefusal =

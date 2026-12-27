@@ -44,6 +44,27 @@ test('owner proposes a staff invitation without exposing contact in the URL', as
 })
 
 /*
+ * The form says it itself. Left to the browser, this was a bubble in the
+ * browser's language, drawn outside the Design System.
+ */
+test('an address that is not one is refused beside its field', async ({ page }) => {
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  await installStudioApiMock(page, fixture)
+  await page.goto(`/organizations/${activeMembership.organization_id}/team/invitations/new`)
+
+  const dialog = page.getByRole('dialog', { name: 'Nueva invitación' })
+  await dialog.getByLabel('Correo electrónico').fill('laura')
+  await dialog.getByRole('button', { name: 'Enviar invitación' }).click()
+
+  await expect(dialog.getByText('Ese correo no parece válido. Revísalo.')).toBeVisible()
+  await expect(dialog.getByLabel('Correo electrónico')).toHaveAttribute('aria-invalid', 'true')
+  expect(fixture.requests.some((request) => request.method === 'POST')).toBe(false)
+
+  await dialog.getByLabel('Correo electrónico').fill('laura@example.test')
+  await expect(dialog.getByText('Ese correo no parece válido. Revísalo.')).toHaveCount(0)
+})
+
+/*
  * The address the form had for months, in bookmarks and in links already sent.
  * It opens the dialog over the invitations, and the request leaves the address
  * as soon as it is answered, so going back does not open the dialog again.

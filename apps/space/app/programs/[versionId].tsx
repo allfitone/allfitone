@@ -32,6 +32,10 @@
  *
  * The footer says where the program goes, because "tomar" is otherwise ambiguous: it
  * lands on the agenda and starts from Hoy.
+ *
+ * **It also opens the programme she already follows.** Inicio shows one that has not
+ * started with «Ver el programa», and that one may be a gym's or her own. The heading
+ * says whose it is and the footer leads to Entrenamiento: there is nothing to take.
  */
 
 import { Badge } from '@allfitone/react-native/badge'
@@ -60,7 +64,12 @@ import { ApiError } from '../../src/client'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import type { ProgramDetail } from '../../src/client/programs'
-import { sessionMinutes, targetLabel, totalExercises } from '../../src/client/program-catalogue'
+import {
+  programEyebrow,
+  sessionMinutes,
+  targetLabel,
+  totalExercises,
+} from '../../src/client/program-catalogue'
 import { readExerciseLibrary } from '../../src/client/exercise-library'
 import { FROM_PROGRAM } from '../../src/client/exercise-pick'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
@@ -227,7 +236,7 @@ export default function ProgramVersion() {
           {detail ? (
             <View style={styles.heading}>
               <Text role="eyebrow" size="2xs" color="accent">
-                {words.eyebrow}
+                {programEyebrow(detail, words)}
               </Text>
               <Text role="display" size="3xl" uppercase accessibilityRole="header">
                 {detail.title}
@@ -292,7 +301,8 @@ export default function ProgramVersion() {
             >
               {days.map((day, index) => (
                 <DayCard
-                  key={day.day}
+                  // A gym may plan two sessions on one day, so the day alone is not a key.
+                  key={`${String(day.day)}-${String(index)}`}
                   day={day}
                   ordinal={index + 1}
                   open={index === openDay}

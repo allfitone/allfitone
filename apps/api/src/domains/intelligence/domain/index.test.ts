@@ -6,6 +6,7 @@ import { allfitV1ContractSchemas } from '@allfitone/contracts'
 
 import {
   confirmedChanges,
+  coversMealPhotos,
   CURRENT_CONSENT_VERSION,
   LEVELS,
   NOTE_REACTIONS,
@@ -36,6 +37,18 @@ describe('the text of the AI consent in force (ADR-053, decision 4)', () => {
   test('T-ITL-API-UNIT-18 the text in force is one a migration published', () => {
     const published: readonly (string | null)[] = publishedTexts()
     expect(published).toContain(CURRENT_CONSENT_VERSION)
+  })
+
+  // A text left out here is one whose holders are asked for the photo too: say it on purpose.
+  test('T-ITL-API-UNIT-41 every published text speaks of the photo of a meal, and no other covers it', () => {
+    const held = (accepted_version: string | null) => ({
+      accepted_version,
+      accepted_at: null,
+      withdrawn_at: null,
+    })
+    for (const version of publishedTexts()) expect(coversMealPhotos(held(version))).toBe(true)
+    expect(coversMealPhotos(held(null))).toBe(false)
+    expect(coversMealPhotos(held('2099-01-01'))).toBe(false)
   })
 })
 

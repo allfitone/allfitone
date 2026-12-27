@@ -44,7 +44,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -70,6 +72,7 @@ import {
   strengthLine,
   type ResultFamily,
 } from '@/lib/client-execution-detail'
+import { ClientExecutionTips } from './client-execution-tips'
 import { ClientCorrectionProposal } from './client-correction-proposal'
 import { ClientObservationCorrection } from './client-observation-correction'
 import { ClientObservationForm } from './client-observation-form'
@@ -165,31 +168,41 @@ export function ClientExecutionDetailScreen() {
         </CardHeader>
         <CardContent>
           <dl data-client-execution-facts>
-            <dt>Cuándo</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Cuándo
+            </Text>
             <dd>{when.line}</dd>
 
             {when.zone ? (
               <>
-                <dt>Zona horaria</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Zona horaria
+                </Text>
                 <dd>{when.zone}</dd>
               </>
             ) : null}
 
             {durationLine(sessionSeconds(execution)) ? (
               <>
-                <dt>Duración</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Duración
+                </Text>
                 <dd>{durationLine(sessionSeconds(execution))}</dd>
               </>
             ) : null}
 
             {levelLabel(execution.achieved_level) ? (
               <>
-                <dt>Registro</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Registro
+                </Text>
                 <dd>{levelLabel(execution.achieved_level)}</dd>
               </>
             ) : null}
 
-            <dt>Permiso</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Permiso
+            </Text>
             <dd data-client-execution-scope>
               Se te mostró con {execution.applied_scope.code}, versión{' '}
               {String(execution.applied_scope.version)}
@@ -240,6 +253,12 @@ export function ClientExecutionDetailScreen() {
         ))
       )}
 
+      <ClientExecutionTips
+        organizationId={organizationId}
+        personId={params.personId}
+        executionId={params.executionId}
+      />
+
       {/* The card now holds the form as well, so it stays even with nothing
           written: a coach who may annotate needs somewhere to do it. */}
       {observations.length > 0 || offers.length > 0 ? (
@@ -259,8 +278,9 @@ export function ClientExecutionDetailScreen() {
           <CardContent>
             {observations.length > 0 ? (
               <ul data-client-execution-observation-list>
-                {observations.map((note) => (
+                {observations.map((note, index) => (
                   <li key={note.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <ObservationRow
                       observation={note}
                       /* Only his own, and only while her category is still open
@@ -280,9 +300,9 @@ export function ClientExecutionDetailScreen() {
                 ))}
               </ul>
             ) : (
-              <p data-client-execution-observations-none>
+              <Text size="sm" color="muted" data-client-execution-observations-none>
                 Todavía nadie de este vínculo anotó nada sobre esta sesión.
-              </p>
+              </Text>
             )}
             <ClientObservationForm
               offers={offers}
@@ -338,8 +358,9 @@ function ResultPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-execution-result-list>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <li key={row.key}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <article data-client-execution-result>
                 <div data-client-execution-result-head>
                   <strong data-client-execution-result-name>{row.name}</strong>

@@ -66,6 +66,7 @@ import {
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@allfitone/react/components/tooltip'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -482,13 +483,15 @@ export function SessionTemplateEditor() {
           {item ? <ContentStatusBadge item={item} kind="templates" /> : null}
         </div>
         <div data-editor-actions>
-          <p id="template-save-status" data-template-save-status role="status" aria-live="polite">
-            {savedAt
-              ? `Borrador guardado a las ${savedAt}.`
-              : dirty
-                ? 'Hay cambios sin guardar.'
-                : 'Sin cambios desde que lo abriste.'}
-          </p>
+          <div id="template-save-status" data-template-save-status role="status" aria-live="polite">
+            <Text size="sm" color="muted">
+              {savedAt
+                ? `Borrador guardado a las ${savedAt}.`
+                : dirty
+                  ? 'Hay cambios sin guardar.'
+                  : 'Sin cambios desde que lo abriste.'}
+            </Text>
+          </div>
           {/* One of the two is the next thing to do, and that one is the filled button. */}
           <Button
             type="button"
@@ -565,11 +568,11 @@ export function SessionTemplateEditor() {
             </PopoverContent>
           </Popover>
         </Field>
-        <p data-editor-meta-note>
+        <Text size="sm" color="muted" data-editor-meta-note>
           Disciplina: {disciplineName(template.discipline_code, disciplinesQuery.data?.items)}
           {/* HU-039 criterion 1: the draft keeps where it came from. */}
           {derivedFrom ? ` · ${derivedFrom}` : ''}
-        </p>
+        </Text>
       </div>
 
       {titleProblem ? <FieldError data-template-save-error>{titleProblem}</FieldError> : null}

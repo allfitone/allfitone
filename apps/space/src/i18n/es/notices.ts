@@ -82,6 +82,23 @@ export const notices = {
       title: 'Se cambió tu correo',
       line: 'Si no fuiste tú, protege tu cuenta.',
     },
+    // What the assistant left: never a figure nor an exercise, only that something waits.
+    assistant_proposal: {
+      title: 'Spot te propone un cambio',
+      line: 'Mira qué cambiaría en tu rutina y decide.',
+    },
+    assistant_alert: {
+      title: 'Spot te avisa algo de tu entreno',
+      line: 'Vio algo en lo que registraste.',
+    },
+    assistant_note: {
+      title: 'Spot te dejó una nota',
+      line: 'Vio algo en lo que registraste.',
+      change: {
+        title: 'Cambió tu plan',
+        line: (professional: string) => `${professional} confirmó un cambio que propuso Spot.`,
+      },
+    },
   },
   time: {
     now: 'Ahora',

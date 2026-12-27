@@ -477,6 +477,28 @@ const assistantFigures: AllfitV1Schemas['AssistantFigures'] = {
   ],
 }
 
+const assistantSpend: AllfitV1Schemas['AssistantSpend'] = {
+  generated_at: '2026-09-17T18:00:00.000Z',
+  day: '2026-09-17',
+  month_starts_on: '2026-09-01',
+  previous_month_starts_on: '2026-08-01',
+  total: { month_requests: 3, today_usd: 0.0079, month_usd: 0.02, previous_month_usd: 0 },
+  lines: [
+    {
+      role: 'weekly-summary',
+      model: 'bedrock/us.anthropic.claude-sonnet-4-6',
+      month_requests: 3,
+      today_usd: 0.0079,
+      month_usd: 0.02,
+      previous_month_usd: 0,
+    },
+  ],
+  ceilings: [
+    { role: 'signal-response', today_usd: 0, usd_a_day: 5 },
+    { role: 'weekly-summary', today_usd: 0.0079, usd_a_day: null },
+  ],
+}
+
 let businessCalls: CapturedCall[] = []
 
 function businessService(overrides: Partial<SupportBusinessService> = {}): SupportBusinessService {
@@ -496,6 +518,10 @@ function businessService(overrides: Partial<SupportBusinessService> = {}): Suppo
     readAssistantFigures: (reader, input) => {
       businessCalls.push({ operation: 'readAssistantFigures', reader, input })
       return Promise.resolve(assistantFigures)
+    },
+    readAssistantSpend: (reader, input) => {
+      businessCalls.push({ operation: 'readAssistantSpend', reader, input })
+      return Promise.resolve(assistantSpend)
     },
     ...overrides,
   }
@@ -548,6 +574,7 @@ describe('Backoffice support metadata API contract', () => {
           'OP-ITL-021',
           'OP-ITL-022',
           'OP-ITL-027',
+          'OP-ITL-033',
         ].includes(operation.allfitOperation),
       )
       .map((operation) => `${operation.method} ${colonPath(operation.path)}`)
@@ -557,7 +584,7 @@ describe('Backoffice support metadata API contract', () => {
       .map((route) => `${route.method} /backoffice/v1${route.path}`)
       .sort()
 
-    expect(contract).toHaveLength(12)
+    expect(contract).toHaveLength(13)
     expect(mounted).toEqual(contract)
   })
 
@@ -577,6 +604,7 @@ describe('Backoffice support metadata API contract', () => {
     expect(mounted).toContain('GET /backoffice/v1/support/signal-census')
     expect(mounted).toContain('GET /backoffice/v1/support/assistant-runs')
     expect(mounted).toContain('GET /backoffice/v1/support/assistant-figures')
+    expect(mounted).toContain('GET /backoffice/v1/support/assistant-spend')
     expect(mounted).toContain('GET /backoffice/v1/support/billing-follow-up')
     expect(mounted).toContain('GET /backoffice/v1/support/job-health')
   })
@@ -1125,6 +1153,39 @@ describe('Backoffice support metadata API contract', () => {
             attentionService(),
             businessService({ readAssistantFigures: () => Promise.reject(error) }),
           ).fetch(request('/support/assistant-figures')),
+      ),
+    )
+    expect(answers.map((answer) => answer.status)).toEqual([403, 503])
+  })
+
+  test('T-SUP-API-58 reads what the assistant spent, by role and model', async () => {
+    const response = await routes().fetch(request('/support/assistant-spend'))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    await expect(response.json()).resolves.toEqual(assistantSpend)
+    expect(businessCalls.map((call) => call.operation)).toEqual(['readAssistantSpend'])
+    expect(businessCalls[0]?.reader).toEqual({
+      actorPersonId: ACTOR_PERSON_ID,
+      actorSessionId: ACTOR_SESSION_ID,
+    })
+  })
+
+  test('T-SUP-API-59 refuses the spend without a session or the metrics duty', async () => {
+    const missing = await routes().fetch(request('/support/assistant-spend', { cookie: false }))
+    expect(missing.status).toBe(401)
+    expect(businessCalls).toEqual([])
+
+    const answers = await Promise.all(
+      [Object.assign(new Error('refused'), { code: '42501' }), new Error('unavailable')].map(
+        (error) =>
+          routes(
+            metadataService(),
+            sessionService(),
+            diagnosisService(),
+            attentionService(),
+            businessService({ readAssistantSpend: () => Promise.reject(error) }),
+          ).fetch(request('/support/assistant-spend')),
       ),
     )
     expect(answers.map((answer) => answer.status)).toEqual([403, 503])

@@ -9311,6 +9311,114 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /studio/v1/organizations/{organizationId}/relationships/{relationshipId}/scope-requests:
+    get:
+      tags: [Studio Relationships]
+      operationId: readRelationshipScopeRequests
+      x-allfit-operation: OP-PRV-027
+      x-allfit-cache: private-no-store
+      summary: Read what could be asked of a client, and what was asked
+      description: >-
+        TECH-452. For the professional who attends her: every published category with
+        what she shares in this relationship, the levels above it that can still be
+        asked, and until when her last no holds a new request back. With it, the
+        request that waits for her answer and the last one she answered.
+
+
+        It says the state of each permission and nothing a permission covers, so it
+        writes no access event. A client the caller does not attend answers 404, and a
+        relationship that ended answers 409.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/RelationshipId'
+      responses:
+        '200':
+          description: What she shares, what can be asked and what was asked
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipScopeRequestState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    post:
+      tags: [Studio Relationships]
+      operationId: requestRelationshipScopes
+      x-allfit-operation: OP-PRV-026
+      x-allfit-cache: no-store
+      summary: Ask a client the organization already has for more
+      description: >-
+        TECH-452. The professional who attends her, holding `invite_clients`, asks for
+        a category she does not share or for a higher level of one she does. Nothing
+        changes until she answers in Space: what she shares stays exactly as it was.
+
+
+        The body names categories and levels only. The wording she will read and the
+        purpose are the catalogue's, frozen into the request as they stand. Asking for
+        what is already in force, for a level the published version does not admit or
+        for a category nobody published answers 422.
+
+
+        One request waits at a time and lapses after seven days; a second one while
+        the first waits answers 409. A category she declined or took back cannot be
+        asked again for thirty days, which also answers 409: `blocked_until` in the
+        read says until when. A relationship that ended answers 409.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/RelationshipId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScopeRequestCreate'
+      responses:
+        '201':
+          description: The request waits for her answer
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScopeRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /studio/v1/organizations/{organizationId}/planned-sessions/{plannedSessionId}:
     patch:
       tags: [Studio Planning]
@@ -9770,7 +9878,9 @@ paths:
 
         Same access rule as `OP-PLN-011`, and for the same reason — a version
         reachable to assign is a version reachable to read. Global published content,
-        or the person's own. Nothing else.
+        or the person's own. And the version she follows: a programme of hers in force,
+        which may be one a gym gave her through the relationship, read whatever became
+        of that version since. Nothing else, and not once the relationship ends.
 
 
         **One entry per distinct day of the first week, not per session.** A
@@ -11554,6 +11664,323 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/history-imports:
+    post:
+      tags: [Space Execution]
+      operationId: stageMyHistoryImport
+      x-allfit-operation: OP-EXE-027
+      x-allfit-cache: no-store
+      summary: Read a history exported by another app and hold it for review
+      description: >-
+        ADR-044. The file's text travels as it is and is read in the request; it is never
+        stored. Which app it came from is decided by its header (today a Hevy CSV export).
+        Nothing enters the history yet: the answer is a preview of what would, with how
+        each exercise name meets the catalogue. The same file again answers the import
+        already alive with `200`; `Command-Id` is a new import's identity.
+
+
+        A file that cannot be read answers `422` with one entry in `errors` whose `code`
+        says why (`empty`, `too_large`, `unknown_format`, `malformed_csv`,
+        `unreadable_date`) and whose `path` is `/content` or `/content/<row>`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryImportUpload'
+      responses:
+        '200':
+          description: The same file was already imported or waiting; that import
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '201':
+          description: Staged, with its preview
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    get:
+      tags: [Space Execution]
+      operationId: listMyHistoryImports
+      x-allfit-operation: OP-EXE-030
+      x-allfit-cache: no-store
+      summary: List the histories I brought from other apps
+      description: >-
+        Newest first, without their previews or their best marks. An expired one is still
+        listed.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My imports
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImportList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}:
+    get:
+      tags: [Space Execution]
+      operationId: getMyHistoryImport
+      x-allfit-operation: OP-EXE-030
+      x-allfit-cache: no-store
+      summary: Read one of my imports, with its preview while it waits and its best marks once in
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+      responses:
+        '200':
+          description: The import
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}/commit:
+    post:
+      tags: [Space Execution]
+      operationId: commitMyHistoryImport
+      x-allfit-operation: OP-EXE-028
+      x-allfit-cache: no-store
+      summary: Bring a staged import into my history, a part per call
+      description: >-
+        Each call brings in at most 25 staged sessions not already in the history,
+        finished and declared by the person, oldest first; a call's sessions enter
+        together or not at all. The one exception is a session the database refuses: it
+        is left out, named in `issues` as `refused_session` with its local start, and the
+        rest of the call enters, so one session cannot hold a whole history. The answer is
+        `committing` with `pending_count` while sessions remain, and `committed` once
+        none do: the client repeats the call, with a new `Idempotency-Key` and the same
+        body, until then. Every call stays short however long the history is.
+
+
+        The first call fixes the commit: `timezone` is the zone the file's times are read
+        in, and `choices` say which movement each exercise name is (null: none); they are
+        remembered for the next import and every exercise name is resolved once, here. A
+        suggestion not confirmed is not used. A later call must name the same zone, or it
+        answers `409`; its `choices` are not read, so an app reopened half way continues
+        with `[]`. An import already committed, undone or expired answers `409` too.
+        Undoing a commit left half way annuls what entered and drops the rest.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryImportCommit'
+      responses:
+        '200':
+          description: This call's sessions entered; `committing` while more remain
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/history-imports/{importId}/undo:
+    post:
+      tags: [Space Execution]
+      operationId: undoMyHistoryImport
+      x-allfit-operation: OP-EXE-029
+      x-allfit-cache: no-store
+      summary: Take an import back out of my history
+      description: >-
+        Its sessions are annulled, as an annulment always is (ADR-038): marked, never
+        deleted. The same file can then be imported again. Undoing what was already undone
+        or expired answers the import as it is.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/HistoryImportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      responses:
+        '200':
+          description: Undone
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryImport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/imported-exercise-names:
+    get:
+      tags: [Space Execution]
+      operationId: listMyImportedExerciseNames
+      x-allfit-operation: OP-EXE-032
+      x-allfit-cache: no-store
+      summary: List the exercise names that entered my history without a movement
+      description: >-
+        ADR-044. An exercise whose name met nothing in the catalogue is imported with the
+        name it came with, and counts for time, sets and kilos but for no record. This
+        lists those names across every import still in the history, the most trained
+        first, with how many sessions and sets each has. A name leaves the list once it
+        is said which movement it is.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My imported names still without a movement
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedExerciseNameList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/imported-exercise-names/assign:
+    post:
+      tags: [Space Execution]
+      operationId: assignMyImportedExerciseName
+      x-allfit-operation: OP-EXE-031
+      x-allfit-cache: no-store
+      summary: Say which movement an imported exercise name is
+      description: >-
+        Every exercise of mine that came from `source` with that name, in every import
+        still in the history, takes the movement, and so do its sets; from then on it
+        counts for records. An import still half way hears it too. `movement_id: null`
+        takes the movement back. The choice is remembered for the next import.
+
+
+        This names an exercise, it does not correct a session (ADR-038): loads and
+        repetitions do not change, the name each exercise came with stays, and no session
+        is revised. A movement that is not a published global one answers `422`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportedExerciseNameAssignment'
+      responses:
+        '200':
+          description: The name, the movement it is now and how many exercises have it
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedExerciseNameChoice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/executions/{executionId}/results:
     put:
       tags: [Space Execution]
@@ -12516,6 +12943,100 @@ paths:
         '410':
           $ref: '#/components/responses/CommandEffectDisposed'
 
+  /space/v1/scope-requests:
+    get:
+      tags: [Space Privacy]
+      operationId: listMySpaceScopeRequests
+      x-allfit-operation: OP-PRV-028
+      x-allfit-cache: no-store
+      summary: What her gyms ask her to share, hers to answer or to change
+      description: >-
+        TECH-452, TECH-454. The requests a gym she is a client of made that she can
+        still act on: one she has not answered, and one she answered with a no while it
+        has not lapsed, since that no may still become a yes. Each category comes with
+        the level asked, the wording frozen when it was asked, what she shares there
+        today and what she answered. Only her own. A request that lapsed, one with no
+        no left to change, or one of a relationship that ended, is not listed.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The requests she can answer or change
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceScopeRequestList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/scope-requests/{scopeRequestId}/decision:
+    post:
+      tags: [Space Privacy]
+      operationId: decideMySpaceScopeRequest
+      x-allfit-operation: OP-PRV-029
+      x-allfit-cache: no-store
+      summary: Answer what a gym asks, category by category
+      description: >-
+        TECH-452, TECH-454. The first call answers every category of the request, each
+        with a yes or a no: one left out answers 422, because silence is not an answer.
+        A yes to a category she did not share opens a grant at the level asked; a yes
+        to a higher level raises the grant she already has, which stays the same grant;
+        a no opens and closes nothing. Every answer is kept against the option it
+        answered.
+
+
+        Until the request lapses she may call again to turn a no into a yes, naming
+        only the categories she now accepts; it does what a first yes does. A yes is
+        final here, and she takes it back from what she shares: a call that turns a yes
+        into a no, or that changes nothing, is a conflict, and so is one on a request
+        that lapsed or on a relationship that ended. Somebody else's request reads as
+        one that does not exist. A category that was not asked answers 422.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScopeRequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceScopeRequestDecisionCreate'
+      responses:
+        '200':
+          description: The request is answered, or her answer to it changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceScopeRequestDecision'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/executions/{executionId}/visibility:
     put:
       tags: [Space Privacy]
@@ -13327,6 +13848,161 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/intelligence/meal-suggestions:
+    post:
+      tags: [Space Intelligence]
+      operationId: requestMealSuggestion
+      x-allfit-operation: OP-ITL-028
+      x-allfit-cache: no-store
+      summary: Ask for a meal that brings her nearer to her goal of the day
+      description: >-
+        HU-SP-135. The meal is put together from foods of the catalogue she has logged
+        herself, for the day of the zone the device names. A model chooses which of
+        them and names the meal; it writes no figure. How much of each is worked out
+        from the amounts she usually has, and every figure in the answer is worked out
+        from the catalogue.
+
+
+        The meal is for the first her goal still asks for: protein, then energy, then
+        carbohydrates, then fat. It never passes the energy her day has room for, nor
+        any other limit her goal sets.
+
+
+        Everything that can refuse does so before anything of hers is read, and
+        nothing is sent to a model. While no model has passed its evaluation for this
+        capability, or once it has spent what it may in a day, it is closed: 503.
+        Without the function in her plan: 403 `plan-limit-reached` with `feature`
+        `meal_suggestions`. Without the consent in force: 403 `consent-required`. Over
+        the ceiling of her day: 429 `rate-limited` with `renews_at`.
+
+
+        A day whose goal has nothing to reach, that already reached it or that has no
+        energy left for a meal answers 200 with `outcome` `nothing-left`; a person
+        who has logged no food of the catalogue, `nothing-logged`. Neither asks a
+        model. When what was chosen among her foods brings too little of it, does
+        not fit her day or was already offered, the answer is 200 with `nothing-new`:
+        asking again would end the same until she logs other foods, and the try does
+        not count toward the ceiling. When the model does not answer, or its answer is
+        not one a person may be shown, the answer is 503 and nothing is kept: no meal is made up in its
+        place, and the try does not count toward the ceiling.
+
+
+        Asking again is asking for another: the answer is never the foods she was
+        already offered that day. A model answers in seconds, not milliseconds. The
+        same request sent again while it is asked is 409 `idempotency-in-progress`;
+        sent again afterwards it answers what it answered, and 410 once that
+        suggestion is gone. Trying again after a failure is a new command, with a new
+        `Idempotency-Key` and `Command-Id`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealSuggestionRequest'
+      responses:
+        '200':
+          description: The meal put together, or that her day has nothing for one to add
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealSuggestionAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/MealSuggestionForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/CommandEffectDisposed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/MealSuggestionCeilingReached'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/meal-suggestions/{suggestionId}/meal:
+    post:
+      tags: [Space Intelligence]
+      operationId: addSuggestedMeal
+      x-allfit-operation: OP-ITL-029
+      x-allfit-cache: no-store
+      x-allfit-command-resource-id: true
+      summary: Record a suggested meal as a meal of hers, using Command-Id as its identity
+      description: >-
+        HU-SP-135. The meal is recorded now, in the zone the device names, with the
+        foods and the grams of the suggestion and the nutrients the catalogue gives
+        for them: the device sends nothing of what was eaten. From then on it is a
+        meal like any other, hers to correct or delete (`OP-NUT-003`, `OP-NUT-004`).
+
+
+        A suggestion becomes a meal once, and only on the day it was put together
+        for: a second time, another day, or a food the catalogue withdrew since is
+        409. A suggestion of another person answers 404, exactly as one that does not
+        exist. The same request sent again answers the same meal, and 410 if she
+        deleted it since.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: suggestionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestedMealAdd'
+      responses:
+        '201':
+          description: Meal recorded
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionMeal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/CommandEffectDisposed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/intelligence/changes:
     get:
       tags: [Space Intelligence]
@@ -13642,6 +14318,101 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/session-tips/{executionId}:
+    get:
+      tags: [Space Intelligence]
+      operationId: getSessionTipContext
+      x-allfit-operation: OP-ITL-030
+      x-allfit-cache: private, no-store
+      summary: Read what the device needs to advise during a session
+      description: >-
+        HU-SP-136. The advice between two sets is worked out on the device, by a rule
+        and with no model, so that it arrives inside a rest and with no signal. This is
+        what the device cannot know, read once when the session opens: how she did each
+        exercise of it the last time, her best sets, the muscles whose exercises are not
+        to go up while she declares something that hurts, and whether a professional
+        manages the plan.
+
+
+        `enabled` is false, and nothing else of hers is read, without the consent in
+        force, with the assistant off, and in a session of a plan whose gym or
+        professional turned it off: which of them it was is not said. Only a session in
+        progress is advised; any other answers 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: What to advise with, or that nothing is to be advised
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTipContext'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Space Intelligence]
+      operationId: putSessionTips
+      x-allfit-operation: OP-ITL-031
+      x-allfit-cache: no-store
+      summary: Keep what the assistant advised in a session and what she answered
+      description: >-
+        HU-SP-136. The whole list, in the order it was said: the last one sent is the
+        one kept. It is taken while the session is in progress and for a day after it
+        ends, because the device may have been without a signal. It changes nothing of
+        the session: a load she used is in her sets.
+
+
+        Whoever attends her reads it where they read the session (`OP-ITL-032`). It goes
+        with the session, with her consent and with her account, and at twelve months.
+        Without the consent in force: 403 `consent-required`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionTipList'
+      responses:
+        '204':
+          description: Kept, or kept before by the same command
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '415':
@@ -14543,6 +15314,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntelligenceClientState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ScopeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/session-tips/{executionId}:
+    get:
+      tags: [Studio Intelligence]
+      operationId: listClientSessionTips
+      x-allfit-operation: OP-ITL-032
+      x-allfit-cache: private-no-store
+      summary: List what the assistant advised a client during one session
+      description: >-
+        HU-STUDIO-096. In the order it was said, with the load it was about, the one it
+        suggested and what she did with it. Empty when it advised nothing.
+
+
+        Read under the same conditions as the session itself (`OP-EXE-018`), and
+        recorded like it before it answers: 403 `scope-required` only when she shares
+        neither training category, and 404 for a session this coach may not see.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: What was advised in the session, in its order
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientSessionTipList'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -15889,6 +16702,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssistantFigures'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /backoffice/v1/support/assistant-spend:
+    get:
+      tags: [Backoffice Support]
+      operationId: readBackofficeAssistantSpend
+      x-allfit-operation: OP-ITL-033
+      x-allfit-cache: no-store
+      summary: Read what the assistant spent
+      description: >-
+        What the models asked for the assistant cost today, this month and the month
+        before, for each role and exact model, and what each role may spend in a day.
+        The day and the month are of UTC.
+
+        Food recognised from a photo is not counted here: its requests leave no
+        line of spend yet. Sums only: nothing here names a person, so reading it
+        records no access.
+
+        Requires `view_platform_metrics`.
+      security:
+        - backofficeCookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The total, a line for each role and model, and the ceiling of each role
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSpend'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -18678,6 +19529,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Uuid'
+    HistoryImportId:
+      name: importId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UuidV7'
     ObservationId:
       name: observationId
       in: path
@@ -18723,6 +19580,12 @@ components:
         $ref: '#/components/schemas/Uuid'
     GrantId:
       name: grantId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    ScopeRequestId:
+      name: scopeRequestId
       in: path
       required: true
       schema:
@@ -19538,6 +20401,53 @@ components:
             title: Too many requests
             status: 429
             renews_at: '2026-11-23T05:00:00Z'
+            request_id: 01JEXAMPLE0000000000000000
+    MealSuggestionForbidden:
+      description: The person may not ask for a meal; nothing of hers was read
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            planLimitReached:
+              summary: Her plan does not open meal suggestions
+              value:
+                type: https://errors.allfit.invalid/plan-limit-reached
+                title: The plan does not include this function
+                status: 403
+                feature: meal_suggestions
+                request_id: 01JEXAMPLE0000000000000000
+            consentRequired:
+              summary: She does not hold the AI consent in force
+              value:
+                type: https://errors.allfit.invalid/consent-required
+                title: Consent is required first
+                status: 403
+                request_id: 01JEXAMPLE0000000000000000
+            registrationIncomplete:
+              summary: The account has not finished registering
+              value:
+                type: https://errors.allfit.invalid/registration-incomplete
+                title: Registration is incomplete
+                status: 403
+                request_id: 01JEXAMPLE0000000000000000
+    MealSuggestionCeilingReached:
+      description: The person reached the ceiling of her day; nothing of hers was read
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.allfit.invalid/rate-limited
+            title: Too many requests
+            status: 429
+            renews_at: '2026-11-11T05:00:00Z'
             request_id: 01JEXAMPLE0000000000000000
     CommandEffectDisposed:
       description: The command already ran but its effect was disposed
@@ -23914,7 +24824,7 @@ components:
       type: object
       additionalProperties: false
       required: [executed_session_id, status, started_at, trained_on, title, is_free, discipline_code,
-        duration_seconds, work_sets, total_volume_kg, record_count, thumbnail_url]
+        duration_seconds, work_sets, total_volume_kg, record_count, thumbnail_url, source]
       properties:
         executed_session_id:
           $ref: '#/components/schemas/UuidV7'
@@ -23957,6 +24867,13 @@ components:
           description: >-
             The routine's cover, the same photograph its summary shows (ADR-037). Null for
             a free session, which has no routine.
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportSource'
+            - type: 'null'
+          description: >-
+            The app it was brought from (ADR-044); null when trained here. An imported
+            session's title is the one it had there.
     SpaceHistoryPage:
       type: object
       additionalProperties: false
@@ -24112,10 +25029,12 @@ components:
     SpaceWeekPlan:
       type: object
       additionalProperties: false
-      required: [assignment_id, program_version_id, program_title, program_week, week_starts_on, sessions]
+      required:
+        [assignment_id, program_version_id, program_title, program_week, week_starts_on, sessions,
+         next_session]
       description: >-
-        Null-free by construction: a person with no programme gets a 404 rather than
-        an object full of nulls the screen would have to interpret.
+        A person with no programme gets a 404 rather than an object full of nulls the
+        screen would have to interpret.
       properties:
         assignment_id:
           $ref: '#/components/schemas/UuidV7'
@@ -24135,13 +25054,46 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpaceWeekRoutine'
+        next_session:
+          oneOf:
+            - $ref: '#/components/schemas/SpaceNextSession'
+            - type: 'null'
+          description: >-
+            The first session of this programme after today, which is what Inicio names
+            on a rest day, after today's session is done, and before a programme has
+            started. It may fall in a later week than `sessions` covers. Null when the
+            programme asks for nothing more.
+    SpaceNextSession:
+      type: object
+      additionalProperties: false
+      required: [planned_session_id, template_version_id, title, scheduled_on]
+      description: What the programme in force asks for next, after today.
+      properties:
+        planned_session_id:
+          oneOf:
+            - $ref: '#/components/schemas/UuidV7'
+            - type: 'null'
+          description: >-
+            The planned session, when it is already on the calendar. Null for a
+            programme without an end past the week in progress: its weeks are planted
+            one at a time, so the session is known by its composition and not planned
+            yet.
+        template_version_id:
+          $ref: '#/components/schemas/UuidV7'
+          description: The version of the routine it is, as in `SpaceWeekRoutine`.
+        title:
+          type: string
+        scheduled_on:
+          type: string
+          format: date
+          description: The day it falls on, in the zone the session was planned in.
     SpaceWeekRoutine:
       type: object
       additionalProperties: false
       required:
         [planned_session_id, template_version_id, title, discipline_code, status, program_day,
-         scheduled_at, exercise_count, set_count, done, open_execution_id, last_time,
-         hold]
+         scheduled_at, scheduled_on, exercise_count, set_count, done, open_execution_id,
+         last_time, hold]
       properties:
         planned_session_id:
           $ref: '#/components/schemas/UuidV7'
@@ -24176,6 +25128,15 @@ components:
             When the week put this session. The reader has always answered it and the
             schema did not say so; the library names the day under each routine, and a
             day the client invented from the order would be a guess.
+        scheduled_on:
+          type: string
+          format: date
+          description: >-
+            The day `scheduled_at` falls on, in the zone the session was planned in. It
+            is what says whether a session is today's: `program_day` is the day the
+            programme wrote, and the first week or a coach can move the session off it.
+            The server answers it because a client reading the instant in the phone's
+            zone gets the day before whenever it is west of that zone.
         exercise_count:
           type: integer
           minimum: 0
@@ -24908,7 +25869,7 @@ components:
       additionalProperties: false
       required:
         [program_version_id, title, notes, weeks, days_per_week, sex_affinity, goals, levels,
-         emphases, days, cover_url, nutrition, in_force]
+         emphases, days, cover_url, nutrition, in_force, managed_by, owned]
       properties:
         program_version_id:
           $ref: '#/components/schemas/UuidV7'
@@ -24919,7 +25880,22 @@ components:
           description: >-
             Whether the person is already following this programme. Taking Allfit's
             programme gives the person a copy with its own version id, so this compares
-            content, not ids. Taking a programme in force answers 409.
+            content, not ids. A programme a gym gave her is followed as it was given, so
+            that one is recognised by its version. Taking a programme in force answers 409.
+        managed_by:
+          oneOf:
+            - type: string
+            - type: 'null'
+          description: >-
+            The organization that gave her this programme and manages it, by its display
+            name, as `SpaceMyProgram.managed_by` says it. Null for Allfit's programme and
+            for one she owns.
+        owned:
+          type: boolean
+          description: >-
+            Whether the programme is hers: one she wrote, or the copy she keeps of one
+            she took. False for Allfit's programme read from the catalogue and for a
+            gym's.
         nutrition:
           oneOf:
             - $ref: '#/components/schemas/SpaceProgramNutrition'
@@ -29981,7 +30957,7 @@ components:
       additionalProperties: false
       required: [executed_session_id, revision_number, started_at, ended_at, duration_seconds, title,
         planned_session_id, repeatable, session_number, work_sets, total_volume_kg, record_count,
-        previous, exercises]
+        previous, exercises, source, source_description]
       properties:
         executed_session_id:
           $ref: '#/components/schemas/Uuid'
@@ -30028,6 +31004,295 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpaceFinishedExercise'
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportSource'
+            - type: 'null'
+          description: The app it was brought from (ADR-044); null when trained here.
+        source_description:
+          type: [string, 'null']
+          description: The note the session had in that app.
+    HistoryImportSource:
+      type: string
+      enum: [hevy_csv]
+      description: Where an imported history came from (ADR-044). Grows with each reader.
+    HistoryImportUpload:
+      type: object
+      additionalProperties: false
+      required: [timezone, content]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000000
+          description: >-
+            The exported file's text, as it is. Its times carry no zone and are read in
+            `timezone`, which the person can still change when committing.
+    HistoryImportCommit:
+      type: object
+      additionalProperties: false
+      required: [timezone, choices]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        choices:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/HistoryImportChoice'
+    HistoryImportChoice:
+      type: object
+      additionalProperties: false
+      required: [external_name, movement_id]
+      properties:
+        external_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        movement_id:
+          type: [string, 'null']
+          format: uuid
+          description: A published global movement, or null for none of them.
+    HistoryImportStatus:
+      type: string
+      enum: [staged, committing, committed, undone, expired]
+    HistoryImportIssue:
+      type: object
+      additionalProperties: false
+      required: [row, code]
+      description: >-
+        Something that was not taken whole: a row of the file the reader left out or
+        adjusted, or a whole session the database refused when it was to enter.
+      properties:
+        row:
+          type: [integer, 'null']
+          minimum: 1
+          description: The record's number in the file; null for `refused_session`.
+        code:
+          type: string
+          enum: [unsupported_set, invalid_number, ended_before_start, empty_session, refused_session]
+        started_local:
+          type: string
+          description: >-
+            Only with `refused_session`: the local start of the session left out,
+            `YYYY-MM-DDTHH:MM`, which is how the person finds it in the other app.
+    HistoryImportResolution:
+      type: string
+      enum: [chosen, catalogue, suggested, unmatched]
+      description: >-
+        How a name met the catalogue: the person's earlier choice, a curated equivalence,
+        a suggestion to confirm, or nothing.
+    HistoryImportExercise:
+      type: object
+      additionalProperties: false
+      required: [external_name, source_name, session_count, set_count, resolution, movement]
+      properties:
+        external_name:
+          type: string
+          description: The name as a key; what a choice names.
+        source_name:
+          type: string
+        session_count:
+          type: integer
+          minimum: 0
+        set_count:
+          type: integer
+          minimum: 0
+        resolution:
+          $ref: '#/components/schemas/HistoryImportResolution'
+        movement:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportMovement'
+            - type: 'null'
+    HistoryImportMovement:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    HistoryImportPreview:
+      type: object
+      additionalProperties: false
+      required: [new_sessions, duplicate_sessions, first_started_local, last_started_local, exercises]
+      properties:
+        new_sessions:
+          type: integer
+          minimum: 0
+        duplicate_sessions:
+          type: integer
+          minimum: 0
+          description: Already in the history from an earlier import; they will not enter twice.
+        first_started_local:
+          type: [string, 'null']
+          description: Local date and time, `YYYY-MM-DDTHH:MM`, as the file wrote it.
+        last_started_local:
+          type: [string, 'null']
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImportExercise'
+    HistoryImportHighlight:
+      type: object
+      additionalProperties: false
+      required: [movement, load_kg, reps, performed_on]
+      description: The heaviest work set an import brought of one movement.
+      properties:
+        movement:
+          $ref: '#/components/schemas/HistoryImportMovement'
+        load_kg:
+          type: number
+          minimum: 0
+        reps:
+          type: integer
+          minimum: 1
+        performed_on:
+          type: string
+          format: date
+          description: The day of that session, in the zone it was imported in.
+    HistoryImport:
+      type: object
+      additionalProperties: false
+      required: [id, source, status, timezone, session_count, set_count, imported_count,
+        pending_count, issues, created_at, committed_at, undone_at, expires_at, preview,
+        highlights, first_session_on]
+      properties:
+        id:
+          $ref: '#/components/schemas/UuidV7'
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        status:
+          $ref: '#/components/schemas/HistoryImportStatus'
+        timezone:
+          type: string
+          maxLength: 64
+          description: The IANA zone the file's times are read in.
+        session_count:
+          type: integer
+          minimum: 0
+        set_count:
+          type: integer
+          minimum: 0
+        imported_count:
+          type: integer
+          minimum: 0
+          description: Sessions that have entered so far; zero before the commit begins.
+        pending_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: While committing, the staged sessions still to go through; null otherwise.
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImportIssue'
+        created_at:
+          type: string
+          format: date-time
+        committed_at:
+          type: [string, 'null']
+          format: date-time
+        undone_at:
+          type: [string, 'null']
+          format: date-time
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: While staged, when it stops waiting.
+        preview:
+          description: Only while staged; null otherwise and in the list.
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportPreview'
+            - type: 'null'
+        highlights:
+          type: array
+          maxItems: 3
+          description: >-
+            Once committed, the movements it trained most, each with its heaviest work
+            set. Empty otherwise, in the list, and when nothing it brought has both a
+            movement and a load.
+          items:
+            $ref: '#/components/schemas/HistoryImportHighlight'
+        first_session_on:
+          type: [string, 'null']
+          format: date
+          description: >-
+            Once committed, the day of the earliest session it brought that is still in
+            her history, in the zone it was imported in. Null otherwise and in the list.
+    HistoryImportList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryImport'
+    ImportedExerciseName:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, source_name, session_count, set_count]
+      description: An exercise name that entered the history without a movement (ADR-044).
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+          description: The name as a key; what an assignment names.
+        source_name:
+          type: string
+          description: The name as the other app wrote it.
+        session_count:
+          type: integer
+          minimum: 1
+        set_count:
+          type: integer
+          minimum: 0
+    ImportedExerciseNameList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportedExerciseName'
+    ImportedExerciseNameAssignment:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, movement_id]
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        movement_id:
+          type: [string, 'null']
+          format: uuid
+          description: A published global movement, or null to take the movement back.
+    ImportedExerciseNameChoice:
+      type: object
+      additionalProperties: false
+      required: [source, external_name, movement, exercise_count]
+      properties:
+        source:
+          $ref: '#/components/schemas/HistoryImportSource'
+        external_name:
+          type: string
+        movement:
+          oneOf:
+            - $ref: '#/components/schemas/HistoryImportMovement'
+            - type: 'null'
+        exercise_count:
+          type: integer
+          minimum: 0
+          description: My exercises with that name in the history, whatever they carried before.
     SpaceFinishedPrevious:
       type: object
       additionalProperties: false
@@ -30048,7 +31313,8 @@ components:
     SpaceFinishedExercise:
       type: object
       additionalProperties: false
-      required: [position, movement_id, movement, superset_group, record, best_set, sets]
+      required: [position, movement_id, movement, superset_group, record, best_set, sets, source_name,
+        source_note]
       properties:
         position:
           type: integer
@@ -30072,6 +31338,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpaceFinishedSet'
+        source_name:
+          type: [string, 'null']
+          description: >-
+            The name it had in the app it was brought from; what to show when no movement
+            of the catalogue stands for it. Null when trained here.
+        source_note:
+          type: [string, 'null']
     SpaceBestSet:
       type: object
       additionalProperties: false
@@ -31152,6 +32425,258 @@ components:
         revoked_at:
           type: string
           format: date-time
+    ScopeRequestStatus:
+      description: >-
+        `pending` while it waits for her answer, `decided` once she answered and
+        `expired` when seven days passed without one.
+      type: string
+      enum: [pending, decided, expired]
+    ScopeRequestOption:
+      type: object
+      additionalProperties: false
+      required: [scope_code, display_name, access_level, decision]
+      properties:
+        scope_code:
+          $ref: '#/components/schemas/ScopeCode'
+        display_name:
+          type: [string, 'null']
+          description: The category's name as it was frozen into the request.
+        access_level:
+          $ref: '#/components/schemas/AccessLevel'
+        decision:
+          type: [string, 'null']
+          enum: [accepted, rejected, null]
+          description: Null until the person answers this category.
+    ScopeRequest:
+      description: >-
+        What an organization asked of one client it already has, and how it stands.
+      type: object
+      additionalProperties: false
+      required: [id, relationship_id, status, requested_at, expires_at, decided_at, options]
+      example:
+        id: 018f6f8d-2b00-7a00-8000-000000000a01
+        relationship_id: 018f6f8d-2b00-7a00-8000-000000000701
+        status: pending
+        requested_at: '2026-12-26T09:00:00-05:00'
+        expires_at: '2027-01-02T09:00:00-05:00'
+        decided_at: null
+        options:
+          - scope_code: relationship_training
+            display_name: Entrenamiento con el gimnasio
+            access_level: contribute
+            decision: null
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        relationship_id:
+          $ref: '#/components/schemas/UuidV7'
+        status:
+          $ref: '#/components/schemas/ScopeRequestStatus'
+        requested_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: [string, 'null']
+          format: date-time
+        options:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ScopeRequestOption'
+    ScopeRequestCreate:
+      description: >-
+        The categories and levels to ask for, each category once. Neither the wording
+        nor the purpose travels: both are the catalogue's.
+      type: object
+      additionalProperties: false
+      required: [scopes]
+      properties:
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            type: object
+            additionalProperties: false
+            required: [scope_code, access_level]
+            properties:
+              scope_code:
+                $ref: '#/components/schemas/ScopeCode'
+              access_level:
+                $ref: '#/components/schemas/AccessLevel'
+    RequestableScope:
+      description: >-
+        One published category seen from one relationship. `requestable_access_levels`
+        is empty when she already shares all the published version admits.
+      type: object
+      additionalProperties: false
+      required:
+        [scope_code, display_name, description, purpose, shared_access_level,
+         requestable_access_levels, blocked_until]
+      properties:
+        scope_code:
+          $ref: '#/components/schemas/ScopeCode'
+        display_name:
+          type: string
+        description:
+          type: string
+        purpose:
+          type: string
+        shared_access_level:
+          anyOf:
+            - $ref: '#/components/schemas/AccessLevel'
+            - type: 'null'
+          description: What she shares in this relationship today; null when nothing.
+        requestable_access_levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessLevel'
+        blocked_until:
+          type: [string, 'null']
+          format: date-time
+          description: >-
+            Set while her last no to this category is less than thirty days old: it
+            cannot be asked before this instant.
+    RelationshipScopeRequestState:
+      type: object
+      additionalProperties: false
+      required: [relationship_id, scopes, pending, last_answered]
+      properties:
+        relationship_id:
+          $ref: '#/components/schemas/UuidV7'
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestableScope'
+        pending:
+          anyOf:
+            - $ref: '#/components/schemas/ScopeRequest'
+            - type: 'null'
+          description: The request that waits for her answer, if one does.
+        last_answered:
+          anyOf:
+            - $ref: '#/components/schemas/ScopeRequest'
+            - type: 'null'
+          description: The most recent request she answered, with her answer to each category.
+    SpaceScopeRequestOption:
+      description: >-
+        One category a gym asks her for. `presented_snapshot` is the wording frozen
+        when it was asked, `shared_access_level` what she shares there today and
+        `decision` what she answered.
+      type: object
+      additionalProperties: false
+      required:
+        [scope_code, offered_access_level, purpose, presented_snapshot_schema_version,
+         presented_snapshot, shared_access_level, decision]
+      properties:
+        scope_code:
+          $ref: '#/components/schemas/ScopeCode'
+        offered_access_level:
+          $ref: '#/components/schemas/AccessLevel'
+        purpose:
+          type: string
+        presented_snapshot_schema_version:
+          type: integer
+        presented_snapshot:
+          type: object
+          additionalProperties: true
+        shared_access_level:
+          anyOf:
+            - $ref: '#/components/schemas/AccessLevel'
+            - type: 'null'
+        decision:
+          type: [string, 'null']
+          enum: [accepted, rejected, null]
+          description: >-
+            Her answer to this category, null until she gives one. A `rejected` may
+            still become `accepted` while the request is listed; an `accepted` is final.
+    SpaceScopeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [id, relationship_id, organization_id, organization_name, status, requested_at,
+         expires_at, options]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        relationship_id:
+          $ref: '#/components/schemas/UuidV7'
+        organization_id:
+          $ref: '#/components/schemas/UuidV7'
+        organization_name:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum: [pending, decided]
+          description: >-
+            `pending` until she answers. A `decided` one is listed only while it keeps
+            a category she declined and has not lapsed.
+        requested_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: >-
+            Seven days after it was asked. Until then she answers it, or changes a no
+            she gave into a yes.
+        options:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SpaceScopeRequestOption'
+    SpaceScopeRequestList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpaceScopeRequest'
+    SpaceScopeRequestDecisionCreate:
+      type: object
+      additionalProperties: false
+      required: [scope_decisions]
+      properties:
+        scope_decisions:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [accepted, rejected]
+          description: >-
+            Her answers, keyed by scope code. A first answer names every category
+            asked: one left out is not read as a no. A later call names only the
+            categories she declined and now accepts.
+    SpaceScopeRequestDecision:
+      type: object
+      additionalProperties: false
+      required: [id, status, relationship_id, organization_id, granted_scope_codes]
+      example:
+        id: 018f6f8d-2b00-7a00-8000-000000000a01
+        status: decided
+        relationship_id: 018f6f8d-2b00-7a00-8000-000000000701
+        organization_id: 018f6f8d-2b00-7a00-8000-000000000101
+        granted_scope_codes: [relationship_training]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          type: string
+          const: decided
+        relationship_id:
+          $ref: '#/components/schemas/UuidV7'
+        organization_id:
+          $ref: '#/components/schemas/UuidV7'
+        granted_scope_codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopeCode'
+          description: Every category of this request she accepts by now.
 
     NutrientCode:
       description: >-
@@ -31698,7 +33223,7 @@ components:
     NutritionRecognitionConsent:
       type: object
       additionalProperties: false
-      required: [current_version, accepted_version, accepted_at]
+      required: [current_version, accepted_version, accepted_at, covered_by_assistant]
       properties:
         current_version:
           type: string
@@ -31708,6 +33233,11 @@ components:
         accepted_at:
           type: [string, 'null']
           format: date-time
+        covered_by_assistant:
+          type: boolean
+          description: >-
+            Whether the consent the person gave to the assistant already allows
+            recognising a photo, so this one is not asked for.
 
     NutritionRecognitionConsentAccept:
       type: object
@@ -31834,6 +33364,150 @@ components:
             $ref: '#/components/schemas/WeeklySummary'
         page:
           $ref: '#/components/schemas/Page'
+
+    MealSuggestionRequest:
+      type: object
+      additionalProperties: false
+      required: [timezone, language, meal_type]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        language:
+          type: string
+          enum: [es, en]
+          description: The language the meal is named in.
+        meal_type:
+          $ref: '#/components/schemas/SuggestedMealType'
+
+    SuggestedMealType:
+      type: string
+      enum: [breakfast, lunch, dinner, snack]
+      description: The meal of the day a suggestion is for.
+
+    MealSuggestionItem:
+      type: object
+      additionalProperties: false
+      required: [position, name, food_id, product_id, grams, energy_kcal, protein_g]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 4
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The food as the catalogue names it.
+        food_id:
+          type: [string, 'null']
+          format: uuid
+          description: Exactly one of `food_id` and `product_id` is set.
+        product_id:
+          type: [string, 'null']
+          format: uuid
+        grams:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1500
+        energy_kcal:
+          type: [number, 'null']
+          minimum: 0
+          description: What those grams carry; null when the catalogue does not say.
+        protein_g:
+          type: [number, 'null']
+          minimum: 0
+
+    MealSuggestionTotals:
+      type: object
+      additionalProperties: false
+      required: [energy_kcal, protein_g, carbohydrates_g, fat_g]
+      description: >-
+        The sum of its foods, as her day will add them once the meal is recorded. A
+        nutrient the catalogue gives for none of them is null, not zero.
+      properties:
+        energy_kcal:
+          type: [number, 'null']
+          minimum: 0
+        protein_g:
+          type: [number, 'null']
+          minimum: 0
+        carbohydrates_g:
+          type: [number, 'null']
+          minimum: 0
+        fat_g:
+          type: [number, 'null']
+          minimum: 0
+
+    MealSuggestion:
+      type: object
+      additionalProperties: false
+      required:
+        [id, meal_type, title, items, totals, aim, protein_left_g, added_at, model, generated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        meal_type:
+          $ref: '#/components/schemas/SuggestedMealType'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 60
+          description: The name of the meal. It carries no figure.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/MealSuggestionItem'
+        totals:
+          $ref: '#/components/schemas/MealSuggestionTotals'
+        aim:
+          type: string
+          enum: [protein, energy, carbohydrates, fat]
+          description: >-
+            What the meal is for: the first her goal still asked for, in this order, when
+            it was put together.
+        protein_left_g:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          description: >-
+            The protein her goal still asked of the day when the meal was put together;
+            null when it asked for none.
+        added_at:
+          type: [string, 'null']
+          format: date-time
+          description: When she recorded it as a meal; null while she has not.
+        model:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: The exact model that chose the foods, with its route (ADR-018).
+        generated_at:
+          type: string
+          format: date-time
+
+    MealSuggestionAnswer:
+      type: object
+      additionalProperties: false
+      required: [outcome, suggestion]
+      properties:
+        outcome:
+          type: string
+          enum: [suggested, nothing-left, nothing-logged, nothing-new]
+        suggestion:
+          description: Null exactly when no meal was put together.
+          oneOf:
+            - $ref: '#/components/schemas/MealSuggestion'
+            - type: 'null'
+
+    SuggestedMealAdd:
+      type: object
+      additionalProperties: false
+      required: [timezone]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
 
     IntelligenceProposalStatus:
       type: string
@@ -32339,6 +34013,202 @@ components:
         - progress
         - nutrition-gap
         - plan-ending
+
+    SessionTipKind:
+      description: >-
+        `start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer
+        before repeating it, and `record` when a best set is within reach.
+      type: string
+      enum: [start, raise, hold, lower, rest, record]
+
+    SessionTip:
+      description: One thing the assistant said during a session.
+      type: object
+      additionalProperties: false
+      required:
+        [movement_id, kind, after_set, load_value, suggested_load_value, load_unit_code, target_reps, achieved_reps, answer]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/SessionTipKind'
+        after_set:
+          description: Working sets of the exercise done when it was said; 0 as it starts.
+          type: integer
+          minimum: 0
+          maximum: 100
+        load_value:
+          description: The load it is about.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999
+        suggested_load_value:
+          description: >-
+            The load it suggests, in the same unit: higher in `start` and `raise`, lower
+            in `lower`, and null in the others.
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 99999
+        load_unit_code:
+          $ref: '#/components/schemas/MassUnit'
+        target_reps:
+          description: What the routine asks of the set; null when it asks nothing.
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9999
+        achieved_reps:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9999
+        answer:
+          description: >-
+            `used` when she took the suggested load, `kept` when she went on as she was;
+            null when she answered nothing or there was no load to answer about.
+          oneOf:
+            - type: string
+              enum: [used, kept]
+            - type: 'null'
+
+    SessionTipList:
+      type: object
+      additionalProperties: false
+      required: [tips]
+      properties:
+        tips:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SessionTip'
+
+    ClientSessionTip:
+      description: What the assistant advised, as whoever attends her reads it.
+      type: object
+      additionalProperties: false
+      required:
+        [movement_id, movement_name, kind, after_set, load_value, suggested_load_value, load_unit_code, target_reps, achieved_reps, answer]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        movement_name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SessionTipKind'
+        after_set:
+          description: Working sets of the exercise done when it was said; 0 as it starts.
+          type: integer
+          minimum: 0
+          maximum: 100
+        load_value:
+          description: The load it is about.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999
+        suggested_load_value:
+          description: >-
+            The load it suggests, in the same unit: higher in `start` and `raise`, lower
+            in `lower`, and null in the others.
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 99999
+        load_unit_code:
+          $ref: '#/components/schemas/MassUnit'
+        target_reps:
+          description: What the routine asks of the set; null when it asks nothing.
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9999
+        achieved_reps:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9999
+        answer:
+          description: >-
+            `used` when she took the suggested load, `kept` when she went on as she was;
+            null when she answered nothing or there was no load to answer about.
+          oneOf:
+            - type: string
+              enum: [used, kept]
+            - type: 'null'
+
+    ClientSessionTipList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ClientSessionTip'
+
+    SessionTipContext:
+      description: What a device advises with. Empty lists and nothing else when not `enabled`.
+      type: object
+      additionalProperties: false
+      required: [enabled, managed, hold_everything, held_muscles, movements]
+      properties:
+        enabled:
+          type: boolean
+        managed:
+          description: >-
+            Whether a professional manages the plan: a load is then never suggested above
+            the one the routine asks for.
+          type: boolean
+        hold_everything:
+          description: She declared something that hurts without saying where; no load goes up.
+          type: boolean
+        held_muscles:
+          description: >-
+            Codes of the muscles whose exercises do not go up while she declares
+            something that hurts. What she declared is not here.
+          type: array
+          items:
+            type: string
+        movements:
+          description: The exercises of the session she lifted a load in before.
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionTipMovement'
+
+    SessionTipMovement:
+      type: object
+      additionalProperties: false
+      required: [movement_id, last_trained_at, last_sets, best_sets]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        last_trained_at:
+          type: string
+          format: date-time
+        last_sets:
+          description: The sets of the last time, without warmups or drop sets, in their order.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [load_value, load_unit_code, reps]
+            properties:
+              load_value:
+                type: number
+              load_unit_code:
+                $ref: '#/components/schemas/MassUnit'
+              reps:
+                type: integer
+        best_sets:
+          description: >-
+            The most repetitions she did with a load, the heaviest first, leaving out a
+            load a heavier one matched. In kilograms, whatever unit she lifted in.
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [load_kg, reps]
+            properties:
+              load_kg:
+                type: number
+              reps:
+                type: integer
 
     IntelligenceMute:
       type: object
@@ -35895,6 +37765,115 @@ components:
           description: Whoever trains alone first, then the professionals.
           items:
             $ref: '#/components/schemas/AssistantFiguresRecipient'
+
+    AssistantSpend:
+      type: object
+      additionalProperties: false
+      description: What the assistant spent on models, in US dollars. The day and the month are of UTC.
+      required:
+        - generated_at
+        - day
+        - month_starts_on
+        - previous_month_starts_on
+        - total
+        - lines
+        - ceilings
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        day:
+          type: string
+          format: date
+        month_starts_on:
+          type: string
+          format: date
+        previous_month_starts_on:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/AssistantSpendFigures'
+        lines:
+          type: array
+          description: What spent the most this month first. Empty when nothing was spent in either month.
+          items:
+            $ref: '#/components/schemas/AssistantSpendLine'
+        ceilings:
+          type: array
+          description: Every role, whether or not it spent.
+          items:
+            $ref: '#/components/schemas/AssistantSpendCeiling'
+
+    AssistantSpendFigures:
+      type: object
+      additionalProperties: false
+      required:
+        - month_requests
+        - today_usd
+        - month_usd
+        - previous_month_usd
+      properties:
+        month_requests:
+          type: integer
+          minimum: 0
+          description: How many times a model was asked this month.
+        today_usd:
+          type: number
+          minimum: 0
+        month_usd:
+          type: number
+          minimum: 0
+        previous_month_usd:
+          type: number
+          minimum: 0
+
+    AssistantSpendLine:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - model
+        - month_requests
+        - today_usd
+        - month_usd
+        - previous_month_usd
+      properties:
+        role:
+          type: string
+          description: What the model was asked to be, such as `weekly-summary`.
+        model:
+          type: string
+          description: The route and the vendor's exact id.
+        month_requests:
+          type: integer
+          minimum: 0
+        today_usd:
+          type: number
+          minimum: 0
+        month_usd:
+          type: number
+          minimum: 0
+        previous_month_usd:
+          type: number
+          minimum: 0
+
+    AssistantSpendCeiling:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - today_usd
+        - usd_a_day
+      properties:
+        role:
+          type: string
+        today_usd:
+          type: number
+          minimum: 0
+        usd_a_day:
+          type: [number, 'null']
+          minimum: 0
+          description: What the role may spend in a day before it stops asking models. Null when nothing stops it.
 
     AssistantFiguresLine:
       type: object

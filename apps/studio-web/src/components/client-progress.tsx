@@ -47,6 +47,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import {
   Table,
@@ -56,6 +57,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
@@ -206,8 +208,9 @@ function PeriodsPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-progress-period-cards>
-          {progress.periods.map((entry) => (
+          {progress.periods.map((entry, index) => (
             <li key={entry.starts_on}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <PeriodCard entry={entry} period={period} />
             </li>
           ))}
@@ -225,25 +228,35 @@ function PeriodCard({ entry, period }: { entry: ClientProgressPeriod; period: Pr
     <article data-client-progress-period>
       <h3 data-client-progress-period-name>{periodLabel(period, entry)}</h3>
       <dl data-client-progress-facts>
-        <dt>Sesiones</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Sesiones
+        </Text>
         <dd>{entry.sessions}</dd>
 
         {time ? (
           <>
-            <dt>Tiempo</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Tiempo
+            </Text>
             <dd>{time}</dd>
           </>
         ) : null}
 
-        <dt>Series de trabajo</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Series de trabajo
+        </Text>
         <dd>{entry.work_sets}</dd>
 
-        <dt>Volumen</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Volumen
+        </Text>
         <dd data-client-progress-volume>{volume ?? 'Sin peso registrado'}</dd>
 
         {muscles ? (
           <>
-            <dt>Dónde cayeron</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Dónde cayeron
+            </Text>
             <dd>{muscles}</dd>
           </>
         ) : null}
@@ -281,8 +294,9 @@ function MovementsPanel({ movements }: { movements: readonly ClientProgressMovem
       <CardContent>
         {compact ? (
           <ul data-client-progress-movement-cards>
-            {movements.map((movement) => (
+            {movements.map((movement, index) => (
               <li key={movement.movement_id}>
+                {index > 0 ? <Separator aria-hidden data-divider /> : null}
                 <MovementCard movement={movement} />
               </li>
             ))}
@@ -346,12 +360,16 @@ function MovementCard({ movement }: { movement: ClientProgressMovement }) {
         {change ? <Badge variant={changeTone(movement.change_kg)}>{change}</Badge> : null}
       </div>
       <dl data-client-progress-facts>
-        <dt>Mejor</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Mejor
+        </Text>
         <dd>{kilos(movement.best_kg)}</dd>
 
         {estimate ? (
           <>
-            <dt>Máximo estimado</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Máximo estimado
+            </Text>
             <dd>{estimate}</dd>
           </>
         ) : null}

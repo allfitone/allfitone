@@ -9,7 +9,7 @@
 -- Escritas antes de las funciones y vistas fallar.
 begin;
 
-select plan(23);
+select plan(24);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('019f1300-0000-7000-8000-000000000001', 'Quien', 'Come', 'active'),
@@ -115,6 +115,11 @@ select is(
   (nutrition.accept_recognition_consent('019f1300-0000-7000-8000-000000000001', '2026-11-15',
      'f6111111-1111-4111-8111-111111111408', '019f1300-0000-7000-8000-000000000408', decode(repeat('48', 32), 'hex'))->>'accepted_version'),
   '2026-11-15', 'T-NUT-CONSENT-07 the text for another vendor is accepted, and is then the one kept');
+
+select is(
+  (nutrition.accept_recognition_consent('019f1300-0000-7000-8000-000000000001', '2026-12-26',
+     'f6111111-1111-4111-8111-111111111409', '019f1300-0000-7000-8000-000000000409', decode(repeat('49', 32), 'hex'))->>'accepted_version'),
+  '2026-12-26', 'T-NUT-CONSENT-08 and so is the one said in plain words');
 
 -- ———————————————————————————————— de dónde sale cada ítem (ADR-041 §6)
 

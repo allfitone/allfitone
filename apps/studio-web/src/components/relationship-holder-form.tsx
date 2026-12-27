@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 
@@ -84,10 +85,10 @@ export function RelationshipHolderForm({
 
   if (!loadingCoaches && options.length === 0) {
     return (
-      <p data-relationship-no-coaches>
+      <Text size="sm" color="muted" data-relationship-no-coaches>
         Esta organización todavía no tiene entrenadores activos. Invita a uno desde Equipo para
         poder asignarlo.
-      </p>
+      </Text>
     )
   }
 

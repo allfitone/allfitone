@@ -16,8 +16,13 @@
  * Push needs this phone first. Until a phone of hers is registered the push column is
  * off whole, and a row under the table opens `NT-4` to ask the phone — or to say this
  * build cannot receive push yet. Coming back, the set is read again so the column lights.
+ *
+ * **The assistant's row only chooses a channel.** How much it says is a level of its
+ * own, so a row under the table says so and opens it; it is drawn when her set holds
+ * that kind, which is when the server offers it.
  */
 
+import { AssistantMark } from '@allfitone/react-native/assistant-mark'
 import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
@@ -117,6 +122,18 @@ export default function NotificationChannels() {
             rows={table.rows}
             onChange={(rowKey, channel, value) => void change(rowKey, channel, value)}
             testID="channels"
+          />
+        ) : null}
+
+        {table?.rows.some((row) => row.key === 'assistant') ? (
+          <ContentRow
+            glyph={<AssistantMark size={20} state="rest" />}
+            tone="outlined"
+            name={t.assistant.action}
+            caption={t.assistant.note}
+            trailing={{ kind: 'chevron' }}
+            onPress={() => router.push('/assistant/level')}
+            testID="channels-assistant-level"
           />
         ) : null}
 

@@ -15,7 +15,7 @@ export const gyms = {
   coach: (name: string) => `Coach: ${name}`,
   noCoach: 'Todavía sin coach asignado',
   invitationNote:
-    'Si un gimnasio te invita, la invitación te espera en Hoy. Aceptar no comparte nada por sí solo.',
+    'Si un gimnasio te invita, la invitación te espera en Inicio. Aceptar no comparte nada por sí solo.',
   waiting: (gym: string) => `${gym} te espera al terminar`,
   invited: (gym: string) => `${gym} te invitó`,
   seeAndDecide: (expiry: string) => `Ver y decidir · ${expiry}`,
@@ -49,6 +49,35 @@ export const gyms = {
     youEnded: 'Terminaste la relación',
     gymEnded: 'El gimnasio terminó la relación',
     changed: 'Cambió la relación',
+  },
+  /** What a gym asks for after the relationship began, and her answer (HU-SP-134). */
+  request: {
+    asks: (gym: string) => `${gym} te pide algo más`,
+    answered: (gym: string) => `Tu respuesta a ${gym}`,
+    stillYes: (expiry: string) => `Aún puedes decir que sí · ${expiry}`,
+    asksYou: 'te pide compartir algo más',
+    title: 'Decide qué más pueden ver',
+    intro:
+      'Mientras no respondas, no cambia nada. Responde cada cosa por separado: puedes aceptar unas y otras no.',
+    changeTitle: 'Cambia tu respuesta',
+    changeIntro: 'A esto dijiste que no. Mientras la solicitud no venza, lo puedes aceptar.',
+    raise: 'Hoy lo ven solo en lectura. Te piden poder hacer cambios a tu plan.',
+    acceptLabel: (scope: string) => `Aceptar ${scope}`,
+    confirmIdle: 'Confirmar',
+    confirm: (accepted: number, total: number) =>
+      `Confirmar · aceptas ${String(accepted)} de ${String(total)}`,
+    answerAll: 'Elige «Sí» o «No» en cada una para poder confirmar.',
+    unchosen:
+      'Lo que no aceptes sigue como está hoy y no te lo pueden volver a pedir durante 30 días. Tú sí puedes cambiarlo por un «Sí» antes de que la solicitud venza.',
+    saveChange: 'Guardar mi respuesta',
+    changeHint:
+      'Solo se cambia un «No» por un «Sí». Lo que aceptas lo puedes quitar cuando quieras en Perfil.',
+    removable: 'Lo que aceptes lo puedes quitar cuando quieras en Perfil.',
+    gone: 'Esta solicitud ya no está abierta',
+    goneBody:
+      'Venció, ya la respondiste o la relación con el gimnasio terminó. No cambió nada más.',
+    loadFailed: 'No pudimos abrir la solicitud. Revisa tu conexión.',
+    decideFailed: 'No pudimos guardar tus respuestas. Inténtalo de nuevo.',
   },
   relationship: {
     loadFailed: 'No pudimos cargar esta relación. Revisa tu conexión.',

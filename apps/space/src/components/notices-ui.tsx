@@ -3,7 +3,7 @@
  * with its count.
  *
  * **A notice's row is the design system's `ContentRow`** as the notice row it offers:
- * the tinted glyph per kind, the accent dot and «Sin leer» while unread, the time quiet
+ * the tinted glyph per kind (the assistant's own mark for what it left), the accent dot and «Sin leer» while unread, the time quiet
  * beside «Vence en» in warning, and «Ver», «Decidir» or «Revisar» as the neutral pill.
  * An opening row never reads its note, so the deadline travels in its label.
  *
@@ -12,6 +12,7 @@
  * section header that carries a count.
  */
 
+import { AssistantMark } from '@allfitone/react-native/assistant-mark'
 import { ContentRow } from '@allfitone/react-native/content-row'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { Text } from '@allfitone/react-native/text'
@@ -80,8 +81,9 @@ export function NoticeRow({
   const unread = notice.read_at === null
   return (
     <ContentRow
-      icon={look.icon}
-      iconTone={look.tone}
+      {...('assistant' in look
+        ? { glyph: <AssistantMark size={20} state={look.assistant} /> }
+        : { icon: look.icon, iconTone: look.tone })}
       name={words.title}
       caption={words.line}
       note={noticeNote(notice, now, timeZone, text.notices, months)}

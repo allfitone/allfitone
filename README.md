@@ -198,6 +198,7 @@ packages/
   contracts/        OpenAPI specification and generated DTOs
   db/               Migrations, schema and types
   food-recognition/ Meal-photo recognition, a task over the model port
+  meal-suggestion/  A meal put together from her own foods, a task over the model port
   notifications/    Notification ports and provider adapters
   object-store/     Port and adapter for private objects
   queue/            Port and adapter for the job queue

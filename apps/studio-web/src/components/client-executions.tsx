@@ -43,8 +43,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -136,8 +138,9 @@ export function ClientExecutionsScreen() {
           ) : (
             <>
               <ul data-client-executions-list>
-                {sessions.map((session) => (
+                {sessions.map((session, index) => (
                   <li key={session.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <ExecutionRow
                       session={session}
                       reader={reader}
@@ -231,7 +234,9 @@ function ExecutionRow({
       <dl data-client-execution-facts>
         {length ? (
           <>
-            <dt>Duración</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Duración
+            </Text>
             <dd>{length}</dd>
           </>
         ) : null}
@@ -240,21 +245,27 @@ function ExecutionRow({
             appears on something she did alone. */}
         {fulfilledOurPlan(session) ? (
           <>
-            <dt>Programa</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Programa
+            </Text>
             <dd>Cumplió una sesión que le asignamos</dd>
           </>
         ) : null}
 
         {level ? (
           <>
-            <dt>Registro</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Registro
+            </Text>
             <dd>{level}</dd>
           </>
         ) : null}
 
         {when.zone ? (
           <>
-            <dt>Zona horaria</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Zona horaria
+            </Text>
             <dd>{when.zone}</dd>
           </>
         ) : null}

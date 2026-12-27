@@ -46,6 +46,7 @@ import { Input } from '@allfitone/react/components/input'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@allfitone/react/components/tooltip'
 import { FoundationIcon } from '@allfitone/react/icons'
@@ -403,13 +404,15 @@ export function ProgramEditor() {
           {item ? <ContentStatusBadge item={item} kind="programs" /> : null}
         </div>
         <div data-editor-actions>
-          <p id="program-save-status" data-program-save-status role="status" aria-live="polite">
-            {savedAt
-              ? `Borrador guardado a las ${savedAt}.`
-              : dirty
-                ? 'Hay cambios sin guardar.'
-                : 'Sin cambios desde que lo abriste.'}
-          </p>
+          <div id="program-save-status" data-program-save-status role="status" aria-live="polite">
+            <Text size="sm" color="muted">
+              {savedAt
+                ? `Borrador guardado a las ${savedAt}.`
+                : dirty
+                  ? 'Hay cambios sin guardar.'
+                  : 'Sin cambios desde que lo abriste.'}
+            </Text>
+          </div>
           {/* One of the two is the next thing to do, and that one is the filled button. */}
           <Button
             type="button"
@@ -452,9 +455,9 @@ export function ProgramEditor() {
             Al terminar la última semana, vuelve a empezar
           </FieldLabel>
         </Field>
-        <p data-editor-meta-note>
+        <Text size="sm" color="muted" data-editor-meta-note>
           El día 1 es el primer día del programa para quien lo recibe, no un día de la semana.
-        </p>
+        </Text>
       </div>
 
       {/* What stops a save is said under the button that was pressed. */}
@@ -539,9 +542,9 @@ export function ProgramEditor() {
           </AlertDescription>
         </Alert>
       ) : editor.sessions.length === 0 ? (
-        <p data-program-no-sessions>
+        <Text size="sm" color="muted" data-program-no-sessions>
           Todavía no hay sesiones. Agrega la primera para empezar a componer el programa.
-        </p>
+        </Text>
       ) : null}
 
       <ProgramGrid

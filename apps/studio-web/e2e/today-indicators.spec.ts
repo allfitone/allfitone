@@ -208,9 +208,9 @@ test('a panel with nothing to plot says so instead of drawing empty axes', async
   await expect(page.getByText('Sin altas ni bajas en los últimos seis meses.')).toBeVisible()
   await expect(page.getByText('Ningún integrante tiene el rol de coach.')).toBeVisible()
   await expect(page.locator('[data-slot="chart"]')).toHaveCount(0)
-  await expect(page.locator('[data-slot="bar-list"]')).toHaveCount(0)
+  await expect(page.locator('[data-today-indicators] [data-slot="bar-list"]')).toHaveCount(0)
 
-  // The team is still said beside them: it is a state, never a notice.
+  // The team is still said beside them, with bars of its own: it is a state, never a notice.
   await expect(page.getByRole('region', { name: 'Tu equipo' })).toBeVisible()
 })
 

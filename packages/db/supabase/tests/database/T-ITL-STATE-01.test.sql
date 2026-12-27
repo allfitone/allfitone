@@ -8,7 +8,7 @@
 -- notices a month.
 begin;
 
-select plan(28);
+select plan(30);
 
 insert into identity.people (id, given_name, family_name, status)
 values
@@ -394,6 +394,10 @@ select pg_temp.exposed('internal', 'internal');
 select is(pg_temp.state(12, 1) ->> 'state', 'active', 'T-ITL-STATE-17 let in, it is watching');
 select pg_temp.exposed('on', 'off');
 select is(pg_temp.state(12, 1) ->> 'state', 'not_available', 'T-ITL-STATE-18 and a gym held back while everybody else is told is not');
+select pg_temp.features(null, null), pg_temp.exposed('internal', 'internal');
+select is(pg_temp.state(12, 1) ->> 'state', 'active', 'T-ITL-STATE-29 while only the team is let in her plan is not asked');
+select pg_temp.exposed('beta', 'internal');
+select is(pg_temp.state(12, 1) ->> 'state', 'not_in_plan', 'T-ITL-STATE-30 from the first invited gym it is');
 rollback to savepoint exposure;
 
 savepoint cover;

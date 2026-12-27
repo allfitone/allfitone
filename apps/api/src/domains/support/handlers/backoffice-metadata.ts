@@ -320,6 +320,22 @@ export function backofficeSupportMetadataRoutes(
     }
   })
 
+  // The bill of the assistant by role and model: money, and nobody behind it.
+  routes.get('/support/assistant-spend', async (c) => {
+    try {
+      const actor = await backofficeActor(c, sessions())
+      if (actor instanceof Response) return actor
+      return c.json(
+        await business().readAssistantSpend(
+          { actorPersonId: actor.personId, actorSessionId: actor.sessionId },
+          { requestId: randomUUID() },
+        ),
+      )
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
 }
 

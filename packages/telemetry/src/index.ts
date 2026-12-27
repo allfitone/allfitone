@@ -198,6 +198,7 @@ export type TelemetryEvent =
           | 'backoffice_auth_cleanup'
           | 'correction_proposal_expiry'
           | 'gateway_token_refresh'
+          | 'history_import_expiry'
           | 'invitation_delivery'
           | 'media_disposal'
           | 'outbox_batch'
@@ -381,6 +382,7 @@ function validateSpecific(name: TelemetryEventName, properties: Record<string, u
             'backoffice_auth_cleanup',
             'correction_proposal_expiry',
             'gateway_token_refresh',
+            'history_import_expiry',
             'invitation_delivery',
             'media_disposal',
             'outbox_batch',

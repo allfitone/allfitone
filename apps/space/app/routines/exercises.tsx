@@ -80,6 +80,7 @@ import {
   alreadyIn,
   exerciseFilter,
   isPicked,
+  namingFor,
   offerExercisePick,
   offerable,
   pickButton,
@@ -167,6 +168,8 @@ export default function ExercisePicker() {
   // Declared by the editor before it pushed. Substituting is one exercise for one
   // exercise, so there is nothing to accumulate and nothing to confirm.
   const substituting = replacingPosition() !== undefined
+  // An imported name being told what it is: the same one tap, under its own heading.
+  const naming = namingFor()
 
   // Stable so a row's props do not change when another row is picked.
   const toggle = useCallback(
@@ -199,13 +202,21 @@ export default function ExercisePicker() {
           of it used to scroll away with the first flick. */}
       <View style={styles.head}>
         <ScreenHeader
-          title={substituting ? words.replaceTitle : words.addTitle}
+          title={
+            naming !== undefined
+              ? text.historyImport.names.pickTitle
+              : substituting
+                ? words.replaceTitle
+                : words.addTitle
+          }
           subtitle={
-            substituting
-              ? words.replaceHint
-              : picked.length === 0
-                ? words.pickHint
-                : words.chosen(picked.length)
+            naming !== undefined
+              ? text.historyImport.names.pickHint(naming)
+              : substituting
+                ? words.replaceHint
+                : picked.length === 0
+                  ? words.pickHint
+                  : words.chosen(picked.length)
           }
           onClose={() => router.back()}
           // No confirm while substituting: the tap on the row is the whole decision,

@@ -25,7 +25,10 @@ export type NutritionRecognitionConsent = AllfitV1Schemas['NutritionRecognitionC
 export type NutritionPhotoUpload = AllfitV1Schemas['NutritionPhotoUpload']
 
 /** The consent as the database keeps it; the current version is the API's to say. */
-export type ConsentRow = Omit<NutritionRecognitionConsent, 'current_version'>
+export type ConsentRow = Omit<
+  NutritionRecognitionConsent,
+  'current_version' | 'covered_by_assistant'
+>
 
 /** A meal as the database holds it: the photo is still a key. */
 export type MealRow = Omit<NutritionMeal, 'photo' | 'applied_scopes'> & { media_ref: string | null }

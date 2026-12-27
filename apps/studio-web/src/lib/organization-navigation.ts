@@ -98,6 +98,10 @@ export function resolveWorkspaceRoute(
   if (/^\/organizations\/[^/]+\/clients\/people\/[^/]+\/progress$/.test(pathname)) {
     return { title: 'Progreso' }
   }
+  // The assistant's name is copy: it titles the screen and never names the route.
+  if (/^\/organizations\/[^/]+\/clients\/people\/[^/]+\/assistant$/.test(pathname)) {
+    return { title: 'Spot' }
+  }
   /*
    * "Programas" and not "Planes": a plan in this product is what the gym sells,
    * and it already titles another screen. A program is what she trains.

@@ -154,7 +154,8 @@ export function createSpaceNutritionService(
   database: NutritionDatabase,
   store: ObjectStore,
   sanitizer: PhotoSanitizer,
-  { recognizer, consent: currentConsent }: FoodRecognition,
+  { recognizer, consent: currentConsent, assistantConsentCovers }: FoodRecognition,
+  holdsAssistantConsent: (input: { personId: string; requestId: string }) => Promise<boolean>,
 ): SpaceNutritionService {
   const consentOf = async (
     personId: string,
@@ -165,6 +166,8 @@ export function createSpaceNutritionService(
       current_version: currentConsent,
       accepted_version: row?.accepted_version ?? null,
       accepted_at: row?.accepted_at ?? null,
+      covered_by_assistant:
+        assistantConsentCovers && (await holdsAssistantConsent({ personId, requestId })),
     }
   }
 
@@ -262,7 +265,9 @@ export function createSpaceNutritionService(
       // The plan first: without it the photo is not even sanitised.
       await database.requireRecognition({ personId, requestId })
       const consent = await consentOf(personId, requestId)
-      if (consent.accepted_version !== currentConsent) throw new ConsentRequired()
+      if (consent.accepted_version !== currentConsent && !consent.covered_by_assistant) {
+        throw new ConsentRequired()
+      }
 
       const clean = await sanitizer.sanitize(Buffer.from(photo.content, 'base64'), RECOGNITION_SIDE)
       // Claimed just before the model, which is what is paid for: a photo that does not

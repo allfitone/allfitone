@@ -1,0 +1,22 @@
+{
+  "name": "@allfitone/history-import",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Readers of the histories other apps export, into the canonical import model",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  }
+}
