@@ -148,6 +148,46 @@ async function verifyButtonSlotRule() {
   }
 }
 
+/** The ways around the stylesheet rules: a class made in code, a library of the Design System's. */
+async function verifyClassAndImportRules() {
+  const eslint = new ESLint({ cwd: repositoryRoot })
+  const failures = async (source, name) => {
+    const [result] = await eslint.lintText(source, { filePath: `apps/studio-web/src/${name}.tsx` })
+    return result.messages.filter((message) =>
+      ['no-restricted-syntax', 'no-restricted-imports'].includes(message.ruleId),
+    ).length
+  }
+  const wrap = (element) =>
+    `import { buttonVariants } from '@allfitone/react/components/button'\nexport function Fixture({ kind }: { kind: string }) { return ${element} }`
+
+  const invalid = [
+    wrap('<p className={kind}>a</p>'),
+    wrap('<p className={`rounded-lg ${kind}`}>a</p>'),
+    wrap("<p className={kind ? 'border' : undefined}>a</p>"),
+    wrap("<p className={['border', kind].join(' ')}>a</p>"),
+    "import { toast } from 'sonner'\nexport const notify = toast",
+    "import { motion } from 'motion/react'\nexport const Fixture = motion.div",
+  ]
+  const valid = [
+    wrap(
+      '<a href="/" data-slot="button" data-variant="default" className={buttonVariants()}>Go</a>',
+    ),
+    wrap('<html lang="es" className={kind}><body /></html>'),
+    "import { toast } from '@allfitone/react/components/sonner'\nexport const notify = toast",
+  ]
+
+  const missed = []
+  for (const [index, source] of invalid.entries()) {
+    if ((await failures(source, `__class-invalid-${index}__`)) !== 1) missed.push(source)
+  }
+  for (const [index, source] of valid.entries()) {
+    if ((await failures(source, `__class-valid-${index}__`)) !== 0) missed.push(source)
+  }
+  if (missed.length > 0) {
+    throw new Error(`ESLint class and import self-test failed on: ${missed.join(' | ')}`)
+  }
+}
+
 function verifyCssBoundaryRules() {
   const initialCount = violations.length
   inspectCompositionCss(
@@ -181,6 +221,7 @@ function verifyCssBoundaryRules() {
 verifyCssBoundaryRules()
 await verifyEslintBoundaryRule()
 await verifyButtonSlotRule()
+await verifyClassAndImportRules()
 
 await Promise.all(appRoots.map((appRoot) => inspectDirectory(resolve(repositoryRoot, appRoot))))
 

@@ -242,6 +242,18 @@ const NO_DIRECT_UI = {
     'tailwindcss',
     '@tailwindcss/*',
     'tw-animate-css',
+    // What the Design System is built with. The leading slash is the start of the
+    // name: a bare `sonner` would also reject `@allfitone/react/components/sonner`.
+    '@radix-ui/*',
+    '@tanstack/react-table',
+    '/cmdk',
+    '/framer-motion',
+    '/motion',
+    '/radix-ui',
+    '/react-day-picker',
+    '/recharts',
+    '/sonner',
+    '/vaul',
   ],
   message: 'Studio and Backoffice use explicit @allfitone/react subpaths only.',
 }
@@ -545,6 +557,12 @@ export default tseslint.config(
           selector:
             "JSXAttribute[name.name='className'] > JSXExpressionContainer > TemplateLiteral[expressions.length=0]",
           message: 'Literal visual classes are forbidden. Compose a public Design System API.',
+        },
+        {
+          // A name put together in code is still a class; <html> carries the font variables.
+          selector:
+            "JSXOpeningElement:not([name.name='html']) > JSXAttribute[name.name='className'] > JSXExpressionContainer > :not(Literal, TemplateLiteral[expressions.length=0], CallExpression[callee.name='buttonVariants'])",
+          message: 'Only buttonVariants() may give a class. Compose a public Design System API.',
         },
       ],
     },

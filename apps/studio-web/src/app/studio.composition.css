@@ -350,7 +350,6 @@
 [data-profile-section],
 [data-profile-state],
 [data-organization-state],
-[data-team-invitation-result],
 [data-client-invitation-result] {
   display: flex;
   min-width: 0;
@@ -361,13 +360,11 @@
 [data-membership-list],
 [data-ready-later],
 [data-role-register],
-[data-content-register],
 [data-template-steps],
 [data-program-weeks],
 [data-category-register],
 [data-today-panel],
 [data-profile-presentation],
-[data-account-map],
 [data-relationship-screen],
 [data-relationship-state],
 [data-relationship-history],
@@ -395,7 +392,6 @@
    672px column, so a check that lasts milliseconds made the product look like it
    had collapsed to a phone. */
 [data-studio-error-stage],
-[data-team-invitation-state],
 [data-organization-state] {
   width: min(100%, 42rem);
   margin-inline: auto;
@@ -661,10 +657,8 @@
 
 [data-team-role-badges],
 [data-ready-confirmations],
-[data-today-row-marks],
 [data-membership-roles],
 [data-role-disclosure],
-[data-content-disclosure],
 [data-movement-variant-actions],
 [data-category-disclosure] {
   display: flex;
@@ -687,8 +681,7 @@
 [data-team-member-identity],
 [data-client-identity],
 [data-billing-person],
-[data-authorized-scope-person],
-[data-today-row] {
+[data-authorized-scope-person] {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -702,12 +695,6 @@
 [data-client-identity] > strong {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* `data-account-track` marks a Card, so it may only place it — never lay it
-   out. As a row rule it collapsed the Card's header to a centred 67px column. */
-[data-account-track] {
-  min-width: 0;
 }
 
 [data-team-invitation-summary],
@@ -829,7 +816,6 @@
   min-width: 100%;
 }
 
-[data-today-rows],
 [data-organization-site-list],
 [data-team-directory-card-list],
 [data-billing-card-list],
@@ -897,7 +883,6 @@
   gap: var(--afo-space-3);
 }
 
-[data-today-row-text],
 [data-organization-site-identity],
 [data-relationship-substitution-identity],
 [data-relationship-grant-identity],
@@ -1621,7 +1606,6 @@
 
 [data-team-directory-note],
 [data-client-directory-note],
-[data-client-directory-search],
 [data-guest-quota-summary],
 [data-billing-note],
 [data-authorized-scope-note],
@@ -2994,28 +2978,24 @@
 /* `min(24rem, 100%)` and not a bare `24rem`: a fixed minimum cannot shrink, so
    below 384px the track kept its width and the cards ran out of the screen with
    their badges cut off. */
-[data-role-register],
-[data-content-register] {
+[data-role-register] {
   grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
 }
 
 /* Roles read as a matrix, so paired cards end on the same line and their
    disclosure rows sit on one baseline whatever the policy note costs. */
-[data-role-card],
-[data-content-card] {
+[data-role-card] {
   display: grid;
 }
 
-[data-role-card-body],
-[data-content-card-body] {
+[data-role-card-body] {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--afo-space-3);
 }
 
-[data-role-disclosure],
-[data-content-disclosure] {
+[data-role-disclosure] {
   justify-content: space-between;
   margin-block-start: auto;
   padding-block-start: var(--afo-space-4);
@@ -3192,18 +3172,6 @@
    keep between them. */
 [data-credential-error] {
   margin-block-start: var(--afo-space-5);
-}
-
-/* Same fixed-minimum trap as the role register: below 352px the track would
-   keep its width and take the cards off the screen. */
-[data-account-map] {
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
-}
-
-/* Two cards of unequal copy still have to end on the same line, so the body
-   absorbs the difference and the footers stay aligned. */
-[data-account-body] {
-  flex: 1;
 }
 
 /* ----------------------------------------------------------------- session */
@@ -3615,7 +3583,6 @@
 [data-organization-form-refusal],
 [data-template-create-refusal],
 [data-program-create-refusal],
-[data-program-save-bar],
 [data-version-refusal] {
   display: grid;
   justify-items: start;
@@ -5760,16 +5727,6 @@
 [data-correction-proposal-pagination] {
   display: flex;
   justify-content: center;
-}
-
-/* La cabecera de la prescripción: el título, la frase que dice que la rutina del
-   gimnasio no cambia, y la vuelta. En columna, con el ritmo de una cabecera de
-   página. */
-[data-client-prescription-head] {
-  display: grid;
-  justify-items: start;
-  gap: var(--afo-space-3);
-  min-width: 0;
 }
 
 [data-client-prescription-note],
