@@ -162,6 +162,7 @@ export type AssistantDismissalReason = AllfitV1Schemas['IntelligenceProposalDism
 export type AssistantFigure = AllfitV1Schemas['IntelligenceFigure']
 export type AssistantChangeOutcome = AllfitV1Schemas['IntelligenceChangeOutcome']
 export type AssistantNotice = AllfitV1Schemas['IntelligenceNotice']
+export type ClientSessionTip = AllfitV1Schemas['ClientSessionTip']
 export type AssistantNoticeList = AllfitV1Schemas['IntelligenceNoticeList']
 export type AssistantNoticeSeen = AllfitV1Schemas['IntelligenceNoticeAcknowledgement']
 export type AssistantSignalKind = AllfitV1Schemas['IntelligenceSignalKind']
@@ -2199,6 +2200,21 @@ export const studioApi = {
         body: JSON.stringify({ reason }),
         ...(signal ? { signal } : {}),
       },
+    ),
+
+  /**
+   * `OP-ITL-032`. What the assistant advised her during one session, in its order. Read
+   * under the same conditions as the session itself.
+   */
+  clientSessionTips: (
+    organizationId: string,
+    personId: string,
+    executionId: string,
+    signal?: AbortSignal,
+  ) =>
+    request<AllfitV1Schemas['ClientSessionTipList']>(
+      `${assistantBase(organizationId, personId)}/session-tips/${executionId}`,
+      signal ? { signal } : {},
     ),
 
   /** `OP-ITL-023`. What the assistant told this caller about one client, newest first. */

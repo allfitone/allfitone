@@ -420,6 +420,8 @@ export interface StudioApiFixture {
     proposals: unknown[]
     notices: unknown[]
     mutes: unknown[]
+    /** What was advised in the session that is opened (`OP-ITL-032`). */
+    sessionTips: unknown[]
   }
   /**
    * Which answer a decision over a proposal gets (`OP-ITL-008`, `OP-ITL-009`).
@@ -3917,6 +3919,7 @@ export const watchedClientAssistant = (): StudioApiFixture['clientAssistant'] =>
   proposals: structuredClone(assistantProposals),
   notices: structuredClone(assistantNotices),
   mutes: structuredClone(assistantMutes),
+  sessionTips: [],
 })
 
 /** What the home answers when the assistant left something about four clients. */
@@ -3969,7 +3972,7 @@ export function createStudioApiFixture(
     prescriptionOutcome: 'revised',
     proposedCorrections: [],
     proposalRegisterOutcome: 'ok',
-    clientAssistant: { state: 'active', proposals: [], notices: [], mutes: [] },
+    clientAssistant: { state: 'active', proposals: [], notices: [], mutes: [], sessionTips: [] },
     assistantDecisionOutcome: 'ok',
     assistantLevels: {},
     assistantDailyEmail: {},
@@ -7506,6 +7509,7 @@ function clientAssistantResponse(
     if (rest === 'proposals') return { status: 200, body: { data: held.proposals } }
     if (rest === 'notices') return { status: 200, body: { data: held.notices } }
     if (rest === 'mutes') return { status: 200, body: { data: held.mutes } }
+    if (rest.startsWith('session-tips/')) return { status: 200, body: { data: held.sessionTips } }
     return undefined
   }
 
