@@ -40,6 +40,7 @@ import {
 } from '@allfitone/react/components/empty'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -126,7 +127,16 @@ export function ClientHealthContextScreen() {
                 <Fragment key={section.key}>
                   {index > 0 ? <Separator aria-hidden data-divider /> : null}
                   <section data-client-health-section={section.key}>
-                    <h3 data-client-health-section-name>{section.title}</h3>
+                    <Text
+                      as="h3"
+                      role="label"
+                      size="xs"
+                      color="muted"
+                      uppercase
+                      data-client-health-section-name
+                    >
+                      {section.title}
+                    </Text>
                     <ul data-client-health-claims>
                       {section.claims.map((claim) => (
                         <li key={claim.id}>
@@ -179,7 +189,9 @@ function HealthClaim({ claim, now }: { claim: ClientHealthContextClaim; now: Dat
     <article data-client-health-claim>
       <strong data-client-health-claim-heading>{claimHeading(claim)}</strong>
       {claim.description ? <p data-client-health-claim-description>{claim.description}</p> : null}
-      <p data-client-health-claim-meta>{origin ? `${period} · ${origin}` : period}</p>
+      <Text size="sm" color="muted" data-client-health-claim-meta>
+        {origin ? `${period} · ${origin}` : period}
+      </Text>
     </article>
   )
 }

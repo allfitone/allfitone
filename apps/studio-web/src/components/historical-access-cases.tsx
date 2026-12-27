@@ -38,6 +38,7 @@ import {
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -207,15 +208,25 @@ function CaseRow({
       <p data-historical-case-window>{caseWindowLine(entry)}</p>
       {reason ? <p data-historical-case-reason>{reason}</p> : null}
       <dl data-historical-case-facts>
-        <dt>Propósito</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Propósito
+        </Text>
         <dd>{purposeLabel(entry.purpose)}</dd>
-        <dt>Referencia</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Referencia
+        </Text>
         <dd>{entry.case_reference}</dd>
-        <dt>Autoriza a</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Autoriza a
+        </Text>
         <dd>{mine ? `${memberName(entry.authorized)} (tú)` : memberName(entry.authorized)}</dd>
-        <dt>Lo abrió</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Lo abrió
+        </Text>
         <dd>{memberName(entry.opened_by)}</dd>
-        <dt>Relación</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Relación
+        </Text>
         <dd>{endedOnLine(entry.cut_at)}</dd>
       </dl>
       {reading || closing ? (

@@ -721,43 +721,6 @@
   min-width: 0;
 }
 
-/* Studio renders these lists itself, so nothing was styling them: every `dt`
-   and `dd` in the product came out at the same 14px, the same weight 400 and
-   the same colour, which leaves a definition list unreadable as one — the term
-   and its value were indistinguishable.
-
-   The label takes the treatment the Design System already gives a label above a
-   value in `StatStripItem`, through its own `--afo-typography-label-*` tokens,
-   rather than a weight invented here. */
-[data-team-invitation-summary] dt,
-[data-client-invitation-summary] dt,
-[data-ownership-invitation-summary] dt,
-[data-team-member-facts] dt,
-[data-client-facts] dt,
-[data-plan-section-title],
-[data-billing-consequence] h3,
-[data-authorized-scope-facts] dt,
-[data-relationship-facts] dt,
-[data-credential-details] dt,
-[data-version-details] dt,
-[data-client-profile-group-name],
-[data-client-execution-facts] dt,
-[data-client-progress-facts] dt,
-[data-client-program-facts] dt,
-[data-historical-case-facts] dt,
-[data-client-health-section-name],
-[data-client-body-day-name],
-[data-client-nutrition-day-name],
-[data-client-nutrition-summary-day-name] {
-  font-family: var(--afo-typography-label-font-family);
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-typography-label-font-weight);
-  line-height: var(--afo-typography-label-line-height);
-  letter-spacing: var(--afo-typography-label-letter-spacing);
-  text-transform: uppercase;
-  color: var(--afo-color-text-muted);
-}
-
 /* The card is the table row stacked, so every value keeps the name its column
    had. The label track sizes to its widest word, which lines the values up
    down the card instead of leaving each one to start wherever its label ends. */
@@ -814,6 +777,15 @@
 [data-organization-signals][data-signals-multiple],
 [data-profile-signals][data-signals-multiple] {
   min-width: 100%;
+}
+
+/* Text may always wrap, and a cell may not: a register knows its table does not
+   fit because the row overflows, and that is when it turns into cards. */
+td [data-organization-site-address],
+td [data-relationship-grant-version],
+td [data-billing-amount],
+td [data-client-program-session-started] {
+  white-space: nowrap;
 }
 
 [data-organization-site-list],
@@ -906,17 +878,6 @@
   display: grid;
   flex: none;
   font-variant-numeric: tabular-nums;
-}
-
-[data-relationship-history-when] [data-history-time] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
-[data-relationship-history-what] [data-history-reason],
-[data-relationship-history-what] [data-history-note] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 /* On a phone the two stack: a date column that fits «6 oct 2026» leaves a
@@ -1183,10 +1144,6 @@
   overflow-wrap: anywhere;
 }
 
-[data-today-chip-detail] {
-  color: var(--afo-color-text-muted);
-}
-
 [data-today-chip-detail]::before {
   content: '· ';
 }
@@ -1258,7 +1215,6 @@
 [data-membership-resignation-blocked] {
   max-width: 62ch;
   margin-block: 0;
-  color: var(--afo-color-text-muted);
 }
 
 /* CardContent pads sideways only, so the facts, the evidence link and the
@@ -1412,13 +1368,6 @@
   padding-inline-start: var(--afo-space-6);
 }
 
-[data-client-scope-request-blocked],
-[data-client-scope-request-nothing],
-[data-client-scope-request-consequence] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 /* ----------------------------------------------------------------- confirm */
 
 /* Two answers that say what each does are long: side by side they need more
@@ -1567,17 +1516,6 @@
   }
 }
 
-[data-template-save-status],
-[data-program-save-status],
-[data-movement-save-status],
-[data-plan-save-status],
-[data-program-no-sessions],
-[data-editor-meta-note] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 /* A label, its control and nothing else on the line: the field takes the
    width of the two, where a stacked field takes the row. */
 [data-template-inline-field],
@@ -1691,8 +1629,6 @@
 
 [data-template-step-summary] {
   min-width: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
   grid-area: summary;
 }
 
@@ -2035,8 +1971,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--afo-space-1) var(--afo-space-2);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
 }
 
 [data-program-add] {
@@ -2253,13 +2187,6 @@
   }
 }
 
-/* Said under the box it is about, in the voice of the rest of the register's
-   small print. It appears only when the search is off or the term too long. */
-[data-client-search-note] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 /* A small basis, so the filters and the switch stay on its row on a laptop;
    it grows into whatever they leave. */
 [data-library-search],
@@ -2362,12 +2289,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--afo-space-2);
-}
-
-[data-library-edited],
-[data-billing-card-date] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
 }
 
 [data-library-skeleton] {
@@ -2606,12 +2527,6 @@
   font-weight: var(--afo-font-weight-semibold);
 }
 
-[data-billing-dialog-note] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 /* Monthly or yearly beside in person or remote: two short choices share a row. */
 [data-plan-price-choices] {
   display: grid;
@@ -2676,8 +2591,6 @@
 
 [data-plan-offer-note] {
   max-width: var(--studio-measure);
-  margin: 0;
-  color: var(--afo-color-text-secondary);
 }
 
 [data-plan-price-list] {
@@ -2705,8 +2618,6 @@
 
 [data-plan-price-span] {
   grid-column: 1;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
 }
 
 [data-plan-price-state] {
@@ -2891,18 +2802,6 @@
 [data-client-observation-correction-outcome]:not(:empty),
 [data-client-correction-outcome]:not(:empty) {
   margin-block-start: var(--afo-space-2);
-}
-
-/* The note under a single category, where there is no field set to carry it,
-   the line that stands in for an empty list, and what a correction says it
-   kept. All three read as a caption. */
-[data-client-observation-kind-note],
-[data-client-observation-correction-outcome],
-[data-client-correction-outcome],
-[data-client-correction-declared],
-[data-client-execution-observations-none] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-profile-combobox-option] {
@@ -3281,21 +3180,10 @@
   gap: var(--afo-space-1);
 }
 
-[data-organization-fact] > dt {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 [data-organization-fact] > dd {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* A fact the organization never registered is still a fact worth showing: the
-   row would otherwise vanish and the reader could not tell it was asked. */
-[data-organization-fact] > dd[data-fact-absent] {
-  color: var(--afo-color-text-muted);
 }
 
 /* Name over address, not name beside address. An address is long enough that
@@ -3345,11 +3233,6 @@
   gap: var(--afo-space-2);
 }
 
-[data-organization-form-loading] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-}
-
 /* A site name is one word as often as not, and nothing caps how long that word
    is. Without a break opportunity it set the column's minimum width, pushed the
    whole identity past its own box, and painted the name and the address over
@@ -3362,8 +3245,6 @@
 [data-organization-site-address],
 [data-relationship-substitution-window],
 [data-relationship-grant-version] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
   overflow-wrap: anywhere;
 }
 
@@ -3413,9 +3294,7 @@
 
 [data-site-status-description],
 [data-organization-type-note] {
-  margin: 0;
   max-width: var(--studio-measure);
-  color: var(--afo-color-text-muted);
 }
 
 /* The action, whatever element the Design System renders it as. */
@@ -3719,7 +3598,6 @@
 
 [data-client-program-no-sessions] {
   margin-block-end: 0;
-  color: var(--afo-color-text-muted);
 }
 
 /* A session **as a card**, for the widths where three columns do not fit.
@@ -3763,11 +3641,6 @@
   align-items: center;
   gap: var(--afo-space-2);
   min-width: 0;
-}
-
-[data-client-program-session-started] {
-  font-size: var(--afo-font-size-xs);
-  color: var(--afo-color-text-muted);
 }
 
 /* Whatever follows the list stands off it, pager and notice alike. */
@@ -3846,11 +3719,6 @@
    lands; only then does it take room, so the first case is not pushed down. */
 [data-historical-cases-outcome]:not(:empty) {
   margin-block-end: var(--afo-space-4);
-}
-
-[data-client-program-assignment-loading] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
 }
 
 /* One attribute: its name, then the claims in force for it. Hairlines rather
@@ -3974,23 +3842,6 @@
   overflow-wrap: anywhere;
 }
 
-[data-client-profile-origin],
-[data-client-profile-since],
-[data-client-profile-unreadable],
-[data-client-health-claim-meta],
-[data-client-body-photo-shared],
-[data-client-nutrition-meal-time],
-[data-client-nutrition-meal-photo],
-[data-client-nutrition-item-nutrients],
-[data-client-nutrition-range-note],
-[data-client-nutrition-summary-meals],
-[data-client-nutrition-goal-decision],
-[data-goal-proposal-unit],
-[data-goal-proposal-joiner] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 [data-client-profile-unreadable] {
   margin: 0;
 }
@@ -4036,7 +3887,6 @@
 [data-relationship-termination-lead],
 [data-organization-closure-lead] {
   margin-block: 0;
-  color: var(--afo-color-text-muted);
 }
 
 /* A closure is the one section of these pages that is prose, and it takes the
@@ -4138,15 +3988,7 @@
 }
 
 [data-relationship-no-other-coaches] {
-  margin: 0;
   max-width: var(--studio-measure);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
-[data-relationship-unattended] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
 }
 
 /* Capped to the reading measure like every other form in Studio. Left to the
@@ -4165,10 +4007,7 @@
 
 [data-relationship-no-coaches],
 [data-relationship-no-substitutions] {
-  margin: 0;
   max-width: var(--studio-measure);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 /* The client's name is how you open their relationship, so it has to look like
@@ -4189,8 +4028,6 @@
    the longest thing on the screen and had no reason to run the full canvas. */
 [data-relationship-grants] [data-relationship-grant-note] {
   margin-block-start: var(--afo-space-4);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 /* ---------------------------------------------------------- access landing */
@@ -4474,11 +4311,14 @@
     [data-studio-object-heading],
     [data-historical-case-relationship]
   )
-  small,
-[data-billing-amount] {
+  small {
   display: block;
   color: var(--afo-color-text-muted);
   font-size: var(--afo-font-size-xs);
+}
+
+[data-billing-amount] {
+  display: block;
 }
 
 [data-studio-sheet] {
@@ -5433,14 +5273,6 @@
 [data-correction-proposal-reason] {
   padding-inline-start: var(--afo-space-4);
   border-inline-start: 2px solid var(--afo-color-border-default);
-  color: var(--afo-color-text-muted);
-}
-
-[data-correction-proposal-when],
-[data-correction-proposal-cancel],
-[data-correction-proposal-unreachable] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 /* El enlace a la sesión es una acción de fila: se queda a su ancho. */
@@ -5465,10 +5297,6 @@
   min-width: 0;
   max-width: 68ch;
   overflow-wrap: anywhere;
-}
-
-[data-client-prescription-note] {
-  color: var(--afo-color-text-muted);
 }
 
 /* Un paso: filete y espacio, como las filas de una sesión. Una tarjeta por paso
@@ -5519,22 +5347,11 @@
   min-width: 0;
 }
 
-[data-client-prescription-target] > dt {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 [data-client-prescription-target] > dd {
   display: grid;
   gap: var(--afo-space-1);
   margin: 0;
   min-width: 0;
-}
-
-[data-client-prescription-published],
-[data-client-prescription-published-note] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-client-prescription-adjust-open],
@@ -5544,8 +5361,6 @@
 
 [data-client-prescription-outcome]:not(:empty) {
   margin-block-start: var(--afo-space-2);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-client-prescription-placeholder] {
@@ -5621,8 +5436,6 @@
 [data-account-assistant-note] {
   max-inline-size: 70ch;
   margin-block-start: var(--afo-space-1);
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-account-assistant-gyms] {
@@ -5668,8 +5481,6 @@
 [data-account-assistant-sentence],
 [data-organization-assistant-sentence] {
   max-inline-size: 70ch;
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-account-assistant-placeholder],
@@ -6664,12 +6475,6 @@
   display: none;
 }
 
-[data-client-assistant-said] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
 [data-client-assistant-changes] {
   display: grid;
   gap: var(--afo-space-2);
@@ -6686,10 +6491,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--afo-space-1) var(--afo-space-4);
-}
-
-[data-client-assistant-change] > dt {
-  color: var(--afo-color-text-secondary);
 }
 
 [data-client-assistant-change] > dd {
@@ -6766,12 +6567,6 @@
   text-underline-offset: 3px;
 }
 
-[data-client-assistant-meta] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
-}
-
 [data-client-assistant-list] {
   display: grid;
   margin: 0;
@@ -6817,10 +6612,6 @@
 
 [data-client-assistant-row-changes] {
   font-variant-numeric: tabular-nums;
-}
-
-[data-client-assistant-row-text] {
-  color: var(--afo-color-text-secondary);
 }
 
 [data-client-assistant-outcome] {

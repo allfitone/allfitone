@@ -48,6 +48,7 @@ import {
 } from '@allfitone/react/components/empty'
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -306,7 +307,11 @@ function ProposalEntry({ proposal }: { proposal: ClientNutritionGoalVersion }) {
           ))}
         </ul>
       ) : null}
-      {decision ? <p data-client-nutrition-goal-decision>{decision}</p> : null}
+      {decision ? (
+        <Text size="sm" color="muted" data-client-nutrition-goal-decision>
+          {decision}
+        </Text>
+      ) : null}
     </article>
   )
 }

@@ -22,6 +22,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { FoundationIcon } from '@allfitone/react/icons'
 
@@ -170,10 +171,10 @@ function ActiveMembershipFooter({ membership }: { membership: Membership }) {
   if (whyResignationUnavailable(membership) !== 'owner') return null
   return (
     <CardFooter>
-      <p data-membership-resignation-blocked>
+      <Text size="sm" color="muted" data-membership-resignation-blocked>
         Como propietario no puedes renunciar: primero hay que transferir la propiedad del gimnasio a
         otra persona.
-      </p>
+      </Text>
     </CardFooter>
   )
 }

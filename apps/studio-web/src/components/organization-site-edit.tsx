@@ -43,6 +43,7 @@ import {
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
@@ -271,11 +272,11 @@ export function OrganizationSiteEdit() {
         <WorkspaceTitle as="h2" id="site-status-title">
           {withdrawing ? 'Retirar de servicio' : 'Poner en servicio'}
         </WorkspaceTitle>
-        <p data-site-status-description>
+        <Text color="muted" data-site-status-description>
           {withdrawing
             ? 'La sede deja de aparecer como activa y sigue en la lista, con su historial intacto.'
             : 'La sede vuelve a contar como activa en tu organización.'}
-        </p>
+        </Text>
         <Button
           variant={withdrawing ? 'outline' : 'default'}
           disabled={saving}

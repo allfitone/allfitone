@@ -25,6 +25,7 @@ import {
   TableRow,
   TableState,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -252,9 +253,9 @@ export function ClientDirectoryList({ initialFilter = 'all' }: { initialFilter?:
           control that disappears leaves the reader hunting for why. The reason
           has to be said, so it is said here. */}
       {searchNote ? (
-        <p id="client-directory-search-note" data-client-search-note>
+        <Text size="sm" color="muted" id="client-directory-search-note" data-client-search-note>
           {searchNote}
-        </p>
+        </Text>
       ) : null}
 
       {query.isFetching && !loading && !loadingMore ? (
@@ -390,17 +391,23 @@ function ClientCard({
         {/* Every fact is named, so a badge reading "Invitado" is never left
             beside a date with nothing saying what the date is. */}
         <dl data-client-facts>
-          <dt>Estado</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Estado
+          </Text>
           <dd>
             <EntryStatusBadge entry={entry} />
           </dd>
 
-          <dt>{entry.kind === 'invitation' ? 'Invitación enviada' : 'Vínculo desde'}</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            {entry.kind === 'invitation' ? 'Invitación enviada' : 'Vínculo desde'}
+          </Text>
           <dd>{formatDate(entry.kind === 'invitation' ? entry.invited_at : entry.started_at)}</dd>
 
           {entry.kind === 'relationship' && entry.ended_at ? (
             <>
-              <dt>Finalización</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Finalización
+              </Text>
               <dd>{formatDate(entry.ended_at)}</dd>
             </>
           ) : null}

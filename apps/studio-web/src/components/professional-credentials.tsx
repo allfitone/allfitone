@@ -60,6 +60,7 @@ import {
 } from '@allfitone/react/components/select'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { toast } from '@allfitone/react/components/sonner'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -347,22 +348,30 @@ function CredentialCard({
       <CardContent data-credential-card-body>
         <dl data-credential-details>
           <div>
-            <dt>Emisor</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Emisor
+            </Text>
             <dd>{credential.issuer}</dd>
           </div>
           {credential.identifier ? (
             <div>
-              <dt>Identificador</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Identificador
+              </Text>
               <dd>{credential.identifier}</dd>
             </div>
           ) : null}
           <div>
-            <dt>Vigencia declarada</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Vigencia declarada
+            </Text>
             <dd>{credentialValidity(credential)}</dd>
           </div>
           {credential.verification.valid_from || credential.verification.valid_to ? (
             <div>
-              <dt>Vigencia de la verificación</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Vigencia de la verificación
+              </Text>
               <dd>{verificationValidity(credential)}</dd>
             </div>
           ) : null}

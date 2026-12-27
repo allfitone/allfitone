@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -208,7 +209,9 @@ function PlanCard({ plan, organizationId }: PlanEntryProps) {
       <CardFooter data-library-card-foot>
         <PlanStateBadge plan={plan} />
         {plan.versions.length > 0 ? (
-          <span data-library-edited>{priceCountLabel(plan.versions.length)}</span>
+          <Text as="span" size="xs" color="muted" data-library-edited>
+            {priceCountLabel(plan.versions.length)}
+          </Text>
         ) : null}
       </CardFooter>
     </Card>

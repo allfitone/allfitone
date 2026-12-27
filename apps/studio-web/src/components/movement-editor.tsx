@@ -35,6 +35,7 @@ import {
   PopoverTrigger,
 } from '@allfitone/react/components/popover'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -237,13 +238,15 @@ export function MovementEditor({
           </Popover>
         </MovementTitle>
         <div data-editor-actions>
-          <p data-movement-save-status role="status" aria-live="polite">
-            {savedAt
-              ? `Cambios guardados a las ${savedAt}.`
-              : dirty
-                ? 'Hay cambios sin guardar.'
-                : 'Sin cambios desde que lo abriste.'}
-          </p>
+          <div data-movement-save-status role="status" aria-live="polite">
+            <Text size="sm" color="muted">
+              {savedAt
+                ? `Cambios guardados a las ${savedAt}.`
+                : dirty
+                  ? 'Hay cambios sin guardar.'
+                  : 'Sin cambios desde que lo abriste.'}
+            </Text>
+          </div>
           {canArchive ? <MovementArchive movement={base} organizationId={organizationId} /> : null}
           <Button
             type="submit"
@@ -257,7 +260,9 @@ export function MovementEditor({
         </div>
       </header>
 
-      <p data-editor-meta-note>{whose}</p>
+      <Text size="sm" color="muted" data-editor-meta-note>
+        {whose}
+      </Text>
 
       {/* Answers to a save sit under the button that sent it. */}
       {conflict ? (
@@ -319,9 +324,9 @@ export function MovementEditor({
       <MovementDetails movement={base} disciplines={catalog} edited />
 
       {canArchive ? null : (
-        <p data-editor-meta-note>
+        <Text size="sm" color="muted" data-editor-meta-note>
           Archivar un movimiento corresponde a propietario y administración.
-        </p>
+        </Text>
       )}
     </>
   )

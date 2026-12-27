@@ -45,6 +45,7 @@ import {
   SetupPanelIntro,
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useId, useState } from 'react'
@@ -242,14 +243,16 @@ export function OrganizationProfileEdit() {
               <div data-organization-type-fixed>
                 <dl data-organization-facts>
                   <div data-organization-fact>
-                    <dt>Tipo</dt>
+                    <Text as="dt" size="sm" color="muted">
+                      Tipo
+                    </Text>
                     <dd>{organizationTypeLabel(organization.type_code)}</dd>
                   </div>
                 </dl>
-                <p data-organization-type-note>
+                <Text color="muted" data-organization-type-note>
                   El tipo ya no se puede cambiar desde aquí. Escríbenos si tu organización cambió de
                   naturaleza.
-                </p>
+                </Text>
               </div>
             ) : (
               <Field>
@@ -310,9 +313,9 @@ export function OrganizationProfileEdit() {
 
 function LoadingState() {
   return (
-    <p data-organization-form-loading role="status" aria-live="polite">
-      Cargando los datos de la organización…
-    </p>
+    <div data-organization-form-loading role="status" aria-live="polite">
+      <Text color="muted">Cargando los datos de la organización…</Text>
+    </div>
   )
 }
 

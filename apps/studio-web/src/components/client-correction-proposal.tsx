@@ -40,6 +40,7 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { Textarea } from '@allfitone/react/components/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useQueryClient } from '@tanstack/react-query'
@@ -323,9 +324,13 @@ export function ClientCorrectionProposal({
       </Dialog>
 
       {/* Empty until a proposal lands, and it takes no room until then. */}
-      <p role="status" aria-live="polite" data-client-correction-outcome>
-        {outcome}
-      </p>
+      <div role="status" aria-live="polite" data-client-correction-outcome>
+        {outcome ? (
+          <Text size="sm" color="muted">
+            {outcome}
+          </Text>
+        ) : null}
+      </div>
     </div>
   )
 }

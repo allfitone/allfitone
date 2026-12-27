@@ -39,6 +39,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@allfitone/reac
 import { Input } from '@allfitone/react/components/input'
 import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 
@@ -109,10 +110,10 @@ export function RelationshipTermination({
       {/* The sentence outside the dialog is the short one: enough to know
           whether to open it, not enough to decide. The deciding happens inside,
           where there is room to say what is kept and what stops. */}
-      <p data-relationship-termination-lead>
+      <Text size="sm" color="muted" data-relationship-termination-lead>
         Cierra la atención a {clientName} y corta el acceso de inmediato. Lo que ya compartió se
         conserva como histórico.
-      </p>
+      </Text>
 
       <AlertDialog
         open={open}

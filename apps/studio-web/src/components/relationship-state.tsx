@@ -46,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from '@allfitone/react/components/table'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
@@ -200,7 +201,9 @@ function LinkPanel({ relationship }: { relationship: RelationshipState }) {
           <WorkspaceTitle as="h2" id="relationship-link-title">
             Cliente
           </WorkspaceTitle>
-          <p data-workspace-section-lead>Con quién es el vínculo y desde cuándo.</p>
+          <Text size="sm" color="muted" data-workspace-section-lead>
+            Con quién es el vínculo y desde cuándo.
+          </Text>
         </div>
         <div data-workspace-section-heading-actions>
           <Badge variant={active ? 'success' : 'secondary'}>
@@ -219,12 +222,16 @@ function LinkPanel({ relationship }: { relationship: RelationshipState }) {
           <strong>{relationship.display_name}</strong>
         </div>
         <dl data-relationship-facts>
-          <dt>Desde</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Desde
+          </Text>
           <dd>{formatDate(relationship.started_at)}</dd>
 
           {relationship.ended_at ? (
             <>
-              <dt>Finalización</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Finalización
+              </Text>
               <dd>{formatDate(relationship.ended_at)}</dd>
             </>
           ) : null}
@@ -279,10 +286,10 @@ function ProfessionalsPanel({
           <WorkspaceTitle as="h2" id="relationship-professionals-title">
             {active ? 'Quién la atiende' : 'Quién la atendía'}
           </WorkspaceTitle>
-          <p data-workspace-section-lead>
+          <Text size="sm" color="muted" data-workspace-section-lead>
             Estar a cargo no es tener permiso: sin el consentimiento de la persona, el profesional
             responsable no ve nada suyo.
-          </p>
+          </Text>
         </div>
       </header>
       <div data-workspace-section-body>
@@ -306,7 +313,9 @@ function ProfessionalsPanel({
               ) : null}
             </div>
             <dl data-relationship-facts>
-              <dt>Desde</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Desde
+              </Text>
               <dd>{formatDate(holder.valid_from)}</dd>
             </dl>
           </div>
@@ -319,7 +328,9 @@ function ProfessionalsPanel({
            * instruction is not.
            */
           <div data-relationship-assign-panel>
-            <p data-relationship-unattended>Nadie la atiende todavía.</p>
+            <Text size="sm" color="muted" data-relationship-unattended>
+              Nadie la atiende todavía.
+            </Text>
             <RelationshipHolderForm
               organizationId={organizationId}
               relationshipId={relationship.relationship_id}
@@ -361,7 +372,7 @@ function ProfessionalsPanel({
             ) : null}
           </div>
           {substitutions.length === 0 ? (
-            <p data-relationship-no-substitutions>
+            <Text size="sm" color="muted" data-relationship-no-substitutions>
               {seesEverySubstitution({ everyClient, isHolder })
                 ? 'No hay suplencias registradas en este vínculo.'
                 : /* The honest sentence for a reader who is neither the holder
@@ -371,7 +382,7 @@ function ProfessionalsPanel({
                      Since STUDIO-94 the holder does see them all, so they get
                      the definite sentence above. */
                   'No ves suplencias de este vínculo. Tu rol muestra solo tu propia asignación, así que puede haber otras.'}
-            </p>
+            </Text>
           ) : (
             <ul data-relationship-substitution-list aria-label="Suplencias del vínculo">
               {coversThatStillMatterFirst(substitutions).map((substitution) => (
@@ -418,7 +429,9 @@ function SubstitutionRow({
     <li data-relationship-substitution>
       <div data-relationship-substitution-identity>
         <strong>{substitution.display_name}</strong>
-        <span data-relationship-substitution-window>{substitutionWindow(substitution)}</span>
+        <Text as="span" size="sm" color="muted" data-relationship-substitution-window>
+          {substitutionWindow(substitution)}
+        </Text>
       </div>
       <Badge variant={substitutionStatusTone(substitution.status)}>
         {substitutionStatusLabel(substitution.status)}
@@ -464,10 +477,10 @@ function GrantsPanel({
           <WorkspaceTitle as="h2" id="relationship-grants-title">
             Permisos concedidos
           </WorkspaceTitle>
-          <p data-workspace-section-lead>
+          <Text size="sm" color="muted" data-workspace-section-lead>
             Saber que existe un permiso no es leer lo que ampara. Aquí solo aparecen las categorías
             y su estado.
-          </p>
+          </Text>
         </div>
       </header>
       <div data-workspace-section-body>
@@ -519,7 +532,9 @@ function GrantsPanel({
                   <TableCell>
                     <div data-relationship-grant-identity>
                       <strong>{grant.display_name ?? grant.scope_code}</strong>
-                      <span data-relationship-grant-version>{versionLabel(grant)}</span>
+                      <Text as="span" size="sm" color="muted" data-relationship-grant-version>
+                        {versionLabel(grant)}
+                      </Text>
                     </div>
                   </TableCell>
                   <TableCell>{accessLevelLabel(grant.access_level)}</TableCell>
@@ -534,7 +549,11 @@ function GrantsPanel({
             </TableBody>
           </Table>
         )}
-        {ordered.length > 0 && compact ? <p data-relationship-grant-note>{note}</p> : null}
+        {ordered.length > 0 && compact ? (
+          <Text size="sm" color="muted" data-relationship-grant-note>
+            {note}
+          </Text>
+        ) : null}
       </div>
     </section>
   )
@@ -553,13 +572,19 @@ function GrantCard({ grant }: { grant: RelationshipGrant }) {
       </CardHeader>
       <CardContent>
         <dl data-relationship-facts>
-          <dt>Alcance</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Alcance
+          </Text>
           <dd>{accessLevelLabel(grant.access_level)}</dd>
 
-          <dt>Versión</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Versión
+          </Text>
           <dd>{versionLabel(grant)}</dd>
 
-          <dt>Desde</dt>
+          <Text as="dt" role="label" size="xs" color="muted" uppercase>
+            Desde
+          </Text>
           <dd>{formatDate(grant.granted_at)}</dd>
 
           {/* "Hasta", not "Retirado": the badge above already says the state, so
@@ -568,7 +593,9 @@ function GrantCard({ grant }: { grant: RelationshipGrant }) {
               window the permission covered, which is what the date is. */}
           {grant.revoked_at ? (
             <>
-              <dt>Hasta</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Hasta
+              </Text>
               <dd>{formatDate(grant.revoked_at)}</dd>
             </>
           ) : null}

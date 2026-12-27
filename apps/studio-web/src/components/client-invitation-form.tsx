@@ -39,6 +39,7 @@ import {
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -258,17 +259,23 @@ export function ClientInvitationForm() {
           </p>
           <dl data-client-invitation-summary>
             <div>
-              <dt>Permisos pedidos</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Permisos pedidos
+              </Text>
               <dd>{asked.map((scope) => scope.display_name).join(', ')}</dd>
             </div>
             {sent.program_proposal ? (
               <div data-client-invitation-program-sent>
-                <dt>Programa propuesto</dt>
+                <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                  Programa propuesto
+                </Text>
                 <dd>{PROGRAM_NEEDS_THREE_YESES}</dd>
               </div>
             ) : null}
             <div>
-              <dt>Vence</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Vence
+              </Text>
               <dd>
                 {new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' }).format(
                   new Date(sent.expires_at),

@@ -40,6 +40,7 @@ import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components
 import { Button } from '@allfitone/react/components/button'
 import { Separator } from '@allfitone/react/components/separator'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { WorkspaceTitle } from '@allfitone/react/components/workspace-shell'
 import { useMutation } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
@@ -115,10 +116,10 @@ export function OrganizationClosure({
         Cerrar la organización
       </WorkspaceTitle>
       {/* Enough to decide whether to open the dialog, not enough to decide. */}
-      <p data-organization-closure-lead>
+      <Text color="muted" data-organization-closure-lead>
         Termina la operación de forma ordenada: cierra todas las relaciones, las membresías y las
         invitaciones pendientes. No se puede deshacer, y reabrir no existe.
-      </p>
+      </Text>
 
       {blockedReason ? (
         <Alert variant="warning" data-organization-closure-blocked>

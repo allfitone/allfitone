@@ -39,6 +39,7 @@ import {
 import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
@@ -161,13 +162,21 @@ export function HistoricalCaseReading() {
         </CardHeader>
         <CardContent>
           <dl data-historical-case-facts>
-            <dt>Propósito</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Propósito
+            </Text>
             <dd>{purposeLabel(entry.purpose)}</dd>
-            <dt>Referencia</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Referencia
+            </Text>
             <dd>{entry.case_reference}</dd>
-            <dt>Justificación</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Justificación
+            </Text>
             <dd>{entry.justification}</dd>
-            <dt>Plazo</dt>
+            <Text as="dt" role="label" size="xs" color="muted" uppercase>
+              Plazo
+            </Text>
             <dd>{caseWindowLine(entry)}</dd>
           </dl>
           {/* Criterion 5. */}
@@ -326,19 +335,25 @@ function SessionEntry({
         <dl data-historical-case-facts>
           {length ? (
             <>
-              <dt>Duración</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Duración
+              </Text>
               <dd>{length}</dd>
             </>
           ) : null}
           {level ? (
             <>
-              <dt>Registro</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Registro
+              </Text>
               <dd>{level}</dd>
             </>
           ) : null}
           {when.zone ? (
             <>
-              <dt>Zona horaria</dt>
+              <Text as="dt" role="label" size="xs" color="muted" uppercase>
+                Zona horaria
+              </Text>
               <dd>{when.zone}</dd>
             </>
           ) : null}
@@ -376,7 +391,9 @@ function MeasurementEntry({ record }: { record: ClientBodyProgressRecord }) {
       </div>
       {value ? <p data-historical-entry-line>{value}</p> : null}
       <dl data-historical-case-facts>
-        <dt>Fecha</dt>
+        <Text as="dt" role="label" size="xs" color="muted" uppercase>
+          Fecha
+        </Text>
         <dd>{measuredOnLine(record.measured_on)}</dd>
       </dl>
     </article>
