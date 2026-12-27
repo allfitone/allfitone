@@ -13,6 +13,7 @@ import { figuresFrom, render } from '@allfitone/coaching-proposals'
 import type { BackofficeActor } from '../../identity/index.js'
 import type {
   AssistantFigures,
+  AssistantSpend,
   AssistantRuns,
   AssistantShadowText,
   BreakGlassCategory,
@@ -250,6 +251,7 @@ export interface SupportBusinessService {
     reader: SupportReader,
     input: { requestId: string },
   ): Promise<AssistantFigures>
+  readAssistantSpend(reader: SupportReader, input: { requestId: string }): Promise<AssistantSpend>
 }
 
 /** Who a text names, for a reader who must not learn who she is. */
@@ -299,6 +301,7 @@ export function createSupportBusinessService(
       return { ...kept, texts: kept.texts.map(shadowTextAsRead) }
     },
     readAssistantFigures: (reader, input) => database.readAssistantFigures({ ...reader, ...input }),
+    readAssistantSpend: (reader, input) => database.readAssistantSpend({ ...reader, ...input }),
   }
 }
 

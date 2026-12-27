@@ -1,5 +1,5 @@
 /**
- * Monthly cost budget with e-mail alerts.
+ * Monthly cost budget with e-mail alerts, for the whole account or for some services.
  *
  * Credits are excluded on purpose: while they last, a budget that counts them
  * reads zero and never fires, and the first signal would be the bill after
@@ -21,6 +21,15 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = tostring(var.monthly_limit)
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  dynamic "cost_filter" {
+    for_each = length(var.services) == 0 ? [] : [var.services]
+
+    content {
+      name   = "Service"
+      values = cost_filter.value
+    }
+  }
 
   cost_types {
     include_credit = false

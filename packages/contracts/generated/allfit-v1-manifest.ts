@@ -551,6 +551,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/backoffice/v1/support/assistant-spend',
+      operationId: 'readBackofficeAssistantSpend',
+      allfitOperation: 'OP-ITL-033',
+      responses: ['200', '401', '403', '503'],
+      security: ['backofficeCookieAuth'],
+    },
+    {
+      method: 'GET',
       path: '/backoffice/v1/support/attention',
       operationId: 'readBackofficeSupportAttention',
       allfitOperation: 'NEW-SUP-ATTENTION',

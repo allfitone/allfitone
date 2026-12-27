@@ -21,6 +21,18 @@ variable "budget_alert_thresholds" {
   default     = [100, 150]
 }
 
+variable "model_budget_monthly_limit" {
+  description = "Expected monthly ceiling of the models in USD, before credits."
+  type        = number
+  default     = 30
+}
+
+variable "model_budget_alert_thresholds" {
+  description = "Actual monthly spend on models in USD that sends an alert at each step."
+  type        = list(number)
+  default     = [15, 30]
+}
+
 variable "budget_alert_emails" {
   description = "Who hears about the bill. Set it in terraform.tfvars, which is not committed."
   type        = list(string)

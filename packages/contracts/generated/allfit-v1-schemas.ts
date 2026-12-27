@@ -1265,6 +1265,132 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  AssistantSpend: {
+    type: 'object',
+    additionalProperties: false,
+    description:
+      'What the assistant spent on models, in US dollars. The day and the month are of UTC.',
+    required: [
+      'generated_at',
+      'day',
+      'month_starts_on',
+      'previous_month_starts_on',
+      'total',
+      'lines',
+      'ceilings',
+    ],
+    properties: {
+      generated_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      day: {
+        type: 'string',
+        format: 'date',
+      },
+      month_starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      previous_month_starts_on: {
+        type: 'string',
+        format: 'date',
+      },
+      total: {
+        $ref: '#/components/schemas/AssistantSpendFigures',
+      },
+      lines: {
+        type: 'array',
+        description:
+          'What spent the most this month first. Empty when nothing was spent in either month.',
+        items: {
+          $ref: '#/components/schemas/AssistantSpendLine',
+        },
+      },
+      ceilings: {
+        type: 'array',
+        description: 'Every role, whether or not it spent.',
+        items: {
+          $ref: '#/components/schemas/AssistantSpendCeiling',
+        },
+      },
+    },
+  },
+  AssistantSpendCeiling: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['role', 'today_usd', 'usd_a_day'],
+    properties: {
+      role: {
+        type: 'string',
+      },
+      today_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+      usd_a_day: {
+        type: ['number', 'null'],
+        minimum: 0,
+        description:
+          'What the role may spend in a day before it stops asking models. Null when nothing stops it.',
+      },
+    },
+  },
+  AssistantSpendFigures: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['month_requests', 'today_usd', 'month_usd', 'previous_month_usd'],
+    properties: {
+      month_requests: {
+        type: 'integer',
+        minimum: 0,
+        description: 'How many times a model was asked this month.',
+      },
+      today_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+      month_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+      previous_month_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+    },
+  },
+  AssistantSpendLine: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['role', 'model', 'month_requests', 'today_usd', 'month_usd', 'previous_month_usd'],
+    properties: {
+      role: {
+        type: 'string',
+        description: 'What the model was asked to be, such as `weekly-summary`.',
+      },
+      model: {
+        type: 'string',
+        description: "The route and the vendor's exact id.",
+      },
+      month_requests: {
+        type: 'integer',
+        minimum: 0,
+      },
+      today_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+      month_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+      previous_month_usd: {
+        type: 'number',
+        minimum: 0,
+      },
+    },
+  },
   Attempt: {
     type: 'object',
     additionalProperties: false,

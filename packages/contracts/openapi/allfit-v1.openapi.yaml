@@ -16709,6 +16709,44 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /backoffice/v1/support/assistant-spend:
+    get:
+      tags: [Backoffice Support]
+      operationId: readBackofficeAssistantSpend
+      x-allfit-operation: OP-ITL-033
+      x-allfit-cache: no-store
+      summary: Read what the assistant spent
+      description: >-
+        What the models asked for the assistant cost today, this month and the month
+        before, for each role and exact model, and what each role may spend in a day.
+        The day and the month are of UTC.
+
+        Food recognised from a photo is not counted here: its requests leave no
+        line of spend yet. Sums only: nothing here names a person, so reading it
+        records no access.
+
+        Requires `view_platform_metrics`.
+      security:
+        - backofficeCookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The total, a line for each role and model, and the ceiling of each role
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSpend'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /backoffice/v1/platform-plans:
     get:
       tags: [Backoffice Commercial]
@@ -37726,6 +37764,115 @@ components:
           description: Whoever trains alone first, then the professionals.
           items:
             $ref: '#/components/schemas/AssistantFiguresRecipient'
+
+    AssistantSpend:
+      type: object
+      additionalProperties: false
+      description: What the assistant spent on models, in US dollars. The day and the month are of UTC.
+      required:
+        - generated_at
+        - day
+        - month_starts_on
+        - previous_month_starts_on
+        - total
+        - lines
+        - ceilings
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        day:
+          type: string
+          format: date
+        month_starts_on:
+          type: string
+          format: date
+        previous_month_starts_on:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/AssistantSpendFigures'
+        lines:
+          type: array
+          description: What spent the most this month first. Empty when nothing was spent in either month.
+          items:
+            $ref: '#/components/schemas/AssistantSpendLine'
+        ceilings:
+          type: array
+          description: Every role, whether or not it spent.
+          items:
+            $ref: '#/components/schemas/AssistantSpendCeiling'
+
+    AssistantSpendFigures:
+      type: object
+      additionalProperties: false
+      required:
+        - month_requests
+        - today_usd
+        - month_usd
+        - previous_month_usd
+      properties:
+        month_requests:
+          type: integer
+          minimum: 0
+          description: How many times a model was asked this month.
+        today_usd:
+          type: number
+          minimum: 0
+        month_usd:
+          type: number
+          minimum: 0
+        previous_month_usd:
+          type: number
+          minimum: 0
+
+    AssistantSpendLine:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - model
+        - month_requests
+        - today_usd
+        - month_usd
+        - previous_month_usd
+      properties:
+        role:
+          type: string
+          description: What the model was asked to be, such as `weekly-summary`.
+        model:
+          type: string
+          description: The route and the vendor's exact id.
+        month_requests:
+          type: integer
+          minimum: 0
+        today_usd:
+          type: number
+          minimum: 0
+        month_usd:
+          type: number
+          minimum: 0
+        previous_month_usd:
+          type: number
+          minimum: 0
+
+    AssistantSpendCeiling:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - today_usd
+        - usd_a_day
+      properties:
+        role:
+          type: string
+        today_usd:
+          type: number
+          minimum: 0
+        usd_a_day:
+          type: [number, 'null']
+          minimum: 0
+          description: What the role may spend in a day before it stops asking models. Null when nothing stops it.
 
     AssistantFiguresLine:
       type: object
