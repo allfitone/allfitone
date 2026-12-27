@@ -13854,14 +13854,18 @@ paths:
       operationId: requestMealSuggestion
       x-allfit-operation: OP-ITL-028
       x-allfit-cache: no-store
-      summary: Ask for a meal that brings her nearer to the protein of her day
+      summary: Ask for a meal that brings her nearer to her goal of the day
       description: >-
         HU-SP-135. The meal is put together from foods of the catalogue she has logged
         herself, for the day of the zone the device names. A model chooses which of
         them and names the meal; it writes no figure. How much of each is worked out
-        from the amounts she usually has, toward what her goal still asks for and
-        never past the energy her day has room for, and every figure in the answer is
-        worked out from the catalogue.
+        from the amounts she usually has, and every figure in the answer is worked out
+        from the catalogue.
+
+
+        The meal is for the first her goal still asks for: protein, then energy, then
+        carbohydrates, then fat. It never passes the energy her day has room for, nor
+        any other limit her goal sets.
 
 
         Everything that can refuse does so before anything of hers is read, and
@@ -13872,14 +13876,14 @@ paths:
         the ceiling of her day: 429 `rate-limited` with `renews_at`.
 
 
-        A day whose goal has no protein to reach, that already reached it or that has
-        no energy left for a meal answers 200 with `outcome` `nothing-left`; a person
+        A day whose goal has nothing to reach, that already reached it or that has no
+        energy left for a meal answers 200 with `outcome` `nothing-left`; a person
         who has logged no food of the catalogue, `nothing-logged`. Neither asks a
-        model. When what was chosen among her foods brings too little protein, does
+        model. When what was chosen among her foods brings too little of it, does
         not fit her day or was already offered, the answer is 200 with `nothing-new`:
         asking again would end the same until she logs other foods, and the try does
-        not count toward the ceiling. When the model does not answer, or its answer is not one a person may
-        be shown, the answer is 503 and nothing is kept: no meal is made up in its
+        not count toward the ceiling. When the model does not answer, or its answer is
+        not one a person may be shown, the answer is 503 and nothing is kept: no meal is made up in its
         place, and the try does not count toward the ceiling.
 
 
@@ -33257,7 +33261,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, meal_type, title, items, totals, protein_left_g, added_at, model, generated_at]
+        [id, meal_type, title, items, totals, aim, protein_left_g, added_at, model, generated_at]
       properties:
         id:
           type: string
@@ -33277,10 +33281,18 @@ components:
             $ref: '#/components/schemas/MealSuggestionItem'
         totals:
           $ref: '#/components/schemas/MealSuggestionTotals'
+        aim:
+          type: string
+          enum: [protein, energy, carbohydrates, fat]
+          description: >-
+            What the meal is for: the first her goal still asked for, in this order, when
+            it was put together.
         protein_left_g:
-          type: number
+          type: [number, 'null']
           exclusiveMinimum: 0
-          description: What her goal still asked of the day when the meal was put together.
+          description: >-
+            The protein her goal still asked of the day when the meal was put together;
+            null when it asked for none.
         added_at:
           type: [string, 'null']
           format: date-time

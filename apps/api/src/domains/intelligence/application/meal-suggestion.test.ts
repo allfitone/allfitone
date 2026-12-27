@@ -40,8 +40,8 @@ const food = (
   id: { foodId: string | null; productId: string | null },
   name: string,
   lastGrams: number,
-  energyKcal: number,
-  proteinG: number,
+  energy: number,
+  protein: number,
 ): FoodLogged => ({
   ...id,
   name,
@@ -50,22 +50,28 @@ const food = (
   eatenToday: false,
   lastGrams,
   portionGrams: null,
-  per100g: { energyKcal, proteinG, carbohydratesG: 1, fatG: 5 },
+  per100g: { energy, protein, carbohydrates: 1, fat: 5 },
   mealTypes: ['dinner'],
 })
 const day: DayLogged = {
   localDate: '2026-12-26',
   mealType: 'dinner',
-  proteinGoalG: 140,
-  proteinLeftG: 78,
-  energyLeftKcal: 900,
+  goal: {
+    protein: { toReach: 78, room: null },
+    energy: { toReach: 900, room: 900 },
+    carbohydrates: { toReach: null, room: null },
+    fat: { toReach: null, room: null },
+  },
   foods: [
     food({ foodId: EGGS, productId: null }, 'Huevo entero', 150, 143, 12.6),
     food({ foodId: null, productId: TUNA }, 'Atún en agua', 120, 116, 25.5),
   ],
   suggestedToday: [],
 }
-const reached: DayLogged = { ...day, proteinLeftG: 4 }
+const reached: DayLogged = {
+  ...day,
+  goal: { ...day.goal, protein: { toReach: 4, room: null }, energy: { toReach: 40, room: 400 } },
+}
 const nothingLogged: DayLogged = { ...day, foods: [] }
 
 const PICKED = { title: 'Huevos con atún', foods: ['f1', 'f2'] }
@@ -75,6 +81,7 @@ const kept: MealSuggestion = {
   title: PICKED.title,
   items: [],
   totals: { energy_kcal: 353.7, protein_g: 49.5, carbohydrates_g: 2.7, fat_g: 13.5 },
+  aim: 'protein',
   protein_left_g: 78,
   added_at: null,
   model: MODEL,
@@ -157,7 +164,7 @@ describe('the meal the assistant puts together, as the person asks for it (HU-SP
         timezone: 'America/Bogota',
         mealType: 'dinner',
         consentVersion: TEXT,
-        contract: 'meal-suggestion/1',
+        contract: 'meal-suggestion/2',
         ...command,
       },
     ])
@@ -178,6 +185,7 @@ describe('the meal the assistant puts together, as the person asks for it (HU-SP
         localDate: '2026-12-26',
         mealType: 'dinner',
         title: 'Huevos con atún',
+        aim: 'protein',
         proteinLeftG: 78,
         energyLeftKcal: 900,
       },
@@ -262,7 +270,7 @@ describe('the meal the assistant puts together, as the person asks for it (HU-SP
         ],
       ],
     }
-    const little: DayLogged = { ...day, energyLeftKcal: 100 }
+    const little: DayLogged = { ...day, goal: { ...day.goal, energy: { toReach: 100, room: 100 } } }
     for (const [logged, foods] of [
       [poor, ['f1']],
       [offered, ['f1', 'f2']],

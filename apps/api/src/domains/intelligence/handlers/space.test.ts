@@ -229,6 +229,7 @@ const suggestion: MealSuggestion = {
     },
   ],
   totals: { energy_kcal: 353.7, protein_g: 49.5, carbohydrates_g: 1.1, fat_g: null },
+  aim: 'protein' as const,
   protein_left_g: 78,
   added_at: null,
   model: 'bedrock/us.anthropic.claude-test',

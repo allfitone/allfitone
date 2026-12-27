@@ -3,7 +3,7 @@
  *
  * **Opening it is asking.** She said yes on Comida, so the screen asks as it opens and
  * shows the mark thinking until an answer comes. The card is one sentence, what supports
- * it and what to do: the meal by its name, about how much protein it carries, each food
+ * it and what to do: the meal by its name, what it brings, each food
  * with its amount, and two actions.
  *
  * **«Agregar» records it and goes back.** The meal is recorded by the server with the

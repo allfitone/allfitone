@@ -10,7 +10,7 @@
  * rules are written against `DayLogged`, not against a row.
  */
 
-import type { DayLogged, MealType } from '@allfitone/meal-suggestion'
+import type { DayLogged, GoalToday, MealType, Nutrient } from '@allfitone/meal-suggestion'
 
 import { database } from '../../../platform/db/index.js'
 import type {
@@ -39,9 +39,8 @@ interface FoodRow {
 interface DayRow {
   local_date: string
   meal_type: MealType
-  protein_goal_g: number | null
-  protein_left_g: number | null
-  energy_left_kcal: number | null
+  /** A nutrient her goal says nothing of has no key at all. */
+  goal: Partial<Record<Nutrient, { to_reach: number | null; room: number | null }>>
   foods: FoodRow[]
   suggested_today: { food_id: string | null; product_id: string | null }[][]
 }
@@ -75,6 +74,7 @@ export function createMealSuggestionDatabase(
           local_date: input.suggestion.localDate,
           meal_type: input.suggestion.mealType,
           title: input.suggestion.title,
+          aim: input.suggestion.aim,
           protein_left_g: input.suggestion.proteinLeftG,
           energy_left_kcal: input.suggestion.energyLeftKcal,
           items: input.suggestion.items.map((item) => ({
@@ -132,13 +132,21 @@ function openingOf(row: OpeningRow): MealOpening {
   return { state: 'opened', runId: row.run_id, model: row.model, day: dayOf(row.day) }
 }
 
+function goalOf(row: DayRow, nutrient: Nutrient): GoalToday {
+  const said = row.goal[nutrient]
+  return { toReach: said?.to_reach ?? null, room: said?.room ?? null }
+}
+
 function dayOf(row: DayRow): DayLogged {
   return {
     localDate: row.local_date,
     mealType: row.meal_type,
-    proteinGoalG: row.protein_goal_g,
-    proteinLeftG: row.protein_left_g,
-    energyLeftKcal: row.energy_left_kcal,
+    goal: {
+      protein: goalOf(row, 'protein'),
+      energy: goalOf(row, 'energy'),
+      carbohydrates: goalOf(row, 'carbohydrates'),
+      fat: goalOf(row, 'fat'),
+    },
     foods: row.foods.map((food) => ({
       foodId: food.food_id,
       productId: food.product_id,
@@ -149,10 +157,10 @@ function dayOf(row: DayRow): DayLogged {
       lastGrams: food.last_grams,
       portionGrams: food.portion_grams,
       per100g: {
-        energyKcal: food.per_100g.energy ?? null,
-        proteinG: food.per_100g.protein ?? null,
-        carbohydratesG: food.per_100g.carbohydrates ?? null,
-        fatG: food.per_100g.fat ?? null,
+        energy: food.per_100g.energy ?? null,
+        protein: food.per_100g.protein ?? null,
+        carbohydrates: food.per_100g.carbohydrates ?? null,
+        fat: food.per_100g.fat ?? null,
       },
       mealTypes: food.meal_types ?? [],
     })),

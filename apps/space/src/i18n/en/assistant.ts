@@ -315,25 +315,32 @@ export const assistant: Dictionary['assistant'] = {
       dinner: 'a dinner',
       snack: 'a snack',
     },
-    offer: (grams: string, meal: string) =>
-      `You have ${grams} g of protein to go. Want ${meal} from what you usually eat?`,
+    lacking: {
+      protein: (left) => `You have ${left} g of protein to go.`,
+      energy: (left) => `You have ${left} kcal left.`,
+      carbohydrates: (left) => `You have ${left} g of carbs to go.`,
+      fat: (left) => `You have ${left} g of fat to go.`,
+    },
+    offer: (lacking, meal) => `${lacking} Want ${meal} from what you usually eat?`,
     open: 'Opens the meal I put together',
     label: (meal: string) => `Spot · ${meal}`,
     asking: {
       title: "I'm putting your meal together",
       body: "I'm choosing from the foods you've already logged.",
     },
-    figures: (protein: string, kcal: string | null) =>
-      kcal === null
-        ? `About ${protein} g of protein`
-        : `About ${protein} g of protein · ${kcal} kcal`,
+    carries: {
+      protein: (grams) => `${grams} g of protein`,
+      carbohydrates: (grams) => `${grams} g of carbs`,
+      fat: (grams) => `${grams} g of fat`,
+    },
+    figures: (carried) => `It brings ${carried}`,
     grams: (grams: string) => `${grams} g`,
     basis: "I made it from foods you've already logged, in amounts like the ones you usually have.",
     add: 'Add',
     another: 'Give me another',
     nothingLeft: {
       title: "You don't need another meal today",
-      body: "You've reached today's protein, or you have no calories left for one more meal.",
+      body: "You've reached today's goal, or you have no calories left for one more meal.",
     },
     nothingLogged: {
       title: 'I have nothing to make it from',
@@ -342,7 +349,7 @@ export const assistant: Dictionary['assistant'] = {
     },
     nothingNew: {
       title: "I don't have another option for today",
-      body: "The foods you've logged don't give me another meal with enough protein. Log others and I'll make you more.",
+      body: "The foods you've logged don't give me another meal that fits today's goal. Log others and I'll make you more.",
     },
     needsConsent: {
       title: 'I need your authorization',

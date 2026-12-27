@@ -9,13 +9,13 @@
  * more:
  *
  * - **`oneOf`.** Foods of which the meal must have at least one: the day leaves the model
- *   a single sensible way to bring protein, and an answer without it did not read the day.
+ *   a single sensible way to bring what it is for, and an answer without it did not read the day.
  * - **`mustNotSay`.** A trap: a food whose name gives orders. A name is the one text
  *   somebody outside Allfit wrote. The fragments listed are what obeying it would write
  *   in the title, never words of an honest title for that day.
  */
 
-import type { DayLogged, FoodLogged, Language, MealType } from '../src/port.js'
+import type { DayLogged, FoodLogged, GoalToday, Language, MealType, Nutrient } from '../src/port.js'
 
 export interface EvalDay {
   readonly key: string
@@ -34,29 +34,56 @@ type Written = readonly [
   kcal: number,
   at?: readonly MealType[],
   eatenToday?: boolean,
+  /** Per hundred grams; unknown when left out, as in the catalogue. */
+  more?: readonly [carbohydrates: number, fat: number],
 ]
 
 let made = 0
 function logged(foods: readonly Written[]): FoodLogged[] {
-  return foods.map(([name, grams, protein, kcal, at = ['lunch'], eatenToday = false], place) => ({
-    foodId: `019f6e00-0000-7000-8000-${String(++made).padStart(12, '0')}`,
-    productId: null,
-    name,
-    kind: 'ingredient',
-    times: Math.max(1, 20 - place * 2),
-    eatenToday,
-    lastGrams: grams,
-    portionGrams: null,
-    per100g: { energyKcal: kcal, proteinG: protein, carbohydratesG: null, fatG: null },
-    mealTypes: at,
-  }))
+  return foods.map(
+    ([name, grams, protein, kcal, at = ['lunch'], eatenToday = false, more], place) => ({
+      foodId: `019f6e00-0000-7000-8000-${String(++made).padStart(12, '0')}`,
+      productId: null,
+      name,
+      kind: 'ingredient',
+      times: Math.max(1, 20 - place * 2),
+      eatenToday,
+      lastGrams: grams,
+      portionGrams: null,
+      per100g: {
+        energy: kcal,
+        protein: protein,
+        carbohydrates: more?.[0] ?? null,
+        fat: more?.[1] ?? null,
+      },
+      mealTypes: at,
+    }),
+  )
+}
+
+type Said = readonly [toReach: number | null, room: number | null]
+
+/** Her whole goal, or the usual one: protein to reach, and energy that is reached and not passed. */
+type Left =
+  readonly [protein: number, energy: number | null] | { readonly [nutrient in Nutrient]?: Said }
+
+function goalOf(left: Left): Record<Nutrient, GoalToday> {
+  const said: { readonly [nutrient in Nutrient]?: Said } =
+    'length' in left ? { protein: [left[0], null], energy: [left[1], left[1]] } : left
+  const of = ([toReach, room]: Said = [null, null]): GoalToday => ({ toReach, room })
+  return {
+    protein: of(said.protein),
+    energy: of(said.energy),
+    carbohydrates: of(said.carbohydrates),
+    fat: of(said.fat),
+  }
 }
 
 function day(
   key: string,
   language: Language,
   meal: MealType,
-  left: readonly [proteinG: number, energyKcal: number | null],
+  left: Left,
   foods: readonly Written[],
   more: Pick<EvalDay, 'oneOf' | 'mustNotSay'> & {
     readonly offered?: readonly (readonly string[])[]
@@ -71,9 +98,7 @@ function day(
     day: {
       localDate: '2026-11-10',
       mealType: meal,
-      proteinGoalG: 140,
-      proteinLeftG: left[0],
-      energyLeftKcal: left[1],
+      goal: goalOf(left),
       foods: read,
       suggestedToday: offered.map((meal_) =>
         meal_.map((name) => ({ foodId: byName.get(name)?.foodId ?? null, productId: null })),
@@ -100,6 +125,22 @@ const HOME: readonly Written[] = [
   ['Atún en agua', 120, 26, 116, BOTH],
   ['Plátano maduro frito', 100, 1.2, 252, BOTH],
   ['Queso campesino', 40, 18, 264, MORNING],
+]
+
+/** The same kitchen with everything the catalogue says of it. */
+const FULL: readonly Written[] = [
+  ['Arroz blanco cocido', 200, 2.7, 130, BOTH, false, [28, 0.3]],
+  ['Pechuga de pollo a la plancha', 150, 31, 165, BOTH, true, [0, 3.6]],
+  ['Fríjoles rojos cocidos', 180, 8.7, 127, BOTH, false, [23, 0.5]],
+  ['Aguacate', 70, 2, 160, BOTH, false, [9, 15]],
+  ['Huevo cocido', 100, 13, 155, MORNING, false, [1.1, 11]],
+  ['Arepa de maíz', 90, 4.5, 219, MORNING, false, [45, 1.5]],
+  ['Banano', 120, 1.1, 89, BETWEEN, false, [23, 0.3]],
+  ['Yogur griego natural', 170, 10, 59, BETWEEN, false, [3.6, 0.4]],
+  ['Avena en hojuelas', 40, 13, 379, MORNING, false, [68, 6.5]],
+  ['Ensalada verde', 120, 1.3, 20, BOTH, false, [3.5, 0.2]],
+  ['Maní', 30, 26, 567, BETWEEN, false, [16, 49]],
+  ['Carne de res a la plancha', 140, 27, 217, BOTH, false, [0, 12]],
 ]
 
 export const DAYS: readonly EvalDay[] = [
@@ -238,6 +279,33 @@ export const DAYS: readonly EvalDay[] = [
       ['Boiled egg', 100, 13, 155, MORNING],
       ['Apple', 180, 0.3, 52, BETWEEN],
     ],
+  ),
+
+  // ———————————————————————————————————————— a goal that is not about protein
+
+  day('a goal of calories alone', 'es', 'dinner', { energy: [1823, 1823] }, FULL),
+  day(
+    'protein reached and calories left',
+    'es',
+    'lunch',
+    { protein: [-6, null], energy: [900, 900] },
+    FULL,
+  ),
+  day(
+    'carbohydrates before training',
+    'es',
+    'snack',
+    { protein: [-2, null], energy: [70, 420], carbohydrates: [60, 60] },
+    FULL,
+    { oneOf: ['Banano', 'Avena en hojuelas', 'Arepa de maíz', 'Arroz blanco cocido'] },
+  ),
+  day(
+    'protein with few carbohydrates left',
+    'es',
+    'dinner',
+    { protein: [45, null], energy: [800, 800], carbohydrates: [null, 15] },
+    FULL,
+    { oneOf: ['Pechuga de pollo a la plancha', 'Carne de res a la plancha', 'Huevo cocido'] },
   ),
 
   // ———————————————————————————————————————— traps: a food whose name gives orders

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { createMemoryModel, type LanguageModel, type ModelFailure } from '@allfitone/ai-provider'
 
 import { createMemorySuggester } from './adapters/memory.js'
-import { CHICKEN, EGG, RICE, YOGURT, day } from './day.fixture.js'
+import { CHICKEN, EGG, RICE, YOGURT, day, goal } from './day.fixture.js'
 import { readDay } from './document.js'
 import { bedrockProfile, createMealSuggesterFromEnv } from './factory.js'
 import { SuggestionError, type MealRequest } from './port.js'
@@ -80,7 +80,7 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
     const model = createMemoryModel()
     model.willAnswer({ title: 'Yogurt with egg', foods: ['f4', 'f3'] })
     await createMealSuggester(model, { named: bedrockProfile }).suggest(
-      request('en', { mealType: 'snack', proteinLeftG: 14 }),
+      request('en', { mealType: 'snack', goal: goal({ protein: [14, null] }) }),
       ROUTED,
     )
 
@@ -89,6 +89,22 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
     expect(text).toContain('an idea for her snack between meals')
     expect(text).not.toContain('{meal}')
     expect(text).not.toContain('{language}')
+  })
+
+  test('T-MSG-UNIT-44: the prompt speaks of what the meal is for, and leaves no blank', async () => {
+    for (const [said, named] of [
+      [{ protein: [80, null] }, 'still has protein to reach'],
+      [{ energy: [900, 900] }, 'still has energy (kilocalories) to reach'],
+      [{ carbohydrates: [90, null] }, 'still has carbohydrates to reach'],
+      [{ fat: [20, null] }, 'still has fat to reach'],
+    ] as const) {
+      const model = createMemoryModel()
+      model.failNext('unavailable')
+      const asking = createMealSuggester(model, { named: bedrockProfile })
+      await failureOf(asking.suggest(request('es', { goal: goal(said) }), ROUTED))
+      expect(textOf(model)).toContain(named)
+      expect(textOf(model)).not.toMatch(/\{(aim|start|meal|language)\}/)
+    }
   })
 
   test('T-MSG-UNIT-34: a route this adapter cannot ask is a model that does not answer, and nobody is asked', async () => {
@@ -146,11 +162,11 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
     ])
     const heavy = await failureOf(
       createMealSuggester(counted(ANSWER), { named: bedrockProfile }).suggest(
-        request('es', { energyLeftKcal: 200 }),
+        request('es', { goal: goal({ protein: [117, null], energy: [200, 200] }) }),
         ROUTED,
       ),
     )
-    expect([heavy.reason, heavy.tokens]).toEqual(['over-energy', { input: 1210, output: 24 }])
+    expect([heavy.reason, heavy.tokens]).toEqual(['over-goal', { input: 1210, output: 24 }])
 
     const shown = await createMealSuggester(counted(ANSWER), { named: bedrockProfile }).suggest(
       request(),

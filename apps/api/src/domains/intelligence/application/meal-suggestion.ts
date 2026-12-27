@@ -68,7 +68,7 @@ export interface MealSuggestionService {
 const REFUSED_BY_DATABASE = new Set(['23514', '22023'])
 
 /** Refusals that speak of the foods she has logged, and not of how the model wrote. */
-const OUT_OF_OPTIONS = new Set(['too-little-protein', 'repeated-suggestion', 'over-energy'])
+const OUT_OF_OPTIONS = new Set(['too-little', 'repeated-suggestion', 'over-goal'])
 
 export function createMealSuggestionService(
   database: MealSuggestionDatabase,
@@ -139,8 +139,9 @@ export function createMealSuggestionService(
             localDate: opening.day.localDate,
             mealType: opening.day.mealType,
             title: chosen.suggestion.title,
-            proteinLeftG: read.request.proteinLeftG,
-            energyLeftKcal: read.request.energyLeftKcal,
+            aim: read.request.target.aim,
+            proteinLeftG: positive(opening.day.goal.protein.toReach),
+            energyLeftKcal: opening.day.goal.energy.room,
             items: chosen.suggestion.items,
           },
         })
@@ -163,6 +164,9 @@ export function createMealSuggestionService(
     addSuggestedMeal: (input) => database.addSuggestedMeal(input),
   }
 }
+
+const positive = (value: number | null): number | null =>
+  value !== null && value > 0 ? value : null
 
 function codeOf(cause: unknown): string {
   if (typeof cause !== 'object' || cause === null || !('code' in cause)) return ''

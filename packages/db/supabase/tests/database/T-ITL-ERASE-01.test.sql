@@ -147,8 +147,8 @@ create function pg_temp.kept_about(n integer, relationship uuid) returns void la
   select ('019f5b00-0000-7000-8000-' || lpad((90 + n)::text, 12, '0'))::uuid, 'meal-suggestion', who, who, 'meal-suggestion/1',
     now(), clock_timestamp(), 'answered', 'bedrock/test-model', 900, 60
   from (values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid)) as person(who);
-  insert into intelligence.meal_suggestions (person_id, run_id, local_date, meal_type, title, protein_left_g, model)
-  select subject_person_id, id, current_date, 'dinner', 'Pollo con arroz', 40, model
+  insert into intelligence.meal_suggestions (person_id, run_id, local_date, meal_type, title, aim, protein_left_g, model)
+  select subject_person_id, id, current_date, 'dinner', 'Pollo con arroz', 'protein', 40, model
   from intelligence.runs where id = ('019f5b00-0000-7000-8000-' || lpad((90 + n)::text, 12, '0'))::uuid;
   insert into intelligence.meal_suggestion_items (suggestion_id, position, person_id, food_id, grams)
   select id, 1, person_id, extensions.uuid_generate_v7(), 150
