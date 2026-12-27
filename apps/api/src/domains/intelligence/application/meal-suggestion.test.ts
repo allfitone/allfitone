@@ -258,7 +258,7 @@ describe('the meal the assistant puts together, as the person asks for it (HU-SP
     expect(JSON.stringify(closed)).not.toContain('Cena de')
   })
 
-  test('T-ITL-API-UNIT-41 when her foods give no other option she is told so, and not to try again', async () => {
+  test('T-ITL-API-UNIT-42 when her foods give no other option she is told so, and not to try again', async () => {
     const rice = food({ foodId: EGGS, productId: null }, 'Arroz blanco', 150, 130, 2.7)
     const poor: DayLogged = { ...day, foods: [rice] }
     const offered: DayLogged = {
