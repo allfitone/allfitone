@@ -61,11 +61,13 @@ function harness(overrides: Partial<SpaceNutritionService> = {}, actorFails = fa
       current_version: '2026-10-04',
       accepted_version: null,
       accepted_at: null,
+      covered_by_assistant: false,
     }),
     acceptConsent: async () => ({
       current_version: '2026-10-04',
       accepted_version: '2026-10-04',
       accepted_at: '2026-10-04T12:00:00Z',
+      covered_by_assistant: false,
     }),
     ...overrides,
   }

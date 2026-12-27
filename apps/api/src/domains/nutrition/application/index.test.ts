@@ -35,6 +35,10 @@ function harness(
   sanitizer?: PhotoSanitizer,
   recognizer: MemoryRecognizer = createMemoryRecognizer('google/gemini-3.5-flash-lite'),
   consent = CURRENT_CONSENT_VERSION,
+  assistant: { covers: boolean; holds: () => Promise<boolean> } = {
+    covers: false,
+    holds: async () => false,
+  },
 ) {
   const store = createMemoryObjectStore()
   const sealed: string[] = []
@@ -53,7 +57,13 @@ function harness(
   } as NutritionDatabase
   const clean: PhotoSanitizer = sanitizer ?? { sanitize: async () => new Uint8Array([9, 9]) }
   return {
-    service: createSpaceNutritionService(db, store, clean, { recognizer, consent }),
+    service: createSpaceNutritionService(
+      db,
+      store,
+      clean,
+      { recognizer, consent, assistantConsentCovers: assistant.covers },
+      assistant.holds,
+    ),
     store,
     sealed,
     recognizer,
@@ -410,7 +420,51 @@ describe('recognising a photo (ADR-041, OP-NUT-016)', () => {
       current_version: CURRENT_CONSENT_VERSION,
       accepted_version: null,
       accepted_at: null,
+      covered_by_assistant: false,
     })
+  })
+
+  test('T-NUT-API-UNIT-34 whoever authorized the assistant is not asked again for the photo', async () => {
+    const never = { readConsent: async () => ({ accepted_version: null, accepted_at: null }) }
+    const { service, recognizer } = harness(
+      { ...never, matchFoods: async () => [null] },
+      undefined,
+      undefined,
+      undefined,
+      { covers: true, holds: async () => true },
+    )
+    // What she accepted is said as it is: the photo's own text was never accepted.
+    expect(await service.readConsent({ personId: PERSON, requestId: '' })).toEqual({
+      current_version: CURRENT_CONSENT_VERSION,
+      accepted_version: null,
+      accepted_at: null,
+      covered_by_assistant: true,
+    })
+    recognizer.answer({
+      dish: null,
+      items: [{ name: 'arroz', units: 1, grams: 160, confidence: 0.9 }],
+    })
+    await service.recognize({ personId: PERSON, photo, requestId: '' })
+    expect(recognizer.seen).toHaveLength(1)
+  })
+
+  test('T-NUT-API-UNIT-35 without it, or towards another vendor, the photo asks for its own', async () => {
+    const never = { readConsent: async () => ({ accepted_version: null, accepted_at: null }) }
+    for (const assistant of [
+      { covers: true, holds: async () => false },
+      { covers: false, holds: async () => true },
+    ]) {
+      const { service, recognizer } = harness(never, undefined, undefined, undefined, assistant)
+      expect(await service.readConsent({ personId: PERSON, requestId: '' })).toMatchObject({
+        covered_by_assistant: false,
+      })
+      const refusal = await service.recognize({ personId: PERSON, photo, requestId: '' }).then(
+        () => undefined,
+        (cause: unknown) => cause,
+      )
+      expect(refusal).toBeInstanceOf(ConsentRequired)
+      expect(recognizer.seen).toHaveLength(0)
+    }
   })
 
   test('T-NUT-API-UNIT-32 a recogniser that sends the photo elsewhere asks for its own consent', async () => {

@@ -13414,6 +13414,8 @@ export interface components {
       accepted_version: string | null
       /** Format: date-time */
       accepted_at: string | null
+      /** @description Whether the consent the person gave to the assistant already allows recognising a photo, so this one is not asked for. */
+      covered_by_assistant: boolean
     }
     NutritionRecognitionConsentAccept: {
       version: string
