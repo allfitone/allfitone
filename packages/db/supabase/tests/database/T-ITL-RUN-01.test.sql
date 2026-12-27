@@ -227,7 +227,7 @@ select is(pg_temp.steps(1, 'context', 'read', null, '{}', '{"signal": "stalled-p
 select is(pg_temp.steps(1, 'request', 'refused', :'sonnet', '{"input": 100, "output": 10, "cache_read": 1000, "cache_write": 1000}', '{"problems": ["medical"]}'),
   'kept', 'T-ITL-RUN-09 and each request');
 select is((select array_agg(cost_micro_usd order by position) from intelligence.run_steps where run_id = (select run_id from held where n = 1)),
-  array[0, 100 * 3 + 10 * 15 + 300 + 3750]::bigint[], 'T-ITL-RUN-10 with its price, worked out from the catalogue');
+  array[0, 330 + 165 + 330 + 4125]::bigint[], 'T-ITL-RUN-10 with its price, worked out from the catalogue');
 select is(pg_temp.steps(1, 'request', 'final', 'bedrock/unknown', '{}', null), '23503', 'T-ITL-RUN-11 a model nobody catalogued has none');
 
 select is(pg_temp.takes(92), 'nothing', 'T-ITL-RUN-12 while its lease lasts nobody else takes it');
@@ -263,11 +263,11 @@ select is((select jsonb_build_array(proposal.status, proposal.change, proposal.a
 select is((select jsonb_agg(jsonb_build_array(kind, planned_step_id, from_value::real, to_value::real, unit)) from intelligence.proposal_changes),
   jsonb_build_array(jsonb_build_array('target_load', pg_temp.id('007', 3), 80, 75, 'kg')), 'T-ITL-RUN-23 from what the plan asks, read there and not said by the service');
 select is((select jsonb_build_array(run.outcome, run.model, run.input_tokens, run.output_tokens, run.cost_micro_usd, run.lease_id) from pg_temp.run_of(3) as run),
-  jsonb_build_array('answered', :'sonnet', 2100, 10, 4500, null), 'T-ITL-RUN-24 the run ends with what it spent since the first try');
+  jsonb_build_array('answered', :'sonnet', 2100, 10, 4950, null), 'T-ITL-RUN-24 the run ends with what it spent since the first try');
 select is(pg_temp.ends(3, 'answered', null, pg_temp.draft(:'down')), '42501', 'T-ITL-RUN-25 once');
 select is((select delivered_at from intelligence.signals where id = pg_temp.id('011', 1)), null,
   'T-ITL-RUN-26 the signal waits while she has no room today');
-select is((select jsonb_agg(jsonb_build_array(requests, cost_micro_usd)) from intelligence.spend_days where role = 'signal-response'), '[[1, 4500]]',
+select is((select jsonb_agg(jsonb_build_array(requests, cost_micro_usd)) from intelligence.spend_days where role = 'signal-response'), '[[1, 4950]]',
   'T-ITL-RUN-27 and the day adds it up');
 
 -- ---------------------------------------------------------------------------
@@ -373,7 +373,7 @@ select lives_ok($$ select intelligence.withdraw_consent(pg_temp.id('001', 1), ge
 select is((select outcome || ' ' || outcome_reason from pg_temp.run_of(5)), 'cancelled consent-withdrawn', 'T-ITL-RUN-58 what was being written stops');
 select is((select count(*)::integer from intelligence.proposals) + (select count(*)::integer from intelligence.notices where subject_person_id = pg_temp.id('001', 1))
     + (select count(content)::integer from intelligence.run_steps where subject_person_id = pg_temp.id('001', 1)), 0, 'T-ITL-RUN-59 and what was written goes');
-select is((select sum(cost_micro_usd)::integer from intelligence.run_steps where subject_person_id = pg_temp.id('001', 1)), 4500, 'T-ITL-RUN-60 the figures of what was spent stay');
+select is((select sum(cost_micro_usd)::integer from intelligence.run_steps where subject_person_id = pg_temp.id('001', 1)), 4950, 'T-ITL-RUN-60 the figures of what was spent stay');
 select is(pg_temp.ends(5, 'fallback', 'model-unavailable', pg_temp.draft('[]')), '42501', 'T-ITL-RUN-61 and nothing is told after');
 select is((select count(*)::integer from intelligence.notices), 1, 'T-ITL-RUN-62 Bea keeps hers');
 

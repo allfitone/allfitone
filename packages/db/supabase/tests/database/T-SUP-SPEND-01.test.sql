@@ -77,10 +77,11 @@ select is(pg_temp.read_it() - 'generated_at' - 'ceilings', jsonb_build_object(
   'total', pg_temp.figures(0, 0, 0, 0), 'lines', '[]'::jsonb),
   'T-SUP-SPEND-04 it says its day and its months, a total of zero and no line');
 select is(pg_temp.read_it() -> 'ceilings', '[
+  {"role": "food-recognition", "today_usd": 0, "usd_a_day": null},
   {"role": "meal-suggestion", "today_usd": 0, "usd_a_day": 5.00},
   {"role": "signal-response", "today_usd": 0, "usd_a_day": 5.00},
   {"role": "weekly-summary", "today_usd": 0, "usd_a_day": null}]'::jsonb,
-  'T-SUP-SPEND-05 every role has its ceiling, and nothing stops the weekly summary');
+  'T-SUP-SPEND-05 every role has its ceiling, and nothing stops a photo nor the weekly summary');
 
 -- ---------------------------------------------------------------------------
 -- Two months of it
@@ -112,11 +113,11 @@ select is(pg_temp.read_it() #> '{lines,1}',
 select is(pg_temp.read_it() #> '{lines,2}',
   pg_temp.figures(1, 0.00004, 0.00004, 2.5) || '{"role": "signal-response", "model": "test/other"}',
   'T-SUP-SPEND-10 what costs less than a cent is not rounded to nothing');
-select is(pg_temp.read_it() #> '{ceilings,1}', '{"role": "signal-response", "today_usd": 1.20004, "usd_a_day": 5.00}'::jsonb,
+select is(pg_temp.read_it() #> '{ceilings,2}', '{"role": "signal-response", "today_usd": 1.20004, "usd_a_day": 5.00}'::jsonb,
   'T-SUP-SPEND-11 a ceiling is measured against all the models of its role');
 
 update intelligence.model_roles set usd_a_day = 2.5 where role = 'signal-response';
-select is(pg_temp.read_it() #>> '{ceilings,1,usd_a_day}', '2.50', 'T-SUP-SPEND-12 the ceiling is the one in force');
+select is(pg_temp.read_it() #>> '{ceilings,2,usd_a_day}', '2.50', 'T-SUP-SPEND-12 the ceiling is the one in force');
 
 -- ---------------------------------------------------------------------------
 -- What the scope opens

@@ -15,7 +15,7 @@
 -- policies, its trigger and its actor checks: every forbidden act succeeded.
 begin;
 
-select plan(87);
+select plan(91);
 
 -- ———————————————————————————————— fixture
 
@@ -420,11 +420,49 @@ reset role;
 
 rollback to savepoint counted;
 
+-- ———————————————————————————————— who writes it (TECH-344)
+
+insert into intelligence.model_catalog (model, vendor, takes_images, takes_tools, usd_input, usd_output)
+values ('bedrock/us.anthropic.another-model', 'anthropic', false, false, 1, 1);
+create function pg_temp.evaluated(p_model text, p_right integer)
+returns void
+language sql
+as $fn$
+  insert into intelligence.model_evaluations (
+    role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on)
+  values ('weekly-summary', p_model, 'weekly-summary/1', 100, p_right, 0, 0, 1, current_date + 1)
+$fn$;
+
+select throws_ok(
+  $$ insert into intelligence.model_routes (role, contract, incumbent)
+     values ('weekly-summary', 'weekly-summary/1', 'bedrock/us.anthropic.another-model') $$,
+  '23514', null, 'T-ITL-SUMMARY-49 a model that did not pass the evaluation of the summary writes none');
+
+select pg_temp.evaluated('bedrock/us.anthropic.another-model', 90);
+insert into intelligence.model_routes (role, contract, incumbent)
+values ('weekly-summary', 'weekly-summary/1', 'bedrock/us.anthropic.another-model');
+select is(
+  pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 210) ->> 'model',
+  'bedrock/us.anthropic.another-model',
+  'T-ITL-SUMMARY-50 one that did takes the place of the other by a row, and nothing else');
+
+select pg_temp.evaluated('bedrock/us.anthropic.another-model', 89);
+select is(
+  pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 211), '{"state": "closed"}'::jsonb,
+  'T-ITL-SUMMARY-51 and with nobody to answer the capability is closed');
+select is(
+  jsonb_build_array(
+    (select count(*) from intelligence.runs where id = pg_temp.command(211)),
+    (select count(*) from system.idempotency_keys
+     where operation_code = 'OP-ITL-004' and aggregate_id = pg_temp.command(211))),
+  '[0, 0]'::jsonb, 'T-ITL-SUMMARY-52 which leaves no run and holds no key');
+rollback to savepoint counted;
+
 select pg_temp.ask('019f5a00-0000-7000-8000-000000000001', pg_temp.monday(), 1) as opened \gset
 
 select is(
   :'opened'::jsonb - 'logged',
-  jsonb_build_object('state', 'opened', 'run_id', pg_temp.command(1)),
+  jsonb_build_object('state', 'opened', 'run_id', pg_temp.command(1), 'model', 'bedrock/us.anthropic.claude-sonnet-4-6'),
   'T-ITL-SUMMARY-09 a request that may be made opens a run, and the run is the command');
 
 select is(
