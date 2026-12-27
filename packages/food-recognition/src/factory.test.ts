@@ -19,16 +19,20 @@ describe('the recogniser (ADR-041)', () => {
   })
 
   test('T-REC-UNIT-15 the consent asked is the one whose text names where the photo goes', () => {
-    expect(createFoodRecognitionFromEnv({ AI_GATEWAY_API_KEY: 'k' }).consent).toBe('2026-10-04')
+    const onGateway = createFoodRecognitionFromEnv({ AI_GATEWAY_API_KEY: 'k' })
+    expect(onGateway.consent).toBe('2026-10-04')
+    // The assistant's texts never said a photo goes this way, so they do not cover it.
+    expect(onGateway.assistantConsentCovers).toBe(false)
 
     // Bedrock answers with the task's own role: no key of the Gateway's is asked for.
     const onBedrock = createFoodRecognitionFromEnv({
       FOOD_RECOGNITION_MODEL: 'bedrock/us.anthropic.claude-sonnet-4-6',
     })
-    expect(onBedrock.consent).toBe('2026-11-15')
+    expect(onBedrock.consent).toBe('2026-12-26')
+    expect(onBedrock.assistantConsentCovers).toBe(true)
     expect(onBedrock.recognizer).toHaveProperty('recognize')
 
-    // Its text names Anthropic in the United States, so nothing else may answer under it.
+    // The privacy policy names this vendor and country, so nothing else may answer under it.
     for (const [model, region] of [
       ['bedrock/moonshotai.kimi-k2.5', undefined],
       ['bedrock/global.anthropic.claude-sonnet-4-6', undefined],

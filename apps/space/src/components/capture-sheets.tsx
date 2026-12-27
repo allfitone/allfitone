@@ -37,6 +37,7 @@ import {
 import { MEAL_TYPES, type GoalTarget, type MealType, type NutrientCode } from '../client/nutrition'
 import { intlLocale, type Locale } from '../i18n'
 import { useLocale, useText } from '../i18n/use-text'
+import { DataCareLink } from './data-care-link'
 import { AmountField, NutrientCells, NutritionFacts } from './nutrition-facts'
 import { CardGlow, FIGURE_TRACKING, foodIcon, macroColor, MEAL_ICON } from './nutrition-ui'
 
@@ -303,6 +304,7 @@ export function ConsentSheet({
         <Text role="body" size="md" color="secondary" align="center">
           {text}
         </Text>
+        <DataCareLink align="center" />
         <Button label={words.accept} loading={busy} onPress={onAccept} />
         <Button label={words.decline} variant="ghost" disabled={busy} onPress={onDecline} />
       </View>

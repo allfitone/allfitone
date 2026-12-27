@@ -9,7 +9,7 @@
  * may send anything to a model, and each brings its own runs, ceiling and what it keeps.
  *
  * **The text in force is the API's to say, not the database's.** A version is a text, and
- * the text names where a person's data goes. So the version in force belongs with the
+ * the text goes with where a person's data is sent. So the version in force belongs with the
  * code that decides where data goes, exactly as the meal-photo consent follows its
  * recogniser (ADR-045, decision 10): data cannot reach a vendor she did not accept,
  * whatever order code and migrations are released in. PostgreSQL keeps what is published
@@ -37,7 +37,22 @@ export type ConsentRow = Omit<IntelligenceConsent, 'current_version'>
  * it. Its words are in `allfitone-docs`, with the stories of Space. Another text is another
  * version here and the migration that publishes it; null closes the consent for everyone.
  */
-export const CURRENT_CONSENT_VERSION: string | null = '2026-12-25'
+export const CURRENT_CONSENT_VERSION: string | null = '2026-12-26'
+
+/** The texts that say the photo of a meal is sent, when she asks to recognise it. */
+const TEXTS_WITH_MEAL_PHOTOS: ReadonlySet<string> = new Set([
+  '2026-12-23',
+  '2026-12-25',
+  '2026-12-26',
+])
+
+/**
+ * Whether what she accepted already allows recognising a photo, so nobody asks her twice.
+ * It holds under an earlier text too: she agreed to the photo then, and withdrawing ends it.
+ */
+export function coversMealPhotos(consent: ConsentRow): boolean {
+  return consent.accepted_version !== null && TEXTS_WITH_MEAL_PHOTOS.has(consent.accepted_version)
+}
 
 export interface IntelligenceCommand {
   idempotencyKey: string

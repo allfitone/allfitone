@@ -5,17 +5,21 @@
  * `bun run eval` passes with the new model. Its first segment is the route:
  *
  * - **`bedrock/<inference profile>`** asks Amazon Bedrock with the task's own role, in
- *   `FOOD_RECOGNITION_REGION` or `us-east-1`. Its consent text names Anthropic in the
- *   United States, so only a `us.anthropic.` profile in a `us-` region may answer under
- *   it: such a profile keeps a photo inside the country (ADR-042).
+ *   `FOOD_RECOGNITION_REGION` or `us-east-1`. Its consent text says that an external AI
+ *   analyses the photo, and the privacy policy names it: Anthropic, in the United States.
+ *   So only a `us.anthropic.` profile in a `us-` region may answer under it: such a
+ *   profile keeps a photo inside the country (ADR-042).
  * - **Anything else** asks the Vercel AI Gateway, routed only through Vertex: the
  *   Gateway's zero data retention agreement with Google covers Vertex AI, not AI Studio.
  *   Its consent text names Google through Vercel.
  *
  * **The consent follows the route.** Each route carries the version of the text that
- * names where it sends a photo, and the API asks for that one. A photo therefore never
+ * goes with where it sends a photo, and the API asks for that one. A photo therefore never
  * reaches a vendor the person did not accept, whatever order code and configuration are
  * released in. Another vendor is another text, and so a new version here.
+ *
+ * **The assistant's consent speaks of this photo too**, and of the vendor Bedrock reaches.
+ * Whoever gave it is not asked twice there; the Gateway's vendor was never in its texts.
  *
  * A meal records the whole slug, route included. A model on Bedrock is slower than the
  * one on the Gateway, so its deadline is longer; both stay under what the edge waits.
@@ -29,14 +33,16 @@ import { createFoodRecognizer } from './recognizer.js'
 
 export interface FoodRecognition {
   readonly recognizer: FoodRecognizer
-  /** The version of the consent text that names where this recogniser sends a photo. */
+  /** The version of the consent text that goes with where this recogniser sends a photo. */
   readonly consent: string
+  /** Whether the assistant's consent already allows sending a photo this way. */
+  readonly assistantConsentCovers: boolean
 }
 
 export const DEFAULT_MODEL = 'google/gemini-3.5-flash-lite'
 
 const GATEWAY_CONSENT = '2026-10-04'
-const BEDROCK_CONSENT = '2026-11-15'
+const BEDROCK_CONSENT = '2026-12-26'
 const BEDROCK = 'bedrock/'
 const BEDROCK_REGION = 'us-east-1'
 /** Sonnet 4.6 took up to 11.7 s a photo in the eval, and a schema not seen for a day adds two. */
@@ -56,7 +62,7 @@ export function createFoodRecognitionFromEnv(
     const region = env.FOOD_RECOGNITION_REGION?.trim() || BEDROCK_REGION
     if (!profile.startsWith('us.anthropic.') || !/^us-[a-z]+-[0-9]$/.test(region)) {
       throw new Error(
-        'FOOD_RECOGNITION_MODEL on Bedrock must be a us.anthropic. inference profile in a us- region: the consent names Anthropic in the United States',
+        'FOOD_RECOGNITION_MODEL on Bedrock must be a us.anthropic. inference profile in a us- region: the privacy policy names Anthropic in the United States',
       )
     }
     return {
@@ -66,6 +72,7 @@ export function createFoodRecognitionFromEnv(
         timeoutMs: BEDROCK_TIMEOUT_MS,
       }),
       consent: BEDROCK_CONSENT,
+      assistantConsentCovers: true,
     }
   }
   const apiKey = env.AI_GATEWAY_API_KEY?.trim()
@@ -75,5 +82,6 @@ export function createFoodRecognitionFromEnv(
       model,
     }),
     consent: GATEWAY_CONSENT,
+    assistantConsentCovers: false,
   }
 }

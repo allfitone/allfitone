@@ -370,14 +370,17 @@ export function placeLabels(
 
 /** The meal the hour suggests: what the pill shows before anyone touches it. */
 /**
- * What to ask before a photo is recognised. A consent version is a text, the one that
- * names where the photo goes, so a build that does not hold the current text asks nothing.
+ * What to ask before a photo is recognised: nothing to whoever authorized the assistant,
+ * whose text speaks of this photo. A consent version is a text, the one that goes with where
+ * the photo is sent, so a build that does not hold the current text cannot ask for it.
  */
 export function consentToAsk(
   consent: RecognitionConsent,
   texts: Readonly<Record<string, string>>,
 ): 'accepted' | 'unknown' | { readonly version: string; readonly text: string } {
-  if (consent.accepted_version === consent.current_version) return 'accepted'
+  if (consent.covered_by_assistant || consent.accepted_version === consent.current_version) {
+    return 'accepted'
+  }
   const text = Object.hasOwn(texts, consent.current_version)
     ? texts[consent.current_version]
     : undefined

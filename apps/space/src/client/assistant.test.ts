@@ -114,6 +114,7 @@ describe('the days a consent is told with', () => {
 describe('the texts this build holds', () => {
   const FIRST = '2026-12-23'
   const SECOND = '2026-12-25'
+  const THIRD = '2026-12-26'
 
   // The text sends her to a group of her profile, so it names it as that tab shows it.
   test('T-SPC-UNIT-934 the newest text names the group of her profile where it is taken back', () => {
@@ -132,9 +133,27 @@ describe('the texts this build holds', () => {
     ] as const) {
       const texts = words.assistant.consent.texts
       const renamed = JSON.stringify(texts[FIRST]).replace(was, words.profile.groups.privacy)
-      expect(Object.keys(texts)).toEqual([FIRST, SECOND])
+      expect(Object.keys(texts)).toEqual([FIRST, SECOND, THIRD])
       expect(JSON.stringify(texts[SECOND])).toBe(renamed)
       expect(texts[SECOND]).not.toEqual(texts[FIRST])
+    }
+  })
+
+  test('T-SPC-UNIT-1013 the third text is the second without vendor or country, and nothing else changed', () => {
+    for (const words of [es, en]) {
+      const texts = words.assistant.consent.texts
+      const [before, after] = [texts[SECOND], texts[THIRD]]
+      expect({ ...after, sections: [] }).toEqual({ ...before, sections: [] })
+      const changed = after?.sections.filter(
+        (section, at) => section.body !== before?.sections[at]?.body,
+      )
+      expect(changed).toHaveLength(1)
+      expect(changed?.[0]?.body).toMatch(
+        /inteligencia artificial externa|external artificial intelligence/,
+      )
+      expect(JSON.stringify(after)).not.toMatch(
+        /Claude|Anthropic|Amazon|Estados Unidos|United States/,
+      )
     }
   })
 })
