@@ -6539,6 +6539,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/backoffice/v1/support/assistant-spend': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the assistant spent
+     * @description What the models asked for the assistant cost today, this month and the month before, for each role and exact model, and what each role may spend in a day. The day and the month are of UTC.
+     *     Food recognised from a photo is not counted here: its requests leave no line of spend yet. Sums only: nothing here names a person, so reading it records no access.
+     *     Requires `view_platform_metrics`.
+     */
+    get: operations['readBackofficeAssistantSpend']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/backoffice/v1/platform-plans': {
     parameters: {
       query?: never
@@ -15627,6 +15649,45 @@ export interface components {
       total: components['schemas']['AssistantFiguresLine']
       /** @description Whoever trains alone first, then the professionals. */
       recipients: components['schemas']['AssistantFiguresRecipient'][]
+    }
+    /** @description What the assistant spent on models, in US dollars. The day and the month are of UTC. */
+    AssistantSpend: {
+      /** Format: date-time */
+      generated_at: string
+      /** Format: date */
+      day: string
+      /** Format: date */
+      month_starts_on: string
+      /** Format: date */
+      previous_month_starts_on: string
+      total: components['schemas']['AssistantSpendFigures']
+      /** @description What spent the most this month first. Empty when nothing was spent in either month. */
+      lines: components['schemas']['AssistantSpendLine'][]
+      /** @description Every role, whether or not it spent. */
+      ceilings: components['schemas']['AssistantSpendCeiling'][]
+    }
+    AssistantSpendFigures: {
+      /** @description How many times a model was asked this month. */
+      month_requests: number
+      today_usd: number
+      month_usd: number
+      previous_month_usd: number
+    }
+    AssistantSpendLine: {
+      /** @description What the model was asked to be, such as `weekly-summary`. */
+      role: string
+      /** @description The route and the vendor's exact id. */
+      model: string
+      month_requests: number
+      today_usd: number
+      month_usd: number
+      previous_month_usd: number
+    }
+    AssistantSpendCeiling: {
+      role: string
+      today_usd: number
+      /** @description What the role may spend in a day before it stops asking models. Null when nothing stops it. */
+      usd_a_day: number | null
     }
     /** @description The figures of one group of people. */
     AssistantFiguresLine: {
@@ -28885,6 +28946,32 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AssistantFigures']
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  readBackofficeAssistantSpend: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: components['parameters']['Origin']
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The total, a line for each role and model, and the ceiling of each role */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssistantSpend']
         }
       }
       401: components['responses']['Unauthenticated']
