@@ -1,20 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  FRAUD_LABEL,
+  FRAUD_MEANING,
   accountLabel,
   channelLabel,
-  discardDetail,
-  discardLabel,
-  discardMeaning,
+  channelMeaning,
+  channelTotals,
   filterLabel,
   foundingLabel,
   fraudConsequences,
   fraudMessage,
   fraudOutcomeMessage,
+  isMarkedAsFraud,
   parseFraudReason,
-  referralsLabel,
-  sharedConnectionLabel,
   shareLabel,
+  shownSignups,
   sourceLabel,
   toWaitlistQuery,
   totalFigures,
@@ -27,6 +28,8 @@ import {
   type WaitlistSignup,
 } from './waitlist-review'
 
+// The API still answers what the list's referrals left on a sign-up: a code, who invited
+// it and its counts. This one has all of it, and the screen says none of it.
 function signup(overrides: Partial<WaitlistSignup> = {}): WaitlistSignup {
   return {
     id: '019ab000-0000-7000-8000-000000000901',
@@ -64,39 +67,53 @@ describe('a channel is never shown as it is stored', () => {
 
   test('the kinds that name no source say what they are', () => {
     expect(channelLabel({ kind: 'source', source: 'instagram' })).toBe('Instagram')
-    expect(channelLabel({ kind: 'referral', source: null })).toBe('Referido')
     expect(channelLabel({ kind: 'direct', source: null })).toBe('Directo')
     expect(channelLabel({ kind: 'other', source: null })).toBe('Otros canales')
+  })
+
+  test('a sign-up that arrived with somebody else’s link reads as direct', () => {
+    expect(channelLabel({ kind: 'referral', source: null })).toBe('Directo')
+    expect(channelMeaning({ kind: 'referral', source: null })).toBe(
+      channelMeaning({ kind: 'direct', source: null }),
+    )
+  })
+
+  test('the totals count them in one «Directo» row, largest first and the sum of the rest last', () => {
+    const channels = [
+      { channel: { kind: 'source' as const, source: 'instagram' }, signups: 9, confirmed: 7 },
+      { channel: { kind: 'referral' as const, source: null }, signups: 6, confirmed: 5 },
+      { channel: { kind: 'direct' as const, source: null }, signups: 4, confirmed: 1 },
+      { channel: { kind: 'other' as const, source: null }, signups: 30, confirmed: 2 },
+    ]
+
+    expect(channelTotals(channels)).toEqual([
+      { channel: { kind: 'direct', source: null }, signups: 10, confirmed: 6 },
+      { channel: { kind: 'source', source: 'instagram' }, signups: 9, confirmed: 7 },
+      { channel: { kind: 'other', source: null }, signups: 30, confirmed: 2 },
+    ])
+    // The answer of the API is left as it arrived.
+    expect(channels[1]?.signups).toBe(6)
+    expect(channels[2]?.signups).toBe(4)
+    expect(channelTotals(channels.slice(1, 2))).toEqual([
+      { channel: { kind: 'direct', source: null }, signups: 6, confirmed: 5 },
+    ])
   })
 })
 
 describe('what a sign-up reads as', () => {
-  test('a discard says why, and a fraud mark is told apart from one made on joining', () => {
-    expect(discardLabel('fraud')).toBe('Fraude')
-    expect(discardLabel('same_device')).toBe('No cuenta')
-    expect(discardLabel('self_referral')).toBe('No cuenta')
-    expect(discardDetail('same_device')).toBe('Dispositivo repetido')
-    expect(discardDetail('self_referral')).toBe('Mismo dispositivo que quien la invitó')
-    expect(discardDetail('fraud')).toBeUndefined()
-    expect(discardMeaning('fraud')).toContain('persona del equipo')
-    expect(discardMeaning('same_device')).not.toContain('fraude')
+  test('the only discard it shows is the mark of a person of the team', () => {
+    expect(isMarkedAsFraud(signup({ discard_reason: 'fraud' }))).toBe(true)
+    expect(isMarkedAsFraud(signup())).toBe(false)
+    // What the referrals discarded on joining is no longer told apart from the rest.
+    expect(isMarkedAsFraud(signup({ discard_reason: 'same_device' }))).toBe(false)
+    expect(isMarkedAsFraud(signup({ discard_reason: 'self_referral' }))).toBe(false)
+    expect(FRAUD_LABEL).toBe('Fraude')
+    expect(FRAUD_MEANING).toContain('persona del equipo')
   })
 
   test('a number reads with what it is, and its absence draws nothing', () => {
     expect(foundingLabel(7)).toBe('Founding Member N.º 7')
     expect(foundingLabel(null)).toBeUndefined()
-  })
-
-  test('referrals agree in number', () => {
-    expect(referralsLabel(0)).toBe('0 referidos')
-    expect(referralsLabel(1)).toBe('1 referido')
-    expect(referralsLabel(4)).toBe('4 referidos')
-  })
-
-  test('a shared connection is a signal only when there is one', () => {
-    expect(sharedConnectionLabel(0)).toBeUndefined()
-    expect(sharedConnectionLabel(1)).toBe('1 comparte conexión')
-    expect(sharedConnectionLabel(3)).toBe('3 comparten conexión')
   })
 
   test('whether a sign-up has an account reads as a word, not as a boolean', () => {
@@ -124,8 +141,26 @@ describe('the search', () => {
 
   test('the closed filter has a label for every value, and for none', () => {
     expect(filterLabel('any')).toBe('Todas')
-    expect(filterLabel('discarded')).toBe('No cuentan')
+    expect(filterLabel('discarded')).toBe('Marcadas como fraude')
     expect(filterLabel('founding_members')).toBe('Founding Members')
+  })
+
+  test('«Marcadas como fraude» lists the marks, and leaves out what the referrals discarded', () => {
+    const fraud = signup({ id: 'a', discard_reason: 'fraud' })
+    const repeated = signup({ id: 'b', discard_reason: 'same_device' })
+    const plain = signup({ id: 'c' })
+
+    expect(shownSignups([fraud, repeated], { query: '', filter: 'discarded' })).toEqual([fraud])
+    // Everywhere else it is one more sign-up.
+    expect(shownSignups([fraud, repeated, plain], { query: '', filter: 'any' })).toEqual([
+      fraud,
+      repeated,
+      plain,
+    ])
+    // A whole page left out is not read as the end of the list.
+    expect(waitlistAnswer(0, true, { query: '', filter: 'discarded' })).toBe(
+      'Ninguna hasta aquí. Hay más: cárgalas al final de la lista.',
+    )
   })
 
   test('the answer tells an empty list from a search that found nothing', () => {
@@ -210,48 +245,41 @@ describe('the reason of a fraud mark', () => {
 })
 
 describe('what marking fraud does, said before it is done', () => {
-  test('a Founding Member who counts for someone loses both', () => {
+  test('a Founding Member loses the number, which goes to the next person', () => {
     expect(fraudConsequences(signup())).toEqual([
-      'Deja de sumar como referido de Ana Ruiz.',
       'Pierde el número 2 de Founding Member, que pasa a la siguiente persona confirmada que espera uno.',
       'Queda registrado con tu nombre y con el motivo. La marca se puede quitar después.',
     ])
   })
 
   test('a Founding Member with an account loses a number nobody inherits', () => {
-    expect(fraudConsequences(signup({ has_space_account: true }))[1]).toBe(
+    expect(fraudConsequences(signup({ has_space_account: true }))[0]).toBe(
       'Pierde el número 2 de Founding Member. Ya tiene cuenta, así que nadie lo hereda: el número queda sin dueño.',
     )
     expect(fraudOutcomeMessage(signup({ has_space_account: true }))).toBe(
-      'La inscripción de Bruno Díaz quedó marcada como fraude. Perdió el número 2 de Founding Member, que queda sin dueño. Ya no suma como referido de Ana Ruiz.',
+      'La inscripción de Bruno Díaz quedó marcada como fraude. Perdió el número 2 de Founding Member, que queda sin dueño.',
     )
   })
 
-  test('a sign-up nobody invited and without a number only loses the chance of one', () => {
-    expect(fraudConsequences(signup({ invited_by: null, founding_number: null }))).toEqual([
+  test('a sign-up without a number only loses the chance of one', () => {
+    expect(fraudConsequences(signup({ founding_number: null }))).toEqual([
       'No recibirá un número de Founding Member.',
       'Queda registrado con tu nombre y con el motivo. La marca se puede quitar después.',
     ])
   })
 
-  test('a sign-up that already did not count is not said to stop counting', () => {
-    const consequences = fraudConsequences(
-      signup({ discard_reason: 'same_device', founding_number: null }),
-    )
-    expect(consequences.join(' ')).not.toContain('Ana Ruiz')
-  })
-
-  test('an unconfirmed referral is told in the future', () => {
-    expect(fraudConsequences(signup({ confirmed_at: null, founding_number: null }))[0]).toBe(
-      'No sumará como referido de Ana Ruiz, aunque confirme su correo.',
-    )
+  test('nothing is said about who invited the sign-up, confirmed or not', () => {
+    for (const before of [signup(), signup({ confirmed_at: null, founding_number: null })]) {
+      const said = [...fraudConsequences(before), fraudOutcomeMessage(before)].join(' ')
+      expect(said).not.toMatch(/referid|Ana Ruiz/)
+    }
   })
 
   test('the outcome names what changed and nothing that did not', () => {
     expect(fraudOutcomeMessage(signup())).toBe(
-      'La inscripción de Bruno Díaz quedó marcada como fraude. Su número 2 quedó libre para la siguiente persona confirmada. Ya no suma como referido de Ana Ruiz.',
+      'La inscripción de Bruno Díaz quedó marcada como fraude. Su número 2 quedó libre para la siguiente persona confirmada.',
     )
-    expect(fraudOutcomeMessage(signup({ invited_by: null, founding_number: null }))).toBe(
+    expect(fraudOutcomeMessage(signup({ founding_number: null }))).toBe(
       'La inscripción de Bruno Díaz quedó marcada como fraude.',
     )
   })
@@ -283,44 +311,36 @@ describe('what taking a mark back does, said before it is done', () => {
         },
       }),
     )
-    expect(consequences[1]).toBe('Recupera el número 2 de Founding Member, que nadie más tomó.')
+    expect(consequences[0]).toBe('Recupera el número 2 de Founding Member, que nadie más tomó.')
     expect(consequences.join(' ')).not.toContain('fila')
   })
 
-  test('a confirmed referral counts again and waits in line for a number', () => {
+  test('a confirmed sign-up waits in line for a number', () => {
     expect(withdrawalConsequences(marked())).toEqual([
-      'Vuelve a sumar como referido de Ana Ruiz, salvo que otra inscripción del mismo dispositivo ya cuente para esa persona.',
       'Vuelve a la fila de Founding Members y recibe el siguiente número que quede libre; el que tenía antes de la marca no se le reserva.',
       'Queda registrado con tu nombre y con el motivo.',
     ])
   })
 
-  test('a sign-up the list had discarded before the mark is told it still does not count', () => {
-    const consequences = withdrawalConsequences(
-      marked({
-        fraud: {
-          reason: 'Mismo equipo que otra inscripción',
-          marked_at: '2026-11-14T16:00:00.000Z',
-          previous_discard_reason: 'same_device',
-          withheld_founding_number: null,
-        },
-      }),
-    )
-    expect(consequences[0]).toBe(
-      'Sigue sin sumar como referido de Ana Ruiz: la lista la descartó al entrar (dispositivo repetido).',
-    )
-  })
-
   test('an unconfirmed sign-up is told in the future', () => {
     expect(withdrawalConsequences(marked({ confirmed_at: null }))).toEqual([
-      'Sumará como referido de Ana Ruiz cuando confirme su correo.',
       'Podrá recibir un número de Founding Member cuando confirme su correo.',
       'Queda registrado con tu nombre y con el motivo.',
     ])
   })
 
-  test('a sign-up nobody invited is told nothing about referrals', () => {
-    expect(withdrawalConsequences(marked({ invited_by: null })).join(' ')).not.toContain('referido')
+  test('nothing is said about who invited it, or about a discard the referrals left', () => {
+    const before = marked({
+      fraud: {
+        reason: 'Mismo equipo que otra inscripción',
+        marked_at: '2026-11-14T16:00:00.000Z',
+        previous_discard_reason: 'same_device',
+        withheld_founding_number: null,
+      },
+    })
+    const after = signup({ founding_number: null, discard_reason: 'same_device' })
+    const said = [...withdrawalConsequences(before), withdrawalOutcomeMessage(after)].join(' ')
+    expect(said).not.toMatch(/referid|Ana Ruiz|dispositivo/)
   })
 
   test('the outcome is read from the sign-up as the answer left it', () => {
@@ -331,30 +351,16 @@ describe('what taking a mark back does, said before it is done', () => {
     expect(
       withdrawalOutcomeMessage(signup({ founding_number: 4, fraud_withdrawal: withdrawal })),
     ).toBe(
-      'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Recibió el número 4 de Founding Member. Vuelve a sumar como referido de Ana Ruiz.',
+      'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Recibió el número 4 de Founding Member.',
     )
     expect(
       withdrawalOutcomeMessage(signup({ founding_number: null, fraud_withdrawal: withdrawal })),
     ).toBe(
-      'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Espera el siguiente número de Founding Member que quede libre. Vuelve a sumar como referido de Ana Ruiz.',
+      'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Espera el siguiente número de Founding Member que quede libre.',
     )
     expect(
       withdrawalOutcomeMessage(
-        signup({
-          founding_number: null,
-          discard_reason: 'same_device',
-          fraud_withdrawal: withdrawal,
-        }),
-      ),
-    ).toContain('Sigue sin sumar como referido de Ana Ruiz: dispositivo repetido.')
-    expect(
-      withdrawalOutcomeMessage(
-        signup({
-          founding_number: null,
-          confirmed_at: null,
-          invited_by: null,
-          fraud_withdrawal: withdrawal,
-        }),
+        signup({ founding_number: null, confirmed_at: null, fraud_withdrawal: withdrawal }),
       ),
     ).toBe('Se quitó la marca de fraude de la inscripción de Bruno Díaz.')
   })

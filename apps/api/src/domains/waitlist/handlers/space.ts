@@ -3,15 +3,20 @@
  *
  * These are the only routes of the API a visitor with no account reaches, and they are
  * not reached directly: space-web calls them from its server, with a secret, and says
- * who the visitor is in two headers. Without the secret the routes answer `not-found`,
- * as if they were not there, because those headers decide what the attempt limits
- * count: a caller who could write them could choose the address being limited
+ * who the visitor is in a header. Without the secret the routes answer `not-found`,
+ * as if they were not there, because that header decides what the attempt limits
+ * count: a caller who could write it could choose the address being limited
  * (ADR-050, decision 4). The same answer covers a deployment where the secret is not
  * configured, so a missing setting closes the routes instead of opening them.
  *
  * Every answer is `no-store`, and none says more than the page shows: a repeated
  * address gets `already_listed` with nothing about the sign-up behind it, and asking
  * for the email again answers the same whether the address is on the list or not.
+ *
+ * The list has no referrals since December 2026. A sign-up may still arrive with a
+ * `referral_code`, from a page loaded before then: it is accepted and not read, so
+ * nobody is recorded as invited. The answers keep the code and the counts for those
+ * same pages, which refuse an answer without them.
  *
  * «Mi link» and leaving take the private token in the body of a POST, never in a URL:
  * it is a bearer credential, and a URL ends in logs. A link whose sign-up left answers
@@ -28,15 +33,12 @@ import { WaitlistError, type WaitlistJoinInput, type WaitlistVisitor } from '../
 
 const SECRET_HEADER = 'x-allfit-waitlist-secret'
 const ADDRESS_HEADER = 'x-allfit-visitor-address'
-const DEVICE_HEADER = 'x-allfit-visitor-device'
 
 /** RFC 5321 caps the whole address here. */
 const MAX_EMAIL_LENGTH = 254
 const MAX_NAME_LENGTH = 80
 const MAX_UTM_LENGTH = 64
 const POLICY_VERSION = /^[A-Za-z0-9._-]{1,32}$/
-const REFERRAL_CODE = /^[A-Za-z0-9]{4,16}$/
-const DEVICE = /^[A-Za-z0-9_-]{16,128}$/
 /** A derived token is 43 base64url characters; anything else is not one of ours. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 
@@ -187,9 +189,7 @@ function failWaitlist(c: Context, cause: unknown) {
 function readVisitor(c: Context): WaitlistVisitor | undefined {
   const address = c.req.header(ADDRESS_HEADER)?.trim()
   if (!address || address.length > 64) return undefined
-  const device = c.req.header(DEVICE_HEADER)?.trim()
-  if (device && !DEVICE.test(device)) return undefined
-  return { address, ...(device ? { device } : {}) }
+  return { address }
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown>> {
@@ -214,26 +214,17 @@ function readJoin(body: Record<string, unknown>): WaitlistJoinInput | undefined 
   if (!email || (language !== 'es' && language !== 'en')) return undefined
   if (typeof policyVersion !== 'string' || !POLICY_VERSION.test(policyVersion)) return undefined
 
-  const inviterCode = readOptional(body.referral_code, 16)
+  // `referral_code` is not read: whatever a page still sends there counts for nobody.
   const utmSource = readOptional(body.utm_source, MAX_UTM_LENGTH)
   const utmMedium = readOptional(body.utm_medium, MAX_UTM_LENGTH)
   const utmCampaign = readOptional(body.utm_campaign, MAX_UTM_LENGTH)
-  if (
-    inviterCode === false ||
-    utmSource === false ||
-    utmMedium === false ||
-    utmCampaign === false ||
-    (inviterCode && !REFERRAL_CODE.test(inviterCode))
-  ) {
-    return undefined
-  }
+  if (utmSource === false || utmMedium === false || utmCampaign === false) return undefined
 
   return {
     name,
     email,
     language,
     policyVersion,
-    ...(inviterCode ? { inviterCode } : {}),
     ...(utmSource ? { utmSource } : {}),
     ...(utmMedium ? { utmMedium } : {}),
     ...(utmCampaign ? { utmCampaign } : {}),

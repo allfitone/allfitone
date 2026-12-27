@@ -1,5 +1,6 @@
 /**
- * The pages the waitlist emails open: confirming the email, «mi link» and leaving.
+ * The pages the waitlist emails open: confirming the email, the person's place on the
+ * list and leaving it.
  *
  * Each email link carries its token in the fragment. The suite opens the pages the
  * way an email does and answers the relay (`/api/waitlist/*`) in the browser with
@@ -10,6 +11,8 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Request } from '@playwright/test'
 
 const TOKEN = 'kQ3v9Zp_Lm2-Xc8Rt4Yw6Ub1Na7Hs5Jd0Fg3Ek2Ci9B'
+// The API still answers with the code and the counts of the time the list had
+// referrals; the page reads what is left of it and shows none of them.
 const LINK = {
   referral_code: 'KEVIN7QH',
   referrals: 7,
@@ -107,48 +110,66 @@ test.describe('the confirmation link', () => {
   })
 })
 
-test.describe('«mi link»', () => {
-  test('shows the code, the link and how many signed up with it', async ({ page }) => {
+test.describe('the person’s place on the list', () => {
+  test('says the place counts, with no code, link or count to share', async ({ page }) => {
     const requests = await answer(page, 'link-reads', 200, LINK)
-    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
+    await page.goto(`/es/waitlist/place#token=${TOKEN}`)
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu link de Allfit Space')
-    await expect(page.getByText('KEVIN7QH', { exact: true })).toBeVisible()
-    await expect(page.getByText('space.allfit.one/es/waitlist?ref=KEVIN7QH')).toBeVisible()
-    await expect(page.getByText('Registrados con tu link: 7.')).toBeVisible()
-    await expect(page.getByText('Activos: 4. Te falta 1 para 1 mes de Allfit Pro.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu lugar en la lista')
+    await expect(page.getByText('Tu lugar en la lista sigue contando.')).toBeVisible()
     await expect(page.getByText('Te falta confirmar tu correo.')).toHaveCount(0)
+    await expect(page.getByText('KEVIN7QH')).toHaveCount(0)
+    await expect(page.getByText(/ref=/)).toHaveCount(0)
+    await expect(page.getByText(/Registrados|Activos/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Salir de la lista' })).toHaveAttribute(
+      'href',
+      '/es/waitlist/leave',
+    )
+    await expect(page).toHaveURL(/\/es\/waitlist\/place$/)
     expect(requests.map((request) => request.postDataJSON() as unknown)).toEqual([{ token: TOKEN }])
   })
 
-  test('a Founding Member sees their number above their code', async ({ page }) => {
+  test('a Founding Member sees their number', async ({ page }) => {
     await answer(page, 'link-reads', 200, { ...LINK, founding_number: 37 })
-    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
+    await page.goto(`/es/waitlist/place#token=${TOKEN}`)
 
     await expect(page.getByLabel('Founding Member')).toHaveText('#037')
-    await expect(page.getByText('KEVIN7QH', { exact: true })).toBeVisible()
   })
 
   test('somebody without a number sees no mention of one', async ({ page }) => {
     await answer(page, 'link-reads', 200, LINK)
-    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
+    await page.goto(`/es/waitlist/place#token=${TOKEN}`)
 
-    await expect(page.getByText('KEVIN7QH', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu lugar en la lista')
     await expect(page.getByText('Founding Member')).toHaveCount(0)
   })
 
-  test('an unconfirmed address is reminded to confirm', async ({ page }) => {
+  test('an unconfirmed address is reminded to confirm, and is not told its place counts', async ({
+    page,
+  }) => {
     await answer(page, 'link-reads', 200, { ...LINK, confirmed: false })
-    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
+    await page.goto(`/es/waitlist/place#token=${TOKEN}`)
     await expect(page.getByText('Te falta confirmar tu correo.')).toBeVisible()
+    await expect(page.getByText('Tu lugar en la lista sigue contando.')).toHaveCount(0)
+  })
+
+  test('the address of the emails sent while the list had referrals still opens it', async ({
+    page,
+  }) => {
+    const requests = await answer(page, 'link-reads', 200, LINK)
+    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu lugar en la lista')
+    await expect(page).toHaveURL(/\/es\/waitlist\/place$/)
+    expect(requests.map((request) => request.postDataJSON() as unknown)).toEqual([{ token: TOKEN }])
   })
 
   test('passes axe on a phone', async ({ page }) => {
-    await answer(page, 'link-reads', 200, { ...LINK, confirmed: false })
+    await answer(page, 'link-reads', 200, { ...LINK, confirmed: false, founding_number: 37 })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto(`/es/waitlist/referrals#token=${TOKEN}`)
-    await expect(page.getByText('KEVIN7QH', { exact: true })).toBeVisible()
+    await page.goto(`/es/waitlist/place#token=${TOKEN}`)
+    await expect(page.getByLabel('Founding Member')).toHaveText('#037')
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
@@ -184,21 +205,21 @@ test.describe('leaving', () => {
     await page.getByRole('button', { name: 'Sí, salir de la lista' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saliste de la lista.')
 
-    await page.goto('/es/waitlist/referrals')
+    await page.goto('/es/waitlist/place')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Este enlace ya no sirve.')
     expect(reads).toHaveLength(0)
   })
 
-  test('staying opens «mi link» with the same token, without it in the address', async ({
+  test('staying opens the person’s place with the same token, without it in the address', async ({
     page,
   }) => {
     const reads = await answer(page, 'link-reads', 200, LINK)
     await page.goto(`/es/waitlist/leave#token=${TOKEN}`)
     const stay = page.getByRole('link', { name: 'Quedarme en la lista' })
-    await expect(stay).toHaveAttribute('href', '/es/waitlist/referrals')
+    await expect(stay).toHaveAttribute('href', '/es/waitlist/place')
 
     await stay.click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu link de Allfit Space')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu lugar en la lista')
     expect(reads.map((request) => request.postDataJSON() as unknown)).toEqual([{ token: TOKEN }])
   })
 })
@@ -233,7 +254,7 @@ test.describe('a link that does not work', () => {
     })
     for (const path of [
       '/es/waitlist/leave',
-      '/es/waitlist/referrals',
+      '/es/waitlist/place',
       `/en/waitlist/confirm#token=${TOKEN.slice(0, 20)}`,
     ]) {
       await page.goto(path)
@@ -246,7 +267,7 @@ test.describe('a link that does not work', () => {
 })
 
 test('the link pages stay out of search and send no Referer', async ({ request }) => {
-  for (const path of ['/es/waitlist/confirm', '/en/waitlist/referrals', '/es/waitlist/leave']) {
+  for (const path of ['/es/waitlist/confirm', '/en/waitlist/place', '/es/waitlist/leave']) {
     const response = await request.get(path)
     expect(response.status()).toBe(200)
     expect(response.headers()['referrer-policy']).toBe('no-referrer')

@@ -13,17 +13,19 @@ import {
  * `HU-BO-035` — reviewing the Allfit Space waitlist.
  *
  * What is asserted is what the screen has to say out loud: a channel with its own name
- * rather than the stored value, a discard told apart from a fraud mark, what a mark
- * will do to this sign-up before it is made, what taking it back returns and what it
- * does not, and that a lost answer never acts twice.
+ * rather than the stored value, what a mark will do to this sign-up before it is made,
+ * what taking it back returns and what it does not, and that a lost answer never acts
+ * twice. And what it must not say: the list has no referrals since December 2026, so
+ * nothing they left on a sign-up is shown, although the API still answers it.
  */
 
 const PATH = '/waitlist'
 const SIGNUPS = '/backoffice/v1/waitlist/signups'
 
 /**
- * Ana invited Bruno, Carla and Darío. Bruno holds number 2; Elena confirmed after the
- * numbers given here and waits for one.
+ * The list as the API still answers it, with what its referrals left: every sign-up has
+ * a code, Ana invited Bruno, Carla and Darío, and Darío was discarded as a referral.
+ * Bruno holds number 2; Elena confirmed after the numbers given here and waits for one.
  */
 function list(): WaitlistSignupFixture[] {
   const ana = waitlistSignup({
@@ -70,7 +72,7 @@ function list(): WaitlistSignupFixture[] {
   return [ana, bruno, carla, dario, elena, fabio]
 }
 
-/** The row of the person named, not every row that mentions them as an inviter. */
+/** The row of the person named. */
 function row(page: Page, name: string) {
   return page
     .locator('[data-waitlist-row]')
@@ -136,7 +138,6 @@ test('reads the totals of the whole list and each sign-up, newest first', async 
   ).toBeVisible()
 
   await expect(row(page, 'Bruno Díaz')).toContainText('bruno.diaz@example.com')
-  await expect(row(page, 'Bruno Díaz')).toContainText('BRUN7QHX')
   await expect(row(page, 'Bruno Díaz').locator('[data-waitlist-founding]')).toHaveText(
     'Founding Member N.º 2',
   )
@@ -158,72 +159,83 @@ test('a channel reads with its own name, never as it is stored', async ({ contex
   await page.goto(PATH)
 
   await expect(row(page, 'Bruno Díaz')).toContainText('Instagram')
-  await expect(row(page, 'Bruno Díaz').locator('[data-waitlist-inviter]')).toContainText(
-    'Invitó: Ana Ruiz',
-  )
-  await expect(row(page, 'Bruno Díaz').locator('[data-waitlist-inviter] code')).toHaveText(
-    'ANAR2Q7M',
-  )
   await expect(row(page, 'Elena Mora')).toContainText('TikTok')
-  await expect(row(page, 'Carla Gil')).toContainText('Referido')
+  // A link that named no channel is direct, whoever it belonged to.
+  await expect(row(page, 'Carla Gil')).toContainText('Directo')
   await expect(row(page, 'Ana Ruiz')).toContainText('Directo')
   await expect(page.locator('[data-waitlist-review]')).not.toContainText('instagram')
   await expect(page.locator('[data-waitlist-review]')).not.toContainText('same_device')
 
   const channels = page.locator('[data-waitlist-channels] tbody tr')
-  await expect(channels).toHaveCount(4)
-  await expect(channels.filter({ hasText: 'Referido' })).toContainText('2')
+  await expect(channels).toHaveCount(3)
+  // Ana, Carla, Darío and Fabio, of whom Fabio has not confirmed: one row, largest first.
+  await expect(channels.first().locator('td')).toHaveText(['Directo', '4', '3'])
   await expect(channels.filter({ hasText: 'Instagram' })).toContainText('1')
 })
 
-test('a discard made on joining and a shared connection are said, not accused', async ({
-  context,
-  page,
-}) => {
+test('nothing the list’s referrals left on a sign-up is shown', async ({ context, page }) => {
   await mockBackofficeApi(
     context,
     createBackofficeFixture({ session: activeSession(), waitlist: { signups: list() } }),
   )
 
   await page.goto(PATH)
+  await expect(page.locator('[data-waitlist-row]')).toHaveCount(6)
 
-  await expect(row(page, 'Darío Paz')).toContainText('No cuenta')
-  await expect(row(page, 'Darío Paz')).toContainText('Dispositivo repetido')
-  await expect(row(page, 'Darío Paz')).not.toContainText('Fraude')
-  // Bruno and Carla count; Darío was discarded on joining.
-  await expect(row(page, 'Ana Ruiz').locator('[data-waitlist-referrals]')).toHaveText('2')
-  await expect(row(page, 'Ana Ruiz').locator('[data-waitlist-shared]')).toHaveText(
-    '2 comparten conexión',
-  )
-  await expect(row(page, 'Bruno Díaz').locator('[data-waitlist-shared]')).toHaveCount(0)
+  const review = page.locator('[data-waitlist-review]')
+  await expect(review).not.toContainText(/referid|invit|comparten? conexión|código/i)
+  for (const code of ['ANAR2Q7M', 'BRUN7QHX', 'CARL4T9P', 'DARI8K2V', 'ELEN5W3D', 'FABI6H1N']) {
+    await expect(review).not.toContainText(code)
+  }
+  await expect(page.locator('[data-waitlist-signups] thead th')).toHaveText([
+    'Persona',
+    'Se inscribió',
+    'Canal',
+    'Con cuenta',
+    'Revisión',
+  ])
+  // Darío was discarded as a referral. He is one more sign-up, and can be marked.
+  await expect(row(page, 'Darío Paz')).toHaveAttribute('data-discard', 'none')
+  await expect(row(page, 'Darío Paz')).not.toContainText(/No cuenta|Dispositivo/)
+  await expect(
+    row(page, 'Darío Paz').getByRole('button', {
+      name: 'Marcar como fraude la inscripción de Darío Paz',
+    }),
+  ).toBeVisible()
 })
 
-test('searches by email or code and narrows to what does not count', async ({ context, page }) => {
+test('searches by name or email and narrows to what was marked as fraud', async ({
+  context,
+  page,
+}) => {
   const fixture = createBackofficeFixture({
     session: activeSession(),
-    waitlist: { signups: list() },
+    waitlist: { signups: listWithBrunoMarked() },
   })
   await mockBackofficeApi(context, fixture)
   await page.goto(PATH)
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(6)
 
-  await page.getByLabel('Nombre, correo o código').fill('  carla.gil@  ')
+  await page.getByLabel('Nombre o correo').fill('  carla.gil@  ')
   await page.getByRole('button', { name: 'Buscar' }).click()
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(1)
   await expect(row(page, 'Carla Gil')).toBeVisible()
   expect(lastListQuery(fixture)).toBe('?q=carla.gil%40')
 
-  await page.getByLabel('Nombre, correo o código').fill('eLen5w')
+  await page.getByLabel('Nombre o correo').fill('eLeNa')
   await page.getByRole('button', { name: 'Buscar' }).click()
   await expect(row(page, 'Elena Mora')).toBeVisible()
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(1)
 
-  await page.getByLabel('Nombre, correo o código').fill('')
+  await page.getByLabel('Nombre o correo').fill('')
   await page.getByRole('combobox', { name: 'Mostrar' }).click()
-  await page.getByRole('option', { name: 'No cuentan' }).click()
+  await expect(page.getByRole('option', { name: 'No cuentan' })).toHaveCount(0)
+  await page.getByRole('option', { name: 'Marcadas como fraude' }).click()
   await page.getByRole('button', { name: 'Buscar' }).click()
+  // The API also answers Darío, whom the referrals discarded: only the mark is listed.
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(1)
-  await expect(row(page, 'Darío Paz')).toBeVisible()
+  await expect(row(page, 'Bruno Díaz')).toBeVisible()
+  await expect(page.getByText('1 inscripción, de la más reciente a la más antigua.')).toBeVisible()
   expect(lastListQuery(fixture)).toBe('?filter=discarded')
 
   // The totals stay those of the whole list.
@@ -242,12 +254,12 @@ test('a search of one character is not sent', async ({ context, page }) => {
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(6)
   const before = fixture.requests.filter((request) => request.path === SIGNUPS).length
 
-  await page.getByLabel('Nombre, correo o código').fill('a')
+  await page.getByLabel('Nombre o correo').fill('a')
   await page.getByRole('button', { name: 'Buscar' }).click()
 
   await expect(page.getByText('Escribe al menos dos caracteres')).toBeVisible()
   // Under the field it is about, which says it is wrong.
-  await expect(page.getByLabel('Nombre, correo o código')).toHaveAccessibleDescription(
+  await expect(page.getByLabel('Nombre o correo')).toHaveAccessibleDescription(
     /al menos dos caracteres/,
   )
   expect(fixture.requests.filter((request) => request.path === SIGNUPS)).toHaveLength(before)
@@ -306,8 +318,8 @@ test('marking fraud says what it will do, asks for the reason and reads the list
     .click()
   const dialog = page.locator('[data-waitlist-fraud-dialog]')
   await expect(dialog).toContainText('Bruno Díaz · bruno.diaz@example.com')
-  await expect(dialog).toContainText('Deja de sumar como referido de Ana Ruiz.')
   await expect(dialog).toContainText('Pierde el número 2 de Founding Member')
+  await expect(dialog).not.toContainText(/referid|Ana Ruiz/)
   await expect(dialog).toContainText('La marca se puede quitar después.')
 
   // Without a reason nothing is sent.
@@ -322,7 +334,7 @@ test('marking fraud says what it will do, asks for the reason and reads the list
 
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-sonner-toast]')).toContainText(
-    'La inscripción de Bruno Díaz quedó marcada como fraude. Su número 2 quedó libre para la siguiente persona confirmada. Ya no suma como referido de Ana Ruiz.',
+    'La inscripción de Bruno Díaz quedó marcada como fraude. Su número 2 quedó libre para la siguiente persona confirmada.',
   )
   await expect(row(page, 'Bruno Díaz')).toContainText('Fraude')
   await expect(row(page, 'Bruno Díaz')).toContainText('Correos en serie desde un mismo equipo')
@@ -335,11 +347,10 @@ test('marking fraud says what it will do, asks for the reason and reads the list
       name: 'Quitar la marca de fraude de la inscripción de Bruno Díaz',
     }),
   ).toBeVisible()
-  // The number went to the earliest-confirmed sign-up that waited, and the inviter lost one.
+  // The number went to the earliest-confirmed sign-up that waited.
   await expect(row(page, 'Darío Paz').locator('[data-waitlist-founding]')).toHaveText(
     'Founding Member N.º 2',
   )
-  await expect(row(page, 'Ana Ruiz').locator('[data-waitlist-referrals]')).toHaveText('1')
   await expect(
     page.locator('[data-waitlist-figure="marked_as_fraud"] [data-waitlist-value]'),
   ).toHaveText('1')
@@ -352,10 +363,7 @@ test('marking fraud says what it will do, asks for the reason and reads the list
   expect(commands[0]?.headers['command-id']).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/)
 })
 
-test('a sign-up nobody invited and without a number is told what it loses', async ({
-  context,
-  page,
-}) => {
+test('a sign-up without a number is told what it loses', async ({ context, page }) => {
   await mockBackofficeApi(
     context,
     createBackofficeFixture({ session: activeSession(), waitlist: { signups: list() } }),
@@ -367,7 +375,7 @@ test('a sign-up nobody invited and without a number is told what it loses', asyn
     .click()
   const dialog = page.locator('[data-waitlist-fraud-dialog]')
   await expect(dialog).toContainText('No recibirá un número de Founding Member.')
-  await expect(dialog).not.toContainText('referido de')
+  await expect(dialog).not.toContainText('referido')
 
   await dialog.getByRole('button', { name: 'Dejarla como está' }).click()
   await expect(dialog).toHaveCount(0)
@@ -438,15 +446,14 @@ test('taking a mark back says what returns, asks for the reason and reads the li
   await mockBackofficeApi(context, fixture)
   await page.goto(PATH)
 
-  await expect(row(page, 'Ana Ruiz').locator('[data-waitlist-referrals]')).toHaveText('1')
   await page
     .getByRole('button', { name: 'Quitar la marca de fraude de la inscripción de Bruno Díaz' })
     .click()
   const dialog = page.locator('[data-waitlist-fraud-dialog]')
   await expect(dialog.getByRole('heading', { name: 'Quitar la marca de fraude' })).toBeVisible()
   await expect(dialog).toContainText('Bruno Díaz · bruno.diaz@example.com')
-  await expect(dialog).toContainText('Vuelve a sumar como referido de Ana Ruiz')
   await expect(dialog).toContainText('el que tenía antes de la marca no se le reserva')
+  await expect(dialog).not.toContainText(/referid|Ana Ruiz/)
 
   // Without a reason nothing is sent.
   await dialog.getByRole('button', { name: 'Quitar la marca' }).click()
@@ -461,7 +468,7 @@ test('taking a mark back says what returns, asks for the reason and reads the li
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-sonner-toast]')).toContainText('Marca de fraude retirada')
   await expect(page.locator('[data-sonner-toast]')).toContainText(
-    'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Recibió el número 4 de Founding Member. Vuelve a sumar como referido de Ana Ruiz.',
+    'Se quitó la marca de fraude de la inscripción de Bruno Díaz. Recibió el número 4 de Founding Member.',
   )
   await expect(row(page, 'Bruno Díaz')).toHaveAttribute('data-discard', 'none')
   await expect(row(page, 'Bruno Díaz').locator('[data-waitlist-fraud-withdrawal]')).toContainText(
@@ -479,7 +486,6 @@ test('taking a mark back says what returns, asks for the reason and reads the li
   await expect(row(page, 'Darío Paz').locator('[data-waitlist-founding]')).toHaveText(
     'Founding Member N.º 2',
   )
-  await expect(row(page, 'Ana Ruiz').locator('[data-waitlist-referrals]')).toHaveText('2')
   await expect(
     page.locator('[data-waitlist-figure="marked_as_fraud"] [data-waitlist-value]'),
   ).toHaveText('0')
@@ -494,7 +500,7 @@ test('taking a mark back says what returns, asks for the reason and reads the li
   expect(commands[0]?.headers['command-id']).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/)
 })
 
-test('a sign-up the list had discarded before its mark is told it still will not count', async ({
+test('taking back the mark of a sign-up the referrals had discarded says nothing about that', async ({
   context,
   page,
 }) => {
@@ -518,9 +524,8 @@ test('a sign-up the list had discarded before its mark is told it still will not
     .getByRole('button', { name: 'Quitar la marca de fraude de la inscripción de Darío Paz' })
     .click()
   const dialog = page.locator('[data-waitlist-fraud-dialog]')
-  await expect(dialog).toContainText(
-    'Sigue sin sumar como referido de Ana Ruiz: la lista la descartó al entrar (dispositivo repetido).',
-  )
+  await expect(dialog).toContainText('Vuelve a la fila de Founding Members')
+  await expect(dialog).not.toContainText(/referid|Ana Ruiz|dispositivo/)
 
   await dialog.getByRole('button', { name: 'Dejarla marcada' }).click()
   await expect(dialog).toHaveCount(0)
@@ -609,7 +614,7 @@ test('without the commercial duty the screen is a closed door that names it', as
   )
   await expect(page.locator('[data-waitlist-row]')).toHaveCount(0)
   await expect(page.locator('[data-waitlist-totals]')).toHaveCount(0)
-  await expect(page.getByLabel('Nombre, correo o código')).toHaveCount(0)
+  await expect(page.getByLabel('Nombre o correo')).toHaveCount(0)
 })
 
 test('an empty list says nobody has joined', async ({ context, page }) => {

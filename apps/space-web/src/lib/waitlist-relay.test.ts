@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import {
-  DEVICE_COOKIE,
-  deviceFromCookies,
   PRIVACY_POLICY_VERSION,
   relayWaitlist,
   visitorAddress,
@@ -11,7 +9,6 @@ import {
 
 const API = 'https://api.allfit.test'
 const SECRET = 's'.repeat(40)
-const DEVICE = 'Dev1ce_Identifier-0001'
 const TOKEN = 'T'.repeat(43)
 
 interface Sent {
@@ -94,20 +91,9 @@ describe('the visitor’s address', () => {
   })
 })
 
-describe('the device cookie', () => {
-  test('is read only when it looks like one this app issued', () => {
-    expect(deviceFromCookies(`a=1; ${DEVICE_COOKIE}=${DEVICE}; b=2`)).toBe(DEVICE)
-    expect(deviceFromCookies(`${DEVICE_COOKIE}=short`)).toBeNull()
-    expect(deviceFromCookies(`${DEVICE_COOKIE}=${'x'.repeat(20)}!`)).toBeNull()
-    expect(deviceFromCookies(null)).toBeNull()
-  })
-})
-
 describe('the relay', () => {
-  test('forwards a sign-up with the secret, the address, a new device and the policy version', async () => {
-    const { sent, settings } = api(() =>
-      Response.json({ status: 'joined', referral_code: 'KEVIN7QH', referrals: 0 }, { status: 201 }),
-    )
+  test('forwards a sign-up with the secret, the address and the policy version', async () => {
+    const { sent, settings } = api(() => Response.json({ status: 'joined' }, { status: 201 }))
     const response = await relayWaitlist(
       'signups',
       browser({
@@ -115,6 +101,7 @@ describe('the relay', () => {
         email: 'kevin@correo.com',
         language: 'es',
         consent: true,
+        // A page loaded while the list had referrals still sends the code; it is dropped.
         referral_code: 'WAL8ERT',
         utm_source: 'instagram',
         policy_version: 'forged',
@@ -128,42 +115,34 @@ describe('the relay', () => {
     expect(request?.url).toBe(`${API}/space/v1/waitlist/signups`)
     expect(request?.headers.get('x-allfit-waitlist-secret')).toBe(SECRET)
     expect(request?.headers.get('x-allfit-visitor-address')).toBe('203.0.113.7')
-    const device = request?.headers.get('x-allfit-visitor-device') ?? ''
-    expect(device).toMatch(/^[A-Za-z0-9_-]{16,128}$/)
     expect(request?.body).toEqual({
       name: 'Kevin',
       email: 'kevin@correo.com',
       language: 'es',
       consent: true,
-      referral_code: 'WAL8ERT',
       utm_source: 'instagram',
       policy_version: PRIVACY_POLICY_VERSION,
     })
 
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({
-      status: 'joined',
-      referral_code: 'KEVIN7QH',
-      referrals: 0,
-    })
+    expect(await response.json()).toEqual({ status: 'joined' })
     expect(response.headers.get('cache-control')).toBe('no-store')
-    const cookie = response.headers.get('set-cookie') ?? ''
-    expect(cookie).toContain(`${DEVICE_COOKIE}=${device};`)
-    expect(cookie).toContain('HttpOnly')
-    expect(cookie).toContain('Secure')
-    expect(cookie).toContain('SameSite=Lax')
   })
 
-  test('a device the browser already has is the one sent, and no cookie is set again', async () => {
+  test('identifies no device: it sets no cookie and does not forward one set before', async () => {
     const { sent, settings } = api(() =>
       Response.json({ status: 'already_listed' }, { status: 202 }),
     )
     const response = await relayWaitlist(
       'signups',
-      browser({ email: 'kevin@correo.com' }, { cookie: `${DEVICE_COOKIE}=${DEVICE}` }),
+      browser(
+        { email: 'kevin@correo.com' },
+        { cookie: 'allfit_space_device=Dev1ce_Identifier-0001' },
+      ),
       settings,
     )
-    expect(sent[0]?.headers.get('x-allfit-visitor-device')).toBe(DEVICE)
+    expect(sent[0]?.headers.has('x-allfit-visitor-device')).toBe(false)
+    expect(sent[0]?.headers.has('cookie')).toBe(false)
     expect(response.status).toBe(202)
     expect(await response.json()).toEqual({ status: 'already_listed' })
     expect(response.headers.get('set-cookie')).toBeNull()

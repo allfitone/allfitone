@@ -3,8 +3,14 @@
  *
  * A sign-up is not a person: it has no account and arrives through space-web, which is
  * the only caller these operations accept. What identifies the visitor here is never
- * stored as it arrives. The address and the device become keyed hashes before they
- * reach the database, and exist only to discard repeated sign-ups.
+ * stored as it arrives. The address becomes a keyed hash before it reaches the database,
+ * and exists only to limit the attempts of one connection. (`waitlist.join` also keeps it
+ * on the sign-up, for a review of referrals that is gone; that column leaves with them.)
+ *
+ * The list had referrals until the owner dropped them in December 2026: nobody is
+ * recorded as invited by anybody since. The database still gives each sign-up a code
+ * and counts, and the answers still carry them, only so that a page loaded before the
+ * change keeps working; no page shows them and a later change removes them.
  */
 
 export type WaitlistLanguage = 'es' | 'en'
@@ -13,8 +19,6 @@ export type WaitlistLanguage = 'es' | 'en'
 export interface WaitlistVisitor {
   /** The visitor's IP address, as space-web saw it. */
   address: string
-  /** The random identifier space-web keeps in a first-party cookie, when there is one. */
-  device?: string
 }
 
 export interface WaitlistJoinInput {
@@ -23,16 +27,15 @@ export interface WaitlistJoinInput {
   language: WaitlistLanguage
   /** The version of the privacy policy the person authorized. */
   policyVersion: string
-  /** The code of whoever invited them, as typed or as the link carried it. */
-  inviterCode?: string
   utmSource?: string
   utmMedium?: string
   utmCampaign?: string
 }
 
 /**
- * `already_listed` carries nothing about the sign-up behind the address: its code and
- * counter go to the inbox only its owner reads (HU-SP-115, criterion 5).
+ * `already_listed` carries nothing about the sign-up behind the address: what belongs
+ * to it goes to the inbox only its owner reads (HU-SP-115, criterion 5). The code and
+ * the counts of `joined` are what the list's referrals left behind; nothing reads them.
  */
 export type WaitlistJoinResult =
   | { outcome: 'joined'; referralCode: string; referrals: number; activeReferrals: number }
@@ -47,7 +50,7 @@ export type WaitlistConfirmationResult =
 
 export type WaitlistEmailRequestResult = 'accepted' | 'rate_limited'
 
-/** What the private link reads: the person's own code, counter and number, and nobody else. */
+/** What the private link reads: whether the person confirmed and their number, and nobody else's. */
 export type WaitlistLinkResult =
   | {
       outcome: 'found'
@@ -79,7 +82,6 @@ export interface WaitlistEmailTokens {
 
 export interface WaitlistFingerprints {
   connection: Uint8Array
-  device?: Uint8Array
 }
 
 export interface WaitlistDatabase {

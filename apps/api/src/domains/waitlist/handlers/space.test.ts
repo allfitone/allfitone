@@ -30,7 +30,6 @@ const HEADERS = {
   'content-type': 'application/json',
   'x-allfit-waitlist-secret': SECRET,
   'x-allfit-visitor-address': '203.0.113.7',
-  'x-allfit-visitor-device': 'device-0123456789abcdef',
 }
 const SIGNUP = {
   name: ' Ana Ruiz ',
@@ -132,7 +131,7 @@ describe('T-WL-API-01 the routes exist only for space-web', () => {
 })
 
 describe('T-WL-API-01 joining (OP-WL-001)', () => {
-  test('a new address answers 201 with its code and counter', async () => {
+  test('a new address answers 201, and the code it arrived with counts for nobody', async () => {
     const { calls, post } = setup()
 
     const response = await post('/waitlist/signups', {
@@ -157,10 +156,9 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
           email: 'ana.ruiz@gmail.com',
           language: 'es',
           policyVersion: '2026-11-10',
-          inviterCode: 'abcd2345',
           utmSource: 'instagram',
         },
-        visitor: { address: '203.0.113.7', device: 'device-0123456789abcdef' },
+        visitor: { address: '203.0.113.7' },
       },
     ])
   })
@@ -174,6 +172,24 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
     expect(await response.json()).toEqual({ status: 'already_listed' })
   })
 
+  test('whatever a page still sends as a code is not read, so it never refuses a sign-up', async () => {
+    for (const referral_code of ['a b', 'x'.repeat(40), 7, null, { code: 'KEVN7QHX' }]) {
+      const { calls, post } = setup()
+
+      const response = await post('/waitlist/signups', { ...SIGNUP, referral_code })
+
+      expect(response.status).toBe(201)
+      expect(calls.join.map(({ input }) => input)).toEqual([
+        {
+          name: 'Ana Ruiz',
+          email: 'ana.ruiz@gmail.com',
+          language: 'es',
+          policyVersion: '2026-11-10',
+        },
+      ])
+    }
+  })
+
   test.each([
     ['no consent', { ...SIGNUP, consent: undefined }],
     ['consent that is not exactly true', { ...SIGNUP, consent: 'true' }],
@@ -182,7 +198,6 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
     ['something that is not an address', { ...SIGNUP, email: 'ana.ruiz' }],
     ['an unknown language', { ...SIGNUP, language: 'pt' }],
     ['no policy version', { ...SIGNUP, policy_version: undefined }],
-    ['a code that cannot be a code', { ...SIGNUP, referral_code: 'a b' }],
     ['a channel past 64 characters', { ...SIGNUP, utm_source: 'a'.repeat(65) }],
   ])('%s is refused before the service is called', async (_case, body) => {
     const { calls, post } = setup()
@@ -203,11 +218,13 @@ describe('T-WL-API-01 joining (OP-WL-001)', () => {
     expect(calls.join).toEqual([])
   })
 
-  test('a visitor without the device cookie still joins', async () => {
+  test('the device an earlier space-web still sends is not read', async () => {
     const { calls, post } = setup()
-    const { 'x-allfit-visitor-device': _device, ...withoutDevice } = HEADERS
 
-    const response = await post('/waitlist/signups', SIGNUP, withoutDevice)
+    const response = await post('/waitlist/signups', SIGNUP, {
+      ...HEADERS,
+      'x-allfit-visitor-device': 'device-0123456789abcdef',
+    })
 
     expect(response.status).toBe(201)
     expect(calls.join[0]?.visitor).toEqual({ address: '203.0.113.7' })

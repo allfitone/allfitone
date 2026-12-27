@@ -88,17 +88,14 @@ describe('T-WL-UNIT-01 connections', () => {
 })
 
 describe('T-WL-UNIT-01 fingerprints', () => {
-  test('neither the address nor the device reaches the database in clear', async () => {
+  test('the address never reaches the database in clear', async () => {
     const { seen, service } = setup()
 
-    await service.join(INPUT, { address: '203.0.113.7', device: 'device-0123456789abcdef' })
+    await service.join(INPUT, { address: '203.0.113.7' })
 
     const [fingerprints] = seen.fingerprints
     expect(fingerprints?.connection).toHaveLength(32)
-    expect(fingerprints?.device).toHaveLength(32)
-    const travelled = hex(fingerprints?.connection) + hex(fingerprints?.device)
-    expect(travelled).not.toContain(Buffer.from('203.0.113.7').toString('hex'))
-    expect(travelled).not.toContain(Buffer.from('device-0123456789abcdef').toString('hex'))
+    expect(hex(fingerprints?.connection)).not.toContain(Buffer.from('203.0.113.7').toString('hex'))
   })
 
   test('two visitors in one IPv6 /64 are one connection, and another /64 is another', async () => {
@@ -111,7 +108,6 @@ describe('T-WL-UNIT-01 fingerprints', () => {
     const [first, second, third] = seen.fingerprints.map((entry) => hex(entry.connection))
     expect(second).toBe(first ?? '')
     expect(third).not.toBe(first)
-    expect(seen.fingerprints[0]?.device).toBeUndefined()
   })
 
   test('the hash depends on the key, so the tables alone cannot be reversed', async () => {

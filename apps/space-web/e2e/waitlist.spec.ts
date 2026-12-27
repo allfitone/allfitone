@@ -6,9 +6,11 @@
  * the shapes the API documents (OP-WL-001), so it never needs the API; the relay
  * itself is covered by `src/lib/waitlist-relay.test.ts`.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const SIGNUPS = '**/api/waitlist/signups'
+// The API still answers with the code and the counts of the time the list had
+// referrals; the page reads the status alone and shows none of them.
 const JOINED = {
   status: 'joined',
   referral_code: 'KEVIN7QH',
@@ -134,62 +136,29 @@ test.describe('joined', () => {
   })
 
   /*
-   * What the screen is for, before anything it offers. It used to open «Ya
-   * estás en la lista» — which is not true until the email is confirmed — with
-   * the instruction in muted body text and the page's primary button offering
-   * to share, so somebody who had just joined read it as the end of the flow
-   * and shared instead of opening her inbox. A real sign-up did exactly that.
+   * What the screen is for: the one step that is left. It used to open «Ya
+   * estás en la lista», which is not true until the email is confirmed, and a
+   * real sign-up read it as the end of the flow instead of opening her inbox.
    */
   test('says the step that is left, and names the inbox it is waiting in', async ({ page }) => {
     await page.goto('/es/waitlist')
     await (await fill(page)).getByRole('button', { name: 'Unirme a la lista' }).click()
 
-    const title = page.getByText('Te falta un paso, Kevin.')
-    await expect(title).toBeFocused()
+    await expect(page.getByText('Te falta un paso, Kevin.')).toBeFocused()
     await expect(page.getByText(/Ábrelo y confirma/)).toBeVisible()
     await expect(page.getByText('kevin@correo.com', { exact: true })).toBeVisible()
-
-    /*
-     * The half of the defect no wording could fix: the code was set half again
-     * larger than the title, so it was the first thing the eye reached.
-     */
-    const fontSize = (target: Locator) =>
-      target.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
-    expect(await fontSize(page.getByText('KEVIN7QH', { exact: true }))).toBeLessThan(
-      await fontSize(title),
-    )
   })
 
-  test('shows the code, the link and the ways to share it', async ({ page }) => {
+  test('offers no code, link or count to share', async ({ page }) => {
     await page.goto('/es/waitlist')
     await (await fill(page)).getByRole('button', { name: 'Unirme a la lista' }).click()
 
     await expect(page.getByText('Te falta un paso, Kevin.')).toBeFocused()
-    await expect(page.getByText('kevin@correo.com', { exact: true })).toBeVisible()
-    await expect(page.getByText('KEVIN7QH', { exact: true })).toBeVisible()
-    await expect(page.getByText('space.allfit.one/es/waitlist?ref=KEVIN7QH')).toBeVisible()
-
-    const whatsapp = page.getByRole('link', { name: /Compartir por WhatsApp/ })
-    await expect(whatsapp).toHaveAttribute(
-      'href',
-      /^https:\/\/wa\.me\/\?text=.*https%3A%2F%2Fspace\.allfit\.one%2Fes%2Fwaitlist%3Fref%3DKEVIN7QH$/,
-    )
-    await expect(whatsapp).toHaveAttribute('target', '_blank')
-    await expect(page.getByText('Registrados con tu link: 3.')).toBeVisible()
-    await expect(page.getByText('Activos: 0. Te faltan 5 para 1 mes de Allfit Pro.')).toBeVisible()
-    await expect(page.getByText('Para los premios de Allfit Pro cuentan los activos')).toBeVisible()
-  })
-
-  test('copies the whole link', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto('/es/waitlist')
-    await (await fill(page)).getByRole('button', { name: 'Unirme a la lista' }).click()
-
-    await page.getByRole('button', { name: 'Copiar' }).click()
-    await expect(page.getByRole('button', { name: 'Copiado' })).toBeVisible()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      'https://space.allfit.one/es/waitlist?ref=KEVIN7QH',
-    )
+    await expect(page.getByText('KEVIN7QH')).toHaveCount(0)
+    await expect(page.getByText(/ref=/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Copiar' })).toHaveCount(0)
+    await expect(page.getByText(/Registrados|Activos/)).toHaveCount(0)
   })
 
   test('another email brings the form back with the name kept', async ({ page }) => {
@@ -202,7 +171,7 @@ test.describe('joined', () => {
   })
 })
 
-test('an address already on the list gets its link by email, never on screen', async ({ page }) => {
+test('an address already on the list is told to look in its inbox', async ({ page }) => {
   await page.route(SIGNUPS, (route) =>
     route.fulfill({ status: 202, json: { status: 'already_listed' } }),
   )
@@ -211,35 +180,23 @@ test('an address already on the list gets its link by email, never on screen', a
 
   await expect(page.getByText('Ya estabas en la lista, Kevin.')).toBeFocused()
   await expect(page.getByText(/Te escribimos de nuevo a kevin@correo\.com/)).toBeVisible()
-  // Exact: the terms on the same page say «tu código» in a sentence.
-  await expect(page.getByText('Tu código', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /Compartir por WhatsApp/ })).toHaveCount(0)
 })
 
-test.describe('a shared link', () => {
-  test('names the code the visitor joins with, and sends it', async ({ page }) => {
-    await page.route(SIGNUPS, (route) => route.fulfill({ status: 201, json: JOINED }))
-    await page.goto('/es/waitlist?ref=wal8ert')
-    await expect(page.getByText('Te unes con el código WAL8ERT.')).toBeVisible()
+test('a link shared while the list had referrals opens the page and counts for nobody', async ({
+  page,
+}) => {
+  await page.route(SIGNUPS, (route) => route.fulfill({ status: 201, json: JOINED }))
+  await page.goto('/es/waitlist?ref=wal8ert')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('FOUNDING MEMBERS')
+  await expect(page.getByText(/WAL8ERT/i)).toHaveCount(0)
 
-    const request = page.waitForRequest(SIGNUPS)
-    await (await fill(page)).getByRole('button', { name: 'Unirme a la lista' }).click()
-    expect((await request).postDataJSON()).toMatchObject({ referral_code: 'WAL8ERT' })
-  })
-
-  test('keeps the code when the visitor goes to the landing first', async ({ page }) => {
-    await page.goto('/en/waitlist?ref=wal8ert')
-    // The page keeps the code once it runs in the browser; leaving before that keeps nothing.
-    await expect(page.getByText("You're joining with code WAL8ERT.")).toBeVisible()
-    await page.goto('/es')
-    await expect(
-      page.locator('#waitlist').getByText('Te unes con el código WAL8ERT.'),
-    ).toBeVisible()
-  })
-
-  test('a code that is not one is ignored', async ({ page }) => {
-    await page.goto('/es/waitlist?ref=no-es')
-    await expect(page.getByText(/Te unes con el código/)).toHaveCount(0)
+  const request = page.waitForRequest(SIGNUPS)
+  await (await fill(page)).getByRole('button', { name: 'Unirme a la lista' }).click()
+  expect((await request).postDataJSON()).toEqual({
+    name: 'Kevin',
+    email: 'kevin@correo.com',
+    language: 'es',
+    consent: true,
   })
 })
 

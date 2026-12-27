@@ -5,7 +5,7 @@
  * The fragment never reaches a server, so the token stays out of CloudFront's and the
  * load balancer's logs and out of every `Referer`. The page reads it here, posts it in a
  * request body, and takes it off the address bar. It is kept in session storage for the
- * tab, so a refresh or the language switch still finds it, and the «mi link» and leave
+ * tab, so a refresh or the language switch still finds it, and the place and leave
  * pages share it: both emails' links carry the same private token.
  */
 
@@ -14,7 +14,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { isLinkToken, tokenFromFragment } from './waitlist'
 
 /**
- * A confirmation link carries its own token; «mi link» and leaving carry the private one;
+ * A confirmation link carries its own token; the place page and leaving carry the private one;
  * a client invitation carries the invitation's.
  */
 export type LinkTokenKind = 'confirmation' | 'private' | 'invitation'
