@@ -1214,7 +1214,7 @@ export interface AssistantSpendFixture {
   spend?: AssistantSpend
 }
 
-/** A month of beta: proposals cost the most, and the summary has no ceiling. */
+/** A month of beta: proposals cost the most, and photos and the summary have no ceiling. */
 export function assistantSpendRecord(overrides: Partial<AssistantSpend> = {}): AssistantSpend {
   const model = 'bedrock/us.anthropic.claude-sonnet-4-6'
   return {
@@ -1223,10 +1223,10 @@ export function assistantSpendRecord(overrides: Partial<AssistantSpend> = {}): A
     month_starts_on: '2026-12-01',
     previous_month_starts_on: '2026-11-01',
     total: {
-      month_requests: 1208,
-      today_usd: 0.4627,
-      month_usd: 14.2174,
-      previous_month_usd: 3.91,
+      month_requests: 1418,
+      today_usd: 0.5527,
+      month_usd: 19.3374,
+      previous_month_usd: 4.31,
     },
     lines: [
       {
@@ -1236,6 +1236,14 @@ export function assistantSpendRecord(overrides: Partial<AssistantSpend> = {}): A
         today_usd: 0.41,
         month_usd: 11.8023,
         previous_month_usd: 3.1,
+      },
+      {
+        role: 'food-recognition',
+        model,
+        month_requests: 210,
+        today_usd: 0.09,
+        month_usd: 5.12,
+        previous_month_usd: 0.4,
       },
       {
         role: 'meal-suggestion',
@@ -1255,6 +1263,7 @@ export function assistantSpendRecord(overrides: Partial<AssistantSpend> = {}): A
       },
     ],
     ceilings: [
+      { role: 'food-recognition', today_usd: 0.09, usd_a_day: null },
       { role: 'meal-suggestion', today_usd: 0.05, usd_a_day: 5 },
       { role: 'signal-response', today_usd: 0.41, usd_a_day: 5 },
       { role: 'weekly-summary', today_usd: 0.0027, usd_a_day: null },

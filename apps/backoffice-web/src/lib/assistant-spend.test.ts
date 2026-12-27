@@ -36,6 +36,7 @@ describe('what Spot spends (HU-BO-041)', () => {
 
   test('T-BO-UNIT-SPEND-02 a role reads as the feature it is, and a new one is not hidden', () => {
     expect(roleName('meal-suggestion')).toBe('Sugerencia de comida')
+    expect(roleName('food-recognition')).toBe('Comida por foto')
     expect(roleName('chat')).toBe('chat')
   })
 

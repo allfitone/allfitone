@@ -137,16 +137,22 @@ test('the bill says what Spot cost this month, by function and model, and what m
   await mockBackofficeApi(context, fixture)
 
   await page.goto('/figures')
-  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a014,22')
-  await expect(page.locator(note('spend-month'))).toHaveText('1.208 peticiones a un modelo.')
-  await expect(page.locator(value('spend-today'))).toHaveText('USD\u00a00,46')
-  await expect(page.locator(value('spend-previous'))).toHaveText('USD\u00a03,91')
+  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a019,34')
+  await expect(page.locator(note('spend-month'))).toHaveText('1.418 peticiones a un modelo.')
+  await expect(page.locator(value('spend-today'))).toHaveText('USD\u00a00,55')
+  await expect(page.locator(value('spend-previous'))).toHaveText('USD\u00a04,31')
 
-  await expect(page.locator('[data-spend-row]')).toHaveCount(3)
+  await expect(page.locator('[data-spend-row]')).toHaveCount(4)
   const first = page.locator('[data-spend-row]').first()
   await expect(first).toContainText('Propuestas y avisos')
   await expect(first).toContainText('Claude Sonnet 4.6')
   await expect(first).toContainText('USD\u00a011,80')
+  await expect(page.locator('[data-spend-row^="food-recognition"]')).toContainText(
+    'Comida por foto',
+  )
+  await expect(page.locator('[data-spend-ceiling="food-recognition"]')).toContainText(
+    'Sin tope. Hoy: USD\u00a00,09.',
+  )
   await expect(page.locator('[data-spend-row^="weekly-summary"]')).toContainText(
     'Menos de USD\u00a00,01',
   )
@@ -184,5 +190,5 @@ test('a bill that cannot be read leaves the figures on screen, and is asked for 
 
   fixture.assistantSpend = {}
   await page.getByRole('button', { name: 'Reintentar' }).click()
-  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a014,22')
+  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a019,34')
 })
