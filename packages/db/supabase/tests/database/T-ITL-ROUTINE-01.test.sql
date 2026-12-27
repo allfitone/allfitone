@@ -8,7 +8,7 @@
 -- somebody else.
 begin;
 
-select plan(62);
+select plan(65);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -554,6 +554,29 @@ select is(array[(select to_jsonb(found) - 'planned_step_id' - 'template_version_
                  from intelligence.current_step(pg_temp.id('001', 1), null, pg_temp.id('006', 1), clock_timestamp()) as found)],
   array['{"sets": 3, "reps": 8, "load_value": 75, "load_unit": "kg", "of_the_new_version": true}'::jsonb],
   'T-ITL-ROUTINE-25 her plan asks three sets of eight at 75 kg, at the step of the new version');
+
+-- Taken on a Sunday, her whole week falls on one instant.
+savepoint one_instant;
+set local session_replication_role = replica;
+update planning.planned_sessions set scheduled_at = now() - interval '1 hour', status = case when program_day = 1 then 'completed' else 'scheduled' end
+where assignment_id = :'assignment';
+select is((select session.program_day::integer from intelligence.current_step(pg_temp.id('001', 1), null, pg_temp.id('006', 1), clock_timestamp()) as found
+           join planning.planned_sessions as session on session.assignment_id = found.assignment_id
+            and session.template_version_id = found.template_version_id), 7,
+  'T-ITL-ROUTINE-85 with her week on one instant, the step is of what she has not trained');
+update planning.planned_sessions set scheduled_at = now() - interval '1 hour', status = case when program_day = 7 then 'completed' else 'scheduled' end
+where assignment_id = :'assignment';
+select is((select session.program_day::integer from intelligence.current_step(pg_temp.id('001', 1), null, pg_temp.id('006', 1), clock_timestamp()) as found
+           join planning.planned_sessions as session on session.assignment_id = found.assignment_id
+            and session.template_version_id = found.template_version_id), 1,
+  'T-ITL-ROUTINE-86 whichever day that is');
+update planning.planned_sessions set scheduled_at = now() - interval '1 hour', status = 'scheduled'
+where assignment_id = :'assignment';
+select is((select session.program_day::integer from intelligence.current_step(pg_temp.id('001', 1), null, pg_temp.id('006', 1), clock_timestamp()) as found
+           join planning.planned_sessions as session on session.assignment_id = found.assignment_id
+            and session.template_version_id = found.template_version_id), 7,
+  'T-ITL-ROUTINE-87 and with nothing trained, of the latest day');
+rollback to savepoint one_instant;
 select is(pg_temp.card(1) - 'id' - 'created_at' - 'expires_at' - 'settled_at' - 'sessions' - 'movement' - 'figures' - 'message' - 'language',
   '{"status": "confirmed", "reason": null, "signal_kind": "performance-drop", "change": "routine", "for_person": null, "changes": [
      {"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg", "confirmed": 75.000},
