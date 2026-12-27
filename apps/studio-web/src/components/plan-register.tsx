@@ -31,7 +31,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Table,
   TableBody,
@@ -125,16 +125,17 @@ export function PlanRegister({
   return (
     <div data-content-panel ref={measuredRef}>
       <div data-library-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label="Buscar planes"
-          placeholder="Buscar por nombre"
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          data-library-search
-        />
+        <div data-library-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label="Buscar planes"
+            placeholder="Buscar por nombre"
+            clearLabel="Borrar la búsqueda"
+            value={term}
+            onValueChange={setTerm}
+          />
+        </div>
         <LibraryViewToggle view={view} onChange={setView} />
       </div>
 

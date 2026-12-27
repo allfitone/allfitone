@@ -48,7 +48,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { IconButton } from '@allfitone/react/components/icon-button'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -404,16 +404,17 @@ function ContentRegister({
   return (
     <div data-content-panel ref={measuredRef}>
       <div data-library-toolbar>
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          aria-label={copy.search}
-          placeholder="Buscar por nombre"
-          value={filters.term}
-          onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-          data-library-search
-        />
+        <div data-library-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            aria-label={copy.search}
+            placeholder="Buscar por nombre"
+            clearLabel="Borrar la búsqueda"
+            value={filters.term}
+            onValueChange={(term) => setFilters({ ...filters, term })}
+          />
+        </div>
         {disciplines ? (
           <Select
             value={filters.disciplineCode ?? EVERY_DISCIPLINE}

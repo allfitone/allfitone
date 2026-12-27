@@ -32,7 +32,7 @@ import {
   EmptyTitle,
 } from '@allfitone/react/components/empty'
 import { Field, FieldLabel } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
+import { SearchField } from '@allfitone/react/components/search-field'
 import {
   Select,
   SelectContent,
@@ -117,17 +117,18 @@ export function MovementLibrary({
     <div data-content-panel ref={measuredRef}>
       <div data-library-toolbar>
         {/* One search over both libraries (criterion 1); each result says whose it is. */}
-        <Input
-          type="search"
-          name="q"
-          autoComplete="off"
-          maxLength={MOVEMENT_SEARCH_LIMIT}
-          aria-label="Buscar un movimiento"
-          placeholder="Buscar por nombre u otro nombre"
-          value={searchBox}
-          onChange={(event) => setSearchBox(event.target.value)}
-          data-library-search
-        />
+        <div data-library-search>
+          <SearchField
+            name="q"
+            autoComplete="off"
+            maxLength={MOVEMENT_SEARCH_LIMIT}
+            aria-label="Buscar un movimiento"
+            placeholder="Buscar por nombre u otro nombre"
+            clearLabel="Borrar la búsqueda"
+            value={searchBox}
+            onValueChange={setSearchBox}
+          />
+        </div>
         <Select
           value={disciplineCode}
           onValueChange={(value) => setDisciplineCode(value ?? EVERY_DISCIPLINE)}
