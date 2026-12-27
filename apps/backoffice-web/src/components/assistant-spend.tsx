@@ -68,10 +68,7 @@ export function AssistantSpendCard() {
         <CardTitle role="heading" aria-level={2}>
           Lo que cuesta
         </CardTitle>
-        <CardDescription>
-          Lo que Allfit One paga por los modelos que usa Spot. El reconocimiento de comida por foto
-          no está incluido: su costo se ve en la factura de AWS.
-        </CardDescription>
+        <CardDescription>Lo que Allfit One paga por los modelos que usa Spot.</CardDescription>
       </CardHeader>
       <CardContent data-card-body>
         {failure ? (

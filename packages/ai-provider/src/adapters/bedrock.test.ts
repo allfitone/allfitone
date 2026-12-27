@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 
 import type { ModelRequest } from '../port.js'
-import { createBedrockModel } from './bedrock.js'
+import { bedrockProfile, bedrockRegion, createBedrockModel } from './bedrock.js'
 import { failureOf, outcome } from './testing.js'
 
 const DISH = z.object({ dish: z.string(), grams: z.number().optional() })
@@ -259,5 +259,27 @@ describe('the Bedrock model (ADR-045)', () => {
     bedrock = fakeBedrock(answered('{"dish":"ajiaco"}'))
     expect(await outcome(modelAt(bedrock.endpoint).answer(request()))).toBe('answered')
     expect(bedrock.received[0]?.body).not.toHaveProperty('additionalModelRequestFields')
+  })
+})
+
+describe('a model as a route names it', () => {
+  test('T-AIP-UNIT-21 only an inference profile that stays in the United States is asked, from there', () => {
+    expect(bedrockProfile('bedrock/us.anthropic.claude-sonnet-4-6')).toBe(
+      'us.anthropic.claude-sonnet-4-6',
+    )
+    for (const routed of [
+      'bedrock/anthropic.claude-sonnet-4-6',
+      'bedrock/eu.anthropic.claude-sonnet-4-6',
+      'bedrock/global.anthropic.claude-sonnet-4-6',
+      'google/gemini-3.5-flash-lite',
+      'us.anthropic.claude-sonnet-4-6',
+    ]) {
+      expect(bedrockProfile(routed)).toBeNull()
+    }
+    expect(bedrockRegion({}, 'SOME_REGION')).toBe('us-east-1')
+    expect(bedrockRegion({ SOME_REGION: ' us-west-2 ' }, 'SOME_REGION')).toBe('us-west-2')
+    expect(() => bedrockRegion({ SOME_REGION: 'eu-west-1' }, 'SOME_REGION')).toThrow(
+      'SOME_REGION must be a us- region',
+    )
   })
 })

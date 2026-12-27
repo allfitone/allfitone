@@ -1,44 +1,31 @@
 /**
- * The summariser the environment describes, or none.
+ * The summariser production asks: Amazon Bedrock, with the API's own role.
  *
- * `WEEKLY_SUMMARY_MODEL` is the whole switch, and it is only set or changed after
- * `bun run eval` passes with that model (ADR-053, invariant 9).
+ * There is no switch here. Whether the capability is open, and which model answers, is the
+ * route's to say (`intelligence.model_routes`): a model is named there only after
+ * `bun run eval` passed with it for the contract in use (ADR-057, decision 6). With no route
+ * nobody is asked, and this summariser is never reached.
  *
- * - **Unset, there is no summariser**, and the capability is closed: a person who asks
- *   is told the summary is not available, and nothing is sent anywhere. That is how the
- *   code ships before a model has been chosen for it.
- * - **`bedrock/<us. inference profile>`** asks Amazon Bedrock with the task's own role, in
- *   `WEEKLY_SUMMARY_REGION` or `us-east-1`. Every capability of the assistant is asked on
- *   Bedrock with processing in the United States (ADR-053, decision 11), so only a `us.`
- *   profile in a `us-` region is taken: such a profile keeps the week inside the country
- *   (ADR-042). Anything else is a configuration error, and it is said at once.
- *
- * A summary and its run record the whole slug, route included (ADR-018).
+ * Every capability of the assistant is asked on Bedrock with processing in the United States
+ * (ADR-053, decision 11), so only `bedrock/<us. inference profile>` is asked, in
+ * `WEEKLY_SUMMARY_REGION` or `us-east-1`. A route that names anything else is not asked, and a
+ * region outside the country is a configuration error, said at once.
  */
 
-import { createBedrockModel } from '@allfitone/ai-provider/bedrock'
+import { bedrockProfile, bedrockRegion, createBedrockModel } from '@allfitone/ai-provider/bedrock'
 
 import type { WeeklySummarizer } from './port.js'
 import { createWeeklySummarizer } from './summarizer.js'
 
-const BEDROCK = 'bedrock/'
-const BEDROCK_REGION = 'us-east-1'
 /** A summary is four short texts. An answer that reaches this was not one. */
 const MAX_OUTPUT_TOKENS = 1_500
 
 export function createWeeklySummarizerFromEnv(
   env: Record<string, string | undefined>,
-): WeeklySummarizer | null {
-  const model = env.WEEKLY_SUMMARY_MODEL?.trim()
-  if (!model) return null
-  const region = env.WEEKLY_SUMMARY_REGION?.trim() || BEDROCK_REGION
-  if (!/^bedrock\/us\.[a-z0-9-]+\.[a-z0-9.-]+$/.test(model) || !/^us-[a-z]+-[0-9]$/.test(region)) {
-    throw new Error(
-      'WEEKLY_SUMMARY_MODEL must be bedrock/ and a us. inference profile, in a us- region: the assistant is asked on Amazon Bedrock in the United States',
-    )
-  }
+): WeeklySummarizer {
+  const region = bedrockRegion(env, 'WEEKLY_SUMMARY_REGION')
   return createWeeklySummarizer(
     createBedrockModel({ region, maxOutputTokens: MAX_OUTPUT_TOKENS }),
-    { model: model.slice(BEDROCK.length), recordedAs: model },
+    { named: bedrockProfile },
   )
 }

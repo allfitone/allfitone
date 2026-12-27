@@ -109,7 +109,7 @@ export function createConsentService(
 export function createSpaceIntelligenceService(
   database: IntelligenceDatabase,
   currentConsent: string | null,
-  summarizer: WeeklySummarizer | null,
+  summarizer: WeeklySummarizer,
   suggester: MealSuggester,
 ): SpaceIntelligenceService {
   return {

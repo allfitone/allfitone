@@ -70,7 +70,8 @@ export type RunOutcome = 'answered' | 'unavailable' | 'refused' | 'over-ceiling'
  * back, so the same request can be sent again once it may.
  */
 export type SummaryOpening =
-  | { state: 'opened'; runId: string; logged: WeeksLogged }
+  | { state: 'closed' }
+  | { state: 'opened'; runId: string; model: string; logged: WeeksLogged }
   | { state: 'over-ceiling'; renewsAt: string }
   | { state: 'replayed'; outcome: RunOutcome; weekStartsOn: string; renewsAt: string }
 

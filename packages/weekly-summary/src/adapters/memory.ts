@@ -1,6 +1,6 @@
 /**
  * A summariser for tests: answers what it was told, or fails the way it was told, and
- * remembers every document it was shown. The answer still goes through `checkSummary`,
+ * remembers every document it was shown and the model it was asked as. The answer still goes through `checkSummary`,
  * so a test sees exactly what the real summariser would let a person read.
  */
 
@@ -14,19 +14,18 @@ import {
 import { checkSummary } from '../validate.js'
 
 export interface MemorySummarizer extends WeeklySummarizer {
-  readonly seen: WeekDocument[]
+  readonly seen: { readonly document: WeekDocument; readonly model: string }[]
   /** What the next requests get, before the checks; `tokens` is what each one cost. */
   answer(raw: unknown, tokens?: Summarised['tokens']): void
   failNext(failure: SummaryFailure): void
 }
 
-export function createMemorySummarizer(model = 'memory/summarizer'): MemorySummarizer {
+export function createMemorySummarizer(): MemorySummarizer {
   let raw: unknown = null
   let cost: Summarised['tokens'] = null
   let failure: SummaryFailure | null = null
-  const seen: WeekDocument[] = []
+  const seen: MemorySummarizer['seen'] = []
   return {
-    model,
     seen,
     answer(next, tokens = null) {
       raw = next
@@ -35,8 +34,8 @@ export function createMemorySummarizer(model = 'memory/summarizer'): MemorySumma
     failNext(next) {
       failure = next
     },
-    summarize(document) {
-      seen.push(document)
+    summarize(document, model) {
+      seen.push({ document, model })
       if (failure) {
         const thrown = new SummaryError(failure)
         failure = null

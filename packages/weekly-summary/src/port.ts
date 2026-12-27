@@ -270,8 +270,9 @@ export class SummaryError extends Error {
 }
 
 export interface WeeklySummarizer {
-  /** The exact model it asks, as a run records it before the answer is known. */
-  readonly model: string
-  /** Fails closed with `SummaryError`; a made-up summary is never an answer. */
-  summarize(document: WeekDocument, signal?: AbortSignal): Promise<Summarised>
+  /**
+   * Asks the model the route names. Fails closed with `SummaryError`; a made-up summary is
+   * never an answer.
+   */
+  summarize(document: WeekDocument, routed: string, signal?: AbortSignal): Promise<Summarised>
 }

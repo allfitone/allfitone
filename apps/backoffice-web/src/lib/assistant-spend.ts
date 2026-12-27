@@ -16,6 +16,7 @@ const ROLES: Record<string, string> = {
   'signal-response': 'Propuestas y avisos',
   'weekly-summary': 'Resumen semanal',
   'meal-suggestion': 'Sugerencia de comida',
+  'food-recognition': 'Comida por foto',
 }
 
 /** A role added since this screen was written still has a line, with the name it came with. */

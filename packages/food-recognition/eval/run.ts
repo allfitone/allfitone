@@ -2,15 +2,16 @@
  * The recognition eval (ADR-041): every photo of `photos.json` through the real model,
  * scored against what a person sees in it. A model only replaces the current one when it
  * passes: at least 85 % of the expected foods named, and no answer that is just the dish.
- * It costs money, so it runs by hand, never in CI.
+ * It costs money, so it runs by hand, never in CI. What it says is recorded in
+ * `intelligence.model_evaluations`, and only then may a route name the model.
  *
- * Run: `bun run eval [model …]` (the pinned model by default). A Gateway slug such as
+ * Run: `bun run eval [model …]` (the routed model by default). A Gateway slug such as
  * `google/gemini-3.5-flash-lite` needs `AI_GATEWAY_API_KEY`; `bedrock:<model id>` asks
  * Amazon Bedrock with the local AWS credentials, in `AWS_REGION` or `us-east-1` (ADR-045),
  * and `bedrock-tool:<model id>` asks a model without structured output, such as Nova.
  * A model's own request fields follow the id as a query: `bedrock:<id>?reasoning_effort=none`.
- * Passing on Bedrock is a measurement, not a switch: production changes only with its own
- * consent version and decision.
+ * Production asks only Anthropic's models on Bedrock in the United States, which is what the
+ * consent speaks of: another vendor that passes needs its own text first (ADR-045).
  *
  * Each model's line ends with the tokens a photo cost it, as its vendor counted them: two
  * models that both pass are told apart by that and by the median time. Bedrock is asked a
@@ -25,8 +26,9 @@ import { fileURLToPath } from 'node:url'
 import { createGatewayModel, type LanguageModel } from '@allfitone/ai-provider'
 import { createBedrockModel } from '@allfitone/ai-provider/bedrock'
 
-import { DEFAULT_MODEL } from '../src/factory.js'
 import { createFoodRecognizer } from '../src/recognizer.js'
+
+const ROUTED = 'bedrock:us.anthropic.claude-sonnet-4-6'
 
 interface Photo {
   readonly key: string
@@ -112,7 +114,7 @@ async function image(photo: Photo): Promise<Uint8Array> {
 // download must not read as a model that failed.
 for (const photo of photos) await image(photo)
 
-const models = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [DEFAULT_MODEL]
+const models = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [ROUTED]
 let failed = false
 for (const model of models) {
   const { port, id, timeoutMs, atOnce } = modelFor(model)
@@ -128,11 +130,11 @@ for (const model of models) {
       return answer
     },
   }
-  const recognizer = createFoodRecognizer(counting, { model: id, timeoutMs })
+  const recognizer = createFoodRecognizer(counting, { named: () => id, timeoutMs })
   const scores = await pooled(photos, atOnce, async (photo) => {
     const started = performance.now()
     try {
-      const answer = await recognizer.recognize(await image(photo))
+      const answer = await recognizer.recognize(await image(photo), model)
       const names = answer.items.map((item) => fold(item.name))
       const hits = photo.expected.filter((pattern) =>
         names.some((name) => new RegExp(pattern).test(name)),

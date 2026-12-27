@@ -11,6 +11,12 @@
  * touching this file.
  */
 
+/**
+ * The version of what a model is shown and asked: the photo, the prompt and the shape of its
+ * answer. A route and an evaluation are of one contract, so changing any of them is another.
+ */
+export const CONTRACT = 'food-recognition/1'
+
 /** The DS food icons (`@allfitone/icons`): the group a recognised food belongs to. */
 export const FOOD_GROUPS = [
   'egg',
@@ -104,18 +110,29 @@ export interface RecognisedItem {
   readonly estimate: Estimate | null
 }
 
+/** What a request spent, as the vendor counted it. */
+export interface Tokens {
+  readonly input: number
+  readonly output: number
+}
+
 export interface Recognition {
   /** The dish when it has a name of its own («ajiaco», «bandeja paisa»); null otherwise. */
   readonly dish: string | null
   /** Every visible component on its own, even when the dish was recognised. */
   readonly items: readonly RecognisedItem[]
-  /** The exact model that answered, for the meal to record (ADR-041 §6). */
+  /** The exact model that answered, route included, for the meal to record (ADR-041 §6). */
   readonly model: string
+  /** Null when the vendor did not count. */
+  readonly tokens: Tokens | null
 }
 
 export interface FoodRecognizer {
-  /** A sanitised JPEG in, what it shows out. Fails closed with `RecognitionError`. */
-  recognize(jpeg: Uint8Array, signal?: AbortSignal): Promise<Recognition>
+  /**
+   * A sanitised JPEG in, what it shows out, asked of the model the route names. Fails closed
+   * with `RecognitionError`.
+   */
+  recognize(jpeg: Uint8Array, routed: string, signal?: AbortSignal): Promise<Recognition>
 }
 
 export type RecognitionFailure = 'unavailable' | 'invalid-answer' | 'nothing-recognised'
@@ -123,10 +140,16 @@ export type RecognitionFailure = 'unavailable' | 'invalid-answer' | 'nothing-rec
 /** The vendor's own errors never cross this line: they are normalised into these three. */
 export class RecognitionError extends Error {
   readonly failure: RecognitionFailure
+  /** What the failed request had already spent, when the vendor said. */
+  readonly tokens: Tokens | null
 
-  constructor(failure: RecognitionFailure, cause?: unknown) {
-    super(`food recognition failed: ${failure}`, { cause })
+  constructor(
+    failure: RecognitionFailure,
+    options: { readonly cause?: unknown; readonly tokens?: Tokens | null } = {},
+  ) {
+    super(`food recognition failed: ${failure}`, { cause: options.cause })
     this.name = 'RecognitionError'
     this.failure = failure
+    this.tokens = options.tokens ?? null
   }
 }

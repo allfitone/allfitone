@@ -33,6 +33,7 @@ import {
 } from '../../identity/index.js'
 import {
   ConsentRequired,
+  RecognitionClosed,
   RecognitionQuotaExhausted,
   type SpaceNutritionService,
 } from '../application/index.js'
@@ -388,8 +389,9 @@ function failure(c: Context, cause: unknown): Response {
     c.header('Retry-After', String(cause.retryAfterSeconds))
     return fail(c, 'rate-limited')
   }
-  if (cause instanceof RecognitionError) {
-    console.warn('[nutrition] recognition failed', { failure: cause.failure })
+  if (cause instanceof RecognitionError || cause instanceof RecognitionClosed) {
+    const failure = cause instanceof RecognitionError ? cause.failure : 'closed'
+    console.warn('[nutrition] recognition failed', { failure })
     return fail(c, 'upstream-unavailable', 'The photo could not be recognised')
   }
   if (cause instanceof PhotoRejected)

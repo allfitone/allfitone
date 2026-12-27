@@ -6,6 +6,7 @@ import {
   type LanguageModel,
   type ModelFailure,
 } from '@allfitone/ai-provider'
+import { bedrockProfile } from '@allfitone/ai-provider/bedrock'
 
 import { createMemorySummarizer } from './adapters/memory.js'
 import { documentOf } from './document.js'
@@ -14,6 +15,8 @@ import { SummaryError, type WeekDocument } from './port.js'
 import { createWeeklySummarizer } from './summarizer.js'
 
 const MODEL = 'us.anthropic.claude-test'
+const ROUTED = `bedrock/${MODEL}`
+const named = bedrockProfile
 
 function week(language: 'es' | 'en' = 'es'): WeekDocument {
   const document = documentOf(
@@ -66,9 +69,9 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
   test('T-WSM-UNIT-43: it sends one text, the instructions and then the week, to the exact model', async () => {
     const model = createMemoryModel()
     model.willAnswer(ANSWER)
-    const summarizer = createWeeklySummarizer(model, { model: MODEL, timeoutMs: 9_000 })
+    const summarizer = createWeeklySummarizer(model, { named, timeoutMs: 9_000 })
 
-    const { summary } = await summarizer.summarize(week())
+    const { summary } = await summarizer.summarize(week(), ROUTED)
 
     expect(summary).toEqual(ANSWER)
     expect(model.seen).toHaveLength(1)
@@ -87,7 +90,7 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
   test('T-WSM-UNIT-44: the week travels as its document, and nothing that identifies her', async () => {
     const model = createMemoryModel()
     model.willAnswer(ANSWER)
-    await createWeeklySummarizer(model, { model: MODEL }).summarize(week())
+    await createWeeklySummarizer(model, { named }).summarize(week(), ROUTED)
 
     const [part] = model.seen[0]?.parts ?? []
     const text = part?.kind === 'text' ? part.text : ''
@@ -102,7 +105,7 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
   test('T-WSM-UNIT-45: the summary is asked in the language of the document', async () => {
     const model = createMemoryModel()
     model.willAnswer({ ...ANSWER, overview: 'You trained once.', training: 'Squats on Tuesday.' })
-    await createWeeklySummarizer(model, { model: MODEL }).summarize(week('en'))
+    await createWeeklySummarizer(model, { named }).summarize(week('en'), ROUTED)
 
     const [part] = model.seen[0]?.parts ?? []
     expect(part?.kind === 'text' ? part.text : '').toContain('Write in English')
@@ -116,15 +119,11 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
           usage: { inputTokens: 1840, outputTokens: 96 },
         }),
     }
-    const summarizer = createWeeklySummarizer(counted, {
-      model: MODEL,
-      recordedAs: `bedrock/${MODEL}`,
-    })
+    const summarizer = createWeeklySummarizer(counted, { named })
 
-    expect(summarizer.model).toBe(`bedrock/${MODEL}`)
-    expect(await summarizer.summarize(week())).toEqual({
+    expect(await summarizer.summarize(week(), ROUTED)).toEqual({
       summary: ANSWER,
-      model: `bedrock/${MODEL}`,
+      model: ROUTED,
       tokens: { input: 1840, output: 96 },
     })
   })
@@ -134,22 +133,23 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
       const model = createMemoryModel()
       model.failNext(failure)
       const thrown = await failureOf(
-        createWeeklySummarizer(model, { model: MODEL }).summarize(week()),
+        createWeeklySummarizer(model, { named }).summarize(week(), ROUTED),
       )
       expect(thrown.failure).toBe('unavailable')
       expect(thrown.reason).toBeNull()
     }
   })
 
-  test('T-WSM-UNIT-48: an answer of another shape is refused', async () => {
+  test('T-WSM-UNIT-48: an answer of another shape is refused, and still says what it cost', async () => {
     const model = createMemoryModel()
-    model.willAnswer({ overview: 'Solo esto.' })
+    model.willAnswer({ overview: 'Solo esto.' }, { inputTokens: 1840, outputTokens: 12 })
     const thrown = await failureOf(
-      createWeeklySummarizer(model, { model: MODEL }).summarize(week()),
+      createWeeklySummarizer(model, { named }).summarize(week(), ROUTED),
     )
     expect(thrown.failure).toBe('refused')
     expect(thrown.reason).toBe('shape')
     expect(thrown.cause).toBeInstanceOf(ModelError)
+    expect(thrown.tokens).toEqual({ input: 1840, output: 12 })
   })
 
   test('T-WSM-UNIT-49: an answer that breaks a rule is refused, and still says what it cost', async () => {
@@ -161,7 +161,7 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
         }),
     }
     const thrown = await failureOf(
-      createWeeklySummarizer(counted, { model: MODEL }).summarize(week()),
+      createWeeklySummarizer(counted, { named }).summarize(week(), ROUTED),
     )
     expect(thrown.failure).toBe('refused')
     expect(thrown.reason).toBe('unknown-number')
@@ -170,53 +170,45 @@ describe('the weekly summary over the model port (ADR-045, ADR-053)', () => {
   })
 
   test('T-WSM-UNIT-50: the memory summariser answers through the same checks, fails when told, and keeps what it saw', async () => {
-    const summarizer = createMemorySummarizer('memory/test')
+    const summarizer = createMemorySummarizer()
     summarizer.answer(ANSWER, { input: 10, output: 5 })
-    expect(await summarizer.summarize(week())).toEqual({
+    expect(await summarizer.summarize(week(), ROUTED)).toEqual({
       summary: ANSWER,
-      model: 'memory/test',
+      model: ROUTED,
       tokens: { input: 10, output: 5 },
     })
-    expect(summarizer.seen).toEqual([week()])
+    expect(summarizer.seen).toEqual([{ document: week(), model: ROUTED }])
 
     summarizer.answer({ ...ANSWER, nutrition: 'Comiste bien.' })
-    const refused = await failureOf(summarizer.summarize(week()))
+    const refused = await failureOf(summarizer.summarize(week(), ROUTED))
     expect(refused.failure).toBe('refused')
     expect(refused.reason).toBe('part-not-logged')
 
     summarizer.answer(ANSWER)
     summarizer.failNext('unavailable')
-    expect((await failureOf(summarizer.summarize(week()))).failure).toBe('unavailable')
-    expect((await summarizer.summarize(week())).summary).toEqual(ANSWER)
+    expect((await failureOf(summarizer.summarize(week(), ROUTED))).failure).toBe('unavailable')
+    expect((await summarizer.summarize(week(), ROUTED)).summary).toEqual(ANSWER)
   })
 })
 
-describe('the summariser the environment describes', () => {
-  test('T-WSM-UNIT-51: without a model there is no summariser', () => {
-    expect(createWeeklySummarizerFromEnv({})).toBeNull()
-    expect(createWeeklySummarizerFromEnv({ WEEKLY_SUMMARY_MODEL: '  ' })).toBeNull()
-  })
-
-  test('T-WSM-UNIT-52: it asks Bedrock in the United States, and records the whole slug', () => {
-    const summarizer = createWeeklySummarizerFromEnv({
-      WEEKLY_SUMMARY_MODEL: 'bedrock/us.anthropic.claude-sonnet-4-6',
-    })
-    expect(summarizer?.model).toBe('bedrock/us.anthropic.claude-sonnet-4-6')
-  })
-
-  test('T-WSM-UNIT-53: another route, another geography or another region is refused at once', () => {
-    for (const [model, region] of [
-      ['anthropic/claude-sonnet-4-6', undefined],
-      ['bedrock/global.anthropic.claude-sonnet-4-6', undefined],
-      ['bedrock/anthropic.claude-sonnet-4-6', undefined],
-      ['bedrock/us.anthropic.claude-sonnet-4-6', 'eu-west-1'],
-    ] as const) {
-      expect(() =>
-        createWeeklySummarizerFromEnv({
-          WEEKLY_SUMMARY_MODEL: model,
-          WEEKLY_SUMMARY_REGION: region,
-        }),
-      ).toThrow('Amazon Bedrock in the United States')
+describe('the summariser production asks', () => {
+  test('T-WSM-UNIT-51: a model the route names and Bedrock in the United States does not have is not asked', async () => {
+    const model = createMemoryModel()
+    for (const routed of [
+      'anthropic/claude-sonnet-4-6',
+      'bedrock/global.anthropic.claude-sonnet-4-6',
+      'bedrock/anthropic.claude-sonnet-4-6',
+    ]) {
+      const asking = createWeeklySummarizer(model, { named }).summarize(week(), routed)
+      expect((await failureOf(asking)).failure).toBe('unavailable')
     }
+    expect(model.seen).toEqual([])
+  })
+
+  test('T-WSM-UNIT-52: it needs no model in the environment, and refuses a region outside the country', () => {
+    expect(typeof createWeeklySummarizerFromEnv({}).summarize).toBe('function')
+    expect(() => createWeeklySummarizerFromEnv({ WEEKLY_SUMMARY_REGION: 'eu-west-1' })).toThrow(
+      'WEEKLY_SUMMARY_REGION must be a us- region',
+    )
   })
 })

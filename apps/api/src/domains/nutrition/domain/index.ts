@@ -49,6 +49,26 @@ export interface NutritionCommand {
 /** What a correction does to the photo: a new key, taking it away, or nothing. */
 export type MediaChange = { readonly set: string } | { readonly remove: true } | null
 
+/**
+ * Who reads a photo, or why nobody does: `closed` while no model may answer, `over-ceiling`
+ * past the recognitions of 24 hours (TECH-405). Only `opened` asks a model, and is closed.
+ */
+export type RecognitionOpening =
+  | { state: 'closed' }
+  | { state: 'over-ceiling'; waitSeconds: number }
+  | { state: 'opened'; runId: string; model: string }
+
+/** How a photo ended and what it cost: nothing of the photo or of what was seen in it. */
+export interface RecognitionClosing {
+  personId: string
+  runId: string
+  outcome: 'answered' | 'unavailable' | 'refused' | 'nothing-recognised'
+  /** The exact model asked, as the route named it. */
+  model: string
+  /** Null when the vendor did not count. */
+  tokens: { readonly input: number; readonly output: number } | null
+}
+
 export interface NutritionDatabase {
   recordMeal(
     input: NutritionCommand & { personId: string; meal: NutritionMealCreate },
@@ -112,8 +132,13 @@ export interface NutritionDatabase {
   /** Null when the actor is not this person. */
   /** Raises AF402 when the person's plan does not recognise meals by photo. */
   requireRecognition(input: { personId: string; requestId: string }): Promise<void>
-  /** Claims one of the day's recognitions: 0 when claimed, else seconds until one frees up. */
-  claimRecognition(input: { personId: string; requestId: string }): Promise<number>
+  /** Claims one of the day's recognitions and names the model of the route. */
+  beginRecognition(input: {
+    personId: string
+    contract: string
+    requestId: string
+  }): Promise<RecognitionOpening>
+  finishRecognition(input: RecognitionClosing): Promise<void>
   readConsent(input: { personId: string; requestId: string }): Promise<ConsentRow | null>
   acceptConsent(
     input: NutritionCommand & { personId: string; version: string },

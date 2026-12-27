@@ -12,6 +12,7 @@ import {
   type ModelRequest,
   type ToolCall,
   type TurnRequest,
+  type Usage,
 } from '../port.js'
 import { shapeReason } from '../reason.js'
 import { checkTools, readCalls } from '../turn.js'
@@ -21,13 +22,14 @@ export interface MemoryModel extends LanguageModel, ConversingModel {
   readonly turnsSeen: TurnRequest<unknown>[]
   /** What one more turn gets: turns are served in the order they were told. */
   willCall(...calls: readonly Omit<ToolCall, 'id'>[]): void
-  /** What the next requests get, before their schema checks it. */
-  willAnswer(raw: unknown): void
+  /** What the next requests get, before their schema checks it, and what each one spends. */
+  willAnswer(raw: unknown, usage?: Usage): void
   failNext(failure: ModelFailure): void
 }
 
 export function createMemoryModel(): MemoryModel {
   let raw: unknown = null
+  let spent: Usage | null = null
   let failure: ModelFailure | null = null
   const seen: ModelRequest<unknown>[] = []
   const turnsSeen: TurnRequest<unknown>[] = []
@@ -39,8 +41,9 @@ export function createMemoryModel(): MemoryModel {
     willCall(...calls) {
       script.push(calls.map((call) => ({ ...call, id: `call_${String(++made)}` })))
     },
-    willAnswer(next) {
+    willAnswer(next, usage) {
       raw = next
+      spent = usage ?? null
     },
     failNext(next) {
       failure = next
@@ -54,8 +57,14 @@ export function createMemoryModel(): MemoryModel {
       }
       const parsed = request.schema.safeParse(raw)
       return parsed.success
-        ? Promise.resolve({ value: parsed.data, usage: null })
-        : Promise.reject(new ModelError('invalid-answer', shapeReason(parsed.error)))
+        ? Promise.resolve({ value: parsed.data, usage: spent })
+        : Promise.reject(
+            new ModelError(
+              'invalid-answer',
+              shapeReason(parsed.error),
+              spent && { ...spent, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            ),
+          )
     },
     async turn(request) {
       await Promise.resolve()

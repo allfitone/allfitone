@@ -12,9 +12,10 @@
  * unavailable. What a refused answer said is never kept and never logged; the run keeps
  * its cost, and the caller learns which rule it broke.
  *
- * **Without a model the capability is closed**, and it is closed before anything is
- * decided or read. Listing and deleting her summaries need no model and no consent: they
- * are hers.
+ * **Which model answers is the route's to say.** PostgreSQL names it when it opens the run,
+ * from the route a passed evaluation put there, and the summariser is asked as that model.
+ * With no route the capability is closed, before anything is decided or read. Listing and
+ * deleting her summaries need no model and no consent: they are hers.
  */
 
 import {
@@ -62,7 +63,7 @@ export interface WeeklySummaryService {
 export function createWeeklySummaryService(
   database: WeeklySummaryDatabase,
   currentConsent: string | null,
-  summarizer: WeeklySummarizer | null,
+  summarizer: WeeklySummarizer,
 ): WeeklySummaryService {
   /** What a request sent again answers: what its run became, without asking anything. */
   async function replay(
@@ -83,13 +84,12 @@ export function createWeeklySummaryService(
 
   return {
     async requestWeeklySummary({ language, ...asked }) {
-      if (!summarizer) throw new SummaryUnavailable('closed')
-
       const opening = await database.beginWeeklySummary({
         ...asked,
         consentVersion: currentConsent,
         contract: CONTRACT,
       })
+      if (opening.state === 'closed') throw new SummaryUnavailable('closed')
       if (opening.state === 'over-ceiling') throw new SummaryCeilingReached(opening.renewsAt)
       if (opening.state === 'replayed') return replay(asked.personId, opening)
 
@@ -104,12 +104,12 @@ export function createWeeklySummaryService(
 
       let written: Summarised
       try {
-        written = await summarizer.summarize(document)
+        written = await summarizer.summarize(document, opening.model)
       } catch (cause) {
         const failed = cause instanceof SummaryError ? cause : null
         await close({
           outcome: failed?.failure ?? 'unavailable',
-          model: summarizer.model,
+          model: opening.model,
           tokens: failed?.tokens ?? null,
           summary: null,
         })

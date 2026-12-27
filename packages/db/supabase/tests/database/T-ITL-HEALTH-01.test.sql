@@ -142,10 +142,14 @@ update intelligence.model_catalog set retires_not_before = pg_temp.today() + 89 
 select is((pg_temp.health()).retiring, 1, 'T-ITL-HEALTH-21 closer it is, once, whatever roles it has');
 update intelligence.model_catalog set retires_not_before = pg_temp.today() where model = 'test/other';
 select is((pg_temp.health()).retiring, 1, 'T-ITL-HEALTH-22 a model nobody uses may go');
-select pg_temp.spends('weekly-summary', 0.01, 29, 'test/other');
-select is((pg_temp.health()).retiring, 2, 'T-ITL-HEALTH-23 one without a route is in use while it leaves spend');
-update intelligence.spend_days set day = pg_temp.today() - 30 where model = 'test/other';
-select is((pg_temp.health()).retiring, 1, 'T-ITL-HEALTH-24 and for thirty days');
+select pg_temp.spends('weekly-summary', 0.01, 1, 'test/other');
+select is((pg_temp.health()).retiring, 1, 'T-ITL-HEALTH-23 nor does one that answered until yesterday and was replaced');
+insert into intelligence.model_evaluations (
+  role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on)
+values ('weekly-summary', 'test/other', 'weekly-summary/1', 10, 10, 0, 0, 1, pg_temp.today());
+insert into intelligence.model_routes (role, contract, incumbent, challenger)
+values ('weekly-summary', 'weekly-summary/1', pg_temp.sonnet(), 'test/other');
+select is((pg_temp.health()).retiring, 2, 'T-ITL-HEALTH-24 one a route names is in use, whatever its place in it');
 update intelligence.model_catalog set retires_not_before = null;
 select is((pg_temp.health()).retiring, 0, 'T-ITL-HEALTH-25 without a date nothing is said');
 

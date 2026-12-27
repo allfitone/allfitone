@@ -62,7 +62,8 @@ interface LoggedRow {
 }
 
 type OpeningRow =
-  | { state: 'opened'; run_id: string; logged: LoggedRow }
+  | { state: 'closed' }
+  | { state: 'opened'; run_id: string; model: string; logged: LoggedRow }
   | { state: 'over-ceiling'; renews_at: string }
   | { state: 'replayed'; outcome: RunOutcome; week_starts_on: string; renews_at: string }
 
@@ -172,6 +173,7 @@ export function createIntelligenceDatabase(): IntelligenceDatabase {
 }
 
 function openingOf(row: OpeningRow): SummaryOpening {
+  if (row.state === 'closed') return { state: 'closed' }
   if (row.state === 'over-ceiling') return { state: 'over-ceiling', renewsAt: row.renews_at }
   if (row.state === 'replayed') {
     return {
@@ -181,7 +183,12 @@ function openingOf(row: OpeningRow): SummaryOpening {
       renewsAt: row.renews_at,
     }
   }
-  return { state: 'opened', runId: row.run_id, logged: loggedOf(row.logged) }
+  return {
+    state: 'opened',
+    runId: row.run_id,
+    model: row.model,
+    logged: loggedOf(row.logged),
+  }
 }
 
 function loggedOf(row: LoggedRow): WeeksLogged {
