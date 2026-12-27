@@ -1295,6 +1295,22 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/space/v1/intelligence/session-tips/{executionId}',
+      operationId: 'getSessionTipContext',
+      allfitOperation: 'OP-ITL-030',
+      responses: ['200', '400', '401', '403', '404', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'PUT',
+      path: '/space/v1/intelligence/session-tips/{executionId}',
+      operationId: 'putSessionTips',
+      allfitOperation: 'OP-ITL-031',
+      responses: ['204', '400', '401', '403', '404', '409', '415', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
       path: '/space/v1/intelligence/weekly-summaries',
       operationId: 'listWeeklySummaries',
       allfitOperation: 'OP-ITL-005',
@@ -2427,6 +2443,14 @@ export const allfitV1ContractManifest = {
       operationId: 'dismissClientIntelligenceProposal',
       allfitOperation: 'OP-ITL-008',
       responses: ['200', '400', '401', '403', '404', '409', '415', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/session-tips/{executionId}',
+      operationId: 'listClientSessionTips',
+      allfitOperation: 'OP-ITL-032',
+      responses: ['200', '400', '401', '403', '404', '503'],
       security: ['cookieAuth'],
     },
     {

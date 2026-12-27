@@ -5550,6 +5550,94 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ClientSessionTip: {
+    description: 'What the assistant advised, as whoever attends her reads it.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'movement_id',
+      'movement_name',
+      'kind',
+      'after_set',
+      'load_value',
+      'suggested_load_value',
+      'load_unit_code',
+      'target_reps',
+      'achieved_reps',
+      'answer',
+    ],
+    properties: {
+      movement_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      movement_name: {
+        type: 'string',
+      },
+      kind: {
+        $ref: '#/components/schemas/SessionTipKind',
+      },
+      after_set: {
+        description: 'Working sets of the exercise done when it was said; 0 as it starts.',
+        type: 'integer',
+        minimum: 0,
+        maximum: 100,
+      },
+      load_value: {
+        description: 'The load it is about.',
+        type: 'number',
+        exclusiveMinimum: 0,
+        maximum: 99999,
+      },
+      suggested_load_value: {
+        description:
+          'The load it suggests, in the same unit: higher in `start` and `raise`, lower in `lower`, and null in the others.',
+        type: ['number', 'null'],
+        exclusiveMinimum: 0,
+        maximum: 99999,
+      },
+      load_unit_code: {
+        $ref: '#/components/schemas/MassUnit',
+      },
+      target_reps: {
+        description: 'What the routine asks of the set; null when it asks nothing.',
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 9999,
+      },
+      achieved_reps: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: 9999,
+      },
+      answer: {
+        description:
+          '`used` when she took the suggested load, `kept` when she went on as she was; null when she answered nothing or there was no load to answer about.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['used', 'kept'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  ClientSessionTipList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/ClientSessionTip',
+        },
+      },
+    },
+  },
   ClientTrainingProfile: {
     description:
       'Her training profile as the version she accepted shares it. A field the version leaves out is null, exactly like one never declared.',
@@ -16989,6 +17077,184 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       published_at: {
         type: 'string',
         format: 'date-time',
+      },
+    },
+  },
+  SessionTip: {
+    description: 'One thing the assistant said during a session.',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'movement_id',
+      'kind',
+      'after_set',
+      'load_value',
+      'suggested_load_value',
+      'load_unit_code',
+      'target_reps',
+      'achieved_reps',
+      'answer',
+    ],
+    properties: {
+      movement_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      kind: {
+        $ref: '#/components/schemas/SessionTipKind',
+      },
+      after_set: {
+        description: 'Working sets of the exercise done when it was said; 0 as it starts.',
+        type: 'integer',
+        minimum: 0,
+        maximum: 100,
+      },
+      load_value: {
+        description: 'The load it is about.',
+        type: 'number',
+        exclusiveMinimum: 0,
+        maximum: 99999,
+      },
+      suggested_load_value: {
+        description:
+          'The load it suggests, in the same unit: higher in `start` and `raise`, lower in `lower`, and null in the others.',
+        type: ['number', 'null'],
+        exclusiveMinimum: 0,
+        maximum: 99999,
+      },
+      load_unit_code: {
+        $ref: '#/components/schemas/MassUnit',
+      },
+      target_reps: {
+        description: 'What the routine asks of the set; null when it asks nothing.',
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 9999,
+      },
+      achieved_reps: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: 9999,
+      },
+      answer: {
+        description:
+          '`used` when she took the suggested load, `kept` when she went on as she was; null when she answered nothing or there was no load to answer about.',
+        oneOf: [
+          {
+            type: 'string',
+            enum: ['used', 'kept'],
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
+  SessionTipContext: {
+    description: 'What a device advises with. Empty lists and nothing else when not `enabled`.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled', 'managed', 'hold_everything', 'held_muscles', 'movements'],
+    properties: {
+      enabled: {
+        type: 'boolean',
+      },
+      managed: {
+        description:
+          'Whether a professional manages the plan: a load is then never suggested above the one the routine asks for.',
+        type: 'boolean',
+      },
+      hold_everything: {
+        description: 'She declared something that hurts without saying where; no load goes up.',
+        type: 'boolean',
+      },
+      held_muscles: {
+        description:
+          'Codes of the muscles whose exercises do not go up while she declares something that hurts. What she declared is not here.',
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+      },
+      movements: {
+        description: 'The exercises of the session she lifted a load in before.',
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SessionTipMovement',
+        },
+      },
+    },
+  },
+  SessionTipKind: {
+    description:
+      '`start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer before repeating it, and `record` when a best set is within reach.',
+    type: 'string',
+    enum: ['start', 'raise', 'hold', 'lower', 'rest', 'record'],
+  },
+  SessionTipList: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['tips'],
+    properties: {
+      tips: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          $ref: '#/components/schemas/SessionTip',
+        },
+      },
+    },
+  },
+  SessionTipMovement: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['movement_id', 'last_trained_at', 'last_sets', 'best_sets'],
+    properties: {
+      movement_id: {
+        $ref: '#/components/schemas/Uuid',
+      },
+      last_trained_at: {
+        type: 'string',
+        format: 'date-time',
+      },
+      last_sets: {
+        description: 'The sets of the last time, without warmups or drop sets, in their order.',
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['load_value', 'load_unit_code', 'reps'],
+          properties: {
+            load_value: {
+              type: 'number',
+            },
+            load_unit_code: {
+              $ref: '#/components/schemas/MassUnit',
+            },
+            reps: {
+              type: 'integer',
+            },
+          },
+        },
+      },
+      best_sets: {
+        description:
+          'The most repetitions she did with a load, the heaviest first, leaving out a load a heavier one matched. In kilograms, whatever unit she lifted in.',
+        type: 'array',
+        maxItems: 30,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['load_kg', 'reps'],
+          properties: {
+            load_kg: {
+              type: 'number',
+            },
+            reps: {
+              type: 'integer',
+            },
+          },
+        },
       },
     },
   },
