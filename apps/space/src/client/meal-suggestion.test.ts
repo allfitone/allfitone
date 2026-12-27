@@ -234,7 +234,7 @@ describe('mealView', () => {
     expect(mealView({ asking: false, outcome: undefined, type: 'lunch' }, es).mark).toBe('thinking')
   })
 
-  test('T-SPC-UNIT-1011 out of options is no alert: it says what to log, and never to try again', () => {
+  test('T-SPC-UNIT-1014 out of options is no alert: it says what to log, and never to try again', () => {
     const outcome = mealOutcome({ outcome: 'nothing-new', suggestion: null })
     for (const text of [es, en]) {
       const view = mealView({ asking: false, outcome, type: 'snack' }, text)
@@ -268,7 +268,7 @@ describe('a goal that is not about protein', () => {
     ({ ...none, nutrient_code: 'carbohydrates', unit: 'g', ...goal }) as GoalTarget
   const reached = { protein: 150, energy: 1300 }
 
-  test('T-SPC-UNIT-1012 with calories alone, or the protein reached, it speaks of the calories left', () => {
+  test('T-SPC-UNIT-1015 with calories alone, or the protein reached, it speaks of the calories left', () => {
     expect(offered({ protein: undefined, energy: ENERGY_EXACT })?.line).toBe(
       'Te quedan 700 kcal. ¿Te armo una cena con lo que sueles comer?',
     )
@@ -286,7 +286,7 @@ describe('a goal that is not about protein', () => {
     expect(offered({ protein: undefined, energy: ceiling })?.left).toBe(500)
   })
 
-  test('T-SPC-UNIT-1013 then carbohydrates and then fat, when they are something to reach', () => {
+  test('T-SPC-UNIT-1016 then carbohydrates and then fat, when they are something to reach', () => {
     const eaten = { protein: 150, energy: 1950 }
     const floor = carbs({ mode: 'minimum', minimum: 180 })
     const fat = { ...none, nutrient_code: 'fat', unit: 'g', mode: 'minimum', minimum: 50 } as const
@@ -297,7 +297,7 @@ describe('a goal that is not about protein', () => {
     expect(offered({ eaten, carbohydrates: carbs({ mode: 'maximum', maximum: 250 }) })).toBeNull()
   })
 
-  test('T-SPC-UNIT-1014 the card says first what the meal is for', () => {
+  test('T-SPC-UNIT-1017 the card says first what the meal is for', () => {
     const summary = (aim: MealSuggestion['aim']) =>
       mealFigures({ ...suggestion, aim, protein_left_g: null }, es, 'es').summary
     expect(summary('energy')).toBe('Aporta 1.514 kcal · 50 g de proteína')
