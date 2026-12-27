@@ -521,6 +521,30 @@
   color: var(--afo-color-text-muted, currentColor);
 }
 
+/* What each function may spend in a day: the name, and beside it the sentence. */
+[data-spend-ceilings] {
+  display: grid;
+  gap: var(--afo-space-2);
+  margin: 0;
+  font-size: var(--afo-font-size-sm);
+}
+
+[data-spend-ceilings] > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--afo-space-1) var(--afo-space-3);
+}
+
+[data-spend-ceilings] dt {
+  min-inline-size: 180px;
+  font-weight: var(--afo-font-weight-semibold);
+}
+
+[data-spend-ceilings] dd {
+  margin: 0;
+  color: var(--afo-color-text-muted, currentColor);
+}
+
 /* A rule and what opens it are one cell; the sentence wraps before it widens the table. */
 [data-census-rule] {
   display: grid;

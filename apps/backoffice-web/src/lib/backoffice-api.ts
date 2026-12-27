@@ -65,6 +65,7 @@ export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
 export type SignalCensus = AllfitV1Schemas['SignalCensus']
 export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
 export type AssistantFigures = AllfitV1Schemas['AssistantFigures']
+export type AssistantSpend = AllfitV1Schemas['AssistantSpend']
 export type SupportBusinessMetric = AllfitV1Schemas['SupportBusinessMetric']
 export type PlatformPlanCatalogue = AllfitV1Schemas['PlatformPlanCatalogue']
 export type PlatformPlan = AllfitV1Schemas['PlatformPlan']
@@ -462,6 +463,8 @@ export const backofficeApi = {
       '/backoffice/v1/support/assistant-figures',
       signal ? { signal } : {},
     ),
+  assistantSpend: (signal?: AbortSignal) =>
+    requestJson<AssistantSpend>('/backoffice/v1/support/assistant-spend', signal ? { signal } : {}),
 
   verificationRequests: (signal?: AbortSignal) =>
     requestJson<{ items: CredentialVerificationRequest[] }>(

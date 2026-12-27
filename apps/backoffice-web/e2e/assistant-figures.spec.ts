@@ -5,6 +5,7 @@ import {
   WITHHELD_FIGURES,
   activeSession,
   assistantFiguresRecord,
+  assistantSpendRecord,
   createBackofficeFixture,
   mockBackofficeApi,
 } from './backoffice-api-mock'
@@ -126,4 +127,62 @@ test('without the duty the door says which one opens it', async ({ context, page
 
   await page.goto('/figures')
   await expect(page.locator('[data-screen-refusal]')).toContainText('view_platform_metrics')
+})
+
+test('the bill says what Spot cost this month, by function and model, and what may stop it', async ({
+  context,
+  page,
+}) => {
+  const fixture = createBackofficeFixture({ session: activeSession() })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto('/figures')
+  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a014,22')
+  await expect(page.locator(note('spend-month'))).toHaveText('1.208 peticiones a un modelo.')
+  await expect(page.locator(value('spend-today'))).toHaveText('USD\u00a00,46')
+  await expect(page.locator(value('spend-previous'))).toHaveText('USD\u00a03,91')
+
+  await expect(page.locator('[data-spend-row]')).toHaveCount(3)
+  const first = page.locator('[data-spend-row]').first()
+  await expect(first).toContainText('Propuestas y avisos')
+  await expect(first).toContainText('Claude Sonnet 4.6')
+  await expect(first).toContainText('USD\u00a011,80')
+  await expect(page.locator('[data-spend-row^="weekly-summary"]')).toContainText(
+    'Menos de USD\u00a00,01',
+  )
+  await expect(page.locator('[data-spend-ceiling="signal-response"]')).toContainText(
+    'Hasta USD\u00a05,00 al día. Hoy: USD\u00a00,41.',
+  )
+  await expect(page.locator('[data-spend-ceiling="weekly-summary"]')).toContainText(
+    'Sin tope diario',
+  )
+
+  fixture.assistantSpend = {
+    spend: assistantSpendRecord({
+      total: { month_requests: 0, today_usd: 0, month_usd: 0, previous_month_usd: 0 },
+      lines: [],
+    }),
+  }
+  await page.reload()
+  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a00,00')
+  await expect(page.locator('[data-spend-row]')).toHaveCount(0)
+})
+
+test('a bill that cannot be read leaves the figures on screen, and is asked for again', async ({
+  context,
+  page,
+}) => {
+  const fixture = createBackofficeFixture({
+    session: activeSession(),
+    assistantSpend: { refusal: { status: 503, code: 'upstream-unavailable' } },
+  })
+  await mockBackofficeApi(context, fixture)
+
+  await page.goto('/figures')
+  await expect(page.locator('[data-spend-failure]')).toContainText('El servicio no respondió')
+  await expect(page.locator(value('confirmed'))).toHaveText('62,7\u00a0%')
+
+  fixture.assistantSpend = {}
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.locator(value('spend-month'))).toHaveText('USD\u00a014,22')
 })
