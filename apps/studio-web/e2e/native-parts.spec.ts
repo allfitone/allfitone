@@ -4,8 +4,9 @@ import { DESKTOP, MOBILE, SCREENS, openScreen, type Screen } from './screens'
 
 /*
  * The parts of a screen a browser draws by itself: the clear mark of a search,
- * the fill of a field it completed and the scrollbars. None of them may look
- * like the browser's own page inside Studio.
+ * the fill of a field it completed, the scrollbars and the corner that stretches
+ * a long text box. None of them may look like the browser's own page inside
+ * Studio.
  */
 
 function screen(stories: string): Screen {
@@ -115,3 +116,25 @@ test('an email the browser filled in looks like one typed by hand', async ({ pag
     .poll(() => email.evaluate((input) => getComputedStyle(input).boxShadow))
     .toContain(`${typedLook.surface} 0px 0px 0px 1`)
 })
+
+const NOTE = Array.from(
+  { length: 14 },
+  (_, line) => `Serie ${line + 1}: buen control en la bajada.`,
+)
+
+for (const viewport of [DESKTOP, MOBILE]) {
+  test(`a long observation grows with its text and has no corner to drag, at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await openScreen(page, screen('HU-057 · anotar una observación sobre la sesión'), viewport)
+    const note = page.getByLabel('Tu observación')
+    await expect(note).toHaveCSS('resize', 'none')
+
+    const height = () => note.evaluate((box) => box.getBoundingClientRect().height)
+    const resting = await height()
+    await note.fill(NOTE.join('\n'))
+    await expect.poll(height).toBeGreaterThan(resting)
+    // Nothing is left to scroll inside the box: the whole note is in sight.
+    expect(await note.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1)
+  })
+}
