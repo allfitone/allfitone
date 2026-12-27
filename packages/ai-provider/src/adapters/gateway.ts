@@ -20,9 +20,10 @@ import {
   NoObjectGeneratedError,
   Output,
   RetryError,
+  type LanguageModelUsage,
 } from 'ai'
 
-import { ModelError, type LanguageModel, type Part } from '../port.js'
+import { ModelError, type LanguageModel, type Part, type Usage } from '../port.js'
 import { vendorReason } from '../reason.js'
 
 export interface GatewaySettings {
@@ -55,9 +56,7 @@ export function createGatewayModel(settings: GatewaySettings): LanguageModel {
             gateway: { only: [...settings.providers], zeroDataRetention: true },
           },
         })
-        const { inputTokens, outputTokens } = result.usage
-        const counted = inputTokens !== undefined && outputTokens !== undefined
-        return { value: result.output, usage: counted ? { inputTokens, outputTokens } : null }
+        return { value: result.output, usage: counted(result.usage) }
       } catch (cause) {
         throw failed(cause)
       }
@@ -71,12 +70,25 @@ function content(part: Part) {
     : { type: 'file' as const, data: part.bytes, mediaType: part.media }
 }
 
+function counted(usage: LanguageModelUsage | undefined): Usage | null {
+  const { inputTokens, outputTokens } = usage ?? {}
+  return inputTokens !== undefined && outputTokens !== undefined
+    ? { inputTokens, outputTokens }
+    : null
+}
+
 function failed(cause: unknown): ModelError {
   if (NoObjectGeneratedError.isInstance(cause)) {
     const how = JSONParseError.isInstance(cause.cause)
       ? 'the answer was not JSON'
       : 'the answer did not match the schema'
-    return new ModelError('invalid-answer', `${how}, finish: ${String(cause.finishReason)}`)
+    // It answered, so it was paid for. Nothing here asks the Gateway to keep a prompt.
+    const spent = counted(cause.usage)
+    return new ModelError(
+      'invalid-answer',
+      `${how}, finish: ${String(cause.finishReason)}`,
+      spent && { ...spent, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    )
   }
   const last = RetryError.isInstance(cause) ? cause.lastError : cause
   const status = statusOf(last)

@@ -152,7 +152,7 @@ export type ModelFailure = 'unavailable' | 'invalid-answer' | 'rejected'
  */
 export class ModelError extends Error {
   readonly failure: ModelFailure
-  /** What a turn that failed had already spent, when the vendor said. */
+  /** What a request that failed had already spent, when the vendor said. */
   readonly usage: TurnUsage | null
 
   constructor(failure: ModelFailure, reason?: string, usage: TurnUsage | null = null) {
