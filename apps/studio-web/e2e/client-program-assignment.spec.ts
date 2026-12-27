@@ -1,3 +1,4 @@
+import { typed } from './day-field'
 import { expect, test, type Page } from '@playwright/test'
 
 import {
@@ -41,7 +42,7 @@ async function open(page: Page, overrides: Record<string, unknown> = {}) {
 async function fill(page: Page, versionLabel: string, startsOn: string) {
   await page.getByRole('combobox', { name: 'Programa' }).click()
   await page.getByRole('option', { name: versionLabel }).click()
-  await page.locator('#client-program-start').fill(startsOn)
+  await page.locator('#client-program-start').fill(typed(startsOn))
 }
 
 test('offers only the versions that can be assigned', async ({ page }) => {
@@ -231,9 +232,7 @@ test('a past day is refused without sending anything', async ({ page }) => {
   await fill(page, FINITE, '2020-01-01')
   await page.getByRole('button', { name: 'Asignar el programa' }).click()
 
-  await expect(
-    page.getByText('El programa empieza hoy o después, en el día de ella.'),
-  ).toBeVisible()
+  await expect(page.getByText(/^Escribe una fecha desde el /)).toBeVisible()
   await expect(page.locator('[data-client-program-assignment-dialog]')).toHaveCount(0)
   expect(asked).toEqual([])
 })

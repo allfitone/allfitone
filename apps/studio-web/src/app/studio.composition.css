@@ -3286,8 +3286,6 @@
   [data-studio-choice-grid],
   [data-studio-field-grid],
   [data-profile-field-grid],
-  [data-relationship-substitution-dates],
-  [data-client-nutrition-range-dates],
   [data-membership-context-grid],
   [data-credential-grid],
   [data-team-invitation-summary],
@@ -4423,12 +4421,19 @@
    `dates`, not `window`: the substitution rows already own
    `[data-relationship-substitution-window]` for the sentence that states a
    cover's days, and a grid rule under that name turned the sentence into two
-   columns. */
+   columns. One under the other on a phone, where half the width cuts the year
+   off a date. */
 [data-relationship-substitution-dates],
 [data-client-nutrition-range-dates] {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--afo-space-4);
+}
+
+@media (min-width: 641px) {
+  [data-relationship-substitution-dates],
+  [data-client-nutrition-range-dates] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 [data-relationship-holder-head] + [data-relationship-facts] {

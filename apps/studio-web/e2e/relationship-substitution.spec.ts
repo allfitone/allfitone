@@ -1,3 +1,4 @@
+import { typed } from './day-field'
 import { expect, test } from '@playwright/test'
 
 import {
@@ -31,8 +32,8 @@ function week() {
 
 async function fillWindow(page: import('@playwright/test').Page) {
   const { from, to } = week()
-  await page.getByLabel('Desde').fill(from)
-  await page.getByLabel('Hasta').fill(to)
+  await page.getByLabel('Desde').fill(typed(from))
+  await page.getByLabel('Hasta').fill(typed(to))
   return { from, to }
 }
 
@@ -130,7 +131,7 @@ test('a cover with no end date is refused before the round trip, and says why', 
   await page.getByRole('button', { name: 'Proponer suplencia' }).click()
   await page.getByRole('combobox', { name: 'Quién cubre' }).click()
   await page.getByRole('option', { name: 'Daniela Hoyos' }).click()
-  await page.getByLabel('Desde').fill(week().from)
+  await page.getByLabel('Desde').fill(typed(week().from))
   await page.getByRole('button', { name: 'Proponer y preguntar' }).click()
 
   await expect(page.getByText('corta el acceso cuando termina')).toBeVisible()
@@ -251,8 +252,8 @@ test.describe('read from Bogotá', () => {
     await page.getByRole('button', { name: 'Proponer suplencia' }).click()
     await page.getByRole('combobox', { name: 'Quién cubre' }).click()
     await page.getByRole('option', { name: 'Daniela Hoyos' }).click()
-    await page.getByLabel('Desde').fill('2030-03-15')
-    await page.getByLabel('Hasta').fill('2030-03-22')
+    await page.getByLabel('Desde').fill(typed('2030-03-15'))
+    await page.getByLabel('Hasta').fill(typed('2030-03-22'))
     await page.getByRole('button', { name: 'Proponer y preguntar' }).click()
 
     const list = page.locator('[data-relationship-substitution-list]')

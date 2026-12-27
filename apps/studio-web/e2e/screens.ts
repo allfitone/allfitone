@@ -10,6 +10,7 @@
  * Kept in one place so a new screen is declared once and every sweep picks it
  * up, rather than three lists drifting apart.
  */
+import { typed } from './day-field'
 import { expect, type Page } from '@playwright/test'
 
 import {
@@ -1511,7 +1512,7 @@ export const SCREENS: Screen[] = [
       await page.getByRole('button', { name: 'Proponer suplencia' }).click()
       await page.getByRole('combobox', { name: 'Quién cubre' }).click()
       await page.getByRole('option', { name: 'Daniela Hoyos' }).click()
-      await page.getByLabel('Desde').fill(startsOn)
+      await page.getByLabel('Desde').fill(typed(startsOn))
       await page.getByRole('button', { name: 'Proponer y preguntar' }).click()
       await expect(page.getByText(/corta el acceso cuando termina/)).toBeVisible()
     },
@@ -2372,7 +2373,7 @@ export const SCREENS: Screen[] = [
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()
-      await page.locator('#client-program-start').fill('2026-12-01')
+      await page.locator('#client-program-start').fill(typed('2026-12-01'))
       await page.getByRole('button', { name: 'Asignar el programa' }).click()
       await expect(page.getByText('Toda su agenda queda sembrada ahora mismo')).toBeVisible()
     },
@@ -2620,7 +2621,7 @@ export const SCREENS: Screen[] = [
     reveal: async (page) => {
       await page.getByRole('combobox', { name: 'Programa' }).click()
       await page.getByRole('option', { name: /Bloque de fuerza/ }).click()
-      await page.getByLabel('Empieza').fill('2030-06-01')
+      await page.getByLabel('Empieza').fill(typed('2030-06-01'))
       await expect(page.getByText(/pedirá permiso para registrar su entrenamiento/)).toBeVisible()
     },
   },
@@ -5276,9 +5277,9 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ memberships: [holderMembership] }),
     setup: pinNutritionClock,
     reveal: async (page) => {
-      await page.getByLabel('Desde').fill('2026-06-01')
+      await page.getByLabel('Desde').fill(typed('2026-06-01'))
       await page.getByRole('button', { name: 'Consultar' }).click()
-      await expect(page.locator('[data-client-nutrition-range-error]')).toBeVisible()
+      await expect(page.getByText('Puedes consultar hasta 31 días seguidos.')).toBeVisible()
     },
   },
   {
