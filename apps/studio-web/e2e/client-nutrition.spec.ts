@@ -1,3 +1,4 @@
+import { typed } from './day-field'
 import { expect, test, type Page } from '@playwright/test'
 
 import {
@@ -60,8 +61,8 @@ test('shows her last seven days of meals, by her day, with what she ate', async 
     'Lunes, 27 de julio de 2026',
   ])
   expect(asked).toEqual(['2026-07-23..2026-07-29'])
-  await expect(page.getByLabel('Desde')).toHaveValue('2026-07-23')
-  await expect(page.getByLabel('Hasta')).toHaveValue('2026-07-29')
+  await expect(page.getByLabel('Desde')).toHaveValue(typed('2026-07-23'))
+  await expect(page.getByLabel('Hasta')).toHaveValue(typed('2026-07-29'))
 
   const dinner = page.locator('[data-client-nutrition-meal]').first()
   await expect(dinner.locator('[data-client-nutrition-meal-title]')).toHaveText('Cena')
@@ -141,8 +142,8 @@ test('reads another range only when somebody presses to ask for it', async ({ pa
   await open(page)
   await expect(page.locator('[data-client-nutrition-meal]')).toHaveCount(4)
 
-  await page.getByLabel('Desde').fill('2026-07-01')
-  await page.getByLabel('Hasta').fill('2026-07-15')
+  await page.getByLabel('Desde').fill(typed('2026-07-01'))
+  await page.getByLabel('Hasta').fill(typed('2026-07-15'))
   expect(asked).toEqual(['2026-07-23..2026-07-29'])
 
   await page.getByRole('button', { name: 'Consultar' }).click()
@@ -165,12 +166,12 @@ test('refuses a range longer than thirty-one days, or one that ends first, befor
   await open(page)
   await expect(page.locator('[data-client-nutrition-meal]')).toHaveCount(4)
 
-  await page.getByLabel('Desde').fill('2026-06-01')
+  await page.getByLabel('Desde').fill(typed('2026-06-01'))
   await page.getByRole('button', { name: 'Consultar' }).click()
   await expect(page.getByText('Puedes consultar hasta 31 días seguidos.')).toBeVisible()
 
-  await page.getByLabel('Desde').fill('2026-07-29')
-  await page.getByLabel('Hasta').fill('2026-07-20')
+  await page.getByLabel('Desde').fill(typed('2026-07-29'))
+  await page.getByLabel('Hasta').fill(typed('2026-07-20'))
   await page.getByRole('button', { name: 'Consultar' }).click()
   await expect(page.getByText('«Hasta» no puede ir antes de «Desde».')).toBeVisible()
 
@@ -316,8 +317,8 @@ test('asks for her totals with the same days as her meals, and only when asked',
   await expect(page.locator('[data-client-nutrition-summary-day]')).toHaveCount(2)
   expect(added).toEqual(['2026-07-23..2026-07-29'])
 
-  await page.getByLabel('Desde').fill('2026-07-01')
-  await page.getByLabel('Hasta').fill('2026-07-15')
+  await page.getByLabel('Desde').fill(typed('2026-07-01'))
+  await page.getByLabel('Hasta').fill(typed('2026-07-15'))
   expect(added).toHaveLength(1)
   await page.getByRole('button', { name: 'Consultar' }).click()
 
@@ -510,7 +511,7 @@ test('asking for other days closes the photo that was open', async ({ page }) =>
   await page.getByRole('button', { name: 'Ver la foto' }).first().click()
   await expect(page.locator('[data-authorized-photo-image]')).toBeVisible()
 
-  await page.getByLabel('Desde').fill('2026-07-20')
+  await page.getByLabel('Desde').fill(typed('2026-07-20'))
   await page.getByRole('button', { name: 'Consultar' }).click()
   await expect(page.locator('[data-client-nutrition-meal]')).toHaveCount(4)
   await expect(page.locator('[data-authorized-photo-image]')).toHaveCount(0)

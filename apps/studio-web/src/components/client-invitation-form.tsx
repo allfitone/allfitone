@@ -44,6 +44,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
+import { DayField } from './day-field'
 import { useOrganizationContext } from './organization-context'
 import { useStudioSessionMutation } from './studio-query-provider'
 import { WorkspacePageHeader } from './workspace-page-header'
@@ -485,27 +486,19 @@ export function ClientInvitationForm() {
 
                   {proposing ? (
                     <>
-                      <Field data-invalid={Boolean(programErrors.startsOn)}>
-                        <FieldLabel htmlFor="client-invitation-program-start">Empieza</FieldLabel>
-                        <Input
-                          id="client-invitation-program-start"
-                          type="date"
-                          value={program.startsOn}
-                          min={today}
-                          aria-invalid={Boolean(programErrors.startsOn)}
-                          onChange={(event) => {
-                            setProgram((draft) => ({ ...draft, startsOn: event.target.value }))
-                            setProgramErrors({})
-                          }}
-                        />
-                        <FieldDescription>
-                          Es tentativo: si acepta después de esa fecha, el programa empieza el día
-                          que acepte.
-                        </FieldDescription>
-                        {programErrors.startsOn ? (
-                          <FieldError>{programErrors.startsOn}</FieldError>
-                        ) : null}
-                      </Field>
+                      <DayField
+                        id="client-invitation-program-start"
+                        label="Empieza"
+                        value={program.startsOn}
+                        min={today}
+                        error={programErrors.startsOn}
+                        onChange={(startsOn) => {
+                          setProgram((draft) => ({ ...draft, startsOn }))
+                          setProgramErrors({})
+                        }}
+                        onEdit={() => setProgramErrors({})}
+                        description="Es tentativo: si acepta después de esa fecha, el programa empieza el día que acepte."
+                      />
 
                       {/* The sentence this block exists for: the invitation
                           stops asking only to read, and she decides it apart. */}

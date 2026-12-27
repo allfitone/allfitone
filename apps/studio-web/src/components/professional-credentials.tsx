@@ -65,6 +65,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { createCommandIntentManager } from '@/lib/command-intent'
+import { DayField } from './day-field'
 import { useStudioSessionMutation } from './studio-query-provider'
 import {
   credentialStateLabel,
@@ -633,28 +634,22 @@ function CredentialForm({
           onChange={(identifier) => update({ ...draft, identifier: identifier || null })}
         />
         <div data-profile-field-grid>
-          <Field data-invalid={Boolean(errors.issued_on)}>
-            <FieldLabel htmlFor="credential-issued-on">Fecha de emisión</FieldLabel>
-            <Input
-              id="credential-issued-on"
-              type="date"
-              value={draft.issued_on ?? ''}
-              aria-invalid={Boolean(errors.issued_on)}
-              onChange={(event) => update({ ...draft, issued_on: event.target.value || null })}
-            />
-            <FieldError>{errors.issued_on}</FieldError>
-          </Field>
-          <Field data-invalid={Boolean(errors.expires_on)}>
-            <FieldLabel htmlFor="credential-expires-on">Vigencia hasta</FieldLabel>
-            <Input
-              id="credential-expires-on"
-              type="date"
-              value={draft.expires_on ?? ''}
-              aria-invalid={Boolean(errors.expires_on)}
-              onChange={(event) => update({ ...draft, expires_on: event.target.value || null })}
-            />
-            <FieldError>{errors.expires_on}</FieldError>
-          </Field>
+          <DayField
+            id="credential-issued-on"
+            label="Fecha de emisión"
+            value={draft.issued_on ?? ''}
+            error={errors.issued_on}
+            onChange={(day) => update({ ...draft, issued_on: day || null })}
+            onEdit={onDraftChange}
+          />
+          <DayField
+            id="credential-expires-on"
+            label="Vigencia hasta"
+            value={draft.expires_on ?? ''}
+            error={errors.expires_on}
+            onChange={(day) => update({ ...draft, expires_on: day || null })}
+            onEdit={onDraftChange}
+          />
         </div>
         <Field data-invalid={Boolean(errors.verification_url)}>
           <FieldLabel htmlFor="credential-url">URL de evidencia</FieldLabel>

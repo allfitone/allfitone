@@ -45,8 +45,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
-import { Field, FieldError, FieldLabel } from '@allfitone/react/components/field'
-import { Input } from '@allfitone/react/components/input'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -56,6 +54,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react'
 
 import { PhotoFrame } from './authorized-photo'
 import { ClientScreenStrip } from './client-screen-strip'
+import { DayField } from './day-field'
 import { useOrganizationContext } from './organization-context'
 import { WorkspacePageHeader } from './workspace-page-header'
 import { clientCardPath } from '@/lib/client-card'
@@ -297,6 +296,10 @@ function RangeForm({
   const [problem, setProblem] = useState<RangeProblem | null>(null)
   const fromId = useId()
   const toId = useId()
+  // The range is measured from «Desde», so «Hasta» carries what is wrong with it
+  // unless the day missing is the first one.
+  const wrongDay = problem === 'missing' && !from ? 'from' : 'to'
+  const message = problem ? rangeProblemText(problem) : undefined
   return (
     <form
       data-client-nutrition-range
@@ -311,36 +314,29 @@ function RangeForm({
       }}
     >
       <div data-client-nutrition-range-dates>
-        <Field data-invalid={problem !== null}>
-          <FieldLabel htmlFor={fromId}>Desde</FieldLabel>
-          <Input
-            id={fromId}
-            type="date"
-            value={from}
-            aria-invalid={problem !== null}
-            onChange={(event) => {
-              setFrom(event.target.value)
-              setProblem(null)
-            }}
-          />
-        </Field>
-        <Field data-invalid={problem !== null}>
-          <FieldLabel htmlFor={toId}>Hasta</FieldLabel>
-          <Input
-            id={toId}
-            type="date"
-            value={to}
-            aria-invalid={problem !== null}
-            onChange={(event) => {
-              setTo(event.target.value)
-              setProblem(null)
-            }}
-          />
-        </Field>
+        <DayField
+          id={fromId}
+          label="Desde"
+          value={from}
+          error={wrongDay === 'from' ? message : undefined}
+          onChange={(day) => {
+            setFrom(day)
+            setProblem(null)
+          }}
+          onEdit={() => setProblem(null)}
+        />
+        <DayField
+          id={toId}
+          label="Hasta"
+          value={to}
+          error={wrongDay === 'to' ? message : undefined}
+          onChange={(day) => {
+            setTo(day)
+            setProblem(null)
+          }}
+          onEdit={() => setProblem(null)}
+        />
       </div>
-      {problem ? (
-        <FieldError data-client-nutrition-range-error>{rangeProblemText(problem)}</FieldError>
-      ) : null}
       <div data-client-nutrition-range-actions>
         <Button type="submit" size="sm" variant="outline">
           Consultar
