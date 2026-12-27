@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { Locale } from '../i18n'
+import { en } from '../i18n/en'
+import { es } from '../i18n/es'
 import { unitChoices } from './amount'
 import {
   canRestore,
@@ -299,6 +301,7 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
       current_version: current,
       accepted_version: accepted,
       accepted_at: accepted ? '2026-11-15T12:00:00Z' : null,
+      covered_by_assistant: false,
     })
 
     expect(consentToAsk(state('2026-11-15', '2026-11-15'), texts)).toBe('accepted')
@@ -314,6 +317,33 @@ describe('a meal captured by photo or search (R-F, R-A, ADR-041)', () => {
     // A build older than the text cannot show it, so it cannot ask for it either.
     expect(consentToAsk(state('2026-11-15', '2027-01-01'), texts)).toBe('unknown')
     expect(consentToAsk(state(null, 'toString'), texts)).toBe('unknown')
+  })
+
+  test('T-SPC-UNIT-1011 whoever authorized the assistant is not asked for the photo as well', () => {
+    const covered = {
+      current_version: '2026-12-26',
+      accepted_version: null,
+      accepted_at: null,
+      covered_by_assistant: true,
+    }
+    expect(consentToAsk(covered, { '2026-12-26': 'el aviso' })).toBe('accepted')
+    // Even in a build that does not hold the photo's text: there is nothing to show her.
+    expect(consentToAsk(covered, {})).toBe('accepted')
+  })
+
+  test('T-SPC-UNIT-1012 the notice in force names no vendor and no country, in both languages', () => {
+    for (const words of [es, en]) {
+      const texts = words.nutrition.consent.texts
+      const newest = Object.keys(texts).sort().pop() ?? ''
+      expect(newest).toBe('2026-12-26')
+      expect(texts[newest]).not.toMatch(
+        /Claude|Anthropic|Amazon|Google|Estados Unidos|United States/,
+      )
+      // Apple 5.1.2(i): that it is somebody else's AI is said before the photo is shared.
+      expect(texts[newest]).toMatch(
+        /inteligencia artificial externa|external artificial intelligence/,
+      )
+    }
   })
 
   // What a photo recorded of an avocado, with more nutrients than the four on screen.

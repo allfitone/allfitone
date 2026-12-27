@@ -317,6 +317,8 @@ export const nutrition: Nutrition = {
         "To recognize the foods, the photo is sent to Google (Gemini) through Vercel, without its location or camera data. It isn't stored there or used to train models. The calories come from Allfit's catalogue, and you review everything before saving.",
       '2026-11-15':
         "To recognize the foods, the photo is sent to Claude, an Anthropic model running on Amazon Web Services in the United States, without its location or camera data. It isn't stored there or used to train models. The calories come from the Allfit One catalogue, and you review everything before saving.",
+      '2026-12-26':
+        "An external artificial intelligence analyzes your photo to recognize the foods. It doesn't store it or train on it.",
     },
   },
   menu: {

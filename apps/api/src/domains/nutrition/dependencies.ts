@@ -8,6 +8,7 @@ import { createStudioNutritionService, type StudioNutritionService } from './app
 import { createNutritionDatabase } from './infrastructure/index.js'
 import { createStudioNutritionDatabase } from './infrastructure/studio.js'
 import { createSharpSanitizer } from '../../platform/media/photo.js'
+import { coversMealPhotos, spaceIntelligenceService } from '../intelligence/index.js'
 
 let cached: SpaceNutritionService | undefined
 let cachedStudio: StudioNutritionService | undefined
@@ -18,6 +19,7 @@ export function spaceNutritionService(): SpaceNutritionService {
     createObjectStoreFromEnv(process.env),
     createSharpSanitizer(),
     createFoodRecognitionFromEnv(process.env),
+    async (input) => coversMealPhotos(await spaceIntelligenceService().readConsent(input)),
   )
   return cached
 }

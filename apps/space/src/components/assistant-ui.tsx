@@ -34,6 +34,7 @@ import { assistant } from '../client/assistant-transport'
 import type { ConsentWords } from '../i18n/es/assistant'
 import { useLocale, useText } from '../i18n/use-text'
 import { useUnits } from '../units/use-units'
+import { DataCareLink } from './data-care-link'
 
 /** Who reads: her words, her language's numbers and her unit of weight. */
 export function useReader(): Reader {
@@ -61,6 +62,7 @@ export function ConsentText({ text }: { readonly text: ConsentWords }) {
           {section.body}
         </Text>
       ))}
+      <DataCareLink />
     </View>
   )
 }

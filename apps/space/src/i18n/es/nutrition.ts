@@ -368,12 +368,14 @@ export const nutrition = {
     title: 'Reconocer tu comida',
     accept: 'Aceptar y reconocer',
     decline: 'Ahora no',
-    /** Each consent version is a text: the one that names where the photo goes (ADR-045). */
+    /** Each consent version is a text, never edited: other words are another version (ADR-045). */
     texts: {
       '2026-10-04':
         'Para reconocer los alimentos, la foto se envía a Google (Gemini) a través de Vercel, sin su ubicación ni sus datos de cámara. No se guarda allá ni se usa para entrenar modelos. Las calorías salen del catálogo de Allfit, y tú revisas todo antes de guardar.',
       '2026-11-15':
         'Para reconocer los alimentos, la foto se envía a Claude, un modelo de Anthropic que funciona en Amazon Web Services, en Estados Unidos, sin su ubicación ni sus datos de cámara. No se guarda allá ni se usa para entrenar modelos. Las calorías salen del catálogo de Allfit One, y tú revisas todo antes de guardar.',
+      '2026-12-26':
+        'Una inteligencia artificial externa analiza tu foto para reconocer los alimentos. No la guarda ni la usa para entrenarse.',
     } as Readonly<Record<string, string>>,
   },
   menu: {

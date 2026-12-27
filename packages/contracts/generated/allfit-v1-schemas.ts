@@ -11690,7 +11690,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
   NutritionRecognitionConsent: {
     type: 'object',
     additionalProperties: false,
-    required: ['current_version', 'accepted_version', 'accepted_at'],
+    required: ['current_version', 'accepted_version', 'accepted_at', 'covered_by_assistant'],
     properties: {
       current_version: {
         type: 'string',
@@ -11702,6 +11702,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       accepted_at: {
         type: ['string', 'null'],
         format: 'date-time',
+      },
+      covered_by_assistant: {
+        type: 'boolean',
+        description:
+          'Whether the consent the person gave to the assistant already allows recognising a photo, so this one is not asked for.',
       },
     },
   },
