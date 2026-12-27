@@ -35,6 +35,9 @@
  * That she has not agreed to the use of AI comes with no date and no history, and there
  * is no route here to ask her for it: that is hers to decide, in her own application.
  *
+ * What the assistant advised her during a session is read where the session is and under
+ * the same conditions, recorded before it answers (`OP-ITL-032`; HU-STUDIO-096).
+ *
  * The client is in the path on purpose. A proposal is never looked up across people: the
  * function is asked about one client, and answers only inside her.
  *
@@ -79,6 +82,8 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const PROPOSALS = '/organizations/:organizationId/clients/:personId/intelligence/proposals'
 const MUTES = '/organizations/:organizationId/clients/:personId/intelligence/mutes'
 const NOTICES = '/organizations/:organizationId/clients/:personId/intelligence/notices'
+const SESSION_TIPS =
+  '/organizations/:organizationId/clients/:personId/intelligence/session-tips/:executionId'
 const STATE = '/organizations/:organizationId/clients/:personId/intelligence/state'
 const GYM = '/organizations/:organizationId/intelligence'
 // What PostgreSQL may refuse of what he sent in a command, and where it is in the body.
@@ -119,6 +124,29 @@ export function studioIntelligenceRoutes(
       if (c.res.status >= 400) c.header('Cache-Control', 'no-store')
     })
   }
+
+  // `OP-ITL-032`.
+  routes.get(SESSION_TIPS, async (c) => {
+    const ids = clientPath(c, studioOrigin)
+    if (ids instanceof Response) return ids
+    const executionId = c.req.param('executionId')
+    if (!UUID.test(executionId)) return problem(c, 'invalid-request')
+    try {
+      const actor = await studioActor(c, sessions)
+      if (actor instanceof Response) return actor
+      const read = await intelligence().clientSessionTips({
+        personId: actor.personId,
+        ...ids,
+        executionId,
+        requestId: randomUUID(),
+      })
+      if (read.outcome === 'scope_required') return failScopeRequired(c, read.requiredScope)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ data: read.tips })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
 
   // `OP-ITL-007`.
   routes.get(PROPOSALS, async (c) => {

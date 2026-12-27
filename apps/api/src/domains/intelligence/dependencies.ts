@@ -20,6 +20,7 @@ import { CURRENT_CONSENT_VERSION } from './domain/index.js'
 import { createIntelligenceDatabase } from './infrastructure/index.js'
 import { createNotesDatabase } from './infrastructure/notes.js'
 import { createProposalDatabase } from './infrastructure/proposals.js'
+import { createSessionTipsDatabase } from './infrastructure/session-tips.js'
 import { createSettingsDatabase } from './infrastructure/settings.js'
 
 let cached: SpaceIntelligenceService | undefined
@@ -42,6 +43,7 @@ export function studioIntelligenceService(): StudioIntelligenceService {
     ...createProposalDatabase(),
     ...createSettingsDatabase(),
     ...createNotesDatabase(),
+    ...createSessionTipsDatabase(),
   })
   return cachedStudio
 }

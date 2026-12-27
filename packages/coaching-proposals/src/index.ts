@@ -14,6 +14,7 @@ export {
   BODY_AREAS,
   CONTRACT,
   GUIDE_VERSION,
+  HELD_BACK,
   type AdjustableSignal,
   type BodyArea,
   type Decider,

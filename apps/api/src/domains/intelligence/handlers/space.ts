@@ -38,6 +38,10 @@
  * **A meal is asked for and added, and neither names a food** (`OP-ITL-028`, `OP-ITL-029`;
  * HU-SP-135). The request says the zone, the language and which meal of the day; adding
  * names the suggestion in the path and the zone. What was eaten is what PostgreSQL kept.
+ *
+ * **What is said between two sets is worked out on her device** (`OP-ITL-030`,
+ * `OP-ITL-031`; HU-SP-136). It reads here what it cannot know and leaves here what it said;
+ * a tip whose load does not go the way its kind says is refused as a malformed request.
  */
 
 import { MEAL_TYPES, type MealType } from '@allfitone/meal-suggestion'
@@ -76,10 +80,13 @@ import {
   MealSuggestionUnavailable,
   NOTE_REACTIONS,
   RoutineHasUnpublishedChanges,
+  SESSION_TIP_KINDS,
+  SESSION_TIPS_AT_MOST,
   SIGNAL_KINDS,
   SummaryCeilingReached,
   SummaryDisposed,
   SummaryUnavailable,
+  type SessionTip,
 } from '../domain/index.js'
 
 const OPERATION = 'space-intelligence'
@@ -550,7 +557,116 @@ export function spaceIntelligenceRoutes(
     }
   })
 
+  // `OP-ITL-030`.
+  routes.get('/intelligence/session-tips/:executionId', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    const executionId = c.req.param('executionId')
+    if (!UUID.test(executionId) || !onlyQueryKeys(c, NO_QUERY)) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json(await intelligence().readSessionTips({ personId, executionId }))
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-031`.
+  routes.put('/intelligence/session-tips/:executionId', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const executionId = c.req.param('executionId')
+    const body = await readJson(c)
+    const tips = sessionTips(exactObject(body, ['tips'])?.tips)
+    const command = spaceCommand(c, body)
+    if (!UUID.test(executionId) || !tips || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const kept = await intelligence().keepSessionTips({
+        personId,
+        executionId,
+        tips,
+        ...command,
+      })
+      if (kept.replayed) c.header('Idempotent-Replay', 'true')
+      return c.body(null, 204)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
   return routes
+}
+
+/** The whole list, or nothing when one of them is not a tip. */
+function sessionTips(given: unknown): SessionTip[] | undefined {
+  if (!Array.isArray(given) || given.length > SESSION_TIPS_AT_MOST) return undefined
+  const tips = given.flatMap((one: unknown) => sessionTip(one) ?? [])
+  return tips.length === given.length ? tips : undefined
+}
+
+function sessionTip(given: unknown): SessionTip | undefined {
+  const tip = exactObject(given, [
+    'movement_id',
+    'kind',
+    'after_set',
+    'load_value',
+    'suggested_load_value',
+    'load_unit_code',
+    'target_reps',
+    'achieved_reps',
+    'answer',
+  ])
+  const kind = SESSION_TIP_KINDS.find((one) => one === tip?.kind)
+  if (!tip || !kind) return undefined
+  const { movement_id, after_set, load_value, load_unit_code, answer } = tip
+  const suggested = tip.suggested_load_value
+  if (typeof movement_id !== 'string' || !UUID.test(movement_id)) return undefined
+  if (!isWhole(after_set, 0, 100) || !isLoad(load_value)) return undefined
+  if (load_unit_code !== 'kg' && load_unit_code !== 'lb') return undefined
+  if (suggested !== null && !isLoad(suggested)) return undefined
+  if (!goesItsWay(kind, load_value, suggested)) return undefined
+  if (tip.target_reps !== null && !isWhole(tip.target_reps, 1, 9999)) return undefined
+  if (tip.achieved_reps !== null && !isWhole(tip.achieved_reps, 0, 9999)) return undefined
+  if (answer !== null && answer !== 'used' && answer !== 'kept') return undefined
+  if (answer !== null && suggested === null) return undefined
+  return {
+    movement_id,
+    kind,
+    after_set,
+    load_value,
+    suggested_load_value: suggested,
+    load_unit_code,
+    target_reps: tip.target_reps,
+    achieved_reps: tip.achieved_reps,
+    answer,
+  }
+}
+
+function goesItsWay(kind: SessionTip['kind'], load: number, suggested: number | null): boolean {
+  if (kind === 'start' || kind === 'raise') return suggested !== null && suggested > load
+  if (kind === 'lower') return suggested !== null && suggested < load
+  return suggested === null
+}
+
+function isWhole(value: unknown, least: number, most: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= least && value <= most
+}
+
+/** Two decimals, as it is kept: a finer one could be rounded onto the load it moves from. */
+function isLoad(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    value > 0 &&
+    value <= 99999 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-6
+  )
 }
 
 /** The body of a request for a summary, or undefined when it is not one. */
