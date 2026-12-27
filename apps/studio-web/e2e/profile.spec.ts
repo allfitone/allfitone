@@ -50,6 +50,22 @@ test('keeps professional setup dormant until the person opts in', async ({ page 
   await expect(page.getByRole('tab', { name: 'Vinculaciones' })).toBeVisible()
 })
 
+/* A text field that only takes a year, so the browser draws no arrows in it. */
+test('the year she started takes four digits and nothing else', async ({ page }) => {
+  await installStudioApiMock(
+    page,
+    createStudioApiFixture({ me: { profile: null, memberships: [activeMembership] } }),
+  )
+  await page.goto('/account')
+  await page.getByRole('tab', { name: 'Perfil' }).click()
+  await page.getByRole('button', { name: 'Crear mi perfil profesional' }).click()
+
+  const year = page.getByLabel('Año en que comenzaste a ejercer')
+  await expect(year).not.toHaveAttribute('type', 'number')
+  await year.pressSequentially('2a0-155')
+  await expect(year).toHaveValue('2015')
+})
+
 /*
  * The account was the last register keeping its open section in component
  * state alone: reloading sent the reader back to the first one and no link to

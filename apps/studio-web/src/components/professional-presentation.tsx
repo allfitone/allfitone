@@ -229,14 +229,15 @@ export function ProfessionalPresentation({
                   </FieldLabel>
                   <Input
                     id="profile-started-year"
-                    type="number"
                     inputMode="numeric"
-                    min={1900}
-                    max={currentYear}
+                    maxLength={4}
                     value={draft.practice_started_year || ''}
                     aria-invalid={Boolean(errors.practice_started_year)}
                     onChange={(event) =>
-                      changeDraft({ ...draft, practice_started_year: Number(event.target.value) })
+                      changeDraft({
+                        ...draft,
+                        practice_started_year: Number(event.target.value.replace(/\D/g, '')),
+                      })
                     }
                   />
                   <FieldError>{errors.practice_started_year}</FieldError>

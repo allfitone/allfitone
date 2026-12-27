@@ -25,6 +25,7 @@ import {
   useSidebar,
 } from '@allfitone/react/components/sidebar'
 import { Text } from '@allfitone/react/components/text'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@allfitone/react/components/tooltip'
 import {
   WorkspaceActions,
   WorkspaceContent,
@@ -65,17 +66,25 @@ export function OrganizationWorkspaceShell({ children }: { children: ReactNode }
           </WorkspaceHeading>
           <WorkspaceActions>
             {/* Her account is hers, not the organization's, so it is not an entry of its menu. */}
-            <Link
-              href="/account"
-              aria-label="Mi cuenta"
-              title="Mi cuenta"
-              data-organization-account
-              data-slot="button"
-              data-variant="ghost"
-              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            >
-              <FoundationIcon name="person" decorative />
-            </Link>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/account"
+                    aria-label="Mi cuenta"
+                    data-organization-account
+                    data-slot="button"
+                    data-variant="ghost"
+                    className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+                  />
+                }
+              >
+                <FoundationIcon name="person" decorative />
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="end">
+                Mi cuenta
+              </TooltipContent>
+            </Tooltip>
           </WorkspaceActions>
         </WorkspaceHeader>
         <WorkspaceContent data-organization-content>{children}</WorkspaceContent>
