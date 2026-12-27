@@ -268,3 +268,38 @@ test('it reads the session once and never on its own', async ({ page }) => {
 
   expect(asked).toHaveLength(1)
 })
+
+/* HU-STUDIO-096: what Spot advised her, where the load it moved is read. */
+test('shows what Spot advised during the session, and nothing when it advised nothing', async ({
+  page,
+}) => {
+  await page.goto(DETAIL)
+  await expect(page.locator('[data-client-execution-results]').first()).toBeVisible()
+  await expect(page.locator('[data-client-execution-tips]')).toHaveCount(0)
+
+  const fixture = createStudioApiFixture({ memberships: [holderMembership] })
+  fixture.clientAssistant.sessionTips = [
+    {
+      movement_id: '019f1400-0000-7000-8000-000000000301',
+      movement_name: 'Press de banca',
+      kind: 'lower',
+      after_set: 3,
+      load_value: 60,
+      suggested_load_value: 55,
+      load_unit_code: 'kg',
+      target_reps: 8,
+      achieved_reps: 6,
+      answer: 'used',
+    },
+  ]
+  await installStudioApiMock(page, fixture)
+  await page.goto(DETAIL)
+
+  const card = page.locator('[data-client-execution-tips]')
+  await expect(card).toContainText('Consejos de Spot')
+  await expect(card).toContainText('Press de banca · después de la serie 3')
+  await expect(card).toContainText(
+    'Hizo 6 de 8 repeticiones con 60 kg. Spot sugirió bajar a 55 kg.',
+  )
+  await expect(card).toContainText('Lo usó')
+})

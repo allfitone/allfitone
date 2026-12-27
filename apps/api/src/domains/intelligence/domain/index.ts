@@ -22,6 +22,7 @@
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
+import type { BodyArea } from '@allfitone/coaching-proposals'
 import type { DayLogged, MealItem, MealType, Nutrient } from '@allfitone/meal-suggestion'
 import type { Source, WeeklySummary as SummaryText, WeeksLogged } from '@allfitone/weekly-summary'
 
@@ -433,12 +434,63 @@ export interface NotesDatabase {
   readClientState(input: ClientProposalQuery & { requestId: string }): Promise<ClientState>
 }
 
+export type SessionTip = AllfitV1Schemas['SessionTip']
+export type SessionTipKind = AllfitV1Schemas['SessionTipKind']
+export type ClientSessionTip = AllfitV1Schemas['ClientSessionTip']
+export type SessionTipContext = AllfitV1Schemas['SessionTipContext']
+
+export const SESSION_TIP_KINDS: readonly SessionTipKind[] = [
+  'start',
+  'raise',
+  'hold',
+  'lower',
+  'rest',
+  'record',
+]
+export const SESSION_TIPS_AT_MOST = 100
+
+/** What PostgreSQL answers: where it hurts, which this layer turns into muscles to hold. */
+export interface SessionTipReading {
+  enabled: boolean
+  managed: boolean
+  discomforts: (BodyArea | null)[]
+  movements: SessionTipContext['movements']
+}
+
+export type ClientSessionTips =
+  | { outcome: 'found'; tips: ClientSessionTip[] }
+  | { outcome: 'scope_required'; requiredScope: { code: string; level: 'read' } }
+
+/** What the assistant says between two sets (ADR-057; HU-SP-136, HU-STUDIO-096). */
+export interface SessionTipsDatabase {
+  /** `OP-ITL-030`. Not enabled answers nothing of hers, whatever the reason. */
+  readSessionTips(input: {
+    personId: string
+    executionId: string
+    consentVersion: string
+  }): Promise<SessionTipReading>
+  /** `OP-ITL-031`. The whole list of the session. */
+  keepSessionTips(
+    input: IntelligenceCommand & {
+      personId: string
+      executionId: string
+      consentVersion: string
+      tips: readonly SessionTip[]
+    },
+  ): Promise<{ replayed: boolean }>
+  /** `OP-ITL-032`. The read is recorded, allowed or refused, before it answers. */
+  listClientSessionTips(
+    input: ClientProposalQuery & { executionId: string; requestId: string },
+  ): Promise<ClientSessionTips>
+}
+
 export type IntelligenceDatabase = ConsentDatabase &
   WeeklySummaryDatabase &
   MealSuggestionDatabase &
   ProposalDatabase &
   SettingsDatabase &
-  NotesDatabase
+  NotesDatabase &
+  SessionTipsDatabase
 
 export interface WeeklySummaryList {
   data: WeeklySummary[]

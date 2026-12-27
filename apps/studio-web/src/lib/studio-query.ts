@@ -196,7 +196,7 @@ export const studioQueryKeys = {
   clientAssistant: (
     organizationId: string,
     personId: string,
-    part: 'state' | 'proposals' | 'notices' | 'mutes',
+    part: 'state' | 'proposals' | 'notices' | 'mutes' | `session-tips:${string}`,
   ) => [...ROOT_KEY, 'organization', organizationId, 'client-assistant', personId, part] as const,
   assistantSettings: (organizationId: string, part: 'level' | 'daily-email' | 'maximum') =>
     [...ROOT_KEY, 'assistant-settings', organizationId, part] as const,
@@ -1779,6 +1779,23 @@ export function clientAssistantNoticesQueryOptions(organizationId: string, perso
   return queryOptions({
     queryKey: studioQueryKeys.clientAssistant(organizationId, personId, 'notices'),
     queryFn: ({ signal }) => studioApi.clientAssistantNotices(organizationId, personId, signal),
+    ...HER_READ,
+  })
+}
+
+export function clientSessionTipsQueryOptions(
+  organizationId: string,
+  personId: string,
+  executionId: string,
+) {
+  return queryOptions({
+    queryKey: studioQueryKeys.clientAssistant(
+      organizationId,
+      personId,
+      `session-tips:${executionId}`,
+    ),
+    queryFn: ({ signal }) =>
+      studioApi.clientSessionTips(organizationId, personId, executionId, signal),
     ...HER_READ,
   })
 }

@@ -1076,3 +1076,47 @@ describe('how many ticked sets the server does not have (TECH-426)', () => {
     expect(unsentSets(sent, results(workingStateFrom(back)))).toBe(0)
   })
 })
+
+describe('what the routine asks of each set (TECH-432)', () => {
+  const asked = (load: number | null, unit: string | null, reps: number | null = 8) => ({
+    set_order: 1,
+    kind: 'normal' as const,
+    target_reps: reps,
+    target_load_value: load,
+    target_load_unit_code: unit,
+  })
+  const open = (
+    sets: Listed['sets'],
+    results: Execution['results'] = [],
+    unit: 'kg' | 'lb' = 'kg',
+  ) =>
+    workingStateFrom(
+      execution({ exercises: [exercise(1, MOVEMENT, 'Press de banca', { sets })], results }),
+      { unit },
+    )
+
+  test('T-SPC-UNIT-1032 the load it asks opens in its field, ready to tick, in her unit', () => {
+    const [first, second] = open([asked(80, 'kg'), asked(null, null, null)])[0]?.sets ?? []
+    expect(first).toMatchObject({ load: '80', reps: '8', targetLoad: '80', targetReps: 8 })
+    expect(second).toMatchObject({ load: '', reps: '' })
+    expect([second?.targetLoad, second?.targetReps]).toEqual([undefined, undefined])
+    expect(open([asked(80, 'kg')], [], 'lb')[0]?.sets[0]?.load).toBe('176.4')
+    expect(withTick(open([asked(80, 'kg')]), 1, 1)[0]?.sets[0]).toMatchObject({
+      load: '80',
+      done: true,
+    })
+  })
+
+  test('T-SPC-UNIT-1033 what was recorded wins, even with no load, and an added set asks the same', () => {
+    const recorded = {
+      family: 'strength',
+      set_order: 1,
+      movement_id: MOVEMENT,
+      exercise_position: 1,
+      achieved_reps: 6,
+    } as unknown as Execution['results'][number]
+    const list = open([asked(80, 'kg')], [recorded])
+    expect(list[0]?.sets[0]).toMatchObject({ load: '', reps: '6', targetReps: 8, targetLoad: '80' })
+    expect(withExtraSet(list, 1)[0]?.sets[1]).toMatchObject({ targetReps: 8, targetLoad: '80' })
+  })
+})

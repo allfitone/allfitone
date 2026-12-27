@@ -70,6 +70,7 @@ import {
   strengthLine,
   type ResultFamily,
 } from '@/lib/client-execution-detail'
+import { ClientExecutionTips } from './client-execution-tips'
 import { ClientCorrectionProposal } from './client-correction-proposal'
 import { ClientObservationCorrection } from './client-observation-correction'
 import { ClientObservationForm } from './client-observation-form'
@@ -239,6 +240,12 @@ export function ClientExecutionDetailScreen() {
           />
         ))
       )}
+
+      <ClientExecutionTips
+        organizationId={organizationId}
+        personId={params.personId}
+        executionId={params.executionId}
+      />
 
       {/* The card now holds the form as well, so it stays even with nothing
           written: a coach who may annotate needs somewhere to do it. */}

@@ -5582,6 +5582,34 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/intelligence/session-tips/{executionId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read what the device needs to advise during a session
+     * @description HU-SP-136. The advice between two sets is worked out on the device, by a rule and with no model, so that it arrives inside a rest and with no signal. This is what the device cannot know, read once when the session opens: how she did each exercise of it the last time, her best sets, the muscles whose exercises are not to go up while she declares something that hurts, and whether a professional manages the plan.
+     *
+     *     `enabled` is false, and nothing else of hers is read, without the consent in force, with the assistant off, and in a session of a plan whose gym or professional turned it off: which of them it was is not said. Only a session in progress is advised; any other answers 404.
+     */
+    get: operations['getSessionTipContext']
+    /**
+     * Keep what the assistant advised in a session and what she answered
+     * @description HU-SP-136. The whole list, in the order it was said: the last one sent is the one kept. It is taken while the session is in progress and for a day after it ends, because the device may have been without a signal. It changes nothing of the session: a load she used is in her sets.
+     *
+     *     Whoever attends her reads it where they read the session (`OP-ITL-032`). It goes with the session, with her consent and with her account, and at twelve months. Without the consent in force: 403 `consent-required`.
+     */
+    put: operations['putSessionTips']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/intelligence/mutes': {
     parameters: {
       query?: never
@@ -5910,6 +5938,28 @@ export interface paths {
      *     Being administrator or owner is not attending her: anyone who does not attend her gets 404. 403 `scope-required` when she does not share her training, recorded as refused and with nothing of her choice or her plan; a read is recorded under `relationship_training` before it answers.
      */
     get: operations['getClientIntelligenceState']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/session-tips/{executionId}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List what the assistant advised a client during one session
+     * @description HU-STUDIO-096. In the order it was said, with the load it was about, the one it suggested and what she did with it. Empty when it advised nothing.
+     *
+     *     Read under the same conditions as the session itself (`OP-EXE-018`), and recorded like it before it answers: 403 `scope-required` only when she shares neither training category, and 404 for a session this coach may not see.
+     */
+    get: operations['listClientSessionTips']
     put?: never
     post?: never
     delete?: never
@@ -13799,6 +13849,80 @@ export interface components {
       | 'progress'
       | 'nutrition-gap'
       | 'plan-ending'
+    /**
+     * @description `start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer before repeating it, and `record` when a best set is within reach.
+     * @enum {string}
+     */
+    SessionTipKind: 'start' | 'raise' | 'hold' | 'lower' | 'rest' | 'record'
+    /** @description One thing the assistant said during a session. */
+    SessionTip: {
+      movement_id: components['schemas']['Uuid']
+      kind: components['schemas']['SessionTipKind']
+      /** @description Working sets of the exercise done when it was said; 0 as it starts. */
+      after_set: number
+      /** @description The load it is about. */
+      load_value: number
+      /** @description The load it suggests, in the same unit: higher in `start` and `raise`, lower in `lower`, and null in the others. */
+      suggested_load_value: number | null
+      load_unit_code: components['schemas']['MassUnit']
+      /** @description What the routine asks of the set; null when it asks nothing. */
+      target_reps: number | null
+      achieved_reps: number | null
+      /** @description `used` when she took the suggested load, `kept` when she went on as she was; null when she answered nothing or there was no load to answer about. */
+      answer: ('used' | 'kept') | null
+    }
+    SessionTipList: {
+      tips: components['schemas']['SessionTip'][]
+    }
+    /** @description What the assistant advised, as whoever attends her reads it. */
+    ClientSessionTip: {
+      movement_id: components['schemas']['Uuid']
+      movement_name: string
+      kind: components['schemas']['SessionTipKind']
+      /** @description Working sets of the exercise done when it was said; 0 as it starts. */
+      after_set: number
+      /** @description The load it is about. */
+      load_value: number
+      /** @description The load it suggests, in the same unit: higher in `start` and `raise`, lower in `lower`, and null in the others. */
+      suggested_load_value: number | null
+      load_unit_code: components['schemas']['MassUnit']
+      /** @description What the routine asks of the set; null when it asks nothing. */
+      target_reps: number | null
+      achieved_reps: number | null
+      /** @description `used` when she took the suggested load, `kept` when she went on as she was; null when she answered nothing or there was no load to answer about. */
+      answer: ('used' | 'kept') | null
+    }
+    ClientSessionTipList: {
+      data: components['schemas']['ClientSessionTip'][]
+    }
+    /** @description What a device advises with. Empty lists and nothing else when not `enabled`. */
+    SessionTipContext: {
+      enabled: boolean
+      /** @description Whether a professional manages the plan: a load is then never suggested above the one the routine asks for. */
+      managed: boolean
+      /** @description She declared something that hurts without saying where; no load goes up. */
+      hold_everything: boolean
+      /** @description Codes of the muscles whose exercises do not go up while she declares something that hurts. What she declared is not here. */
+      held_muscles: string[]
+      /** @description The exercises of the session she lifted a load in before. */
+      movements: components['schemas']['SessionTipMovement'][]
+    }
+    SessionTipMovement: {
+      movement_id: components['schemas']['Uuid']
+      /** Format: date-time */
+      last_trained_at: string
+      /** @description The sets of the last time, without warmups or drop sets, in their order. */
+      last_sets: {
+        load_value: number
+        load_unit_code: components['schemas']['MassUnit']
+        reps: number
+      }[]
+      /** @description The most repetitions she did with a load, the heaviest first, leaving out a load a heavier one matched. In kilograms, whatever unit she lifted in. */
+      best_sets: {
+        load_kg: number
+        reps: number
+      }[]
+    }
     IntelligenceMute: {
       signal_kind: components['schemas']['IntelligenceSignalKind']
       /** Format: date-time */
@@ -26987,6 +27111,72 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  getSessionTipContext: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        executionId: components['parameters']['ExecutionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What to advise with, or that nothing is to be advised */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SessionTipContext']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  putSessionTips: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        executionId: components['parameters']['ExecutionId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionTipList']
+      }
+    }
+    responses: {
+      /** @description Kept, or kept before by the same command */
+      204: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          'Idempotent-Replay': components['headers']['IdempotentReplay']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      415: components['responses']['UnsupportedMediaType']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   listIntelligenceMutes: {
     parameters: {
       query?: never
@@ -27646,6 +27836,36 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['IntelligenceClientState']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['ScopeRequired']
+      404: components['responses']['NotFound']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  listClientSessionTips: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+        personId: components['parameters']['PersonId']
+        executionId: components['parameters']['ExecutionId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What was advised in the session, in its order */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ClientSessionTipList']
         }
       }
       400: components['responses']['BadRequest']

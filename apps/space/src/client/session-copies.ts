@@ -15,11 +15,14 @@ import { Directory, File, Paths } from 'expo-file-system'
 import { isMassUnit, type MassUnit } from '../units/units'
 import type { WorkingExercise } from './session-form'
 import type { KeptSession } from './session-sync'
+import type { SessionTip } from './session-tips'
 
 export interface SessionCopy {
   readonly exercises: readonly WorkingExercise[]
   /** The unit the weights were typed in, which the profile may have changed since. */
   readonly unit: MassUnit
+  /** What the assistant said so far, and what she answered. */
+  readonly tips?: readonly SessionTip[] | undefined
 }
 
 export interface PendingCopy {
@@ -103,7 +106,11 @@ function keptFrom(value: unknown): KeptSession<SessionCopy> | undefined {
 
 function copyFrom(value: unknown): SessionCopy | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { exercises, unit } = value as Partial<Record<keyof SessionCopy, unknown>>
+  const { exercises, unit, tips } = value as Partial<Record<keyof SessionCopy, unknown>>
   if (!Array.isArray(exercises) || !isMassUnit(unit)) return undefined
-  return { exercises: exercises as WorkingExercise[], unit }
+  return {
+    exercises: exercises as WorkingExercise[],
+    unit,
+    ...(Array.isArray(tips) ? { tips: tips as SessionTip[] } : {}),
+  }
 }

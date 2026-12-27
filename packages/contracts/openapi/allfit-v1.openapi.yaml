@@ -14325,6 +14325,101 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/intelligence/session-tips/{executionId}:
+    get:
+      tags: [Space Intelligence]
+      operationId: getSessionTipContext
+      x-allfit-operation: OP-ITL-030
+      x-allfit-cache: private, no-store
+      summary: Read what the device needs to advise during a session
+      description: >-
+        HU-SP-136. The advice between two sets is worked out on the device, by a rule
+        and with no model, so that it arrives inside a rest and with no signal. This is
+        what the device cannot know, read once when the session opens: how she did each
+        exercise of it the last time, her best sets, the muscles whose exercises are not
+        to go up while she declares something that hurts, and whether a professional
+        manages the plan.
+
+
+        `enabled` is false, and nothing else of hers is read, without the consent in
+        force, with the assistant off, and in a session of a plan whose gym or
+        professional turned it off: which of them it was is not said. Only a session in
+        progress is advised; any other answers 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: What to advise with, or that nothing is to be advised
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTipContext'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+    put:
+      tags: [Space Intelligence]
+      operationId: putSessionTips
+      x-allfit-operation: OP-ITL-031
+      x-allfit-cache: no-store
+      summary: Keep what the assistant advised in a session and what she answered
+      description: >-
+        HU-SP-136. The whole list, in the order it was said: the last one sent is the
+        one kept. It is taken while the session is in progress and for a day after it
+        ends, because the device may have been without a signal. It changes nothing of
+        the session: a load she used is in her sets.
+
+
+        Whoever attends her reads it where they read the session (`OP-ITL-032`). It goes
+        with the session, with her consent and with her account, and at twelve months.
+        Without the consent in force: 403 `consent-required`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionTipList'
+      responses:
+        '204':
+          description: Kept, or kept before by the same command
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Idempotent-Replay:
+              $ref: '#/components/headers/IdempotentReplay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/intelligence/mutes:
     get:
       tags: [Space Intelligence]
@@ -15219,6 +15314,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntelligenceClientState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ScopeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/clients/{personId}/intelligence/session-tips/{executionId}:
+    get:
+      tags: [Studio Intelligence]
+      operationId: listClientSessionTips
+      x-allfit-operation: OP-ITL-032
+      x-allfit-cache: private-no-store
+      summary: List what the assistant advised a client during one session
+      description: >-
+        HU-STUDIO-096. In the order it was said, with the load it was about, the one it
+        suggested and what she did with it. Empty when it advised nothing.
+
+
+        Read under the same conditions as the session itself (`OP-EXE-018`), and
+        recorded like it before it answers: 403 `scope-required` only when she shares
+        neither training category, and 404 for a session this coach may not see.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: What was advised in the session, in its order
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientSessionTipList'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -33837,6 +33974,202 @@ components:
         - progress
         - nutrition-gap
         - plan-ending
+
+    SessionTipKind:
+      description: >-
+        `start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer
+        before repeating it, and `record` when a best set is within reach.
+      type: string
+      enum: [start, raise, hold, lower, rest, record]
+
+    SessionTip:
+      description: One thing the assistant said during a session.
+      type: object
+      additionalProperties: false
+      required:
+        [movement_id, kind, after_set, load_value, suggested_load_value, load_unit_code, target_reps, achieved_reps, answer]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/SessionTipKind'
+        after_set:
+          description: Working sets of the exercise done when it was said; 0 as it starts.
+          type: integer
+          minimum: 0
+          maximum: 100
+        load_value:
+          description: The load it is about.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999
+        suggested_load_value:
+          description: >-
+            The load it suggests, in the same unit: higher in `start` and `raise`, lower
+            in `lower`, and null in the others.
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 99999
+        load_unit_code:
+          $ref: '#/components/schemas/MassUnit'
+        target_reps:
+          description: What the routine asks of the set; null when it asks nothing.
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9999
+        achieved_reps:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9999
+        answer:
+          description: >-
+            `used` when she took the suggested load, `kept` when she went on as she was;
+            null when she answered nothing or there was no load to answer about.
+          oneOf:
+            - type: string
+              enum: [used, kept]
+            - type: 'null'
+
+    SessionTipList:
+      type: object
+      additionalProperties: false
+      required: [tips]
+      properties:
+        tips:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SessionTip'
+
+    ClientSessionTip:
+      description: What the assistant advised, as whoever attends her reads it.
+      type: object
+      additionalProperties: false
+      required:
+        [movement_id, movement_name, kind, after_set, load_value, suggested_load_value, load_unit_code, target_reps, achieved_reps, answer]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        movement_name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SessionTipKind'
+        after_set:
+          description: Working sets of the exercise done when it was said; 0 as it starts.
+          type: integer
+          minimum: 0
+          maximum: 100
+        load_value:
+          description: The load it is about.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999
+        suggested_load_value:
+          description: >-
+            The load it suggests, in the same unit: higher in `start` and `raise`, lower
+            in `lower`, and null in the others.
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 99999
+        load_unit_code:
+          $ref: '#/components/schemas/MassUnit'
+        target_reps:
+          description: What the routine asks of the set; null when it asks nothing.
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9999
+        achieved_reps:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9999
+        answer:
+          description: >-
+            `used` when she took the suggested load, `kept` when she went on as she was;
+            null when she answered nothing or there was no load to answer about.
+          oneOf:
+            - type: string
+              enum: [used, kept]
+            - type: 'null'
+
+    ClientSessionTipList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ClientSessionTip'
+
+    SessionTipContext:
+      description: What a device advises with. Empty lists and nothing else when not `enabled`.
+      type: object
+      additionalProperties: false
+      required: [enabled, managed, hold_everything, held_muscles, movements]
+      properties:
+        enabled:
+          type: boolean
+        managed:
+          description: >-
+            Whether a professional manages the plan: a load is then never suggested above
+            the one the routine asks for.
+          type: boolean
+        hold_everything:
+          description: She declared something that hurts without saying where; no load goes up.
+          type: boolean
+        held_muscles:
+          description: >-
+            Codes of the muscles whose exercises do not go up while she declares
+            something that hurts. What she declared is not here.
+          type: array
+          items:
+            type: string
+        movements:
+          description: The exercises of the session she lifted a load in before.
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionTipMovement'
+
+    SessionTipMovement:
+      type: object
+      additionalProperties: false
+      required: [movement_id, last_trained_at, last_sets, best_sets]
+      properties:
+        movement_id:
+          $ref: '#/components/schemas/Uuid'
+        last_trained_at:
+          type: string
+          format: date-time
+        last_sets:
+          description: The sets of the last time, without warmups or drop sets, in their order.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [load_value, load_unit_code, reps]
+            properties:
+              load_value:
+                type: number
+              load_unit_code:
+                $ref: '#/components/schemas/MassUnit'
+              reps:
+                type: integer
+        best_sets:
+          description: >-
+            The most repetitions she did with a load, the heaviest first, leaving out a
+            load a heavier one matched. In kilograms, whatever unit she lifted in.
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [load_kg, reps]
+            properties:
+              load_kg:
+                type: number
+              reps:
+                type: integer
 
     IntelligenceMute:
       type: object

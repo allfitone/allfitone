@@ -24,6 +24,8 @@ import {
   type IntelligenceProposal,
   type IntelligenceProposalState,
   type MealSuggestion,
+  type SessionTip,
+  type SessionTipContext,
   type SuggestedMeal,
   type WeeklySummary,
 } from '../domain/index.js'
@@ -257,6 +259,34 @@ const added: SuggestedMeal = {
   applied_scopes: [],
 }
 
+const EXECUTION = '019f1400-0000-7000-8000-000000000701'
+const MOVEMENT = '019f1400-0000-7000-8000-000000000301'
+const advising: SessionTipContext = {
+  enabled: true,
+  managed: true,
+  hold_everything: false,
+  held_muscles: ['shoulders', 'whole_body'],
+  movements: [
+    {
+      movement_id: MOVEMENT,
+      last_trained_at: '2026-12-20T15:00:00.654321+00:00',
+      last_sets: [{ load_value: 60, load_unit_code: 'kg', reps: 8 }],
+      best_sets: [{ load_kg: 60, reps: 9 }],
+    },
+  ],
+}
+const lowered: SessionTip = {
+  movement_id: MOVEMENT,
+  kind: 'lower',
+  after_set: 2,
+  load_value: 60,
+  suggested_load_value: 55,
+  load_unit_code: 'kg',
+  target_reps: 8,
+  achieved_reps: 6,
+  answer: 'used',
+}
+
 function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails = false): Hono {
   const service: SpaceIntelligenceService = {
     readConsent: async () => nothing,
@@ -283,6 +313,8 @@ function harness(overrides: Partial<SpaceIntelligenceService> = {}, actorFails =
     }),
     readMyMemory: async () => memory,
     forgetMyProposal: async () => ({ replayed: false }),
+    readSessionTips: async () => advising,
+    keepSessionTips: async () => ({ replayed: false }),
     ...overrides,
   }
   const actors: SpaceActorResolver = {
@@ -357,6 +389,8 @@ describe('the Space intelligence surface honours the contract', () => {
       'OP-ITL-024 GET /space/v1/intelligence/changes',
       'OP-ITL-028 POST /space/v1/intelligence/meal-suggestions',
       'OP-ITL-029 POST /space/v1/intelligence/meal-suggestions/{suggestionId}/meal',
+      'OP-ITL-030 GET /space/v1/intelligence/session-tips/{executionId}',
+      'OP-ITL-031 PUT /space/v1/intelligence/session-tips/{executionId}',
     ])
   })
 
@@ -384,6 +418,8 @@ describe('the Space intelligence surface honours the contract', () => {
       ['PUT', `/notes/${NOTE}/reaction`],
       ['GET', '/memory'],
       ['DELETE', `/proposals/${PROPOSAL}`],
+      ['GET', `/session-tips/${EXECUTION}`],
+      ['PUT', `/session-tips/${EXECUTION}`],
     ] as const) {
       const response = await send(harness(), method, path, {})
       expect(response.status).toBe(401)
@@ -1556,5 +1592,99 @@ describe('the meal the assistant puts together, on the Space surface (HU-SP-135)
     expect(await refusal('22023')).toBe('422 validation-failed')
     expect(await refusal('42501')).toBe('403 forbidden')
     expect(await refusal('XX000')).toBe('503 upstream-unavailable')
+  })
+})
+
+describe('what is said between two sets (OP-ITL-030, OP-ITL-031)', () => {
+  const PATH = `/session-tips/${EXECUTION}`
+
+  test('T-ITL-API-90 the device reads what to advise with, for the person of the token', async () => {
+    let asked: unknown
+    const app = harness({
+      readSessionTips: async (input) => {
+        asked = input
+        return advising
+      },
+    })
+    const response = await send(app, 'GET', PATH, authorized)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    const body = await response.json()
+    assertMatchesContract('SessionTipContext', body)
+    expect(body).toEqual(advising)
+    expect(asked).toEqual({ personId: PERSON, executionId: EXECUTION })
+    expect((await send(app, 'GET', '/session-tips/nope', authorized)).status).toBe(400)
+    expect((await send(app, 'GET', `${PATH}?all=1`, authorized)).status).toBe(400)
+  })
+
+  test('T-ITL-API-91 the whole list is kept, and a repeated command says so', async () => {
+    const kept: unknown[] = []
+    const record: SessionTip = {
+      ...lowered,
+      kind: 'record',
+      suggested_load_value: null,
+      target_reps: null,
+      achieved_reps: null,
+      answer: null,
+    }
+    const app = harness({
+      keepSessionTips: async ({ personId, executionId, tips }) => {
+        kept.push({ personId, executionId, tips })
+        return { replayed: kept.length > 1 }
+      },
+    })
+    const body = { tips: [lowered, record] }
+    assertMatchesContract('SessionTipList', body)
+    const first = await send(app, 'PUT', PATH, json, body)
+    expect([first.status, first.headers.get('idempotent-replay')]).toEqual([204, null])
+    const second = await send(app, 'PUT', PATH, json, body)
+    expect([second.status, second.headers.get('idempotent-replay')]).toEqual([204, 'true'])
+    expect(kept[0]).toEqual({ personId: PERSON, executionId: EXECUTION, tips: [lowered, record] })
+    expect((await send(app, 'PUT', PATH, json, { tips: [] })).status).toBe(204)
+  })
+
+  test('T-ITL-API-92 a list with one that is not a tip is refused whole', async () => {
+    const app = harness({
+      keepSessionTips: async () => {
+        throw new Error('nothing malformed reaches the service')
+      },
+    })
+    for (const wrong of [
+      { ...lowered, movement_id: 'x' },
+      { ...lowered, kind: 'faster' },
+      { ...lowered, after_set: 1.5 },
+      { ...lowered, load_value: 0 },
+      { ...lowered, load_unit_code: 'st' },
+      { ...lowered, suggested_load_value: 65 },
+      { ...lowered, suggested_load_value: 59.999 },
+      { ...lowered, kind: 'raise' },
+      { ...lowered, kind: 'hold' },
+      { ...lowered, kind: 'hold', suggested_load_value: null },
+      { ...lowered, target_reps: 0 },
+      { ...lowered, achieved_reps: -1 },
+      { ...lowered, answer: 'maybe' },
+      { ...lowered, note: 'x' },
+      null,
+    ]) {
+      const response = await send(app, 'PUT', PATH, json, { tips: [lowered, wrong] })
+      expect(response.status).toBe(400)
+    }
+    const many = Array.from({ length: 101 }, () => lowered)
+    expect((await send(app, 'PUT', PATH, json, { tips: many })).status).toBe(400)
+    expect((await send(app, 'PUT', PATH, commanded, { tips: [] })).status).toBe(415)
+  })
+
+  test('T-ITL-API-93 her consent and a session that is not hers refuse as what they are', async () => {
+    const refusing = (error: Error) =>
+      harness({
+        keepSessionTips: async () => {
+          throw error
+        },
+      })
+    const consent = await send(refusing(new ConsentRequired()), 'PUT', PATH, json, { tips: [] })
+    expect([consent.status, await code(consent)]).toEqual([403, 'consent-required'])
+    const missing = Object.assign(new Error('no session'), { code: 'P0002' })
+    const gone = await send(refusing(missing), 'PUT', PATH, json, { tips: [] })
+    expect([gone.status, await code(gone)]).toEqual([404, 'not-found'])
   })
 })
