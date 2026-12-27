@@ -449,8 +449,8 @@ describe('the marks of a client’s closed week', () => {
   })
 })
 
-describe('the team by role, one mark per member', () => {
-  test('names each role and counts its marks, in the order the server sent', () => {
+describe('the team by role', () => {
+  test('names each role and counts who holds it, in the order the server sent', () => {
     expect(
       teamRoles([
         { role_code: 'coach', count: 8 },
@@ -458,18 +458,10 @@ describe('the team by role, one mark per member', () => {
         { role_code: 'physiotherapist', count: 1 },
       ]),
     ).toEqual([
-      { role_code: 'coach', name: 'Coach', count: 8, marks: 8 },
-      { role_code: 'admin', name: 'Administrador', count: 3, marks: 3 },
-      { role_code: 'physiotherapist', name: 'physiotherapist', count: 1, marks: 1 },
+      { id: 'coach', label: 'Coach', value: 8 },
+      { id: 'admin', label: 'Administrador', value: 3 },
+      { id: 'physiotherapist', label: 'physiotherapist', value: 1 },
     ])
-  })
-
-  // Past what can be counted at a glance the number stands alone, never a capped row.
-  test('draws no marks for a role too large to count, and still says how many', () => {
-    expect(teamRoles([{ role_code: 'coach', count: 22 }])).toEqual([
-      { role_code: 'coach', name: 'Coach', count: 22, marks: 0 },
-    ])
-    expect(teamRoles([{ role_code: 'coach', count: 21 }])[0]?.marks).toBe(21)
   })
 
   test('is empty when the server sent no roles', () => {

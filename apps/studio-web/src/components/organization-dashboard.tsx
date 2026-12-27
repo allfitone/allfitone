@@ -1,7 +1,16 @@
 'use client'
 
+import { BarList } from '@allfitone/react/components/bar-list'
 import { buttonVariants } from '@allfitone/react/components/button'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@allfitone/react/components/card'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { useQuery } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -51,10 +60,12 @@ export function OrganizationDashboard() {
     <div data-today-panel="dashboard">
       <header data-today-top>
         <div data-today-lead>
-          <p data-today-day>
+          <Text size="xs" color="secondary">
             <time dateTime={today.generated_at}>{dayName(today.generated_at)}</time>
-          </p>
-          <h2 data-today-hello>Cómo va la organización</h2>
+          </Text>
+          <Text as="h2" role="control" size="2xl">
+            Cómo va la organización
+          </Text>
         </div>
         <Link
           href={`/organizations/${organizationId}`}
@@ -75,56 +86,43 @@ export function OrganizationDashboard() {
       {team ? <TeamState notice={team} organizationId={organizationId} /> : null}
 
       {!hasIndicators && !team ? (
-        <p data-today-indicator-nothing>Tu rol no abre indicadores de esta organización.</p>
+        <Text size="sm" color="muted">
+          Tu rol no abre indicadores de esta organización.
+        </Text>
       ) : null}
     </div>
   )
 }
 
-/**
- * How the team divides by role: one mark per member under each, the names and
- * counts in text, so the marks add nothing a reader of the text is missing.
- */
+/** How the team divides by role, drawn like the clients of each professional. */
 function TeamState({ notice, organizationId }: { notice: TodayTeam; organizationId: string }) {
   const href = noticeHref(notice.link, organizationId)
   const roles = teamRoles(notice.by_role)
 
   return (
-    <section data-today-state aria-labelledby="today-team-heading">
-      <div data-today-state-head>
-        <h2 id="today-team-heading" data-today-state-title>
+    <Card role="region" aria-labelledby="today-team-heading" data-today-state>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2} id="today-team-heading">
           Tu equipo
-        </h2>
+        </CardTitle>
         {href ? (
-          <Link
-            href={href}
-            data-slot="button"
-            data-variant="outline"
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Ver equipo
-          </Link>
+          <CardAction>
+            <Link
+              href={href}
+              data-slot="button"
+              data-variant="outline"
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              Ver equipo
+            </Link>
+          </CardAction>
         ) : null}
-      </div>
+      </CardHeader>
       {roles.length > 0 ? (
-        <ul data-today-roles>
-          {roles.map((role) => (
-            <li key={role.role_code} data-today-role>
-              <span data-today-role-name>
-                <strong data-today-role-count>{role.count}</strong> {role.name}
-              </span>
-              {role.marks > 0 ? (
-                <span data-today-ticks="role" aria-hidden="true">
-                  {Array.from({ length: role.marks }, (_, index) => (
-                    // Position is identity here: the marks are a count.
-                    <span key={index} data-today-tick="logged" />
-                  ))}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <CardContent>
+          <BarList aria-label="Integrantes por rol" items={roles} data-today-roles />
+        </CardContent>
       ) : null}
-    </section>
+    </Card>
   )
 }

@@ -1,7 +1,16 @@
 'use client'
 
 import { BarList } from '@allfitone/react/components/bar-list'
+import { buttonVariants } from '@allfitone/react/components/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@allfitone/react/components/card'
 import { AreaChart, BarChart } from '@allfitone/react/components/chart'
+import { Text } from '@allfitone/react/components/text'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -41,8 +50,8 @@ const PLOT_HEIGHT = 320
  * not open is absent from the answer, so it has no panel; nothing here decides
  * who sees what. The same rule the notices follow, for the same reason.
  *
- * **Ruled, never lifted.** These are states: nothing here waits on anybody, and
- * none of it makes the day non-empty. The raised cards stay with what does.
+ * These are states: nothing here waits on anybody, and none of it makes the day
+ * non-empty.
  *
  * Every panel says in words what it would have drawn when there is nothing to
  * draw. A chart of empty axes reads as a broken one.
@@ -162,7 +171,13 @@ function ProfessionalLoad({
         <>
           <BarList aria-label="Clientes por profesional" items={rows} />
           {hidden > 0 ? (
-            <Link href={`/organizations/${organizationId}/team`} data-today-indicator-more>
+            <Link
+              href={`/organizations/${organizationId}/team`}
+              data-today-indicator-more
+              data-slot="button"
+              data-variant="link"
+              className={buttonVariants({ variant: 'link', size: 'sm' })}
+            >
               y {hidden} más
             </Link>
           ) : null}
@@ -189,19 +204,23 @@ function Indicator({
   const heading = `today-indicator-${slot}`
 
   return (
-    <section data-today-indicator={slot} aria-labelledby={heading}>
-      <div data-today-indicator-head>
-        <h2 id={heading} data-today-state-title>
+    <Card role="region" aria-labelledby={heading} data-today-indicator={slot}>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2} id={heading}>
           {title}
-        </h2>
-        <p data-today-indicator-note>{note}</p>
-      </div>
-      {children}
-    </section>
+        </CardTitle>
+        <CardDescription>{note}</CardDescription>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   )
 }
 
 /** Said in place of a drawing that would have had nothing in it. */
 function Nothing({ children }: { children: string }) {
-  return <p data-today-indicator-nothing>{children}</p>
+  return (
+    <Text size="sm" color="muted">
+      {children}
+    </Text>
+  )
 }

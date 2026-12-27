@@ -3,9 +3,18 @@
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { AssistantMark } from '@allfitone/react/components/assistant-mark'
 import { Avatar, AvatarFallback } from '@allfitone/react/components/avatar'
+import { Badge } from '@allfitone/react/components/badge'
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import { Card, CardContent } from '@allfitone/react/components/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@allfitone/react/components/empty'
 import { Skeleton } from '@allfitone/react/components/skeleton'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon, type IconName } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -105,14 +114,14 @@ export function OrganizationWorkspace() {
     <div data-today-panel="home">
       <header data-today-top>
         <div data-today-lead>
-          <p data-today-day>
+          <Text size="xs" color="secondary">
             <time dateTime={today.generated_at}>{dayName(today.generated_at)}</time>
-          </p>
-          <h2 id="today-heading" data-today-hello>
+          </Text>
+          <Text as="h2" id="today-heading" role="control" size="2xl" data-today-hello>
             {calm
               ? 'Todo al día'
               : `Hoy tienes ${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`}
-          </h2>
+          </Text>
         </div>
         <Link
           href={dashboardPath(organizationId)}
@@ -129,24 +138,26 @@ export function OrganizationWorkspace() {
 
       <section data-today-inbox aria-labelledby="today-inbox-heading">
         <div data-today-inbox-head>
-          <h2 id="today-inbox-heading" data-today-inbox-title>
+          <Text as="h2" id="today-inbox-heading" role="control">
             Pendientes
-          </h2>
-          <p data-today-inbox-note>Solo lo que tu rol te permite resolver</p>
+          </Text>
+          <Text size="sm" color="muted">
+            Solo lo que tu rol te permite resolver
+          </Text>
         </div>
 
         {calm ? (
-          <div data-today-calm>
-            <span data-today-calm-icon aria-hidden="true">
-              <FoundationIcon name="check" decorative />
-            </span>
-            <div data-today-calm-text>
-              <strong>Nada espera por ti ahora</strong>
-              <span>
+          <Empty data-today-calm>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <FoundationIcon name="check" decorative />
+              </EmptyMedia>
+              <EmptyTitle>Nada espera por ti ahora</EmptyTitle>
+              <EmptyDescription>
                 Cuando una invitación, un vínculo o una sesión necesite tu atención aparecerá acá.
-              </span>
-            </div>
-          </div>
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <>
             <NoticeGroup
@@ -164,10 +175,12 @@ export function OrganizationWorkspace() {
               organizationId={organizationId}
             />
             {groups.clear.length > 0 ? (
-              <p data-today-clear>
+              <div data-today-clear>
                 <FoundationIcon name="check" size="sm" decorative />
-                Sin {joinSpanish(groups.clear.map((kind) => CLEAR_WORDS[kind]))}.
-              </p>
+                <Text size="sm" color="muted">
+                  Sin {joinSpanish(groups.clear.map((kind) => CLEAR_WORDS[kind]))}.
+                </Text>
+              </div>
             ) : null}
           </>
         )}
@@ -207,20 +220,21 @@ export function TodayMetrics({ today }: { today: StudioToday }) {
           muted={clients === 0}
           bars={started.map((value) => (mostStarted > 0 ? (value / mostStarted) * 100 : 0))}
           detail={
-            clients === 0 && (!month || month.started + month.ended === 0) ? (
-              'Aparecen cuando alguien acepte una invitación.'
-            ) : month ? (
-              <>
-                <Delta value={month.net}>
-                  {month.net === 0 ? 'Sin cambios este mes' : `${signed(month.net)} este mes`}
-                </Delta>
-                {`${month.started} ${month.started === 1 ? 'alta' : 'altas'} · ${month.ended} ${
-                  month.ended === 1 ? 'baja' : 'bajas'
-                }`}
-              </>
-            ) : (
-              'Con un profesional asignado o esperando uno.'
-            )
+            clients === 0 && (!month || month.started + month.ended === 0)
+              ? 'Aparecen cuando alguien acepte una invitación.'
+              : month
+                ? `${month.started} ${month.started === 1 ? 'alta' : 'altas'} · ${month.ended} ${
+                    month.ended === 1 ? 'baja' : 'bajas'
+                  }`
+                : 'Con un profesional asignado o esperando uno.'
+          }
+          change={
+            month && (clients > 0 || month.started + month.ended > 0)
+              ? {
+                  value: month.net,
+                  words: month.net === 0 ? 'Sin cambios este mes' : `${signed(month.net)} este mes`,
+                }
+              : null
           }
         />
       ) : null}
@@ -232,16 +246,14 @@ export function TodayMetrics({ today }: { today: StudioToday }) {
           muted={adherence.rate === null}
           bars={weeks.map((week) => week.rate)}
           detail={
-            adherence.rate === null ? (
-              'Sin sesiones planeadas en la última semana.'
-            ) : (
-              <>
-                {adherence.change !== null ? (
-                  <Delta value={adherence.change}>{`${signed(adherence.change)} pts`}</Delta>
-                ) : null}
-                sesiones registradas de las planeadas
-              </>
-            )
+            adherence.rate === null
+              ? 'Sin sesiones planeadas en la última semana.'
+              : 'sesiones registradas de las planeadas'
+          }
+          change={
+            adherence.rate !== null && adherence.change !== null
+              ? { value: adherence.change, words: `${signed(adherence.change)} pts` }
+              : null
           }
         />
       ) : null}
@@ -256,6 +268,7 @@ function Metric({
   muted,
   bars,
   detail,
+  change,
   hero = false,
 }: {
   slot: string
@@ -263,32 +276,40 @@ function Metric({
   value: string
   muted: boolean
   bars: readonly (number | null)[]
-  detail: ReactNode
+  detail: string
+  /** Up is the only movement given a colour; the words say the rest. */
+  change: { value: number; words: string } | null
   hero?: boolean
 }) {
   return (
-    <article
-      data-today-metric={slot}
-      data-today-metric-hero={hero ? '' : undefined}
-      // The hero carries the sidebar's ink, so its tokens resolve to dark values.
-      data-afo-theme={hero ? 'dark' : undefined}
-    >
-      <p data-today-metric-label>{label}</p>
-      <strong data-today-metric-value data-today-metric-muted={muted ? '' : undefined}>
-        {value}
-      </strong>
-      <MiniBars values={bars} />
-      <p data-today-metric-detail>{detail}</p>
-    </article>
-  )
-}
-
-/** Up is the only movement given a colour; the words say the rest. */
-function Delta({ value, children }: { value: number; children: string }) {
-  return (
-    <span data-today-metric-delta data-today-metric-delta-up={value > 0 ? '' : undefined}>
-      {children}
-    </span>
+    // The first figure stands out on a light page: its tokens resolve to dark values.
+    <Card role="article" data-today-metric={slot} data-afo-theme={hero ? 'dark' : undefined}>
+      <CardContent data-today-metric-body>
+        <Text role="eyebrow" size="xs" color="secondary" uppercase>
+          {label}
+        </Text>
+        <div data-today-metric-figure>
+          <Text
+            as="strong"
+            role="data"
+            size="4xl"
+            color={muted ? 'muted' : 'primary'}
+            data-today-metric-value
+          >
+            {value}
+          </Text>
+          <MiniBars values={bars} />
+        </div>
+        <div data-today-metric-detail>
+          {change ? (
+            <Badge variant={change.value > 0 ? 'success' : 'secondary'}>{change.words}</Badge>
+          ) : null}
+          <Text as="span" size="xs" color="muted">
+            {detail}
+          </Text>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -338,9 +359,9 @@ function NoticeGroup({
 
   return (
     <div data-today-group={group} role="group" aria-labelledby={heading}>
-      <p id={heading} data-today-group-label>
+      <Text id={heading} role="control" size="xs" color="muted">
         {label}
-      </p>
+      </Text>
       {kinds.map((kind) => (
         <Notice key={kind} kind={kind} notices={notices} organizationId={organizationId} />
       ))}
@@ -670,6 +691,7 @@ function NoticeCard({
 }) {
   return (
     <Card
+      size="sm"
       data-today-notice
       data-today-notice-slot={slot}
       data-today-notice-waiting={waiting ? '' : undefined}
@@ -679,10 +701,12 @@ function NoticeCard({
           {mark ?? (icon ? <FoundationIcon name={icon} decorative /> : null)}
         </span>
         <div data-today-notice-text>
-          <h3 data-today-notice-title>
-            <strong data-today-notice-count>{count}</strong> {count === 1 ? one : many}
-          </h3>
-          <p data-today-notice-note>{note}</p>
+          <Text as="h3" role="control" size="sm" data-today-notice-title>
+            {count} {count === 1 ? one : many}
+          </Text>
+          <Text size="xs" color="secondary" data-today-notice-note>
+            {note}
+          </Text>
         </div>
         {action}
         <ul data-today-chips>{children}</ul>
@@ -752,7 +776,13 @@ function Remainder({ count, href }: { count: number; href: string | null }) {
 /** The one way into a notice's register, as a text link with its arrow. */
 function NoticeAction({ href, children }: { href: string; children: string }) {
   return (
-    <Link href={href} data-today-notice-action>
+    <Link
+      href={href}
+      data-today-notice-action
+      data-slot="button"
+      data-variant="link"
+      className={buttonVariants({ variant: 'link', size: 'sm' })}
+    >
       {children}
       <FoundationIcon name="forward" size="sm" decorative />
     </Link>

@@ -733,7 +733,6 @@
 [data-ownership-invitation-summary] dt,
 [data-team-member-facts] dt,
 [data-client-facts] dt,
-[data-billing-figure] dt,
 [data-plan-section-title],
 [data-billing-consequence] h3,
 [data-authorized-scope-facts] dt,
@@ -961,22 +960,6 @@
   gap: var(--afo-space-0-5);
 }
 
-[data-today-day] {
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-font-weight-semibold);
-}
-
-/* The page's lead line, in body type: at 36px of display it outweighed
-   everything under it. Only the figures keep the display face. */
-[data-today-hello] {
-  font-family: var(--afo-font-family-body);
-  font-size: var(--afo-font-size-2xl);
-  font-weight: var(--afo-font-weight-semibold);
-  line-height: var(--afo-line-height-tight);
-  text-wrap: balance;
-}
-
 /* Two figures share a line while each has 20rem, and stack below that. */
 [data-today-metrics] {
   display: grid;
@@ -985,50 +968,18 @@
   gap: var(--afo-space-4);
 }
 
-[data-today-metric] {
-  position: relative;
+[data-today-metric-body] {
   display: grid;
   min-width: 0;
-  overflow: hidden;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--afo-space-1) var(--afo-space-4);
-  padding: var(--afo-space-4);
-  border-radius: var(--afo-radius-lg);
-  background: var(--afo-color-background-surface);
-  box-shadow: var(--afo-shadow-sm);
-  color: var(--afo-color-text-primary);
+  gap: var(--afo-space-3);
 }
 
-/* The first figure carries the sidebar's ink, once. `data-afo-theme="dark"`
-   sits on it, so every token inside resolves to its dark value. */
-[data-today-metric-hero] {
-  background: var(--afo-gradient-surface-deep);
-  box-shadow: var(--afo-shadow-card);
-}
-
-[data-today-metric-label],
-[data-today-metric-detail] {
-  grid-column: 1 / -1;
-}
-
-[data-today-metric-label] {
-  color: var(--afo-color-text-secondary);
-  font-size: 0.8125rem;
-  font-weight: var(--afo-font-weight-bold);
-}
-
-/* Tabular, so the figure keeps its width from one day to the next. */
-[data-today-metric-value] {
-  font-family: var(--afo-font-family-display);
-  font-size: var(--afo-font-size-4xl);
-  font-weight: var(--afo-font-weight-bold);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--afo-line-height-display);
-}
-
-[data-today-metric-muted] {
-  color: var(--afo-color-text-muted);
+[data-today-metric-figure] {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--afo-space-4);
 }
 
 [data-today-metric-bars] {
@@ -1100,27 +1051,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--afo-space-2);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
-}
-
-[data-today-metric-delta] {
-  display: inline-flex;
-  padding: var(--afo-space-0-5) var(--afo-space-2);
-  border-radius: var(--afo-radius-pill);
-  background: var(--afo-color-background-surface-muted);
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-font-weight-extrabold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* No tint behind the rise: on a light card the success text over its own tint
-   fell to 4.39:1. On the card's surface it clears AA in both themes. */
-[data-today-metric-delta-up] {
-  padding-inline: 0;
-  background: none;
-  color: var(--afo-color-text-success);
 }
 
 [data-today-inbox],
@@ -1128,6 +1058,10 @@
   display: grid;
   min-width: 0;
   gap: var(--afo-space-3);
+}
+
+[data-today-group] {
+  padding-block-start: var(--afo-space-2);
 }
 
 [data-today-inbox-head] {
@@ -1139,32 +1073,6 @@
   gap: var(--afo-space-1) var(--afo-space-3);
 }
 
-[data-today-inbox-title] {
-  font-size: var(--afo-font-size-md);
-  font-weight: var(--afo-font-weight-extrabold);
-}
-
-[data-today-inbox-note],
-[data-today-group-label] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-}
-
-[data-today-group-label] {
-  padding-block-start: var(--afo-space-2);
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-font-weight-extrabold);
-}
-
-/* Each notice is a card of its own, lifted by its shadow and not ruled: the
-   border is painted in the surface so it disappears without being removed. */
-[data-today-notice] {
-  padding-block: var(--afo-space-3);
-  border-radius: var(--afo-radius-lg);
-  border-color: var(--afo-color-background-surface);
-  box-shadow: var(--afo-shadow-sm);
-}
-
 [data-today-notice-body] {
   display: grid;
   min-width: 0;
@@ -1173,8 +1081,7 @@
   gap: var(--afo-space-1) var(--afo-space-3);
 }
 
-[data-today-notice-icon],
-[data-today-calm-icon] {
+[data-today-notice-icon] {
   display: grid;
   flex: none;
   block-size: 2rem;
@@ -1205,38 +1112,9 @@
   gap: var(--afo-space-0-5);
 }
 
-[data-today-notice-title] {
-  font-size: var(--afo-font-size-sm);
-  font-weight: var(--afo-font-weight-bold);
-  line-height: var(--afo-line-height-tight);
-  text-wrap: pretty;
-}
-
-[data-today-notice-count] {
-  font-variant-numeric: tabular-nums;
-}
-
-/* 13px, between the scale's 12 and 14: the reference's supporting line. */
-[data-today-notice-note] {
-  color: var(--afo-color-text-secondary);
-  font-size: 0.8125rem;
-  text-wrap: pretty;
-}
-
+/* A link button brings its own side padding; its arrow ends where the card does. */
 [data-today-notice-action] {
-  display: inline-flex;
-  min-block-size: 2.75rem;
-  align-items: center;
-  gap: var(--afo-space-1);
-  color: var(--afo-color-text-accent);
-  font-size: 0.8125rem;
-  font-weight: var(--afo-font-weight-bold);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-[data-today-notice-action]:hover {
-  text-decoration: underline;
+  margin-inline-end: -0.875rem;
 }
 
 [data-today-chips] {
@@ -1286,8 +1164,7 @@
   background: var(--afo-color-accent-tonal);
 }
 
-[data-today-chip-link]:focus-visible,
-[data-today-notice-action]:focus-visible {
+[data-today-chip-link]:focus-visible {
   outline: 2px solid var(--afo-color-focus-ring);
   outline-offset: 2px;
 }
@@ -1323,113 +1200,21 @@
   background: var(--afo-color-accent-tonal);
 }
 
-[data-today-calm] {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--afo-space-4);
-  padding: var(--afo-space-5);
-  border-radius: var(--afo-radius-card);
-  background: var(--afo-color-background-surface-subtle);
-}
-
-[data-today-calm-icon] {
-  background: color-mix(in srgb, var(--afo-color-status-success) 14%, transparent);
-  color: var(--afo-color-text-success);
-}
-
-[data-today-calm-text] {
-  display: grid;
-  min-width: 0;
-  gap: var(--afo-space-0-5);
-}
-
-[data-today-calm-text] > :last-child {
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
-  text-wrap: pretty;
-}
-
 /* What arrived empty, said once on a quiet line instead of a card each. */
 [data-today-clear] {
   display: flex;
   align-items: center;
   gap: var(--afo-space-2);
   padding: var(--afo-space-1);
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 [data-today-clear] > :first-child {
   flex: none;
-  color: var(--afo-color-text-success);
 }
 
-/* The team on the dashboard: a panel like the charts beside it. */
-[data-today-state] {
-  display: grid;
-  min-width: 0;
-  gap: var(--afo-space-5);
-  padding: var(--afo-space-6);
-  border-radius: var(--afo-radius-panel);
-  background: var(--afo-color-background-surface);
-  box-shadow: var(--afo-shadow-sm);
-}
-
-[data-today-state-head] {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--afo-space-3);
-}
-
-[data-today-state-title] {
-  min-width: 0;
-  font-size: var(--afo-font-size-md);
-  font-weight: var(--afo-font-weight-extrabold);
-  line-height: var(--afo-line-height-compact);
-}
-
+/* A handful of roles: given the whole canvas, name and figure part ways. */
 [data-today-roles] {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--afo-space-5) var(--afo-space-6);
-}
-
-[data-today-role] {
-  display: grid;
-  min-width: 0;
-  gap: var(--afo-space-2);
-}
-
-[data-today-role-name] {
-  color: var(--afo-color-text-secondary);
-  font-size: var(--afo-font-size-sm);
-}
-
-[data-today-role-count] {
-  color: var(--afo-color-text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* One mark per member of a role. A grid, so the marks keep their width. */
-[data-today-ticks] {
-  display: grid;
-  max-width: 7rem;
-  flex: none;
-  grid-auto-columns: minmax(2px, 6px);
-  grid-auto-flow: column;
-  align-items: center;
-  gap: 3px;
-}
-
-[data-today-tick] {
-  height: var(--afo-space-5);
-  border-radius: var(--afo-radius-xs);
-  background: var(--afo-color-text-accent);
+  max-width: var(--studio-row-measure);
 }
 
 /* How the organization is doing: one panel per indicator. */
@@ -1443,37 +1228,6 @@
 [data-today-indicators] > * {
   min-width: 0;
   flex: 1 1 25rem;
-}
-
-/* On the surface, because a chart rings its markers in that colour. */
-[data-today-indicator] {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: var(--afo-space-5);
-  padding: var(--afo-space-6);
-  border-radius: var(--afo-radius-panel);
-  background: var(--afo-color-background-surface);
-  box-shadow: var(--afo-shadow-sm);
-}
-
-[data-today-indicator-head] {
-  display: grid;
-  min-width: 0;
-  gap: var(--afo-space-1);
-}
-
-[data-today-indicator-note],
-[data-today-indicator-nothing] {
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
-  text-wrap: pretty;
-}
-
-[data-today-indicator-more] {
-  justify-self: start;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-sm);
 }
 
 /* The shape of what is coming, so nothing jumps when it arrives. */
@@ -2670,40 +2424,22 @@
    the toolbar, the rows and the cards above name both. What follows is only
    what the library has no equal for. */
 
-/* The figures over the list. As many columns as fit, so the four share a line
-   on a laptop and fall to two by two on a phone, where a sum of seven digits
-   would not fit a quarter of the screen. */
+/* The figures over the list: the counts, and beside them what they add up to.
+   They share a line while each has 16rem, and stack below that. */
 [data-billing-summary] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: var(--afo-space-4) var(--afo-space-6);
-  margin: 0;
-  padding: var(--afo-space-4) var(--afo-space-5);
-  border: 1px solid var(--afo-color-border-subtle);
-  border-radius: var(--afo-radius-card);
-  background: var(--afo-color-background-surface);
-}
-
-[data-billing-figure] {
-  display: grid;
+  display: flex;
   min-width: 0;
-  gap: var(--afo-space-1);
+  flex-wrap: wrap;
+  gap: var(--afo-space-4);
 }
 
-/* Tabular, so a count keeps its width when a plan moves from one to another. */
-[data-billing-figure] dd {
-  margin: 0;
-  font-family: var(--afo-font-family-display);
-  font-size: var(--afo-font-size-3xl);
-  font-weight: var(--afo-font-weight-bold);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--afo-line-height-display);
+[data-billing-summary] > * {
+  flex: 1 1 16rem;
 }
 
-@media (max-width: 639px) {
-  [data-billing-figure] dd {
-    font-size: var(--afo-font-size-2xl);
-  }
+/* By its own word and not in equal parts: at 320px a third cut «Terminadas». */
+[data-billing-figure] {
+  flex: 1 1 auto;
 }
 
 /* The states close the row, where the library has its view switch. Under the
@@ -3360,18 +3096,11 @@
   [data-today-notice-action] {
     grid-column: 2;
     justify-self: start;
+    margin-inline: -0.875rem 0;
   }
 
   [data-today-chips] {
     grid-column: 1 / -1;
-  }
-
-  [data-today-hello] {
-    font-size: var(--afo-font-size-xl);
-  }
-
-  [data-today-metric-value] {
-    font-size: var(--afo-font-size-3xl);
   }
 
   /* Same move, same reason, for a cover. Beside a badge reading "Esperando
@@ -3423,26 +3152,9 @@
   padding-block-end: 17rem;
 }
 
-[data-analytics-panel] {
-  display: grid;
-  padding: 16px;
-  gap: 10px;
-  border: 1px solid var(--afo-color-border-default);
-  border-radius: var(--afo-radius-xl);
-  background: var(--afo-color-background-surface);
-  box-shadow: var(--afo-shadow-lg);
-  color: var(--afo-color-text-primary);
-}
-
-[data-analytics-panel] p {
-  font-size: var(--afo-font-size-sm);
-  line-height: var(--afo-line-height-relaxed);
-}
-
 /* A link that stands on its own line in content, rather than inside a sentence
    as `data-legal-link` does: it keeps a 44px target without taking a button's
    horizontal padding, so its text still starts flush with the block above it. */
-[data-analytics-notice-link],
 [data-credential-evidence] {
   display: inline-flex;
   min-height: 44px;
@@ -3463,6 +3175,19 @@
   text-underline-offset: 3px;
 }
 
+[data-analytics-body] {
+  display: grid;
+  gap: 10px;
+}
+
+/* A link button brings its own side padding; its text lines up with the text
+   around it. */
+[data-analytics-notice-link],
+[data-today-indicator-more] {
+  justify-self: start;
+  margin-inline-start: -0.875rem;
+}
+
 [data-analytics-actions] {
   display: flex;
   flex-wrap: wrap;
@@ -3475,13 +3200,13 @@
     padding-block-end: 12rem;
   }
 
-  [data-analytics-panel] {
+  [data-analytics-body] {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: var(--afo-space-4);
   }
 
-  [data-analytics-panel]
+  [data-analytics-body]
     > :is([data-analytics-title], [data-analytics-text], [data-analytics-signal]) {
     grid-column: 1 / -1;
   }
@@ -3496,18 +3221,17 @@
     padding-block-end: 8rem;
   }
 
-  [data-analytics-panel] {
+  [data-analytics-body] {
     grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: var(--afo-space-6);
     row-gap: 2px;
-    padding: 14px 16px 14px 20px;
   }
 
-  [data-analytics-panel] > [data-analytics-title] {
+  [data-analytics-body] > [data-analytics-title] {
     grid-area: 1 / 1;
   }
 
-  [data-analytics-panel] > [data-analytics-text] {
+  [data-analytics-body] > [data-analytics-text] {
     grid-area: 2 / 1;
   }
 
@@ -3519,7 +3243,7 @@
     grid-area: 1 / 3 / 3;
   }
 
-  [data-analytics-panel] > [data-analytics-signal] {
+  [data-analytics-body] > [data-analytics-signal] {
     grid-area: 1 / 3 / 3;
     max-width: 30ch;
   }

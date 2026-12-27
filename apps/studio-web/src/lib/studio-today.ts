@@ -334,29 +334,21 @@ export function weekTicks(
 }
 
 /**
- * The team by role, in the order the server sent it, one mark per member who
- * holds it.
+ * The team by role, in the order the server sent it.
  *
  * The role catalogue is the server's. A code this app has no word for means the
  * catalogue grew, so the code itself stands in — the same answer the client
  * card gives for a category the catalogue did not name.
- *
- * The mark is the one the training notice draws per session, so the panel
- * counts people and sessions in one vocabulary. A role too large to count at a
- * glance keeps its number and draws nothing: a row capped at twenty-one would
- * say twenty-one.
  */
 export function teamRoles(byRole: TodayTeam['by_role']): readonly {
-  readonly role_code: string
-  readonly name: string
-  readonly count: number
-  readonly marks: number
+  readonly id: string
+  readonly label: string
+  readonly value: number
 }[] {
   return byRole.map((role) => ({
-    role_code: role.role_code,
-    name: organizationRoleName(role.role_code),
-    count: role.count,
-    marks: role.count > MOST_TICKS ? 0 : role.count,
+    id: role.role_code,
+    label: organizationRoleName(role.role_code),
+    value: role.count,
   }))
 }
 
