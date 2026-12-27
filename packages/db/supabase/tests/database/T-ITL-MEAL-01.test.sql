@@ -18,7 +18,7 @@
 -- of the day's spend, without which no run here could be closed at all.
 begin;
 
-select plan(62);
+select plan(65);
 
 -- ———————————————————————————————— fixture
 
@@ -174,7 +174,7 @@ create function pg_temp.ask(
 returns jsonb
 language sql
 as $fn$
-  select intelligence.begin_meal_suggestion(p_person, p_zone, p_meal, p_consent, 'meal-suggestion/1',
+  select intelligence.begin_meal_suggestion(p_person, p_zone, p_meal, p_consent, 'meal-suggestion/2',
     pg_temp.key(p_n), pg_temp.command(p_n), decode(repeat('6d', 32), 'hex'))
 $fn$;
 
@@ -195,7 +195,7 @@ returns jsonb
 language sql
 as $fn$
   select jsonb_build_object('local_date', pg_temp.today(), 'meal_type', 'dinner', 'title', p_title,
-    'protein_left_g', 117, 'energy_left_kcal', 1985, 'items', to_jsonb(p_items))
+    'aim', 'protein', 'protein_left_g', 117, 'energy_left_kcal', 1985, 'items', to_jsonb(p_items))
 $fn$;
 
 create function pg_temp.closes(p_person uuid, p_n integer, p_outcome text, p_suggestion jsonb default null)
@@ -220,7 +220,7 @@ $fn$;
 -- ———————————————————————————————— what the migration left
 
 select results_eq(
-  $$ select incumbent, fallback from intelligence.model_for('meal-suggestion', 'meal-suggestion/1') $$,
+  $$ select incumbent, fallback from intelligence.model_for('meal-suggestion', 'meal-suggestion/2') $$,
   $$ values ('bedrock/us.anthropic.claude-sonnet-4-6'::text, null::text) $$,
   'T-ITL-MEAL-44 the model that passed the evaluation answers for the role, with nobody behind it');
 
@@ -246,14 +246,14 @@ insert into intelligence.model_catalog (model, vendor, takes_images, takes_tools
 values ('test/meal-model', 'test', false, false, 3, 15);
 insert into intelligence.model_evaluations (
   role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on)
-values ('meal-suggestion', 'test/meal-model', 'meal-suggestion/1', 20, 19, 0, 0, 0.2, current_date - 1);
+values ('meal-suggestion', 'test/meal-model', 'meal-suggestion/2', 20, 19, 0, 0, 0.2, current_date - 1);
 insert into intelligence.model_routes (role, contract, incumbent)
-values ('meal-suggestion', 'meal-suggestion/1', 'test/meal-model');
+values ('meal-suggestion', 'meal-suggestion/2', 'test/meal-model');
 
 savepoint failed_since;
 insert into intelligence.model_evaluations (
   role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on)
-values ('meal-suggestion', 'test/meal-model', 'meal-suggestion/1', 20, 12, 0, 0, 0.2, current_date);
+values ('meal-suggestion', 'test/meal-model', 'meal-suggestion/2', 20, 12, 0, 0, 0.2, current_date);
 select is(
   pg_temp.ask('019f6d00-0000-7000-8000-000000000001', 1) ->> 'state', 'closed',
   'T-ITL-MEAL-03 an evaluation the model failed since closes it again, with the route untouched');
@@ -311,8 +311,9 @@ select is(
   (:'opened'::jsonb - 'day') || jsonb_build_object('day', (:'opened'::jsonb -> 'day') - 'foods'),
   jsonb_build_object('state', 'opened', 'run_id', pg_temp.command(10), 'model', 'test/meal-model',
     'day', jsonb_build_object('local_date', pg_temp.today(), 'meal_type', 'dinner',
-      'protein_goal_g', 140, 'protein_left_g', 117, 'energy_left_kcal', 1985, 'suggested_today', '[]'::jsonb)),
-  'T-ITL-MEAL-10 her day says what her goal still asks for and the energy it has room for');
+      'goal', '{"protein": {"to_reach": 117, "room": null}, "energy": {"to_reach": null, "room": 1985}}'::jsonb,
+      'suggested_today', '[]'::jsonb)),
+  'T-ITL-MEAL-10 her day says what her goal still asks for and what it has room for');
 
 select is(
   (select jsonb_agg(jsonb_build_array(food->>'name', food->'times', food->'last_grams', food->'portion_grams',
@@ -334,7 +335,7 @@ select is(
      select capability, actor_person_id, subject_person_id, contract, week_starts_on, started_at, outcome, model
      from intelligence.runs where id = pg_temp.command(10)) as run),
   jsonb_build_object('capability', 'meal-suggestion', 'actor_person_id', '019f6d00-0000-7000-8000-000000000001',
-    'subject_person_id', '019f6d00-0000-7000-8000-000000000001', 'contract', 'meal-suggestion/1',
+    'subject_person_id', '019f6d00-0000-7000-8000-000000000001', 'contract', 'meal-suggestion/2',
     'week_starts_on', null, 'outcome', null, 'model', null),
   'T-ITL-MEAL-13 the run is open while the model is asked: who, about whom and under which contract');
 
@@ -349,7 +350,7 @@ select pg_temp.closes('019f6d00-0000-7000-8000-000000000001', 10, 'answered',
 
 select is(
   :'kept'::jsonb - 'id' - 'generated_at',
-  '{"meal_type": "dinner", "title": "Pollo con arroz", "protein_left_g": 117, "added_at": null,
+  '{"meal_type": "dinner", "title": "Pollo con arroz", "aim": "protein", "protein_left_g": 117, "added_at": null,
     "model": "test/meal-model",
     "items": [
       {"position": 1, "name": "Pechuga de la sugerencia", "food_id": "019f6d00-0000-7000-8000-000000000101",
@@ -626,10 +627,36 @@ select is(
   'T-ITL-RLS-26 she reads none of Ana''s suggestions, and what Ana logged is not hers to be told');
 
 -- Hers, to prove the zeros that follow are the policy.
-select pg_temp.ask('019f6d00-0000-7000-8000-000000000002', 60, 'lunch') -> 'day' -> 'protein_left_g' as hers \gset
+select pg_temp.ask('019f6d00-0000-7000-8000-000000000002', 60, 'lunch') -> 'day' -> 'goal' -> 'protein' -> 'to_reach' as hers \gset
 select pg_temp.closes('019f6d00-0000-7000-8000-000000000002', 60, 'answered',
   pg_temp.put('Lo de la vecina', pg_temp.of(105, 100)));
 select is(:'hers'::jsonb, '90'::jsonb, 'T-ITL-MEAL-38 her own day is read from her own goal and her own meals');
+
+-- A goal without a floor of protein: exact energy, a range of carbohydrates, a floor of fat.
+savepoint whole_goal;
+select pg_temp.ate('019f6d00-0000-7000-8000-000000000002', pg_temp.today(), '00:00', 'breakfast',
+  jsonb_build_array(pg_temp.item(1, pg_temp.food(101), null, 200, 'g', 62, 330)));
+select nutrition.publish_self_goal_version('019f6d00-0000-7000-8000-000000000002', null,
+  '[{"nutrient_code":"energy","mode":"exact","minimum":null,"maximum":null,"exact":2000,"unit":"kcal"},
+    {"nutrient_code":"protein","mode":"maximum","minimum":null,"maximum":50,"exact":null,"unit":"g"},
+    {"nutrient_code":"carbohydrates","mode":"range","minimum":180,"maximum":250,"exact":null,"unit":"g"},
+    {"nutrient_code":"fat","mode":"minimum","minimum":60,"maximum":null,"exact":null,"unit":"g"}]'::jsonb,
+  gen_random_uuid(), extensions.uuid_generate_v7(), extensions.gen_random_bytes(32));
+select is(
+  pg_temp.ask('019f6d00-0000-7000-8000-000000000002', 61) -> 'day' -> 'goal',
+  '{"energy": {"to_reach": 1670, "room": 1670}, "protein": {"to_reach": null, "room": 0},
+    "carbohydrates": {"to_reach": 180, "room": 250}, "fat": {"to_reach": 60, "room": null}}'::jsonb,
+  'T-ITL-MEAL-45 her whole goal is read: what each nutrient still asks for, and the room its limit leaves, never below zero');
+select is(
+  (pg_temp.closes('019f6d00-0000-7000-8000-000000000002', 61, 'answered',
+     pg_temp.put('Cena de la vecina', pg_temp.of(105, 100)) || '{"aim": "energy", "protein_left_g": null}'))
+    - 'id' - 'generated_at' - 'items' - 'totals' - 'title' - 'meal_type' - 'model' - 'added_at',
+  '{"aim": "energy", "protein_left_g": null}'::jsonb,
+  'T-ITL-MEAL-46 a meal for her energy is kept as such, with no protein left to say');
+select is(
+  left(pg_temp.refusal($$ update intelligence.meal_suggestions set aim = 'protein' where aim = 'energy' $$), 5),
+  '23514', 'T-ITL-MEAL-47 and one for her protein says how much was left');
+rollback to savepoint whole_goal;
 
 set local role allfit_owner;
 
@@ -640,8 +667,8 @@ select is(
 
 select throws_ok(
   format($$ insert into intelligence.meal_suggestions (
-              person_id, run_id, local_date, meal_type, title, protein_left_g, model)
-            values ('019f6d00-0000-7000-8000-000000000001', %L, current_date, 'dinner', 'Para Ana', 10, 'test/meal-model') $$,
+              person_id, run_id, local_date, meal_type, title, aim, protein_left_g, model)
+            values ('019f6d00-0000-7000-8000-000000000001', %L, current_date, 'dinner', 'Para Ana', 'protein', 10, 'test/meal-model') $$,
     pg_temp.command(31)),
   '42501', null, 'T-ITL-RLS-28 she writes no suggestion in Ana''s name');
 

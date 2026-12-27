@@ -1,13 +1,13 @@
 /**
- * The assistant's line on Comida: how much protein her day still asks for, and the offer
+ * The assistant's line on Comida: what her day still asks for, and the offer
  * to put a meal together from what she usually eats (HU-SP-135).
  *
  * **Silent when there is nothing to offer**, like every other place the assistant speaks
- * in: another day, no protein to reach, no room for a meal, no consent, the assistant
+ * in: another day, nothing to reach, no room for a meal, no consent, the assistant
  * turned off, and a read that fails all draw nothing. Comida never waits for it.
  *
  * **Her consent and her level are asked for only when there is something to say.** A day
- * with no goal, or with its protein reached, costs no request.
+ * with no goal, or with it reached, costs no request.
  *
  * Touching it is asking: the screen it opens asks for the meal as it opens.
  */
@@ -24,9 +24,9 @@ import { consentStanding } from '../client/assistant'
 import type { AssistantLevel } from '../client/assistant-said'
 import { assistant } from '../client/assistant-transport'
 import { mealOffer, type MealOfferInput } from '../client/meal-suggestion'
-import { useText } from '../i18n/use-text'
+import { useLocale, useText } from '../i18n/use-text'
 
-type Day = Pick<MealOfferInput, 'onToday' | 'protein' | 'energy' | 'eaten' | 'type'>
+type Day = Pick<MealOfferInput, 'onToday' | 'goal' | 'eaten' | 'type'>
 
 interface Standing {
   readonly consented: boolean
@@ -45,10 +45,12 @@ export function AssistantMealLine({
   const router = useRouter()
   const theme = useTheme()
   const text = useText()
+  const locale = useLocale()
   const texts = text.assistant.consent.texts
   const [standing, setStanding] = useState<Standing>(UNKNOWN)
   // What the day alone allows, before asking who she is to the assistant.
-  const worthAsking = mealOffer({ ...day, consented: true, level: 'proposes' }, text) !== null
+  const worthAsking =
+    mealOffer({ ...day, consented: true, level: 'proposes' }, text, locale) !== null
 
   useFocusEffect(
     useCallback(() => {
@@ -66,7 +68,7 @@ export function AssistantMealLine({
     }, [worthAsking, texts]),
   )
 
-  const offer = mealOffer({ ...day, ...standing }, text)
+  const offer = mealOffer({ ...day, ...standing }, text, locale)
   if (offer === null) return null
 
   return (

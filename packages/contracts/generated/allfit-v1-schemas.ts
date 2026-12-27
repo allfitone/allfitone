@@ -9903,6 +9903,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'title',
       'items',
       'totals',
+      'aim',
       'protein_left_g',
       'added_at',
       'model',
@@ -9933,10 +9934,17 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       totals: {
         $ref: '#/components/schemas/MealSuggestionTotals',
       },
+      aim: {
+        type: 'string',
+        enum: ['protein', 'energy', 'carbohydrates', 'fat'],
+        description:
+          'What the meal is for: the first her goal still asked for, in this order, when it was put together.',
+      },
       protein_left_g: {
-        type: 'number',
+        type: ['number', 'null'],
         exclusiveMinimum: 0,
-        description: 'What her goal still asked of the day when the meal was put together.',
+        description:
+          'The protein her goal still asked of the day when the meal was put together; null when it asked for none.',
       },
       added_at: {
         type: ['string', 'null'],
@@ -9962,7 +9970,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     properties: {
       outcome: {
         type: 'string',
-        enum: ['suggested', 'nothing-left', 'nothing-logged'],
+        enum: ['suggested', 'nothing-left', 'nothing-logged', 'nothing-new'],
       },
       suggestion: {
         description: 'Null exactly when no meal was put together.',

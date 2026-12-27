@@ -51,10 +51,7 @@ export function suggestionOf(raw: unknown, request: MealRequest): MealSuggested 
   if (chosen.length !== picked.foods.length) {
     throw new SuggestionError('refused', { reason: 'unknown-food' })
   }
-  const items = portionsFor(chosen, {
-    proteinG: request.proteinLeftG,
-    energyKcal: request.energyLeftKcal,
-  })
+  const items = portionsFor(chosen, request.target)
   return { title: picked.title, items }
 }
 

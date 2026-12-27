@@ -29,16 +29,35 @@ const ENERGY_RANGE: GoalTarget = { ...kcal, mode: 'range', minimum: 1900, maximu
 const ENERGY_EXACT: GoalTarget = { ...kcal, mode: 'exact', exact: 2000 }
 const ENERGY_FLOOR: GoalTarget = { ...kcal, mode: 'minimum', minimum: 1900 }
 
-const day = (overrides: Partial<MealOfferInput> = {}): MealOfferInput => ({
-  onToday: true,
-  consented: true,
-  level: 'proposes',
-  protein: PROTEIN_FLOOR,
-  energy: ENERGY_RANGE,
-  eaten: { protein: 62, energy: 1300 },
-  type: 'dinner',
-  ...overrides,
-})
+type Told = Partial<Omit<MealOfferInput, 'goal' | 'eaten'>> & {
+  readonly protein?: GoalTarget | undefined
+  readonly energy?: GoalTarget | undefined
+  readonly carbohydrates?: GoalTarget
+  readonly fat?: GoalTarget
+  readonly eaten?: { readonly protein: number; readonly energy: number }
+}
+
+function day(told: Told = {}): MealOfferInput {
+  const { protein, energy, carbohydrates, fat, eaten, ...overrides } = {
+    protein: PROTEIN_FLOOR,
+    energy: ENERGY_RANGE,
+    carbohydrates: undefined,
+    fat: undefined,
+    eaten: { protein: 62, energy: 1300 },
+    ...told,
+  }
+  return {
+    onToday: true,
+    consented: true,
+    level: 'proposes',
+    type: 'dinner',
+    goal: { protein, energy, carbohydrates, fat },
+    eaten: { ...eaten, carbohydrates: 100, fat: 30 },
+    ...overrides,
+  }
+}
+const offered = (told: Told = {}, text = es) =>
+  mealOffer(day(told), text, text === es ? 'es' : 'en')
 
 const suggestion: MealSuggestion = {
   id: '019f1400-0000-7000-8000-000000000c01',
@@ -65,6 +84,7 @@ const suggestion: MealSuggestion = {
     },
   ],
   totals: { energy_kcal: 1513.7, protein_g: 49.5, carbohydrates_g: 1.1, fat_g: null },
+  aim: 'protein',
   protein_left_g: 78,
   added_at: null,
   model: 'bedrock/us.anthropic.claude-sonnet-4-6',
@@ -73,60 +93,56 @@ const suggestion: MealSuggestion = {
 
 describe('mealOffer', () => {
   test('T-SPC-UNIT-997 with protein still to reach it says how much and offers the meal of the hour', () => {
-    expect(mealOffer(day(), es)).toEqual({
+    expect(offered()).toEqual({
       type: 'dinner',
-      leftG: 78,
+      aim: 'protein',
+      left: 78,
       line: 'Te faltan 78 g de proteína. ¿Te armo una cena con lo que sueles comer?',
     })
-    expect(mealOffer(day({ type: 'breakfast' }), en)?.line).toBe(
+    expect(offered({ type: 'breakfast' }, en)?.line).toBe(
       'You have 78 g of protein to go. Want a breakfast from what you usually eat?',
     )
     // An exact goal is reached at its figure, exactly as a minimum is.
-    expect(mealOffer(day({ protein: PROTEIN_EXACT }), es)?.leftG).toBe(58)
+    expect(offered({ protein: PROTEIN_EXACT })?.left).toBe(58)
   })
 
   test('T-SPC-UNIT-998 it is silent on another day, without her consent, and when she turned the assistant off', () => {
-    expect(mealOffer(day({ onToday: false }), es)).toBeNull()
-    expect(mealOffer(day({ consented: false }), es)).toBeNull()
-    expect(mealOffer(day({ level: 'off' }), es)).toBeNull()
+    expect(offered({ onToday: false })).toBeNull()
+    expect(offered({ consented: false })).toBeNull()
+    expect(offered({ level: 'off' })).toBeNull()
     // Her level has not answered yet: nothing is said until it has.
-    expect(mealOffer(day({ level: undefined }), es)).toBeNull()
-    expect(mealOffer(day({ level: 'flags' }), es)).not.toBeNull()
+    expect(offered({ level: undefined })).toBeNull()
+    expect(offered({ level: 'flags' })).not.toBeNull()
   })
 
-  test('T-SPC-UNIT-999 it is silent when the goal has no protein to reach, or less than a meal is left', () => {
-    expect(mealOffer(day({ protein: undefined }), es)).toBeNull()
+  test('T-SPC-UNIT-999 it is silent when the goal has nothing to reach, or less than a meal is left', () => {
+    expect(offered({ protein: undefined, energy: undefined })).toBeNull()
     // A ceiling of protein is nothing to reach.
-    expect(mealOffer(day({ protein: PROTEIN_TOP }), es)).toBeNull()
-    expect(mealOffer(day({ eaten: { protein: 131, energy: 1300 } }), es)).toBeNull()
-    expect(mealOffer(day({ eaten: { protein: 130, energy: 1300 } }), es)?.leftG).toBe(10)
-    expect(mealOffer(day({ eaten: { protein: 150, energy: 1300 } }), es)).toBeNull()
+    expect(offered({ protein: PROTEIN_TOP, energy: undefined })).toBeNull()
+    expect(offered({ energy: undefined, eaten: { protein: 131, energy: 1300 } })).toBeNull()
+    expect(offered({ eaten: { protein: 130, energy: 1300 } })?.left).toBe(10)
+    expect(offered({ energy: undefined, eaten: { protein: 150, energy: 1300 } })).toBeNull()
     // The floor is read before rounding, as the server reads it: 9.6 g is not ten.
-    expect(mealOffer(day({ eaten: { protein: 130.4, energy: 1300 } }), es)).toBeNull()
-    expect(mealOffer(day({ eaten: { protein: 129.6, energy: 1300 } }), es)?.leftG).toBe(10)
+    expect(offered({ energy: undefined, eaten: { protein: 130.4, energy: 1300 } })).toBeNull()
+    expect(offered({ eaten: { protein: 129.6, energy: 1300 } })?.left).toBe(10)
   })
 
   test('T-SPC-UNIT-1000 it is silent when her day has no energy left for a meal, and speaks when the goal sets no top', () => {
-    expect(mealOffer(day({ eaten: { protein: 62, energy: 2101 } }), es)).toBeNull()
-    expect(mealOffer(day({ eaten: { protein: 62, energy: 2100 } }), es)).not.toBeNull()
+    expect(offered({ eaten: { protein: 62, energy: 2101 } })).toBeNull()
+    expect(offered({ eaten: { protein: 62, energy: 2100 } })).not.toBeNull()
     expect(
-      mealOffer(
-        day({
-          energy: ENERGY_EXACT,
-          eaten: { protein: 62, energy: 1950 },
-        }),
-        es,
-      ),
+      offered({
+        energy: ENERGY_EXACT,
+        eaten: { protein: 62, energy: 1950 },
+      }),
     ).toBeNull()
     // Only a minimum of energy, or no energy goal at all: nothing to stay under.
-    expect(
-      mealOffer(day({ energy: ENERGY_FLOOR, eaten: { protein: 62, energy: 5000 } }), es),
-    ).not.toBe(null)
-    expect(mealOffer(day({ energy: undefined }), es)).not.toBeNull()
+    expect(offered({ energy: ENERGY_FLOOR, eaten: { protein: 62, energy: 5000 } })).not.toBe(null)
+    expect(offered({ energy: undefined })).not.toBeNull()
   })
 
   test('T-SPC-UNIT-1001 a meal that is not one of the four of a day is offered as a snack', () => {
-    expect(mealOffer(day({ type: 'other' }), es)?.type).toBe('snack')
+    expect(offered({ type: 'other' })?.type).toBe('snack')
     expect(isSuggestedMeal('dinner')).toBe(true)
     expect(isSuggestedMeal('other')).toBe(false)
     expect(isSuggestedMeal(undefined)).toBe(false)
@@ -217,23 +233,77 @@ describe('mealView', () => {
     // Nothing asked yet and nothing answered: the screen is about to ask.
     expect(mealView({ asking: false, outcome: undefined, type: 'lunch' }, es).mark).toBe('thinking')
   })
+
+  test('T-SPC-UNIT-1014 out of options is no alert: it says what to log, and never to try again', () => {
+    const outcome = mealOutcome({ outcome: 'nothing-new', suggestion: null })
+    for (const text of [es, en]) {
+      const view = mealView({ asking: false, outcome, type: 'snack' }, text)
+      expect(view).toMatchObject({ mark: undefined, actions: ['log'] })
+      expect(view.body).toBe(text.assistant.meal.nothingNew.body)
+    }
+    expect(es.assistant.meal.nothingNew.title).toBe('No tengo otra opción para hoy')
+  })
 })
 
 describe('mealFigures', () => {
   test('T-SPC-UNIT-1007 the protein is said in round grams with its energy, and each food with its amount', () => {
     expect(mealFigures(suggestion, es, 'es')).toEqual({
-      summary: 'Unos 50 g de proteína · 1.514 kcal',
+      summary: 'Aporta 50 g de proteína · 1.514 kcal',
       rows: [
         { key: '1', name: 'Huevo entero', amount: '150 g' },
         { key: '2', name: 'Atún en agua', amount: '1.120 g' },
       ],
     })
-    expect(mealFigures(suggestion, en, 'en').summary).toBe('About 50 g of protein · 1,514 kcal')
+    expect(mealFigures(suggestion, en, 'en').summary).toBe('It brings 50 g of protein · 1,514 kcal')
   })
 
   test('T-SPC-UNIT-1008 energy the catalogue does not give is left out, never shown as zero', () => {
     const unknown = { ...suggestion, totals: { ...suggestion.totals, energy_kcal: null } }
-    expect(mealFigures(unknown, es, 'es').summary).toBe('Unos 50 g de proteína')
+    expect(mealFigures(unknown, es, 'es').summary).toBe('Aporta 50 g de proteína')
+  })
+})
+
+describe('a goal that is not about protein', () => {
+  const carbs = (goal: Partial<GoalTarget>): GoalTarget =>
+    ({ ...none, nutrient_code: 'carbohydrates', unit: 'g', ...goal }) as GoalTarget
+  const reached = { protein: 150, energy: 1300 }
+
+  test('T-SPC-UNIT-1015 with calories alone, or the protein reached, it speaks of the calories left', () => {
+    expect(offered({ protein: undefined, energy: ENERGY_EXACT })?.line).toBe(
+      'Te quedan 700 kcal. ¿Te armo una cena con lo que sueles comer?',
+    )
+    expect(offered({ eaten: { protein: 150, energy: 400 } })).toEqual({
+      type: 'dinner',
+      aim: 'energy',
+      left: 1500,
+      line: 'Te quedan 1.500 kcal. ¿Te armo una cena con lo que sueles comer?',
+    })
+    expect(offered({ eaten: reached }, en)?.line).toBe(
+      'You have 600 kcal left. Want a dinner from what you usually eat?',
+    )
+    // A ceiling alone is counted down to, as the card of Comida does.
+    const ceiling: GoalTarget = { ...kcal, mode: 'maximum', maximum: 1800 }
+    expect(offered({ protein: undefined, energy: ceiling })?.left).toBe(500)
+  })
+
+  test('T-SPC-UNIT-1016 then carbohydrates and then fat, when they are something to reach', () => {
+    const eaten = { protein: 150, energy: 1950 }
+    const floor = carbs({ mode: 'minimum', minimum: 180 })
+    const fat = { ...none, nutrient_code: 'fat', unit: 'g', mode: 'minimum', minimum: 50 } as const
+    expect(offered({ eaten, carbohydrates: floor, fat })?.line).toBe(
+      'Te faltan 80 g de carbohidratos. ¿Te armo una cena con lo que sueles comer?',
+    )
+    expect(offered({ eaten, fat })?.line).toContain('Te faltan 20 g de grasa.')
+    expect(offered({ eaten, carbohydrates: carbs({ mode: 'maximum', maximum: 250 }) })).toBeNull()
+  })
+
+  test('T-SPC-UNIT-1017 the card says first what the meal is for', () => {
+    const summary = (aim: MealSuggestion['aim']) =>
+      mealFigures({ ...suggestion, aim, protein_left_g: null }, es, 'es').summary
+    expect(summary('energy')).toBe('Aporta 1.514 kcal · 50 g de proteína')
+    expect(summary('carbohydrates')).toBe('Aporta 1 g de carbohidratos · 1.514 kcal')
+    // The catalogue does not give its fat: left out, never a zero.
+    expect(summary('fat')).toBe('Aporta 1.514 kcal')
   })
 })
 

@@ -1,9 +1,9 @@
 /**
  * What putting a meal together means to Allfit, in Allfit's words (ADR-053, ADR-057).
  *
- * A person asks for a meal that brings her nearer to the protein her own goal asks of the
- * day. The database reads her day (`DayLogged`): what the goal still asks for, the energy
- * it has room for and the foods she herself has logged. This package turns that into the
+ * A person asks for a meal that brings her nearer to her own goal of the day, all of it:
+ * energy, protein, carbohydrates and fat. The database reads her day (`DayLogged`): what
+ * each still asks for, what each has room for and the foods she herself has logged. This package turns that into the
  * one thing a model is shown (`MealDocument`), holds the model's answer to it and works
  * out how much of each food.
  *
@@ -23,10 +23,14 @@
  */
 
 /** The version of the context contract a run records (ADR-053, decision 6). */
-export const CONTRACT = 'meal-suggestion/1'
+export const CONTRACT = 'meal-suggestion/2'
 
 export const LANGUAGES = ['es', 'en'] as const
 export type Language = (typeof LANGUAGES)[number]
+
+/** What a goal can speak of, in the order a meal attends to it. */
+export const NUTRIENTS = ['protein', 'energy', 'carbohydrates', 'fat'] as const
+export type Nutrient = (typeof NUTRIENTS)[number]
 
 /** The four meals of a day a suggestion can be for; «other» is nothing to plan. */
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const
@@ -51,26 +55,24 @@ export interface FoodLogged extends FoodRef {
   /** The catalogue's usual portion; null when it gives none. */
   readonly portionGrams: number | null
   /** A nutrient the catalogue does not give is unknown: null, not zero. */
-  readonly per100g: {
-    readonly energyKcal: number | null
-    readonly proteinG: number | null
-    readonly carbohydratesG: number | null
-    readonly fatG: number | null
-  }
+  readonly per100g: Readonly<Record<Nutrient, number | null>>
   /** The meals she has had it at, the most frequent first. */
   readonly mealTypes: readonly string[]
+}
+
+/** One nutrient of her goal against what she has eaten today: kilocalories, or grams. */
+export interface GoalToday {
+  /** What her minimum or exact figure still asks for, below zero once past; null with neither. */
+  readonly toReach: number | null
+  /** What fits under her maximum or exact figure; null when nothing limits it. */
+  readonly room: number | null
 }
 
 export interface DayLogged {
   /** Her day, in her own time zone. */
   readonly localDate: string
   readonly mealType: MealType
-  /** Null when her goal has no protein to reach. */
-  readonly proteinGoalG: number | null
-  /** The goal minus what she has eaten today; below zero once she is past it. */
-  readonly proteinLeftG: number | null
-  /** What her goal's ceiling of energy still has room for; null when it has no ceiling. */
-  readonly energyLeftKcal: number | null
+  readonly goal: Readonly<Record<Nutrient, GoalToday>>
   /** The most logged first. */
   readonly foods: readonly FoodLogged[]
   /** The meals she was already offered today, each as its foods. */
@@ -86,19 +88,31 @@ export interface FoodInDocument {
   readonly kind: 'ingredient' | 'dish' | 'product'
   /** The amount she usually has, in grams, and what that amount carries. */
   readonly usual_grams: number
-  readonly protein_g: number
   readonly kcal: number
+  readonly protein_g: number
+  /** Null when the catalogue does not say. */
+  readonly carbohydrates_g: number | null
+  readonly fat_g: number | null
   readonly times_logged: number
   readonly usually_at: readonly MealType[]
   readonly eaten_today: boolean
 }
 
+/** Kilocalories and grams, whole; null where her goal asks or limits nothing. */
+export interface Amounts {
+  readonly kcal: number | null
+  readonly protein_g: number | null
+  readonly carbohydrates_g: number | null
+  readonly fat_g: number | null
+}
+
 export interface MealDocument {
   readonly language: Language
   readonly meal: MealType
-  readonly protein_left_g: number
-  /** Null when her goal sets no ceiling of energy. */
-  readonly kcal_left: number | null
+  /** The one thing this meal is for: the first her goal still asks for. */
+  readonly aim: Nutrient
+  readonly still_to_reach: Amounts
+  readonly at_most: Amounts
   readonly foods: readonly FoodInDocument[]
   /** Combinations she was already offered today, by `ref`. */
   readonly already_suggested_today: readonly (readonly string[])[]
@@ -109,21 +123,28 @@ export interface Candidate extends FoodRef {
   readonly ref: string
   /** Her last amount in grams, else the catalogue's portion, else a hundred grams. */
   readonly usualGrams: number
-  readonly proteinPer100g: number
-  readonly energyPer100g: number
+  /** Null only where neither the aim nor a limit of the day needs it. */
+  readonly per100g: Readonly<Record<Nutrient, number | null>>
+}
+
+/** What the amounts are worked out against. */
+export interface MealTarget {
+  readonly aim: Nutrient
+  /** What her goal still asks for of the aim. */
+  readonly toReach: number
+  readonly room: Readonly<Record<Nutrient, number | null>>
 }
 
 /** One request: what the model is shown, and what stays here to finish the answer. */
 export interface MealRequest {
   readonly document: MealDocument
   readonly candidates: readonly Candidate[]
-  readonly proteinLeftG: number
-  readonly energyLeftKcal: number | null
+  readonly target: MealTarget
 }
 
 /**
  * - `ask`: there is a meal to put together.
- * - `nothing-left`: her goal has no protein to reach, she reached it, or her day has no
+ * - `nothing-left`: her goal has nothing to reach, she reached it, or her day has no
  *   energy left for a meal.
  * - `nothing-logged`: she has logged no food of the catalogue a meal could be made of.
  */
@@ -177,8 +198,8 @@ export const REFUSALS = [
   'link',
   'markup',
   'claim',
-  'too-little-protein',
-  'over-energy',
+  'too-little',
+  'over-goal',
 ] as const
 export type RefusalReason = (typeof REFUSALS)[number]
 

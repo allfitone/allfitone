@@ -5410,12 +5410,14 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * Ask for a meal that brings her nearer to the protein of her day
-     * @description HU-SP-135. The meal is put together from foods of the catalogue she has logged herself, for the day of the zone the device names. A model chooses which of them and names the meal; it writes no figure. How much of each is worked out from the amounts she usually has, toward what her goal still asks for and never past the energy her day has room for, and every figure in the answer is worked out from the catalogue.
+     * Ask for a meal that brings her nearer to her goal of the day
+     * @description HU-SP-135. The meal is put together from foods of the catalogue she has logged herself, for the day of the zone the device names. A model chooses which of them and names the meal; it writes no figure. How much of each is worked out from the amounts she usually has, and every figure in the answer is worked out from the catalogue.
+     *
+     *     The meal is for the first her goal still asks for: protein, then energy, then carbohydrates, then fat. It never passes the energy her day has room for, nor any other limit her goal sets.
      *
      *     Everything that can refuse does so before anything of hers is read, and nothing is sent to a model. While no model has passed its evaluation for this capability, or once it has spent what it may in a day, it is closed: 503. Without the function in her plan: 403 `plan-limit-reached` with `feature` `meal_suggestions`. Without the consent in force: 403 `consent-required`. Over the ceiling of her day: 429 `rate-limited` with `renews_at`.
      *
-     *     A day whose goal has no protein to reach, that already reached it or that has no energy left for a meal answers 200 with `outcome` `nothing-left`; a person who has logged no food of the catalogue, `nothing-logged`. Neither asks a model. When the model does not answer, or its answer is not one a person may be shown, the answer is 503 and nothing is kept: no meal is made up in its place, and the try does not count toward the ceiling.
+     *     A day whose goal has nothing to reach, that already reached it or that has no energy left for a meal answers 200 with `outcome` `nothing-left`; a person who has logged no food of the catalogue, `nothing-logged`. Neither asks a model. When what was chosen among her foods brings too little of it, does not fit her day or was already offered, the answer is 200 with `nothing-new`: asking again would end the same until she logs other foods, and the try does not count toward the ceiling. When the model does not answer, or its answer is not one a person may be shown, the answer is 503 and nothing is kept: no meal is made up in its place, and the try does not count toward the ceiling.
      *
      *     Asking again is asking for another: the answer is never the foods she was already offered that day. A model answers in seconds, not milliseconds. The same request sent again while it is asked is 409 `idempotency-in-progress`; sent again afterwards it answers what it answered, and 410 once that suggestion is gone. Trying again after a failure is a new command, with a new `Idempotency-Key` and `Command-Id`.
      */
@@ -13521,8 +13523,13 @@ export interface components {
       title: string
       items: components['schemas']['MealSuggestionItem'][]
       totals: components['schemas']['MealSuggestionTotals']
-      /** @description What her goal still asked of the day when the meal was put together. */
-      protein_left_g: number
+      /**
+       * @description What the meal is for: the first her goal still asked for, in this order, when it was put together.
+       * @enum {string}
+       */
+      aim: 'protein' | 'energy' | 'carbohydrates' | 'fat'
+      /** @description The protein her goal still asked of the day when the meal was put together; null when it asked for none. */
+      protein_left_g: number | null
       /**
        * Format: date-time
        * @description When she recorded it as a meal; null while she has not.
@@ -13535,7 +13542,7 @@ export interface components {
     }
     MealSuggestionAnswer: {
       /** @enum {string} */
-      outcome: 'suggested' | 'nothing-left' | 'nothing-logged'
+      outcome: 'suggested' | 'nothing-left' | 'nothing-logged' | 'nothing-new'
       /** @description Null exactly when no meal was put together. */
       suggestion: components['schemas']['MealSuggestion'] | null
     }

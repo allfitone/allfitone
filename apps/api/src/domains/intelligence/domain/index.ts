@@ -22,7 +22,7 @@
  */
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
-import type { DayLogged, MealItem, MealType } from '@allfitone/meal-suggestion'
+import type { DayLogged, MealItem, MealType, Nutrient } from '@allfitone/meal-suggestion'
 import type { Source, WeeklySummary as SummaryText, WeeksLogged } from '@allfitone/weekly-summary'
 
 export type IntelligenceConsent = AllfitV1Schemas['IntelligenceConsent']
@@ -153,7 +153,10 @@ export interface MealClosing {
     localDate: string
     mealType: MealType
     title: string
-    proteinLeftG: number
+    /** What the meal is for. */
+    aim: Nutrient
+    /** Null when her goal has no protein left to reach. */
+    proteinLeftG: number | null
     energyLeftKcal: number | null
     items: readonly MealItem[]
   } | null

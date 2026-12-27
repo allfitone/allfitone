@@ -360,9 +360,18 @@ export default function FoodScreen() {
             <AssistantMealLine
               day={{
                 onToday: day === today,
-                protein: target('protein'),
-                energy,
-                eaten: { protein: eatenFor(summary, 'protein'), energy: eatenEnergy },
+                goal: {
+                  protein: target('protein'),
+                  energy,
+                  carbohydrates: target('carbohydrates'),
+                  fat: target('fat'),
+                },
+                eaten: {
+                  protein: eatenFor(summary, 'protein'),
+                  energy: eatenEnergy,
+                  carbohydrates: eatenFor(summary, 'carbohydrates'),
+                  fat: eatenFor(summary, 'fat'),
+                },
                 type: prompt.type,
               }}
             />

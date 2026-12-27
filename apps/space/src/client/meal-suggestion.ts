@@ -4,9 +4,10 @@
  * runner can load them.
  *
  * **The line is silent when there is nothing to offer.** It speaks only today, to
- * somebody who authorized the assistant and has not turned it off, whose goal has protein
- * still to reach and whose day has room for a meal. The two floors are the server's own,
- * so the line does not offer what the answer would then say is not there.
+ * somebody who authorized the assistant and has not turned it off, whose goal still asks
+ * for something and whose day has room for a meal. It names the first her goal asks for:
+ * protein, then energy, then carbohydrates, then fat. The order and the floors are the
+ * server's own, so the line does not offer what the answer would then say is not there.
  *
  * **Asking waits on a model, and a try that fails did not count.** Whatever is not a
  * meal, one of the two empty answers or a refusal with a way out is the same thing to the
@@ -28,8 +29,15 @@ export type MealSuggestion = AllfitV1Schemas['MealSuggestion']
 export type MealSuggestionAnswer = AllfitV1Schemas['MealSuggestionAnswer']
 export type SuggestedMealType = AllfitV1Schemas['SuggestedMealType']
 
-/** Less protein than this is not a meal's worth: the server answers «nothing left». */
-export const WORTH_A_MEAL_G = 10
+export type MealAim = MealSuggestion['aim']
+
+/** Less than this is not a meal's worth, in the server's order: it answers «nothing left». */
+export const WORTH_A_MEAL: readonly (readonly [MealAim, number])[] = [
+  ['protein', 10],
+  ['energy', 100],
+  ['carbohydrates', 15],
+  ['fat', 5],
+]
 /** Less room than this fits no meal, whatever it is made of. */
 export const ROOM_FOR_A_MEAL_KCAL = 100
 
@@ -47,38 +55,52 @@ export interface MealOfferInput {
   readonly consented: boolean
   /** Undefined until it has answered: nothing is said before it has. */
   readonly level: AssistantLevel | undefined
-  readonly protein: GoalTarget | undefined
-  readonly energy: GoalTarget | undefined
-  readonly eaten: { readonly protein: number; readonly energy: number }
+  readonly goal: Readonly<Record<MealAim, GoalTarget | undefined>>
+  readonly eaten: Readonly<Record<MealAim, number>>
   /** The meal the hour is asking for. */
   readonly type: MealType
 }
 
 export interface MealOffer {
   readonly type: SuggestedMealType
-  readonly leftG: number
+  readonly aim: MealAim
+  /** Whole grams, or kilocalories when the aim is energy. */
+  readonly left: number
   readonly line: string
 }
 
-export function mealOffer(input: MealOfferInput, text: Dictionary): MealOffer | null {
+/** What the meal would be for. Read before rounding, as the server reads it. */
+function aimOf({ goal, eaten }: MealOfferInput): { aim: MealAim; left: number } | null {
+  for (const [aim, worth] of WORTH_A_MEAL) {
+    // A minimum or an exact figure is reached. A ceiling asks nothing, but of energy it is
+    // what Comida counts down to when it is all the goal says.
+    const target = goal[aim]
+    const reach =
+      target?.minimum ?? target?.exact ?? (aim === 'energy' ? target?.maximum : null) ?? null
+    if (reach !== null && reach - eaten[aim] >= worth) return { aim, left: reach - eaten[aim] }
+  }
+  return null
+}
+
+export function mealOffer(
+  input: MealOfferInput,
+  text: Dictionary,
+  locale: Locale,
+): MealOffer | null {
   if (!input.onToday || !input.consented) return null
   if (input.level === undefined || input.level === 'off') return null
 
-  // What a goal asks to reach: its minimum or its exact figure. A ceiling asks nothing.
-  const reach = input.protein?.minimum ?? input.protein?.exact ?? null
-  if (reach === null) return null
-  // Read before rounding, as the server reads it: 9.6 g left is not a meal's worth.
-  const left = reach - input.eaten.protein
-  if (left < WORTH_A_MEAL_G) return null
-  const leftG = Math.round(left)
-
+  const wanted = aimOf(input)
+  if (wanted === null) return null
   // The most her day takes; a goal that is only a minimum has no top.
-  const top = input.energy?.maximum ?? input.energy?.exact ?? null
+  const top = input.goal.energy?.maximum ?? input.goal.energy?.exact ?? null
   if (top !== null && top - input.eaten.energy < ROOM_FOR_A_MEAL_KCAL) return null
 
   const type = isSuggestedMeal(input.type) ? input.type : 'snack'
   const words = text.assistant.meal
-  return { type, leftG, line: words.offer(String(leftG), words.nouns[type]) }
+  const left = Math.round(wanted.left)
+  const lacking = words.lacking[wanted.aim](left.toLocaleString(intlLocale(locale)))
+  return { type, aim: wanted.aim, left, line: words.offer(lacking, words.nouns[type]) }
 }
 
 // ———————————————————————————————————————— asking
@@ -87,6 +109,8 @@ export type MealOutcome =
   | { readonly kind: 'suggested'; readonly suggestion: MealSuggestion }
   | { readonly kind: 'nothing-left' }
   | { readonly kind: 'nothing-logged' }
+  /** Her foods give no other option: trying again would end the same. */
+  | { readonly kind: 'nothing-new' }
   | { readonly kind: 'needs-consent' }
   | { readonly kind: 'needs-plan' }
   | { readonly kind: 'ceiling' }
@@ -149,6 +173,8 @@ export function mealView(input: MealInput, text: Dictionary): MealView {
       return { ...plain, ...words.nothingLeft, actions: [] }
     case 'nothing-logged':
       return { ...plain, ...said(words.nothingLogged), actions: ['log'] }
+    case 'nothing-new':
+      return { ...plain, ...words.nothingNew, actions: ['log'] }
     case 'needs-consent':
       return { ...plain, ...said(words.needsConsent), actions: ['authorize'] }
     case 'needs-plan':
@@ -163,7 +189,7 @@ export function mealView(input: MealInput, text: Dictionary): MealView {
 const said = ({ title, body }: { title: string; body: string }) => ({ title, body })
 
 export interface MealFigures {
-  /** «Unos 50 g de proteína · 354 kcal». */
+  /** What the meal is for comes first: «Unos 50 g de proteína · 354 kcal». */
   readonly summary: string
   readonly rows: readonly { readonly key: string; readonly name: string; readonly amount: string }[]
 }
@@ -175,9 +201,15 @@ export function mealFigures(
 ): MealFigures {
   const words = text.assistant.meal
   const whole = (value: number) => Math.round(value).toLocaleString(intlLocale(locale))
-  const { protein_g: protein, energy_kcal: energy } = suggestion.totals
+  const { totals, aim } = suggestion
+  const kcal = totals.energy_kcal === null ? null : whole(totals.energy_kcal)
+  // For her energy, the protein it brings is still what she would ask next.
+  const nutrient = aim === 'energy' ? 'protein' : aim
+  const carried = totals[`${nutrient}_g`]
+  const grams = carried === null ? null : words.carries[nutrient](whole(carried))
+  const parts = aim === 'energy' ? [kcal && `${kcal} kcal`, grams] : [grams, kcal && `${kcal} kcal`]
   return {
-    summary: words.figures(whole(protein ?? 0), energy === null ? null : whole(energy)),
+    summary: words.figures(parts.filter((part) => part !== null).join(' · ')),
     rows: suggestion.items.map((item) => ({
       key: String(item.position),
       name: item.name,

@@ -368,30 +368,43 @@ export const assistant = {
       dinner: 'una cena',
       snack: 'un snack',
     },
-    offer: (grams: string, meal: string) =>
-      `Te faltan ${grams} g de proteína. ¿Te armo ${meal} con lo que sueles comer?`,
+    /** «Te faltan 40 g de proteína.»: what her goal still asks for. */
+    lacking: {
+      protein: (left: string) => `Te faltan ${left} g de proteína.`,
+      energy: (left: string) => `Te quedan ${left} kcal.`,
+      carbohydrates: (left: string) => `Te faltan ${left} g de carbohidratos.`,
+      fat: (left: string) => `Te faltan ${left} g de grasa.`,
+    },
+    offer: (lacking: string, meal: string) =>
+      `${lacking} ¿Te armo ${meal} con lo que sueles comer?`,
     open: 'Abre la comida que te armo',
     label: (meal: string) => `Spot · ${meal}`,
     asking: {
       title: 'Estoy armando tu comida',
       body: 'Elijo entre los alimentos que ya registraste.',
     },
-    figures: (protein: string, kcal: string | null) =>
-      kcal === null
-        ? `Unos ${protein} g de proteína`
-        : `Unos ${protein} g de proteína · ${kcal} kcal`,
+    carries: {
+      protein: (grams: string) => `${grams} g de proteína`,
+      carbohydrates: (grams: string) => `${grams} g de carbohidratos`,
+      fat: (grams: string) => `${grams} g de grasa`,
+    },
+    figures: (carried: string) => `Aporta ${carried}`,
     grams: (grams: string) => `${grams} g`,
     basis: 'La armé con alimentos que ya registraste, en cantidades como las que sueles comer.',
     add: 'Agregar',
     another: 'Dame otra opción',
     nothingLeft: {
       title: 'Hoy no hace falta otra comida',
-      body: 'Ya llegaste a tu proteína de hoy, o no te quedan calorías para una comida más.',
+      body: 'Ya llegaste a tu meta de hoy, o no te quedan calorías para una comida más.',
     },
     nothingLogged: {
       title: 'No tengo con qué armarla',
       body: 'La armo con alimentos del catálogo que ya registraste. Registra una comida buscando sus alimentos y vuelve a pedírmela.',
       action: 'Registrar una comida',
+    },
+    nothingNew: {
+      title: 'No tengo otra opción para hoy',
+      body: 'Con los alimentos que has registrado no me sale otra comida que se ajuste a tu meta de hoy. Registra otros y te armo más.',
     },
     needsConsent: {
       title: 'Necesito tu autorización',
