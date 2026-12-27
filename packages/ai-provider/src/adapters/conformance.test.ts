@@ -33,7 +33,7 @@ interface Rig {
   readonly asked: () => readonly string[]
 }
 
-// One vendor a rig, so the tests run at the same time: a client waits seconds before it retries.
+// One vendor a rig, so the cases of a test run at the same time: a client waits seconds before it retries.
 const servers: ReturnType<typeof Bun.serve>[] = []
 afterAll(async () => {
   await Promise.all(servers.map((server) => server.stop(true)))
@@ -138,47 +138,41 @@ const request = (timeoutMs = 5_000): ModelRequest<{ dish: string }> => ({
 
 for (const [name, behaving] of Object.entries(ADAPTERS)) {
   describe(`every adapter: ${name}`, () => {
-    test.concurrent(
-      'T-AIP-CONF-01 asks the exact model once, and gives back its answer and its tokens',
-      async () => {
-        const { model, asked } = behaving({ says: { dish: SAID } })
-        expect(await model.answer(request())).toEqual({ value: { dish: SAID }, usage: SPENT })
-        expect(asked()).toHaveLength(1)
-        expect(asked()[0]).toContain('vendor.exact-model-4-6')
-        expect(asked()[0]).toContain(ASKED)
-      },
-    )
+    test('T-AIP-CONF-01 asks the exact model once, and gives back its answer and its tokens', async () => {
+      const { model, asked } = behaving({ says: { dish: SAID } })
+      expect(await model.answer(request())).toEqual({ value: { dish: SAID }, usage: SPENT })
+      expect(asked()).toHaveLength(1)
+      expect(asked()[0]).toContain('vendor.exact-model-4-6')
+      expect(asked()[0]).toContain(ASKED)
+    })
 
-    test.concurrent(
-      'T-AIP-CONF-02 an answer that is not in the shape is not an answer, and says what it spent',
-      async () => {
-        for (const behaviour of [{ says: { plate: SAID } }, { garbles: SAID }]) {
-          const { error, printed } = await failureOf(behaving(behaviour).model.answer(request()))
-          expect(error.failure).toBe('invalid-answer')
-          expect(error.usage).toEqual({ ...SPENT, cacheReadTokens: 0, cacheWriteTokens: 0 })
-          expect(printed).not.toContain(SAID)
-        }
-      },
-    )
+    test('T-AIP-CONF-02 an answer that is not in the shape is not an answer, and says what it spent', async () => {
+      const failures = [{ says: { plate: SAID } }, { garbles: SAID }].map((behaviour) =>
+        failureOf(behaving(behaviour).model.answer(request())),
+      )
+      for (const { error, printed } of await Promise.all(failures)) {
+        expect(error.failure).toBe('invalid-answer')
+        expect(error.usage).toEqual({ ...SPENT, cacheReadTokens: 0, cacheWriteTokens: 0 })
+        expect(printed).not.toContain(SAID)
+      }
+    })
 
-    test.concurrent(
-      'T-AIP-CONF-03 a refusal is told from a vendor that cannot now, and neither carries what was sent',
-      async () => {
-        for (const [behaviour, failure] of [
-          ['refuses', 'rejected'],
-          ['is busy', 'unavailable'],
-        ] as const) {
-          const { error, printed } = await failureOf(behaving(behaviour).model.answer(request()))
-          expect(error.failure).toBe(failure)
-          expect(error.usage).toBeNull()
-          expect(error.cause).toBeUndefined()
-          expect(printed).not.toContain(ASKED)
-          expect(printed).not.toContain(Buffer.from(PHOTO).toString('base64'))
-        }
-      },
-    )
+    test('T-AIP-CONF-03 a refusal is told from a vendor that cannot now, and neither carries what was sent', async () => {
+      const failures = await Promise.all(
+        (['refuses', 'is busy'] as const).map((behaviour) =>
+          failureOf(behaving(behaviour).model.answer(request())),
+        ),
+      )
+      expect(failures.map(({ error }) => error.failure)).toEqual(['rejected', 'unavailable'])
+      for (const { error, printed } of failures) {
+        expect(error.usage).toBeNull()
+        expect(error.cause).toBeUndefined()
+        expect(printed).not.toContain(ASKED)
+        expect(printed).not.toContain(Buffer.from(PHOTO).toString('base64'))
+      }
+    })
 
-    test.concurrent('T-AIP-CONF-04 the deadline ends a request nobody answers', async () => {
+    test('T-AIP-CONF-04 the deadline ends a request nobody answers', async () => {
       const started = performance.now()
       expect(await outcome(behaving('is silent').model.answer(request(150)))).toBe('unavailable')
       expect(performance.now() - started).toBeLessThan(1_200)
