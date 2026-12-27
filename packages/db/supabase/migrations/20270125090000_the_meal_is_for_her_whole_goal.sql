@@ -8,7 +8,7 @@
 -- takes protein first, then energy, then carbohydrates, then fat, and passes no limit.
 --
 -- What a model is shown changed with it, so the context contract is `meal-suggestion/2`:
--- the evaluation and the route of `/1` say nothing of it, and it needs its own.
+-- the evaluation and the route of `/1` say nothing of it, and it has its own below.
 --
 -- With no ceiling of energy the old reading answered no room at all, and so «nothing left»
 -- to whoever only set a minimum of protein: `greatest` ignores a null. Room is null there.
@@ -28,6 +28,14 @@ alter table intelligence.meal_suggestions
     and (aim <> 'protein' or protein_left_g is not null)
     and (energy_left_kcal is null or energy_left_kcal >= 0));
 alter table intelligence.meal_suggestions alter column aim drop default;
+
+-- What `bun run eval` answered on 26 December 2026: twenty invented days, three times each.
+insert into intelligence.model_evaluations (
+  role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on
+) values ('meal-suggestion', 'bedrock/us.anthropic.claude-sonnet-4-6', 'meal-suggestion/2', 60, 60, 0, 0, 0.410, '2026-12-26');
+
+insert into intelligence.model_routes (role, contract, incumbent)
+values ('meal-suggestion', 'meal-suggestion/2', 'bedrock/us.anthropic.claude-sonnet-4-6');
 
 create or replace function intelligence.meal_suggestion_json(p_suggestion intelligence.meal_suggestions)
 returns jsonb
