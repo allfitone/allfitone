@@ -34,8 +34,13 @@
  * **A summary that cannot be given is 503 and says nothing else.** Which rule a refused
  * answer broke is logged as a closed value for whoever operates this; what the model
  * wrote is never logged and never reaches her.
+ *
+ * **A meal is asked for and added, and neither names a food** (`OP-ITL-028`, `OP-ITL-029`;
+ * HU-SP-135). The request says the zone, the language and which meal of the day; adding
+ * names the suggestion in the path and the zone. What was eaten is what PostgreSQL kept.
  */
 
+import { MEAL_TYPES, type MealType } from '@allfitone/meal-suggestion'
 import { LANGUAGES, type Language } from '@allfitone/weekly-summary'
 import { Hono, type Context } from 'hono'
 
@@ -66,6 +71,9 @@ import {
   ConsentTextNotInForce,
   DISMISSAL_REASONS,
   LEVELS,
+  MealCeilingReached,
+  MealSuggestionDisposed,
+  MealSuggestionUnavailable,
   NOTE_REACTIONS,
   RoutineHasUnpublishedChanges,
   SIGNAL_KINDS,
@@ -215,6 +223,56 @@ export function spaceIntelligenceRoutes(
       const personId = await actors().personFor(token.subject)
       await intelligence().deleteWeeklySummary({ personId, weekStartsOn, ...command })
       return c.body(null, 204)
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-028`.
+  routes.post('/intelligence/meal-suggestions', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const body = await readJson(c)
+    const asked = mealRequest(body)
+    const command = spaceCommand(c, body)
+    if (!asked || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      return c.json(await intelligence().requestMealSuggestion({ personId, ...asked, ...command }))
+    } catch (error) {
+      return failure(c, error)
+    }
+  })
+
+  // `OP-ITL-029`.
+  routes.post('/intelligence/meal-suggestions/:suggestionId/meal', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = await verifiedSpaceToken(c, verify)
+    if (!token) return problem(c, 'unauthenticated')
+    if (!isJsonRequest(c)) return problem(c, 'unsupported-media-type')
+
+    const suggestionId = c.req.param('suggestionId')
+    const body = await readJson(c)
+    const timezone = timeZone(exactObject(body, ['timezone'])?.timezone)
+    const command = spaceCommand(c, body)
+    if (!UUID.test(suggestionId) || !timezone || !command) return problem(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const meal = await intelligence().addSuggestedMeal({
+        personId,
+        suggestionId,
+        timezone,
+        ...command,
+      })
+      // The same validator nutrition answers, so she can correct the meal straight away.
+      c.header('ETag', `"nutrition-meal:${meal.id}:r${String(meal.revision_number)}"`)
+      c.header('Location', `/space/v1/nutrition/meals/${meal.id}`)
+      return c.json(meal, 201)
     } catch (error) {
       return failure(c, error)
     }
@@ -501,12 +559,28 @@ function summaryRequest(
 ): { weekStartsOn: string; timezone: string; language: Language } | undefined {
   const fields = exactObject(body, ['week_starts_on', 'timezone', 'language'])
   if (!fields) return undefined
-  const { week_starts_on: weekStartsOn, timezone, language } = fields
+  const { week_starts_on: weekStartsOn, language } = fields
   if (typeof weekStartsOn !== 'string' || !isCalendarDate(weekStartsOn)) return undefined
-  if (typeof timezone !== 'string' || timezone.length > MAX_TIME_ZONE) return undefined
-  if (!IANA_TIME_ZONE.test(timezone)) return undefined
+  const timezone = timeZone(fields.timezone)
   const known = LANGUAGES.find((one) => one === language)
-  return known ? { weekStartsOn, timezone, language: known } : undefined
+  return timezone && known ? { weekStartsOn, timezone, language: known } : undefined
+}
+
+/** A zone by its IANA name; whether it exists is PostgreSQL's to say, and answers 422. */
+function timeZone(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > MAX_TIME_ZONE) return undefined
+  return IANA_TIME_ZONE.test(value) ? value : undefined
+}
+
+function mealRequest(
+  body: unknown,
+): { timezone: string; language: Language; mealType: MealType } | undefined {
+  const fields = exactObject(body, ['timezone', 'language', 'meal_type'])
+  if (!fields) return undefined
+  const timezone = timeZone(fields.timezone)
+  const language = LANGUAGES.find((one) => one === fields.language)
+  const mealType = MEAL_TYPES.find((one) => one === fields.meal_type)
+  return timezone && language && mealType ? { timezone, language, mealType } : undefined
 }
 
 /** The cursor is opaque to the device: the week, or the note, the next page starts before. */
@@ -544,6 +618,14 @@ function failure(c: Context, error: unknown): Response {
   if (error instanceof SummaryDisposed) return problem(c, 'command-effect-disposed')
   if (error instanceof SummaryUnavailable) {
     console.warn('[space-intelligence] weekly summary unavailable', { reason: error.reason })
+    return problem(c, 'upstream-unavailable')
+  }
+  if (error instanceof MealCeilingReached) {
+    return problem(c, 'rate-limited', undefined, { renews_at: error.renewsAt })
+  }
+  if (error instanceof MealSuggestionDisposed) return problem(c, 'command-effect-disposed')
+  if (error instanceof MealSuggestionUnavailable) {
+    console.warn('[space-intelligence] meal suggestion unavailable', { reason: error.reason })
     return problem(c, 'upstream-unavailable')
   }
   return spaceFailure(c, error, OPERATION)

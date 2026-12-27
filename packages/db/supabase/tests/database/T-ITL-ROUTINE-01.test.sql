@@ -128,6 +128,9 @@ insert into execution.strength_sets (executed_session_id, movement_id, set_order
 insert into execution.planned_session_executions (planned_session_id, executed_session_id, person_id, attempt_number, is_primary)
 select session.id, pg_temp.id('031', 1), pg_temp.id('001', 1), 1, true
 from planning.planned_sessions as session where session.assignment_id = :'assignment' and session.program_day = 1;
+-- Assigned on a Sunday, both days fall on that same instant: what she trained came before.
+update planning.planned_sessions set scheduled_at = scheduled_at - interval '1 day'
+where assignment_id = :'assignment' and program_day = 1;
 update planning.planned_sessions set status = 'completed' where assignment_id = :'assignment' and program_day = 1;
 
 insert into intelligence.consent_versions (version) values ('2099-06-04');

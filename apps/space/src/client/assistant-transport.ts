@@ -1,11 +1,13 @@
 /**
  * The native half of the assistant in Space (OP-ITL-001, 002, 004 to 006, 010 to 012, 016
- * to 020, 024): the stored session, the bearer header and `expo-crypto`. Split from the
- * rules (`assistant.ts`, `assistant-said.ts`, `assistant-proposals.ts`,
- * `assistant-memory.ts`) so those files stay loadable by the test runner.
+ * to 020, 024, 028, 029): the stored session, the bearer header and `expo-crypto`. Split
+ * from the rules (`assistant.ts`, `assistant-said.ts`, `assistant-proposals.ts`,
+ * `assistant-memory.ts`, `meal-suggestion.ts`) so those files stay loadable by the test
+ * runner.
  *
  * Every call makes its own command. Asking for a summary again after a failure must be a
- * new command: the old one answers what it answered, and that was the failure.
+ * new command: the old one answers what it answered, and that was the failure. Asking for
+ * a meal again is a new command too, and that is what «another» means.
  */
 
 import { newCommand } from '@allfitone/contracts/commands'
@@ -34,6 +36,8 @@ import type {
   SignalKind,
 } from './assistant-said'
 import { authorizedAsk, authorizedGet, authorizedPost, authorizedSend } from './index'
+import type { MealSuggestionAnswer, SuggestedMealType } from './meal-suggestion'
+import type { NutritionMeal } from './nutrition'
 import { authenticated } from './session'
 
 /** The contract's ceiling per page, and more weeks than a year has. */
@@ -109,6 +113,27 @@ export const assistant = {
         `/space/v1/intelligence/weekly-summaries/${weekStartsOn}`,
         command(),
         undefined,
+        token,
+      ),
+    ),
+
+  suggestMeal: (mealType: SuggestedMealType, timezone: string, language: 'es' | 'en') =>
+    authenticated((token) =>
+      authorizedAsk<MealSuggestionAnswer>(
+        '/space/v1/intelligence/meal-suggestions',
+        command(),
+        { timezone, language, meal_type: mealType },
+        token,
+      ),
+    ),
+
+  /** The suggestion becomes a meal of hers; the device says only where it is. */
+  addSuggestedMeal: (suggestionId: string, timezone: string) =>
+    authenticated((token) =>
+      authorizedPost<NutritionMeal>(
+        `/space/v1/intelligence/meal-suggestions/${suggestionId}/meal`,
+        command(),
+        { timezone },
         token,
       ),
     ),

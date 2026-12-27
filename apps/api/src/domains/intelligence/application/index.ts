@@ -1,6 +1,7 @@
 /**
  * The assistant's use cases for the person herself: her AI consent (HU-SP-124,
- * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the proposals over
+ * HU-SP-125) and, beside it, the weekly summary (`weekly-summary.ts`), the meal it puts
+ * together from her own foods (`meal-suggestion.ts`), the proposals over
  * her own routine (`proposals.ts`, which also holds the coach's side), how much she asked
  * to be told (`settings.ts`, which also holds a professional's and a gym's) and what the
  * assistant said and knows (`notes.ts`, which also holds what a coach was told).
@@ -15,6 +16,7 @@
  * her without her having decided anything.
  */
 
+import type { MealSuggester } from '@allfitone/meal-suggestion'
 import type { WeeklySummarizer } from '@allfitone/weekly-summary'
 
 import {
@@ -28,6 +30,7 @@ import {
   type ProposalDatabase,
   type SettingsDatabase,
 } from '../domain/index.js'
+import { createMealSuggestionService, type MealSuggestionService } from './meal-suggestion.js'
 import {
   createClientNoticesService,
   createMyNotesService,
@@ -58,6 +61,7 @@ export interface ConsentService {
 
 export type SpaceIntelligenceService = ConsentService &
   WeeklySummaryService &
+  MealSuggestionService &
   MyProposalsService &
   MySettingsService &
   MyNotesService
@@ -96,10 +100,12 @@ export function createSpaceIntelligenceService(
   database: IntelligenceDatabase,
   currentConsent: string | null,
   summarizer: WeeklySummarizer | null,
+  suggester: MealSuggester,
 ): SpaceIntelligenceService {
   return {
     ...createConsentService(database, currentConsent),
     ...createWeeklySummaryService(database, currentConsent, summarizer),
+    ...createMealSuggestionService(database, currentConsent, suggester),
     ...createMyProposalsService(database),
     ...createMySettingsService(database),
     ...createMyNotesService(database),

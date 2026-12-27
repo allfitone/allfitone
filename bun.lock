@@ -35,6 +35,7 @@
         "@allfitone/db": "workspace:*",
         "@allfitone/food-recognition": "workspace:*",
         "@allfitone/history-import": "workspace:*",
+        "@allfitone/meal-suggestion": "workspace:*",
         "@allfitone/notifications": "workspace:*",
         "@allfitone/object-store": "workspace:*",
         "@allfitone/payment-gateway": "workspace:*",
@@ -224,6 +225,14 @@
       "name": "@allfitone/history-import",
       "version": "0.0.0",
     },
+    "packages/meal-suggestion": {
+      "name": "@allfitone/meal-suggestion",
+      "version": "0.0.0",
+      "dependencies": {
+        "@allfitone/ai-provider": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/notifications": {
       "name": "@allfitone/notifications",
       "version": "0.0.0",
@@ -320,6 +329,8 @@
     "@allfitone/icons": ["@allfitone/icons@0.6.0", "", { "dependencies": { "lucide-react": "^1.25.0" }, "peerDependencies": { "react": ">=19" } }, "sha512-NlS+frfbVG0LbZB8bdVkNVR5E/dn6qxek13uNfaobRvP9eZAaqCk2FHWQTBgrGkzEYiTICME0JlRmMl46CvkQg=="],
 
     "@allfitone/infra-scripts": ["@allfitone/infra-scripts@workspace:infra/scripts"],
+
+    "@allfitone/meal-suggestion": ["@allfitone/meal-suggestion@workspace:packages/meal-suggestion"],
 
     "@allfitone/notifications": ["@allfitone/notifications@workspace:packages/notifications"],
 

@@ -307,6 +307,58 @@ export const assistant: Dictionary['assistant'] = {
     },
     unreadable: "I couldn't read the changes in your plan. Check your connection and try again.",
   },
+  meal: {
+    screen: 'Suggested meal',
+    nouns: {
+      breakfast: 'a breakfast',
+      lunch: 'a lunch',
+      dinner: 'a dinner',
+      snack: 'a snack',
+    },
+    offer: (grams: string, meal: string) =>
+      `You have ${grams} g of protein to go. Want ${meal} from what you usually eat?`,
+    open: 'Opens the meal I put together',
+    label: (meal: string) => `Spot · ${meal}`,
+    asking: {
+      title: "I'm putting your meal together",
+      body: "I'm choosing from the foods you've already logged.",
+    },
+    figures: (protein: string, kcal: string | null) =>
+      kcal === null
+        ? `About ${protein} g of protein`
+        : `About ${protein} g of protein · ${kcal} kcal`,
+    grams: (grams: string) => `${grams} g`,
+    basis: "I made it from foods you've already logged, in amounts like the ones you usually have.",
+    add: 'Add',
+    another: 'Give me another',
+    nothingLeft: {
+      title: "You don't need another meal today",
+      body: "You've reached today's protein, or you have no calories left for one more meal.",
+    },
+    nothingLogged: {
+      title: 'I have nothing to make it from',
+      body: "I make it from catalogue foods you've already logged. Log a meal by searching its foods and ask me again.",
+      action: 'Log a meal',
+    },
+    needsConsent: {
+      title: 'I need your authorization',
+      body: 'To put a meal together I read what you log. Authorize me and ask again.',
+      action: 'Read and authorize',
+    },
+    locked: {
+      title: 'Suggested meals come with Allfit Pro.',
+      body: 'Your meals and your goal are still here.',
+      action: 'See Allfit Pro',
+    },
+    ceiling: { title: "I've made you several today", body: "I'll make you more tomorrow." },
+    failed: {
+      title: "I couldn't put it together",
+      body: 'I kept nothing. Try again.',
+      retry: 'Try again',
+    },
+    addFailed: "I couldn't add it. Try again.",
+    addGone: 'This meal can no longer be added. Ask me for another.',
+  },
   level: {
     screen: 'How much Spot does',
     options: {

@@ -30,6 +30,7 @@ export default {
         'payment-gateway',
         'food-recognition',
         'history-import',
+        'meal-suggestion',
         'weekly-summary',
         'coaching-proposals',
         'ai-provider',

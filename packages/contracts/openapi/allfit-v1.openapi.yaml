@@ -13848,6 +13848,154 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /space/v1/intelligence/meal-suggestions:
+    post:
+      tags: [Space Intelligence]
+      operationId: requestMealSuggestion
+      x-allfit-operation: OP-ITL-028
+      x-allfit-cache: no-store
+      summary: Ask for a meal that brings her nearer to the protein of her day
+      description: >-
+        HU-SP-135. The meal is put together from foods of the catalogue she has logged
+        herself, for the day of the zone the device names. A model chooses which of
+        them and names the meal; it writes no figure. How much of each is worked out
+        from the amounts she usually has, toward what her goal still asks for and
+        never past the energy her day has room for, and every figure in the answer is
+        worked out from the catalogue.
+
+
+        Everything that can refuse does so before anything of hers is read, and
+        nothing is sent to a model. While no model has passed its evaluation for this
+        capability, or once it has spent what it may in a day, it is closed: 503.
+        Without the function in her plan: 403 `plan-limit-reached` with `feature`
+        `meal_suggestions`. Without the consent in force: 403 `consent-required`. Over
+        the ceiling of her day: 429 `rate-limited` with `renews_at`.
+
+
+        A day whose goal has no protein to reach, that already reached it or that has
+        no energy left for a meal answers 200 with `outcome` `nothing-left`; a person
+        who has logged no food of the catalogue, `nothing-logged`. Neither asks a
+        model. When the model does not answer, or its answer is not one a person may
+        be shown, the answer is 503 and nothing is kept: no meal is made up in its
+        place, and the try does not count toward the ceiling.
+
+
+        Asking again is asking for another: the answer is never the foods she was
+        already offered that day. A model answers in seconds, not milliseconds. The
+        same request sent again while it is asked is 409 `idempotency-in-progress`;
+        sent again afterwards it answers what it answered, and 410 once that
+        suggestion is gone. Trying again after a failure is a new command, with a new
+        `Idempotency-Key` and `Command-Id`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealSuggestionRequest'
+      responses:
+        '200':
+          description: The meal put together, or that her day has nothing for one to add
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealSuggestionAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/MealSuggestionForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/CommandEffectDisposed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/MealSuggestionCeilingReached'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /space/v1/intelligence/meal-suggestions/{suggestionId}/meal:
+    post:
+      tags: [Space Intelligence]
+      operationId: addSuggestedMeal
+      x-allfit-operation: OP-ITL-029
+      x-allfit-cache: no-store
+      x-allfit-command-resource-id: true
+      summary: Record a suggested meal as a meal of hers, using Command-Id as its identity
+      description: >-
+        HU-SP-135. The meal is recorded now, in the zone the device names, with the
+        foods and the grams of the suggestion and the nutrients the catalogue gives
+        for them: the device sends nothing of what was eaten. From then on it is a
+        meal like any other, hers to correct or delete (`OP-NUT-003`, `OP-NUT-004`).
+
+
+        A suggestion becomes a meal once, and only on the day it was put together
+        for: a second time, another day, or a food the catalogue withdrew since is
+        409. A suggestion of another person answers 404, exactly as one that does not
+        exist. The same request sent again answers the same meal, and 410 if she
+        deleted it since.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: suggestionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestedMealAdd'
+      responses:
+        '201':
+          description: Meal recorded
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionMeal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/CommandEffectDisposed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /space/v1/intelligence/changes:
     get:
       tags: [Space Intelligence]
@@ -20071,6 +20219,53 @@ components:
             title: Too many requests
             status: 429
             renews_at: '2026-11-23T05:00:00Z'
+            request_id: 01JEXAMPLE0000000000000000
+    MealSuggestionForbidden:
+      description: The person may not ask for a meal; nothing of hers was read
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            planLimitReached:
+              summary: Her plan does not open meal suggestions
+              value:
+                type: https://errors.allfit.invalid/plan-limit-reached
+                title: The plan does not include this function
+                status: 403
+                feature: meal_suggestions
+                request_id: 01JEXAMPLE0000000000000000
+            consentRequired:
+              summary: She does not hold the AI consent in force
+              value:
+                type: https://errors.allfit.invalid/consent-required
+                title: Consent is required first
+                status: 403
+                request_id: 01JEXAMPLE0000000000000000
+            registrationIncomplete:
+              summary: The account has not finished registering
+              value:
+                type: https://errors.allfit.invalid/registration-incomplete
+                title: Registration is incomplete
+                status: 403
+                request_id: 01JEXAMPLE0000000000000000
+    MealSuggestionCeilingReached:
+      description: The person reached the ceiling of her day; nothing of hers was read
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.allfit.invalid/rate-limited
+            title: Too many requests
+            status: 429
+            renews_at: '2026-11-11T05:00:00Z'
             request_id: 01JEXAMPLE0000000000000000
     CommandEffectDisposed:
       description: The command already ran but its effect was disposed
@@ -32981,6 +33176,142 @@ components:
             $ref: '#/components/schemas/WeeklySummary'
         page:
           $ref: '#/components/schemas/Page'
+
+    MealSuggestionRequest:
+      type: object
+      additionalProperties: false
+      required: [timezone, language, meal_type]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
+        language:
+          type: string
+          enum: [es, en]
+          description: The language the meal is named in.
+        meal_type:
+          $ref: '#/components/schemas/SuggestedMealType'
+
+    SuggestedMealType:
+      type: string
+      enum: [breakfast, lunch, dinner, snack]
+      description: The meal of the day a suggestion is for.
+
+    MealSuggestionItem:
+      type: object
+      additionalProperties: false
+      required: [position, name, food_id, product_id, grams, energy_kcal, protein_g]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 4
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The food as the catalogue names it.
+        food_id:
+          type: [string, 'null']
+          format: uuid
+          description: Exactly one of `food_id` and `product_id` is set.
+        product_id:
+          type: [string, 'null']
+          format: uuid
+        grams:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1500
+        energy_kcal:
+          type: [number, 'null']
+          minimum: 0
+          description: What those grams carry; null when the catalogue does not say.
+        protein_g:
+          type: [number, 'null']
+          minimum: 0
+
+    MealSuggestionTotals:
+      type: object
+      additionalProperties: false
+      required: [energy_kcal, protein_g, carbohydrates_g, fat_g]
+      description: >-
+        The sum of its foods, as her day will add them once the meal is recorded. A
+        nutrient the catalogue gives for none of them is null, not zero.
+      properties:
+        energy_kcal:
+          type: [number, 'null']
+          minimum: 0
+        protein_g:
+          type: [number, 'null']
+          minimum: 0
+        carbohydrates_g:
+          type: [number, 'null']
+          minimum: 0
+        fat_g:
+          type: [number, 'null']
+          minimum: 0
+
+    MealSuggestion:
+      type: object
+      additionalProperties: false
+      required:
+        [id, meal_type, title, items, totals, protein_left_g, added_at, model, generated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        meal_type:
+          $ref: '#/components/schemas/SuggestedMealType'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 60
+          description: The name of the meal. It carries no figure.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/MealSuggestionItem'
+        totals:
+          $ref: '#/components/schemas/MealSuggestionTotals'
+        protein_left_g:
+          type: number
+          exclusiveMinimum: 0
+          description: What her goal still asked of the day when the meal was put together.
+        added_at:
+          type: [string, 'null']
+          format: date-time
+          description: When she recorded it as a meal; null while she has not.
+        model:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: The exact model that chose the foods, with its route (ADR-018).
+        generated_at:
+          type: string
+          format: date-time
+
+    MealSuggestionAnswer:
+      type: object
+      additionalProperties: false
+      required: [outcome, suggestion]
+      properties:
+        outcome:
+          type: string
+          enum: [suggested, nothing-left, nothing-logged]
+        suggestion:
+          description: Null exactly when no meal was put together.
+          oneOf:
+            - $ref: '#/components/schemas/MealSuggestion'
+            - type: 'null'
+
+    SuggestedMealAdd:
+      type: object
+      additionalProperties: false
+      required: [timezone]
+      properties:
+        timezone:
+          $ref: '#/components/schemas/IanaTimeZone'
 
     IntelligenceProposalStatus:
       type: string

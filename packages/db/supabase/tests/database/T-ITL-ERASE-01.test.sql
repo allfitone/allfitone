@@ -20,6 +20,8 @@ select plan(17);
 create temp table answers (name text primary key, answer text not null);
 insert into answers values
   ('weekly_summaries', 'erased'),
+  ('meal_suggestions', 'erased'),
+  ('meal_suggestion_items', 'erased'),
   ('inbox', 'erased'),
   ('subject_state', 'erased'),
   ('signals', 'erased'),
@@ -139,6 +141,18 @@ create function pg_temp.kept_about(n integer, relationship uuid) returns void la
   insert into intelligence.weekly_summaries (person_id, week_starts_on, run_id, overview, training, sources, model)
   select subject_person_id, week_starts_on, id, 'Entrenaste tres veces.', 'Tres sesiones.', array['training'], model
   from intelligence.runs where id = ('019f5b00-0000-7000-8000-' || lpad((60 + n)::text, 12, '0'))::uuid;
+  -- A meal put together for her, which names a food of the catalogue and holds no key to it.
+  insert into intelligence.runs (id, capability, actor_person_id, subject_person_id, contract,
+    started_at, finished_at, outcome, model, input_tokens, output_tokens)
+  select ('019f5b00-0000-7000-8000-' || lpad((90 + n)::text, 12, '0'))::uuid, 'meal-suggestion', who, who, 'meal-suggestion/1',
+    now(), clock_timestamp(), 'answered', 'bedrock/test-model', 900, 60
+  from (values (('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid)) as person(who);
+  insert into intelligence.meal_suggestions (person_id, run_id, local_date, meal_type, title, protein_left_g, model)
+  select subject_person_id, id, current_date, 'dinner', 'Pollo con arroz', 40, model
+  from intelligence.runs where id = ('019f5b00-0000-7000-8000-' || lpad((90 + n)::text, 12, '0'))::uuid;
+  insert into intelligence.meal_suggestion_items (suggestion_id, position, person_id, food_id, grams)
+  select id, 1, person_id, extensions.uuid_generate_v7(), 150
+  from intelligence.meal_suggestions where person_id = ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid;
   insert into intelligence.runs (id, capability, subject_person_id, contract, relationship_id, recipient_membership_id)
   values (('019f5b00-0000-7000-8000-' || lpad((70 + n)::text, 12, '0'))::uuid, 'signal-response',
     ('019f5b00-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 'signal-response/1', relationship,
@@ -219,12 +233,13 @@ select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'erased'),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 0, "mutes": 0, "subject_state": 0,
-    "weekly_summaries": 0, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
+    "weekly_summaries": 0, "meal_suggestions": 0, "meal_suggestion_items": 0,
+    "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
   'T-ITL-ERASE-09 what is said to be erased is');
 select is(
   (select jsonb_object_agg(answers.name, about.value::integer) from jsonb_each_text(pg_temp.rows_about(1)) as about
    join answers on answers.name = about.key and answers.answer = 'kept'),
-  '{"consents": 1, "runs": 3, "run_steps": 1}'::jsonb,
+  '{"consents": 1, "runs": 4, "run_steps": 1}'::jsonb,
   'T-ITL-ERASE-10 and what is said to be kept stays');
 select is(
   (select array_agg(field.attname::text order by field.attname) from pg_attribute as field
@@ -247,8 +262,9 @@ select lives_ok(
   'T-ITL-ERASE-13 her neighbour takes back the consent');
 select is(pg_temp.rows_about(2),
   '{"inbox": 0, "signals": 0, "gate_decisions": 0, "settings": 1, "mutes": 1, "subject_state": 0,
-    "weekly_summaries": 1, "runs": 2, "consents": 1, "run_steps": 1, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
-  'T-ITL-ERASE-14 what was waiting goes, and the summaries stay until they are deleted one by one');
+    "weekly_summaries": 1, "meal_suggestions": 0, "meal_suggestion_items": 0,
+    "runs": 3, "consents": 1, "run_steps": 1, "notices": 0, "proposals": 0, "proposal_changes": 0}'::jsonb,
+  'T-ITL-ERASE-14 what was waiting goes and so do the meals put together; the summaries stay until deleted one by one');
 
 -- ---------------------------------------------------------------------------
 -- The account of a professional

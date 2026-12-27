@@ -2,8 +2,12 @@
  * Intelligence module composition: its database, the consent text in force and the
  * summariser the environment describes. Without `WEEKLY_SUMMARY_MODEL` there is no
  * summariser, and the weekly summary is closed.
+ *
+ * The meal suggester has no switch here: whether it is open, and which model answers, is
+ * the route's to say in PostgreSQL.
  */
 
+import { createMealSuggesterFromEnv } from '@allfitone/meal-suggestion'
 import { createWeeklySummarizerFromEnv } from '@allfitone/weekly-summary'
 
 import {
@@ -25,6 +29,7 @@ export function spaceIntelligenceService(): SpaceIntelligenceService {
     createIntelligenceDatabase(),
     CURRENT_CONSENT_VERSION,
     createWeeklySummarizerFromEnv(process.env),
+    createMealSuggesterFromEnv(process.env),
   )
   return cached
 }
