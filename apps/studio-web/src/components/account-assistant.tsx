@@ -4,6 +4,7 @@ import { AssistantMark } from '@allfitone/react/components/assistant-mark'
 import { Button } from '@allfitone/react/components/button'
 import { Card, CardContent, CardTitle } from '@allfitone/react/components/card'
 import { Field, FieldLabel } from '@allfitone/react/components/field'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Switch } from '@allfitone/react/components/switch'
 import { Text } from '@allfitone/react/components/text'
@@ -141,74 +142,79 @@ function GymAssistant({ membership }: { membership: Membership }) {
   const busy = levelMutation.isPending || emailMutation.isPending
 
   return (
-    <li data-account-assistant-gym>
-      <div data-account-assistant-row>
-        <strong id={titleId} data-account-assistant-name>
-          {membership.display_name}
-        </strong>
-        {level ? (
-          <ToggleGroup
-            // What is in force, not what they chose: a gym's ceiling may hold them under it.
-            value={[level.effective_level]}
-            onValueChange={([next]) => {
-              // Pressing the level in force clears the group: nothing to save.
-              if (busy || !isAssistantLevel(next) || next === level.level) return
-              void chooseLevel(next)
-            }}
-            aria-busy={levelMutation.isPending || undefined}
-            aria-labelledby={titleId}
-          >
-            {ASSISTANT_LEVELS.map((entry) => (
-              <ToggleGroupItem
-                key={entry.value}
-                value={entry.value}
-                disabled={!levelWithinMaximum(entry.value, level.maximum_level)}
-              >
-                {entry.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : levelQuery.isPending ? (
-          <Skeleton data-account-assistant-placeholder />
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => void levelQuery.refetch()}>
-            Reintentar
-          </Button>
-        )}
-      </div>
-
-      {level ? (
-        <p data-account-assistant-sentence>
-          {heldByGymSentence(level, membership.display_name) ?? ownLevelSentence(level.level)}
-        </p>
-      ) : levelQuery.isPending ? null : (
-        <p data-account-assistant-sentence>No pudimos leer tu nivel en esta organización.</p>
-      )}
-
-      {emailQuery.data ? (
-        <Field orientation="horizontal" data-account-assistant-email>
-          <Switch
-            id={emailId}
-            size="sm"
-            checked={emailQuery.data.enabled}
-            onCheckedChange={(checked) => {
-              if (busy) return
-              void chooseEmail(checked)
-            }}
-          />
-          <FieldLabel htmlFor={emailId}>
-            Correo diario cuando Spot te deje algo aquí, uno al día como mucho
-          </FieldLabel>
-        </Field>
-      ) : null}
-
-      {failure ? (
-        <div role="alert" data-account-assistant-status>
-          <Text size="sm" color="danger">
-            {failure}
-          </Text>
+    <li>
+      {/* In every gym and hidden in the first one: a gym that answers 403 leaves
+          the list, so its position is only known once it is drawn. */}
+      <Separator aria-hidden data-divider />
+      <div data-account-assistant-gym>
+        <div data-account-assistant-row>
+          <strong id={titleId} data-account-assistant-name>
+            {membership.display_name}
+          </strong>
+          {level ? (
+            <ToggleGroup
+              // What is in force, not what they chose: a gym's ceiling may hold them under it.
+              value={[level.effective_level]}
+              onValueChange={([next]) => {
+                // Pressing the level in force clears the group: nothing to save.
+                if (busy || !isAssistantLevel(next) || next === level.level) return
+                void chooseLevel(next)
+              }}
+              aria-busy={levelMutation.isPending || undefined}
+              aria-labelledby={titleId}
+            >
+              {ASSISTANT_LEVELS.map((entry) => (
+                <ToggleGroupItem
+                  key={entry.value}
+                  value={entry.value}
+                  disabled={!levelWithinMaximum(entry.value, level.maximum_level)}
+                >
+                  {entry.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : levelQuery.isPending ? (
+            <Skeleton data-account-assistant-placeholder />
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => void levelQuery.refetch()}>
+              Reintentar
+            </Button>
+          )}
         </div>
-      ) : null}
+
+        {level ? (
+          <p data-account-assistant-sentence>
+            {heldByGymSentence(level, membership.display_name) ?? ownLevelSentence(level.level)}
+          </p>
+        ) : levelQuery.isPending ? null : (
+          <p data-account-assistant-sentence>No pudimos leer tu nivel en esta organización.</p>
+        )}
+
+        {emailQuery.data ? (
+          <Field orientation="horizontal" data-account-assistant-email>
+            <Switch
+              id={emailId}
+              size="sm"
+              checked={emailQuery.data.enabled}
+              onCheckedChange={(checked) => {
+                if (busy) return
+                void chooseEmail(checked)
+              }}
+            />
+            <FieldLabel htmlFor={emailId}>
+              Correo diario cuando Spot te deje algo aquí, uno al día como mucho
+            </FieldLabel>
+          </Field>
+        ) : null}
+
+        {failure ? (
+          <div role="alert" data-account-assistant-status>
+            <Text size="sm" color="danger">
+              {failure}
+            </Text>
+          </div>
+        ) : null}
+      </div>
     </li>
   )
 }

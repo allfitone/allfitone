@@ -45,6 +45,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -184,23 +185,26 @@ export function ClientNutritionScreen() {
                   </Alert>
                 ) : (
                   <div data-client-nutrition-summary-list>
-                    {totals.map((day) => (
-                      <section key={day.day} data-client-nutrition-summary-day>
-                        <h3 data-client-nutrition-summary-day-name>
-                          {nutritionDayHeading(day.day)}
-                        </h3>
-                        <span data-client-nutrition-summary-meals>{day.meals}</span>
-                        {day.totals.length > 0 ? (
-                          <dl data-client-nutrition-totals>
-                            {day.totals.map((total) => (
-                              <Fragment key={total.name}>
-                                <dt>{total.name}</dt>
-                                <dd>{total.amount}</dd>
-                              </Fragment>
-                            ))}
-                          </dl>
-                        ) : null}
-                      </section>
+                    {totals.map((day, index) => (
+                      <Fragment key={day.day}>
+                        {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                        <section data-client-nutrition-summary-day>
+                          <h3 data-client-nutrition-summary-day-name>
+                            {nutritionDayHeading(day.day)}
+                          </h3>
+                          <span data-client-nutrition-summary-meals>{day.meals}</span>
+                          {day.totals.length > 0 ? (
+                            <dl data-client-nutrition-totals>
+                              {day.totals.map((total) => (
+                                <Fragment key={total.name}>
+                                  <dt>{total.name}</dt>
+                                  <dd>{total.amount}</dd>
+                                </Fragment>
+                              ))}
+                            </dl>
+                          ) : null}
+                        </section>
+                      </Fragment>
                     ))}
                   </div>
                 )}
@@ -263,15 +267,21 @@ function MealsCard({
       </CardHeader>
       <CardContent>
         <div data-client-nutrition-day-list>
-          {days.map((day) => (
-            <section key={day.day} data-client-nutrition-day>
-              <h3 data-client-nutrition-day-name>{nutritionDayHeading(day.day)}</h3>
-              <ul data-client-nutrition-meal-list>
-                {day.meals.map((meal) => (
-                  <li key={meal.id}>{renderMeal(meal)}</li>
-                ))}
-              </ul>
-            </section>
+          {days.map((day, index) => (
+            <Fragment key={day.day}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
+              <section data-client-nutrition-day>
+                <h3 data-client-nutrition-day-name>{nutritionDayHeading(day.day)}</h3>
+                <ul data-client-nutrition-meal-list>
+                  {day.meals.map((meal, index) => (
+                    <li key={meal.id}>
+                      {index > 0 ? <Separator aria-hidden data-divider /> : null}
+                      {renderMeal(meal)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </Fragment>
           ))}
         </div>
         {more}

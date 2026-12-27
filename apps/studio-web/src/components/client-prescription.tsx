@@ -48,6 +48,7 @@ import {
   FieldSet,
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { Textarea } from '@allfitone/react/components/textarea'
@@ -164,6 +165,7 @@ export function ClientPrescriptionScreen() {
               <ul data-client-prescription-step-list>
                 {routine.steps.map((step, index) => (
                   <li key={step.planned_step_id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <PrescriptionStep
                       step={step}
                       position={index + 1}

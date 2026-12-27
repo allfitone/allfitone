@@ -1,5 +1,6 @@
 'use client'
 
+import { Separator } from '@allfitone/react/components/separator'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -75,6 +76,7 @@ export function ClientScreenStrip({
           </Link>
         ),
       )}
+      <Separator aria-hidden data-divider />
     </nav>
   )
 }

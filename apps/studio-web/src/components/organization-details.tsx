@@ -27,6 +27,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
 import {
@@ -211,6 +212,7 @@ function SitesSection({
       data-organization-sites
       aria-labelledby="organization-sites-title"
     >
+      <Separator aria-hidden data-divider />
       <header data-workspace-section-heading>
         <div data-workspace-section-heading-text>
           <WorkspaceTitle as="h2" id="organization-sites-title">

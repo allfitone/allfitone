@@ -43,11 +43,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
+import { Fragment } from 'react'
 
 import { ClientScreenStrip } from './client-screen-strip'
 import { useOrganizationContext } from './organization-context'
@@ -131,8 +133,13 @@ export function ClientTrainingProfileScreen() {
           ) : (
             <div data-client-profile-group-list>
               {profile.biological_sex ? <BiologicalSexGroup sex={profile.biological_sex} /> : null}
-              {groups.map((group) => (
-                <AttributeGroup key={group.code} group={group} />
+              {groups.map((group, index) => (
+                <Fragment key={group.code}>
+                  {index > 0 || profile.biological_sex ? (
+                    <Separator aria-hidden data-divider />
+                  ) : null}
+                  <AttributeGroup group={group} />
+                </Fragment>
               ))}
             </div>
           )}

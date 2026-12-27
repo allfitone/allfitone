@@ -46,6 +46,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -189,8 +190,9 @@ export function ClientNutritionGoalsScreen() {
                 </p>
               ) : (
                 <ul data-client-nutrition-goal-list>
-                  {proposals.map((proposal) => (
+                  {proposals.map((proposal, index) => (
                     <li key={proposal.id}>
+                      {index > 0 ? <Separator aria-hidden data-divider /> : null}
                       <ProposalEntry proposal={proposal} />
                     </li>
                   ))}

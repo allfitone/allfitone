@@ -43,6 +43,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { FoundationIcon } from '@allfitone/react/icons'
@@ -136,8 +137,9 @@ export function ClientExecutionsScreen() {
           ) : (
             <>
               <ul data-client-executions-list>
-                {sessions.map((session) => (
+                {sessions.map((session, index) => (
                   <li key={session.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <ExecutionRow
                       session={session}
                       reader={reader}

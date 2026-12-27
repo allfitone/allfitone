@@ -40,6 +40,7 @@ import {
 import { FieldError } from '@allfitone/react/components/field'
 import { IconButton } from '@allfitone/react/components/icon-button'
 import { Input } from '@allfitone/react/components/input'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import {
@@ -386,13 +387,16 @@ function PlanPrices({ versions }: { versions: readonly PlanVersion[] }) {
       {compact ? (
         // Only one presentation is rendered: see useCompactTable.
         <ul data-plan-price-list aria-label="Precios">
-          {versions.map((version) => (
+          {versions.map((version, index) => (
             <li key={version.plan_version_id}>
-              <span data-plan-price-line>{planVersionLine(version)}</span>
-              <span data-plan-price-span>{versionSpan(version)}</span>
-              <span data-plan-price-state>
-                <VersionBadge version={version} />
-              </span>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
+              <div data-plan-price-entry>
+                <span data-plan-price-line>{planVersionLine(version)}</span>
+                <span data-plan-price-span>{versionSpan(version)}</span>
+                <span data-plan-price-state>
+                  <VersionBadge version={version} />
+                </span>
+              </div>
             </li>
           ))}
         </ul>

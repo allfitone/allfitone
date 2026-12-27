@@ -35,6 +35,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import {
   Table,
@@ -270,6 +271,7 @@ function ProfessionalsPanel({
       data-relationship-professionals
       aria-labelledby="relationship-professionals-title"
     >
+      <Separator aria-hidden data-divider />
       <header data-workspace-section-heading>
         <div data-workspace-section-heading-text>
           {/* Past tense once the link is over: "quién la atiende" on a terminated
@@ -345,6 +347,7 @@ function ProfessionalsPanel({
         )}
 
         <div data-relationship-substitutions>
+          <Separator aria-hidden data-divider />
           <div data-relationship-substitutions-head>
             <h3 data-relationship-subheading>Suplencias</h3>
             {mayPropose && holder && roster ? (
@@ -455,6 +458,7 @@ function GrantsPanel({
       data-relationship-grants
       aria-labelledby="relationship-grants-title"
     >
+      <Separator aria-hidden data-divider />
       <header data-workspace-section-heading>
         <div data-workspace-section-heading-text>
           <WorkspaceTitle as="h2" id="relationship-grants-title">

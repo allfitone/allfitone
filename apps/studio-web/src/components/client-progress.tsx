@@ -47,6 +47,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import {
   Table,
@@ -206,8 +207,9 @@ function PeriodsPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-progress-period-cards>
-          {progress.periods.map((entry) => (
+          {progress.periods.map((entry, index) => (
             <li key={entry.starts_on}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <PeriodCard entry={entry} period={period} />
             </li>
           ))}
@@ -281,8 +283,9 @@ function MovementsPanel({ movements }: { movements: readonly ClientProgressMovem
       <CardContent>
         {compact ? (
           <ul data-client-progress-movement-cards>
-            {movements.map((movement) => (
+            {movements.map((movement, index) => (
               <li key={movement.movement_id}>
+                {index > 0 ? <Separator aria-hidden data-divider /> : null}
                 <MovementCard movement={movement} />
               </li>
             ))}

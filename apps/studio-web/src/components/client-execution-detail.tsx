@@ -44,6 +44,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
@@ -266,8 +267,9 @@ export function ClientExecutionDetailScreen() {
           <CardContent>
             {observations.length > 0 ? (
               <ul data-client-execution-observation-list>
-                {observations.map((note) => (
+                {observations.map((note, index) => (
                   <li key={note.id}>
+                    {index > 0 ? <Separator aria-hidden data-divider /> : null}
                     <ObservationRow
                       observation={note}
                       /* Only his own, and only while her category is still open
@@ -345,8 +347,9 @@ function ResultPanel({
       </CardHeader>
       <CardContent>
         <ul data-client-execution-result-list>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <li key={row.key}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <article data-client-execution-result>
                 <div data-client-execution-result-head>
                   <strong data-client-execution-result-name>{row.name}</strong>

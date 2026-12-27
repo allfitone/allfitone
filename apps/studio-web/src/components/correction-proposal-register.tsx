@@ -30,6 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@allfitone/react/components/empty'
+import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import {
@@ -149,8 +150,9 @@ export function CorrectionProposalRegisterScreen() {
         </Empty>
       ) : (
         <ul data-correction-proposal-list>
-          {items.map((proposal) => (
+          {items.map((proposal, index) => (
             <li key={proposal.id}>
+              {index > 0 ? <Separator aria-hidden data-divider /> : null}
               <ProposalRow proposal={proposal} organizationId={organizationId} />
             </li>
           ))}
