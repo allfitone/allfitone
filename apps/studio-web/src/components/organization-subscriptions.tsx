@@ -68,6 +68,7 @@ import { SearchField } from '@allfitone/react/components/search-field'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { toast } from '@allfitone/react/components/sonner'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { StatStrip, StatStripItem } from '@allfitone/react/components/stat-strip'
 import {
   Table,
   TableBody,
@@ -420,26 +421,22 @@ export function OrganizationSubscriptions() {
  */
 function SummaryFigures({ summary }: { summary: BillingSummary }) {
   return (
-    <dl data-billing-summary>
-      <Figure name="active" label="Al día" value={summary.active} />
-      <Figure name="suspended" label="En pausa" value={summary.suspended} />
-      <Figure name="ended" label="Terminadas" value={summary.ended} />
+    <div data-billing-summary>
+      <StatStrip>
+        <StatStripItem data-billing-figure="active" label="Al día" value={summary.active} />
+        <StatStripItem data-billing-figure="suspended" label="En pausa" value={summary.suspended} />
+        <StatStripItem data-billing-figure="ended" label="Terminadas" value={summary.ended} />
+      </StatStrip>
       {summary.monthly ? (
-        <Figure
-          name="monthly"
-          label="Suman al mes"
-          value={formatAmount(summary.monthly.amountMinor, summary.monthly.currencyCode)}
-        />
+        // Its own strip: seven digits do not fit a quarter of a phone.
+        <StatStrip>
+          <StatStripItem
+            data-billing-figure="monthly"
+            label="Suman al mes"
+            value={formatAmount(summary.monthly.amountMinor, summary.monthly.currencyCode)}
+          />
+        </StatStrip>
       ) : null}
-    </dl>
-  )
-}
-
-function Figure({ name, label, value }: { name: string; label: string; value: number | string }) {
-  return (
-    <div data-billing-figure={name}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
     </div>
   )
 }
