@@ -37,8 +37,7 @@ create table intelligence.session_tips (
   constraint pk_session_tips primary key (id),
   constraint uq_session_tips_position unique (executed_session_id, position),
   constraint fk_session_tips_person foreign key (person_id) references identity.people (id) on delete restrict,
-  constraint fk_session_tips_session foreign key (executed_session_id, person_id)
-    references execution.executed_sessions (id, person_id) on delete cascade,
+  constraint fk_session_tips_session foreign key (executed_session_id, person_id) references execution.executed_sessions (id, person_id) on delete cascade,
   constraint ck_session_tips_position check (position between 1 and 100),
   constraint ck_session_tips_kind check (kind in ('start', 'raise', 'hold', 'lower', 'rest', 'record')),
   constraint ck_session_tips_after_set check (after_set between 0 and 100),
