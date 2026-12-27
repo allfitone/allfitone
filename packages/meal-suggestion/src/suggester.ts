@@ -18,7 +18,7 @@
  *   records the tokens like any other.
  */
 
-import { ModelError, type LanguageModel } from '@allfitone/ai-provider'
+import { ModelError, type LanguageModel, type Usage } from '@allfitone/ai-provider'
 
 import {
   SuggestionError,
@@ -39,6 +39,9 @@ export interface SuggesterSettings {
 }
 
 const TIMEOUT_MS = 25_000
+
+const tokensOf = (usage: Usage | null): Suggested['tokens'] =>
+  usage && { input: usage.inputTokens, output: usage.outputTokens }
 
 /** What the checked answer becomes: the title, and each food chosen with its grams. */
 export function suggestionOf(raw: unknown, request: MealRequest): MealSuggested {
@@ -75,13 +78,15 @@ export function createMealSuggester(
           signal,
         })
         value = answer.value
-        tokens = answer.usage
-          ? { input: answer.usage.inputTokens, output: answer.usage.outputTokens }
-          : null
+        tokens = tokensOf(answer.usage)
       } catch (cause) {
         const malformed = cause instanceof ModelError && cause.failure === 'invalid-answer'
         throw malformed
-          ? new SuggestionError('refused', { reason: 'shape', cause })
+          ? new SuggestionError('refused', {
+              reason: 'shape',
+              cause,
+              tokens: tokensOf(cause.usage),
+            })
           : new SuggestionError('unavailable', { cause })
       }
       try {

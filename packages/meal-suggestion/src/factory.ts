@@ -13,28 +13,16 @@
  * - **A region outside the United States is a configuration error**, said at once.
  */
 
-import { createBedrockModel } from '@allfitone/ai-provider/bedrock'
+import { bedrockProfile, bedrockRegion, createBedrockModel } from '@allfitone/ai-provider/bedrock'
 
 import type { MealSuggester } from './port.js'
 import { createMealSuggester } from './suggester.js'
 
-const BEDROCK = 'bedrock/'
-const BEDROCK_REGION = 'us-east-1'
 /** An answer is a title and four references. One that reaches this was not one. */
 const MAX_OUTPUT_TOKENS = 300
 
-/** The adapter's id of a routed model, or null when Bedrock in the United States is not it. */
-export function bedrockProfile(routed: string): string | null {
-  return /^bedrock\/us\.[a-z0-9-]+\.[a-z0-9.-]+$/.test(routed) ? routed.slice(BEDROCK.length) : null
-}
-
 export function createMealSuggesterFromEnv(env: Record<string, string | undefined>): MealSuggester {
-  const region = env.MEAL_SUGGESTION_REGION?.trim() || BEDROCK_REGION
-  if (!/^us-[a-z]+-[0-9]$/.test(region)) {
-    throw new Error(
-      'MEAL_SUGGESTION_REGION must be a us- region: the assistant is asked on Amazon Bedrock in the United States',
-    )
-  }
+  const region = bedrockRegion(env, 'MEAL_SUGGESTION_REGION')
   return createMealSuggester(createBedrockModel({ region, maxOutputTokens: MAX_OUTPUT_TOKENS }), {
     named: bedrockProfile,
   })

@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createMemoryModel, type LanguageModel, type ModelFailure } from '@allfitone/ai-provider'
+import { bedrockProfile } from '@allfitone/ai-provider/bedrock'
 
 import { createMemorySuggester } from './adapters/memory.js'
 import { CHICKEN, EGG, RICE, YOGURT, day, goal } from './day.fixture.js'
 import { readDay } from './document.js'
-import { bedrockProfile, createMealSuggesterFromEnv } from './factory.js'
+import { createMealSuggesterFromEnv } from './factory.js'
 import { SuggestionError, type MealRequest } from './port.js'
 import { createMealSuggester } from './suggester.js'
 
@@ -176,11 +177,6 @@ describe('the meal suggestion over the model port (ADR-045, ADR-053, ADR-057)', 
   })
 
   test('T-MSG-UNIT-38: production asks Amazon Bedrock in the United States and nowhere else', () => {
-    expect(bedrockProfile('bedrock/us.anthropic.claude-sonnet-4-6')).toBe(
-      'us.anthropic.claude-sonnet-4-6',
-    )
-    expect(bedrockProfile('bedrock/anthropic.claude-sonnet-4-6')).toBeNull()
-    expect(bedrockProfile('bedrock/eu.anthropic.claude-sonnet-4-6')).toBeNull()
     expect(() => createMealSuggesterFromEnv({ MEAL_SUGGESTION_REGION: 'eu-west-1' })).toThrow(
       'us- region',
     )
