@@ -548,7 +548,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             alt="NVIDIA Inception Program"
             width={526}
             height={181}
-            sizes="200px"
+            sizes="140px"
           />
           <div>
             <SiteFooterPartnerText>{copy.footer.nvidia}</SiteFooterPartnerText>
