@@ -265,8 +265,8 @@
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
   letter-spacing: -0.035em;
-  /* Barlow's accented capitals touch the line above under 0.9. */
-  line-height: 0.9;
+  /* Barlow's accented capitals touch the line above under 0.92. */
+  line-height: 0.92;
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -416,7 +416,8 @@
   font-size: clamp(64px, 9.4vw, 136px);
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 0.88;
+  /* Under 0.92 the accents of «ÚLTIMA» and «SESIÓN» run into the line above. */
+  line-height: 0.96;
   text-transform: uppercase;
 }
 
@@ -1053,6 +1054,13 @@ html[data-motion='on'] .app-sets:not(.is-in) span {
 
   .poster .poster__name {
     margin-top: 8px;
+  }
+}
+
+/* «HYPERTROPHY» is the longest goal, and its poster is 124px wide on the smallest phones. */
+@media (max-width: 339px) {
+  .poster h3 {
+    font-size: 6.2vw;
   }
 }
 

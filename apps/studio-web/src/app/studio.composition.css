@@ -4125,6 +4125,11 @@ td [data-client-program-session-started] {
   }
 }
 
+/* A credit, not a headline: smaller than the 200px the Design System gives it. */
+[data-studio-footer-partner] {
+  width: 140px;
+}
+
 /* Allfit One and Allfit Space, side by side at the start of the footer bar. */
 [data-studio-footer-family] {
   display: flex;

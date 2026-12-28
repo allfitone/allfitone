@@ -58,13 +58,14 @@
   height: 0;
 }
 
+/* Two columns until the links show: an empty third one cost the phones 20px of gap. */
 [data-sl-nav] {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   margin-top: 16px;
-  padding: 14px 20px;
+  padding: 14px 16px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--afo-color-neutral-white) 86%, transparent);
   box-shadow: 0 18px 55px color-mix(in srgb, var(--afo-color-ink-void) 10%, transparent);
@@ -111,10 +112,10 @@
 
 [data-sl-nav-end] {
   display: flex;
-  grid-column: 3;
+  grid-column: -2;
   align-items: center;
   justify-self: end;
-  gap: 12px;
+  gap: 8px;
 }
 
 [data-sl-nav-language] {
@@ -135,7 +136,27 @@
   font-size: 12px;
 }
 
-@media (min-width: 400px) {
+@media (max-width: 339px) {
+  [data-sl-nav] {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  [data-sl-nav-home] svg {
+    height: 28px;
+  }
+}
+
+/* The logo, the switch, «Entrar» and the menu need 452px between them. */
+@media (min-width: 480px) {
+  [data-sl-nav] {
+    padding-inline: 20px;
+  }
+
+  [data-sl-nav-end] {
+    gap: 12px;
+  }
+
   [data-sl-nav-language] {
     display: block;
   }
@@ -148,6 +169,11 @@
 }
 
 @media (min-width: 1024px) {
+  [data-sl-nav] {
+    grid-template-columns: 1fr auto 1fr;
+    gap: 20px;
+  }
+
   [data-sl-nav-links] {
     display: flex;
   }
@@ -289,7 +315,6 @@
   font-size: clamp(52px, 7.8vw, 112px);
   font-weight: 700;
   letter-spacing: -0.035em;
-  line-height: 0.9;
 }
 
 [data-sl-accent] {
@@ -318,8 +343,14 @@
 
 [data-sl] [data-sl-nav] [data-sl-action] {
   min-height: 44px;
-  padding-inline: 20px;
+  padding-inline: 16px;
   font-size: 14px;
+}
+
+@media (min-width: 480px) {
+  [data-sl] [data-sl-nav] [data-sl-action] {
+    padding-inline: 20px;
+  }
 }
 
 [data-sl-head] {
@@ -496,7 +527,8 @@
   font-size: clamp(46px, 8.6vw, 128px);
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 0.88;
+  /* Under 0.92 the accents of «TÚ» and «SESIÓN» run into the line above. */
+  line-height: 0.96;
   text-transform: uppercase;
 }
 

@@ -43,6 +43,7 @@ jobs:
     outputs:
       database: ${{ steps.scope.outputs.database }}
       studio: ${{ steps.scope.outputs.studio }}
+      space_web: ${{ steps.scope.outputs.space_web }}
 
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +66,7 @@ jobs:
 
           database=false
           studio=false
+          space_web=false
 
           # The workflow itself counts: a change to these rules has to prove it.
           if echo "$FILES" | grep -qE '^(packages/db/|packages/contracts/|\.github/workflows/(ci|deploy-database)\.yml|package\.json|bun\.lock|turbo\.json)'; then
@@ -79,9 +81,14 @@ jobs:
              || echo "$FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
             studio=true
           fi
+          if echo "$AFFECTED" | grep -q '"@allfitone/space-web"' \
+             || echo "$FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
+            space_web=true
+          fi
 
           echo "database=$database" >> "$GITHUB_OUTPUT"
           echo "studio=$studio" >> "$GITHUB_OUTPUT"
+          echo "space_web=$space_web" >> "$GITHUB_OUTPUT"
 
   verify:
     name: Verify
@@ -330,3 +337,41 @@ jobs:
 
       - name: Test Studio interactions
         run: bun run --cwd apps/studio-web test:e2e --shard=${{ matrix.shard }}/8
+
+  # Space's public pages. The suite existed and no check ran it until 2026-12-28.
+  # One runner: a few dozen cases, and Space web consumes no workspace package.
+  space-web-e2e:
+    name: Space web E2E
+    needs: scope
+    if: needs.scope.outputs.space_web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: bunx playwright install --with-deps chromium
+
+      # The browser came from the cache; only its system libraries are missing.
+      - name: Install Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bunx playwright install-deps chromium
+
+      - name: Test Space web
+        run: bun run --cwd apps/space-web test:e2e

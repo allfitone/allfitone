@@ -84,13 +84,14 @@ test('the first Tab offers to skip to the content', async ({ page }) => {
 
 /**
  * The header follows the scroll, so it is where someone who comes back every
- * day looks for the way in. From 400px it holds the language switch too; below
- * that the switch waits in the menu rather than push «Entrar» off the screen.
+ * day looks for the way in. From 480px it holds the language switch too; below
+ * that the switch waits in the menu rather than push the menu off the screen.
  */
 for (const { width, switchIn } of [
   { width: 360, switchIn: 'menu' },
   { width: 390, switchIn: 'menu' },
-  { width: 430, switchIn: 'header' },
+  { width: 430, switchIn: 'menu' },
+  { width: 480, switchIn: 'header' },
 ] as const) {
   test(`at ${String(width)}px the header keeps «Entrar» and one language switch shows`, async ({
     page,

@@ -15,7 +15,7 @@
     "[data-sl-sheet] [data-sl-sheet-action]": "background color",
     "[data-sl-title]": "font-family line-height text-transform",
     "[data-sl-title='md']": "font-size font-weight letter-spacing",
-    "[data-sl-title='xl']": "font-size font-weight letter-spacing line-height",
+    "[data-sl-title='xl']": "font-size font-weight letter-spacing",
     "[data-sl-accent]": "color",
     "[data-afo-theme='dark'] [data-sl-accent]": "color",
     "[data-sl-lead]": "color font-size line-height",
