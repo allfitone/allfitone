@@ -734,6 +734,14 @@ export const allfitV1ContractManifest = {
       security: ['bearerAuth'],
     },
     {
+      method: 'POST',
+      path: '/site/v1/contact-messages',
+      operationId: 'sendContactMessage',
+      allfitOperation: 'OP-CT-001',
+      responses: ['202', '400', '429'],
+      security: [],
+    },
+    {
       method: 'GET',
       path: '/space/v1/access-events',
       operationId: 'listMyAccessEvents',

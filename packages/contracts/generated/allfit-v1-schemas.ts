@@ -5820,6 +5820,39 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  ContactMessageRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name', 'email', 'message', 'language', 'consent'],
+    properties: {
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+      },
+      email: {
+        type: 'string',
+        format: 'email',
+        maxLength: 254,
+        description: 'Where the team replies. Plain ASCII, as an email header takes it.',
+      },
+      message: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 4000,
+      },
+      language: {
+        type: 'string',
+        enum: ['es', 'en'],
+        description: 'The language of the page, which is the one to answer in.',
+      },
+      consent: {
+        type: 'boolean',
+        const: true,
+        description: 'The authorization to process this data (Ley 1581 de 2012).',
+      },
+    },
+  },
   ContractFixture: {
     type: 'object',
     additionalProperties: false,

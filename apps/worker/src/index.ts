@@ -26,6 +26,10 @@ import { Hono, type Context } from 'hono'
 import postgres from 'postgres'
 
 import {
+  createContactMessageBatchProcessor,
+  createContactMessageDatabase,
+} from './contact-messages.js'
+import {
   createInvitationBatchProcessor,
   createInvitationDeliveryDatabase,
   type InvitationBatchResult,
@@ -713,6 +717,13 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     queue,
     database: createWaitlistAccountLinkDatabase(sql),
   })
+  // Goes to the team and not to a person, so every email's switch is the only one it has.
+  const contactMessages = createContactMessageBatchProcessor({
+    queue,
+    database: createContactMessageDatabase(sql),
+    email,
+    deliveryEnabled,
+  })
   // Off until the project has APNs and FCM credentials: pushes wait, pending, meanwhile.
   const pushDelivery = createPushDeliveryProcessor({
     database: createPushDeliveryDatabase(sql),
@@ -730,7 +741,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
       const client = await clientInvitations()
       /*
        * Reassignment and resignation notices, substitution questions, correction proposals,
-       * what the assistant left, subscription notices, email and password changes and the team's waitlist notices
+       * what the assistant left, subscription notices, email and password changes, the team's waitlist notices and what visitors write to it
        * ride the same job rather than a cron each: the same claim against the same outbox,
        * and a separate schedule would be another thing to notice when it stops running.
        *
@@ -759,6 +770,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await waitlistEmails(),
         await waitlistFoundingEmails(),
         await waitlistTeamNotices(),
+        await contactMessages(),
       ]
       return {
         ...batches.reduce(

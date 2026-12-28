@@ -101,6 +101,10 @@ tags:
     description: >-
       The Allfit Space waitlist, before a person has an account (ADR-050). Called
       only by space-web from its server, with a shared secret.
+  - name: Site Contact
+    description: >-
+      The contact form of www.allfit.one. Public, with no account and no secret; a
+      limit per connection is what protects it.
   - name: Space Pro
     description: Allfit Pro, its plans and the store purchases that pay for it (ADR-043).
   - name: Space Payments
@@ -19189,6 +19193,35 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /site/v1/contact-messages:
+    post:
+      tags: [Site Contact]
+      operationId: sendContactMessage
+      x-allfit-operation: OP-CT-001
+      x-allfit-cache: no-store
+      summary: Write to the team
+      description: >-
+        Called by the browser from the contact page of www.allfit.one, the only
+        origin allowed. The message is emailed to the team, whose reply goes to the
+        address in it, and is deleted once the email is out. One connection sends
+        five an hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactMessageRequest'
+      responses:
+        '202':
+          description: The message is on its way to the team
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     cookieAuth:
@@ -20542,6 +20575,32 @@ components:
       description: >-
         The Founding Member number of the sign-up, given to the first hundred to
         confirm. Absent for a sign-up that holds none.
+    ContactMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, message, language, consent]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Where the team replies. Plain ASCII, as an email header takes it.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        language:
+          type: string
+          enum: [es, en]
+          description: The language of the page, which is the one to answer in.
+        consent:
+          type: boolean
+          const: true
+          description: The authorization to process this data (Ley 1581 de 2012).
     WaitlistEmailRequest:
       type: object
       additionalProperties: false
