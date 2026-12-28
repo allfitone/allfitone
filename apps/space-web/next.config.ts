@@ -52,7 +52,8 @@ const nextConfig: NextConfig = {
     ].map((source) => ({ source, headers }))
   },
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // No AVIF: encoding the landing's photos at once passes the container's 512 MB.
+    formats: ['image/webp'],
     // Programme covers and the Pro photo have dark gradients that 75 smears.
     qualities: [75, 88],
   },

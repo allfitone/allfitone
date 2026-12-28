@@ -69,6 +69,9 @@ WORKDIR /repo
 COPY --from=build /repo/apps/${APP}/.next/standalone ./
 COPY --from=build /repo/apps/${APP}/.next/static ./apps/${APP}/.next/static
 COPY --from=build /repo/apps/${APP}/public ./apps/${APP}/public
+# Next keeps every image it resizes here. When `node` cannot write to it, each
+# visit resizes them all again, and nothing but a line in the log says so.
+RUN mkdir -p "./apps/${APP}/.next/cache" && chown node:node "./apps/${APP}/.next/cache"
 USER node
 EXPOSE 3000
 CMD ["sh", "-c", "exec node apps/${APP}/server.js"]
