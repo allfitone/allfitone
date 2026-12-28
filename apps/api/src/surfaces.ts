@@ -7,7 +7,8 @@
  *
  * Each surface validates that the token's `client_id` belongs to it: a token
  * issued for Space does not operate on /backoffice/v1 even if the person exists.
- * That rejection is `wrong-surface` 403.
+ * That rejection is `wrong-surface` 403. `/site/v1` is the exception: www.allfit.one has
+ * no accounts, so its one route takes no token (`domains/contact`).
  */
 
 import { cors } from 'hono/cors'
@@ -22,6 +23,7 @@ import {
   studioCatalogRoutes,
   studioMovementRoutes,
 } from './domains/catalog/index.js'
+import { siteContactRoutes, siteWebOrigin } from './domains/contact/index.js'
 import {
   spaceExecutionRoutes,
   spaceHistoryImportRoutes,
@@ -187,6 +189,19 @@ export function mountSurfaces(app: Hono): void {
   app.route('/backoffice/v1', backofficeOrganizationRoutes())
   app.route('/backoffice/v1', backofficePlatformPlanRoutes())
   app.route('/backoffice/v1', backofficeWaitlistRoutes())
+
+  // www.allfit.one: anonymous, so no credentials and nothing else to send.
+  app.use(
+    '/site/v1/*',
+    cors({
+      origin: siteWebOrigin(),
+      allowMethods: ['POST', 'OPTIONS'],
+      allowHeaders: ['Content-Type'],
+      exposeHeaders: ['Retry-After'],
+      maxAge: 600,
+    }),
+  )
+  app.route('/site/v1', siteContactRoutes())
 
   // Space reads the global catalogue here with a bearer token. A web product reads
   // it on its own surface, because its session cookie never travels to this path.

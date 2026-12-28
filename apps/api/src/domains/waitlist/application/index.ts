@@ -16,8 +16,7 @@
  * - **Disposable addresses** are refused before anything is written.
  */
 
-import { createHmac, randomUUID } from 'node:crypto'
-import { isIP } from 'node:net'
+import { randomUUID } from 'node:crypto'
 
 import {
   activeInvitationTokenKeyVersion,
@@ -26,6 +25,7 @@ import {
   invitationTokenKey,
 } from '@allfitone/notifications'
 
+import { connectionFingerprint } from '../../../platform/http/connection.js'
 import { isDisposableEmail } from '../domain/disposable-email-domains.js'
 import {
   WaitlistError,
@@ -104,40 +104,7 @@ function fingerprints(
   visitor: WaitlistVisitor,
   environment: NodeJS.ProcessEnv,
 ): WaitlistFingerprints {
-  const connection = connectionOf(visitor.address)
+  const connection = connectionFingerprint('connection', visitor.address, environment)
   if (!connection) throw new WaitlistError('invalid-visitor')
-  const key = fingerprintKey(environment)
-  return {
-    connection: createHmac('sha256', key).update(`connection\u0000${connection}`, 'utf8').digest(),
-  }
-}
-
-function fingerprintKey(environment: NodeJS.ProcessEnv): Buffer {
-  const key = Buffer.from(environment.WAITLIST_FINGERPRINT_KEY ?? '', 'base64')
-  if (key.length !== 32) throw new Error('WAITLIST_FINGERPRINT_KEY must decode to 32 bytes')
-  return key
-}
-
-/**
- * The connection an address belongs to: an IPv4 address itself, or the `/64` of an IPv6
- * one. Undefined when it is not an address.
- */
-export function connectionOf(address: string): string | undefined {
-  const value = address.trim().toLowerCase()
-  if (isIP(value) === 4) return value
-  if (isIP(value) !== 6) return undefined
-
-  // An IPv4 address written inside IPv6 is still that IPv4 connection.
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value)
-  if (mapped?.[1]) return mapped[1]
-
-  const [head = '', tail] = value.split('::')
-  const leading = head === '' ? [] : head.split(':')
-  const trailing = tail === undefined || tail === '' ? [] : tail.split(':')
-  const groups =
-    tail === undefined
-      ? leading
-      : [...leading, ...Array<string>(8 - leading.length - trailing.length).fill('0'), ...trailing]
-  const prefix = groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16))
-  return `${prefix.join(':')}::/64`
+  return { connection }
 }

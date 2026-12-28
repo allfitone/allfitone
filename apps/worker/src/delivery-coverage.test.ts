@@ -54,7 +54,7 @@ const WORKER_SOURCE = import.meta.dir
  * no worker tells either of them yet. Each joins the list with its consumer.
  */
 const DELIVERY_EVENT =
-  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned))\.v1$/
+  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned)|contact\.message_received)\.v1$/
 
 function enqueuedDeliveryEvents(): string[] {
   const found = new Set<string>()
@@ -88,6 +88,7 @@ describe('outbox delivery coverage', () => {
     expect(events).toContain('waitlist.email_requested.v1')
     expect(events).toContain('waitlist.signup_confirmed.v1')
     expect(events).toContain('waitlist.founding_number_assigned.v1')
+    expect(events).toContain('contact.message_received.v1')
     expect(events).toContain('execution.correction_proposed.v1')
     expect(events).toContain('identity.password_changed.v1')
     expect(events).toContain('identity.account_erased.v1')

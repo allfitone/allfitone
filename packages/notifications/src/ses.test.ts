@@ -32,6 +32,22 @@ function failingWith(error: unknown): SendEmailClient {
 }
 
 describe('SES adapter', () => {
+  test('sends a reply to another address only when the message names one', async () => {
+    const commands: SendEmailCommand[] = []
+    const sender = createSesEmailSender(CONFIG, {
+      send: async (command) => {
+        commands.push(command)
+        return {}
+      },
+    })
+
+    await sender.send({ ...MESSAGE, replyTo: 'ana@example.test' })
+    await sender.send(MESSAGE)
+
+    expect(commands[0]?.input.ReplyToAddresses).toEqual(['ana@example.test'])
+    expect(commands[1]?.input).not.toHaveProperty('ReplyToAddresses')
+  })
+
   test('sends the subject, both bodies and the sender to the one recipient', async () => {
     const commands: SendEmailCommand[] = []
     const receipts: EmailReceipt[] = []

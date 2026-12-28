@@ -75,6 +75,9 @@ Every product flow crosses products: the professional assigns in Studio, the
 person executes in Space, the result returns to Studio. Splitting the backend by
 product would cut along the line of highest coupling.
 
+`/site/v1` takes no credential. It serves www.allfit.one, which is static files
+in a repository of its own, and holds one route: the contact form.
+
 If a split is ever needed, it happens **by domain** and only on measured evidence
 — SLO, regulation, scale, or demonstrated incidents.
 

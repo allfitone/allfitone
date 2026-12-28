@@ -14,7 +14,8 @@ import type {
   WaitlistFingerprints,
   WaitlistJoinInput,
 } from '../domain/index.js'
-import { connectionOf, createWaitlistService } from './index.js'
+import { connectionOf } from '../../../platform/http/connection.js'
+import { createWaitlistService } from './index.js'
 
 const TOKEN_KEY = Buffer.alloc(32, 7).toString('base64')
 const ENVIRONMENT = {

@@ -53,6 +53,7 @@ export function createSesEmailSender(
           new SendEmailCommand({
             FromEmailAddress: config.from,
             Destination: { ToAddresses: [message.to] },
+            ...(message.replyTo ? { ReplyToAddresses: [message.replyTo] } : {}),
             Content: {
               Simple: {
                 Subject: { Data: message.subject, Charset: 'UTF-8' },

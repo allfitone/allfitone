@@ -7481,6 +7481,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/site/v1/contact-messages': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Write to the team
+     * @description Called by the browser from the contact page of www.allfit.one, the only origin allowed. The message is emailed to the team, whose reply goes to the address in it, and is deleted once the email is out. One connection sends five an hour.
+     */
+    post: operations['sendContactMessage']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -7526,6 +7546,25 @@ export interface components {
     }
     /** @description The Founding Member number of the sign-up, given to the first hundred to confirm. Absent for a sign-up that holds none. */
     WaitlistFoundingNumber: number
+    ContactMessageRequest: {
+      name: string
+      /**
+       * Format: email
+       * @description Where the team replies. Plain ASCII, as an email header takes it.
+       */
+      email: string
+      message: string
+      /**
+       * @description The language of the page, which is the one to answer in.
+       * @enum {string}
+       */
+      language: 'es' | 'en'
+      /**
+       * @description The authorization to process this data (Ley 1581 de 2012).
+       * @constant
+       */
+      consent: true
+    }
     WaitlistEmailRequest: {
       /** Format: email */
       email: string
@@ -30716,6 +30755,31 @@ export interface operations {
       }
       400: components['responses']['BadRequest']
       404: components['responses']['NotFound']
+      429: components['responses']['TooManyRequests']
+    }
+  }
+  sendContactMessage: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ContactMessageRequest']
+      }
+    }
+    responses: {
+      /** @description The message is on its way to the team */
+      202: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['BadRequest']
       429: components['responses']['TooManyRequests']
     }
   }

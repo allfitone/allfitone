@@ -40,6 +40,7 @@ export default {
         'relationships',
         'privacy',
         'catalog',
+        'contact',
         'planning',
         'execution',
         'nutrition',
