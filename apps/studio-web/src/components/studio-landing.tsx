@@ -23,7 +23,6 @@ import {
   SiteFooterPartnerLegal,
   SiteFooterPartnerText,
 } from '@allfitone/react/components/site-shell'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@allfitone/react/components/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { ExternalIcon, ForwardIcon, FoundationIcon } from '@allfitone/react/icons'
 import Image from 'next/image'
@@ -32,6 +31,11 @@ import { Suspense, useEffect, useState, type MouseEvent } from 'react'
 
 import type { Dictionary } from '@/content'
 import { openAnalyticsPreferences } from './analytics-controls'
+import { StudioLaptop } from './studio-laptop'
+import { StudioPrivacy } from './studio-privacy'
+import { StudioQuestions } from './studio-questions'
+import { StudioSteps } from './studio-steps'
+import { StudioUses } from './studio-uses'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
 import { legalUrl, type LegalDocument } from '@/lib/legal'
 import { DEFAULT_LOCALE, isLocale, signInPath, signUpPath, type Locale } from '@/lib/locale'
@@ -40,9 +44,9 @@ import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/se
 /**
  * What a signed-out visitor to studio.allfit.one sees first: what Studio is,
  * then the way in. The page is the owner's December 2026 design: a light hero
- * over a ground that drifts, the three steps from the plan to what happened,
- * one night section on what a client shares, what Studio manages, and a closing
- * that starts an account or asks for the price.
+ * over a ground that drifts, what Studio is for, the three steps from the plan to
+ * what happened, who it is for, one night section on what a client shares, the
+ * questions people ask, and a closing that starts an account or asks for the price.
  *
  * Every screen of Studio shown here is a real capture of the app, never a
  * drawing of one. The sample organization is «Allfit Gym» and its people are
@@ -52,7 +56,7 @@ import { prepareStudioAuthentication, readStudioSessionActivity } from '@/lib/se
  * column, stays with the reader and, below 1024px, moves its sections into a
  * sheet.
  *
- * The main action starts an account and «Entra» signs one in; both reach the
+ * The main action starts an account and «Entrar» signs one in; both reach the
  * same workspace. The page is public and asks the API nothing, so it paints
  * from the server. Who is here is only asked once somebody asks to enter — see
  * `enterStudio`.
@@ -67,6 +71,8 @@ const SALES_EMAIL = 'hello@allfit.one'
 const NVIDIA_TRADEMARK =
   '© 2026 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.'
 
+const AUDIENCE: readonly (keyof Dictionary['audience']['items'])[] = ['solo', 'studio', 'gym']
+
 const LEGAL: readonly LegalDocument[] = ['terms', 'privacy', 'analytics']
 
 /** A capture of the app: its file under `/images/landing` and its size in pixels. */
@@ -77,36 +83,9 @@ interface Capture {
 }
 
 const CAPTURES = {
-  weeks: { file: 'progress-weeks', width: 736, height: 1410 },
-  sets: { file: 'session-sets', width: 1056, height: 1792 },
-  lifts: { file: 'progress-lifts', width: 736, height: 1230 },
-  invite: { file: 'clients', width: 1040, height: 1448 },
-  versions: { file: 'program-agenda', width: 976, height: 2124 },
-  week: { file: 'prescription', width: 1056, height: 1500 },
-  card: { file: 'client-card', width: 1216, height: 1862 },
-  home: { file: 'home', width: 2560, height: 1440 },
-  invitation: { file: 'invitation', width: 796, height: 1876 },
-  cardNarrow: { file: 'client-card-narrow', width: 736, height: 1988 },
-  homeNarrow: { file: 'home-narrow', width: 780, height: 1400 },
+  email: { file: 'email-invitation', width: 1800, height: 1719 },
+  emailNarrow: { file: 'email-invitation-narrow', width: 1098, height: 2106 },
 } satisfies Record<string, Capture>
-
-const HERO_SHOTS = ['weeks', 'sets', 'lifts'] as const
-const STEPS = ['invite', 'versions', 'week'] as const
-const STEP_SECONDS = 6
-
-const PILLARS: readonly (keyof Dictionary['privacy']['pillars'])[] = [
-  'consent',
-  'purpose',
-  'history',
-]
-
-const MODULES: readonly (keyof Dictionary['modules']['items'])[] = [
-  'people',
-  'training',
-  'progress',
-  'team',
-  'plans',
-]
 
 function Shot({
   capture,
@@ -278,13 +257,15 @@ function Navbar({ locale, copy }: { locale: Locale; copy: Dictionary }) {
     setMenuOpen(false)
   }
   const links = [
+    { href: '#uses', label: copy.nav.uses },
     { href: '#how-it-works', label: copy.nav.how },
+    { href: '#audience', label: copy.nav.audience },
     { href: '#privacy', label: copy.nav.privacy },
-    { href: '#modules', label: copy.nav.modules },
+    { href: '#questions', label: copy.nav.questions },
   ]
 
   return (
-    <div data-sl-top>
+    <header data-sl-top>
       <div data-sl-dock>
         <div data-sl-shell>
           <nav data-sl-nav aria-label={copy.nav.label}>
@@ -305,14 +286,14 @@ function Navbar({ locale, copy }: { locale: Locale; copy: Dictionary }) {
               <div data-sl-nav-language>
                 <LanguageSwitch locale={locale} label={copy.nav.language} />
               </div>
-              {/* It stays at every width: whoever comes back every day is looking
-                  for this, not for the hero. */}
+              {/* It stays at every width, in the brand's colour: it is the only way
+                  in for whoever comes back every day. */}
               <a
                 data-studio-header-action
                 data-sl-action
                 data-slot="button"
-                data-variant="outline"
-                className={buttonVariants({ variant: 'outline' })}
+                data-variant="default"
+                className={buttonVariants()}
                 href={WORKSPACE_ENTRY}
                 onClick={enterStudio}
               >
@@ -375,65 +356,7 @@ function Navbar({ locale, copy }: { locale: Locale; copy: Dictionary }) {
           </nav>
         </div>
       </div>
-    </div>
-  )
-}
-
-/**
- * The three steps and the screen each one leads to. They turn on their own
- * until the visitor picks one, and never under reduced motion.
- */
-function Steps({ copy }: { copy: Dictionary['how'] }) {
-  const [step, setStep] = useState<(typeof STEPS)[number]>('invite')
-  const [picked, setPicked] = useState(false)
-
-  useEffect(() => {
-    if (picked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => {
-      setStep((current) => STEPS[(STEPS.indexOf(current) + 1) % STEPS.length] ?? 'invite')
-    }, STEP_SECONDS * 1000)
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [picked])
-
-  return (
-    <Tabs
-      data-sl-how
-      data-turning={picked ? 'false' : 'true'}
-      orientation="vertical"
-      value={step}
-      onValueChange={(value: unknown) => {
-        const next = STEPS.find((candidate) => candidate === value)
-        if (!next) return
-        setPicked(true)
-        setStep(next)
-      }}
-    >
-      <TabsList data-sl-steps>
-        {STEPS.map((key, index) => (
-          <TabsTrigger key={key} data-sl-step value={key}>
-            <span data-sl-step-number>{index + 1}</span>
-            <span data-sl-step-body>
-              <span data-sl-step-title>{copy.steps[key].title}</span>
-              <span data-sl-step-text>{copy.steps[key].text}</span>
-            </span>
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {STEPS.map((key) => (
-        <TabsContent key={key} data-sl-stage data-afo-theme="dark" value={key}>
-          <Ground />
-          <figure data-sl-stage-shot>
-            <Shot
-              capture={CAPTURES[key]}
-              alt={copy.shots[key]}
-              sizes="(max-width: 700px) 86vw, 460px"
-            />
-          </figure>
-        </TabsContent>
-      ))}
-    </Tabs>
+    </header>
   )
 }
 
@@ -492,32 +415,19 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                   {copy.hero.cta}
                   <ForwardIcon data-icon="inline-end" decorative />
                 </a>
-                <p data-sl-note>
-                  {copy.hero.account}{' '}
-                  <a data-studio-sign-in-link href={WORKSPACE_ENTRY} onClick={enterStudio}>
-                    {copy.hero.signIn}
-                  </a>
-                </p>
               </div>
             </div>
 
-            {/* Three screens of one client, as her coach reads them. */}
-            <div data-sl-hero-shots>
-              {HERO_SHOTS.map((key) => (
-                <figure key={key} data-sl-shot={key} data-afo-theme="dark">
-                  <Shot
-                    capture={CAPTURES[key]}
-                    alt={copy.hero.shots[key]}
-                    sizes={
-                      key === 'sets'
-                        ? '(max-width: 700px) 92vw, 500px'
-                        : '(max-width: 700px) 92vw, 340px'
-                    }
-                    priority={key === 'sets'}
-                  />
-                </figure>
-              ))}
-            </div>
+            <StudioLaptop alt={copy.hero.screen} />
+          </div>
+        </section>
+
+        <section id="uses" data-sl-section aria-labelledby="studio-landing-uses">
+          <div data-sl-shell>
+            <h2 id="studio-landing-uses" data-sl-title="md">
+              {copy.uses.title}
+            </h2>
+            <StudioUses copy={copy.uses} />
           </div>
         </section>
 
@@ -526,7 +436,23 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             <h2 id="studio-landing-how" data-sl-title="md">
               {copy.how.title.join(' ')}
             </h2>
-            <Steps copy={copy.how} />
+            <StudioSteps copy={copy.how} />
+          </div>
+        </section>
+
+        <section id="audience" data-sl-section aria-labelledby="studio-landing-audience">
+          <div data-sl-shell>
+            <h2 id="studio-landing-audience" data-sl-title="md">
+              {copy.audience.title}
+            </h2>
+            <ul data-sl-audience>
+              {AUDIENCE.map((key) => (
+                <li key={key}>
+                  <h3 data-sl-audience-title>{copy.audience.items[key].title}</h3>
+                  <p data-sl-audience-text>{copy.audience.items[key].text}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -544,59 +470,16 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
               </h2>
               <p data-sl-lead>{copy.privacy.lead}</p>
             </div>
-            <div data-sl-privacy>
-              <ul data-sl-pillars>
-                {PILLARS.map((key) => (
-                  <li key={key}>
-                    <h3>{copy.privacy.pillars[key].title}</h3>
-                    <p>{copy.privacy.pillars[key].text}</p>
-                  </li>
-                ))}
-              </ul>
-              <figure data-sl-privacy-shot>
-                <Shot capture={CAPTURES.card} alt={copy.privacy.shot} sizes="600px" width="wide" />
-                <Shot
-                  capture={CAPTURES.cardNarrow}
-                  alt={copy.privacy.shot}
-                  sizes="92vw"
-                  width="narrow"
-                />
-              </figure>
-            </div>
+            <StudioPrivacy copy={copy.privacy} />
           </div>
         </section>
 
-        <section id="modules" data-sl-section aria-labelledby="studio-landing-modules">
-          <div data-sl-shell>
-            <div data-sl-head>
-              <h2 id="studio-landing-modules" data-sl-title="md">
-                {copy.modules.title.join(' ')}
-              </h2>
-              <p data-sl-lead>{copy.modules.lead}</p>
-            </div>
-            <figure data-sl-window data-afo-theme="dark">
-              <Ground />
-              <Shot
-                capture={CAPTURES.home}
-                alt={copy.modules.shot}
-                sizes="(max-width: 1300px) 92vw, 1140px"
-                width="wide"
-              />
-              <Shot
-                capture={CAPTURES.homeNarrow}
-                alt={copy.modules.shot}
-                sizes="92vw"
-                width="narrow"
-              />
-            </figure>
-            <ul data-sl-modules>
-              {MODULES.map((key) => (
-                <li key={key}>
-                  <h3>{copy.modules.items[key].name}</h3>
-                  <p>{copy.modules.items[key].description}</p>
-                </li>
-              ))}
-            </ul>
+        <section id="questions" data-sl-section aria-labelledby="studio-landing-questions">
+          <div data-sl-shell data-sl-questions-row>
+            <h2 id="studio-landing-questions" data-sl-title="md">
+              {copy.questions.title}
+            </h2>
+            <StudioQuestions copy={copy.questions} />
           </div>
         </section>
 
@@ -606,7 +489,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
             <div data-sl-closing-row>
               <div data-sl-closing-copy>
                 <h2 id="studio-landing-closing" data-sl-title="xl">
-                  {copy.closing.title.join(' ')}
+                  {withAccent(copy.closing.title.join(' '))}
                 </h2>
                 <div data-sl-actions>
                   <a
@@ -625,11 +508,18 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
                   <p data-sl-note>{copy.closing.note}</p>
                 </div>
               </div>
-              <figure data-sl-shot="invitation" data-afo-theme="dark">
+              <figure data-sl-email>
                 <Shot
-                  capture={CAPTURES.invitation}
+                  capture={CAPTURES.email}
                   alt={copy.closing.shot}
-                  sizes="(max-width: 700px) 92vw, 380px"
+                  sizes="(max-width: 900px) 92vw, 460px"
+                  width="wide"
+                />
+                <Shot
+                  capture={CAPTURES.emailNarrow}
+                  alt={copy.closing.shot}
+                  sizes="92vw"
+                  width="narrow"
                 />
               </figure>
             </div>
@@ -654,10 +544,11 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
       <SiteFooter>
         <SiteFooterPartner>
           <Image
-            src="/partners/nvidia-inception-program-badge.svg"
+            src="/partners/nvidia-inception-program-logo.png"
             alt="NVIDIA Inception Program"
-            width={200}
-            height={86}
+            width={526}
+            height={181}
+            sizes="200px"
           />
           <div>
             <SiteFooterPartnerText>{copy.footer.nvidia}</SiteFooterPartnerText>

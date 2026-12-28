@@ -105,15 +105,14 @@ test('the floating privacy control carries its own surface', async ({ page }) =>
 
 /**
  * Analytics is optional, so the bar asking about it may never stand between a
- * person and the page. It used to open at the top, over the landing's heading
- * and the client's sheet, and on a phone it was the first screen; a box in the
+ * person and the page. It used to open at the top, over the landing's heading,
+ * and on a phone it was the first screen; a box in the
  * corner covered the way in. Along the bottom edge it still covered the way in
  * on most real phones, whose first screen the hero fills, so the landing now
  * asks after the first scroll.
  *
  * This holds the heading, the wordmark and the way in clear on arrival at every
- * width, the sheet too wherever it shares the first screen, and the bar along
- * the bottom edge once it asks. The phone and laptop heights are the visible
+ * width, and the bar along the bottom edge once it asks. The phone and laptop heights are the visible
  * part of the window with the browser's own bars, where the bar was measured
  * covering the way in.
  *
@@ -121,14 +120,14 @@ test('the floating privacy control carries its own surface', async ({ page }) =>
  * intersection, so a bar that overlaps harmlessly still passes.
  */
 const CONSENT_VIEWPORTS = [
-  { name: 'desktop', width: 1440, height: 900, sheetOnScreen: true },
-  { name: 'laptop', width: 1280, height: 720, sheetOnScreen: true },
-  { name: 'small laptop', width: 1366, height: 657, sheetOnScreen: true },
-  { name: 'tablet', width: 768, height: 1024, sheetOnScreen: false },
-  { name: 'mobile', width: 390, height: 844, sheetOnScreen: false },
-  { name: 'mobile in a browser', width: 390, height: 664, sheetOnScreen: false },
-  { name: 'small mobile', width: 375, height: 667, sheetOnScreen: false },
-  { name: 'compact mobile', width: 360, height: 640, sheetOnScreen: false },
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'laptop', width: 1280, height: 720 },
+  { name: 'small laptop', width: 1366, height: 657 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'mobile in a browser', width: 390, height: 664 },
+  { name: 'small mobile', width: 375, height: 667 },
+  { name: 'compact mobile', width: 360, height: 640 },
 ]
 
 for (const viewport of CONSENT_VIEWPORTS) {
@@ -156,12 +155,9 @@ for (const viewport of CONSENT_VIEWPORTS) {
         })
 
     const targets: [selector: string, what: string][] = [
-      ['[data-studio-actions] a', 'the way in'],
-      ['[data-slot="site-header"] svg', 'the wordmark'],
+      ['[data-sl-actions] a', 'the way in'],
+      ['[data-sl-nav-home] svg', 'the wordmark'],
       ['h1', 'the heading'],
-      ...(viewport.sheetOnScreen
-        ? [['[data-studio-sheet-head]', 'the client’s sheet'] satisfies [string, string]]
-        : []),
     ]
     for (const [selector, what] of targets) {
       expect(await reachable(selector), `the consent bar is covering ${what}`).toBe(true)

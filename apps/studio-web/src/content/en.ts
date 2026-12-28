@@ -12,9 +12,11 @@ export const en: Dictionary = {
   },
   nav: {
     label: 'Main',
+    uses: 'What it does',
     how: 'How it works',
+    audience: 'Who it is for',
     privacy: 'Privacy',
-    modules: 'Modules',
+    questions: 'Questions',
     language: 'Language',
     enter: 'Sign in',
     skip: 'Skip to content',
@@ -43,55 +45,62 @@ export const en: Dictionary = {
   },
   hero: {
     title: ['Your clients', 'train.', 'You see every', 'session.'],
-    shots: {
-      weeks:
-        'Progress screen of Ana Álvarez in Allfit Studio: sessions, time, sets and volume of each week.',
-      sets: 'Result of one of Ana Álvarez’s sessions: every set with its reps, its load and its effort.',
-      lifts: 'What Ana Álvarez is lifting: her best load in each movement and how much it went up.',
-    },
-    lead: 'Allfit Studio brings together your clients, their programs and what they log in every session. Compare the plan with what happened and adjust without losing the thread.',
+    screen:
+      'The dashboard of Allfit Gym in Allfit Studio: 55 active clients, 86% adherence in the last week and the clients who joined and left each month.',
+    lead: 'The software for trainers, studios and gyms. You build the programs, see what each client logs and adjust in time.',
     cta: 'Start with Studio',
-    account: 'Already have an account?',
-    signIn: 'Sign in',
   },
-  people: {
-    title: 'People',
-    laura: 'Session logged',
-    camilo: 'Accepted your invitation',
-    valentina: 'Program assigned',
-  },
-  sheet: {
-    program: 'Strength · Program v3 · Week 4',
-    shared: 'Shares their training and progress with you',
-    columns: { exercise: 'Exercise', planned: 'Plan', logged: 'Logged' },
-    exercises: {
-      squat: 'Back squat',
-      bench: 'Bench press',
-      row: 'Barbell row',
-      deadlift: 'Romanian deadlift',
+  uses: {
+    title: 'What Studio does for you.',
+    items: {
+      progress: {
+        title: 'You know if each client is progressing.',
+        text: 'Their loads and their sessions, week by week.',
+        shot: 'The progress of a client in Allfit Studio: her best weight in each exercise and how much it went up, such as 120 kg in the back squat, 7.5 kg more.',
+      },
+      library: {
+        title: 'Build it once, assign it many times.',
+        text: 'Your workouts and programs stay in your library.',
+        shot: 'The library of Allfit Gym with four published programs, such as an 8-week hypertrophy one with 32 sessions.',
+      },
+      team: {
+        title: 'Your team knows who they look after.',
+        text: 'Who takes care of each client and who covers for them.',
+        shot: 'The clients each professional of Allfit Gym looks after: Laura Gómez 14, Andrés Ruiz 11 and four more.',
+      },
+      business: {
+        title: 'You see how the business is doing.',
+        text: 'Active clients, who joins, who leaves and the plans you sell.',
+        shot: 'The plans Allfit Gym sells, each with its monthly price, such as an unlimited one at $120,000 COP.',
+      },
     },
-    changes: { bench: 'One set fewer', row: 'Two more reps' },
-    footer: 'Logged today, 07:42',
   },
-  sharing: {
-    yours: 'What they share with you',
-    shared: 'Shared',
-    notShared: 'Not shared',
-    categories: {
-      training: 'Training',
-      progress: 'Progress',
-      nutrition: 'Nutrition',
-      health: 'Health context',
+  audience: {
+    title: 'Who Studio is for.',
+    items: {
+      solo: {
+        title: 'Independent trainers',
+        text: 'Your clients, their programs and their progress in one place, without spreadsheets or loose chats.',
+      },
+      studio: {
+        title: 'Studios',
+        text: 'Your whole team works with the same programs, and each coach sees the clients they look after.',
+      },
+      gym: {
+        title: 'Gyms',
+        text: 'Your coaches, their clients and the plans you sell, with a dashboard that says how it is all going.',
+      },
     },
   },
   how: {
     title: ['From the plan', 'to what happened.'],
     shots: {
       invite:
-        'Clients screen of Allfit Gym, with the «Invite client» button and six active people.',
+        'Invitation to a client: her email and what the gym asks to see, her training and her body progress.',
       versions:
-        'Programme «Fuerza general · bloque de otoño» assigned to a client: version 3, six of eight sessions done.',
-      week: 'A client’s prescription: what the routine asks for and what her coach adjusted for her.',
+        'A four-week program: lower body, upper body, full body and mobility, each session with its version.',
+      agenda: 'A client’s schedule: four sessions done and one planned, each with its date.',
+      adjust: 'Back squat adjusted for one client: the routine asks for 40 kg and it becomes 45.',
     },
     steps: {
       invite: {
@@ -125,7 +134,13 @@ export const en: Dictionary = {
   },
   privacy: {
     title: ['You only see what', 'they share.'],
-    shot: 'Ana Álvarez’s card: she authorized her training and her health context, and withdrew her body progress.',
+    shots: {
+      training: 'A permission a client granted: her training with the gym.',
+      body: 'A permission she withdrew: her body progress, with the date she stopped sharing it.',
+      team: 'Who looks after a client: Laura Gómez, and Andrés Ruiz while he covers for her. Being in charge is not having permission.',
+      history:
+        'Frozen history of Mateo Rojas: the cut-off date, the purpose, the justification and the deadline of the case.',
+    },
     lead: 'Each person decides which categories your organization sees and can withdraw them whenever they want. Studio respects that on every screen.',
     pillars: {
       consent: {
@@ -143,9 +158,6 @@ export const en: Dictionary = {
     },
   },
   modules: {
-    title: ['What you manage', 'from Studio.'],
-    shot: 'Home screen of Allfit Studio at Allfit Gym: active clients, the week’s adherence and what is pending.',
-    lead: 'What you keep in spreadsheets and chats today, in one place.',
     items: {
       people: {
         name: 'People',
@@ -166,17 +178,36 @@ export const en: Dictionary = {
           'Plans you sell and active subscriptions. Every payment goes through your own payment gateway.',
       },
     },
-    space: {
-      title: 'Your clients train in Allfit Space',
-      text: 'There they follow the program you assign, log every set and decide what to share with you.',
-      cta: 'Discover Allfit Space',
+  },
+  questions: {
+    title: 'Your questions, answered.',
+    items: {
+      clients: {
+        question: 'What do my clients need?',
+        answer:
+          'The Allfit Space app, which is free. There they follow the program you assign, log every set and decide what to share with you.',
+      },
+      team: {
+        question: 'Can I work with my team?',
+        answer:
+          'Yes. You invite each person and give them their role. Each coach sees the clients assigned to them, and only what those clients share.',
+      },
+      install: {
+        question: 'Do I have to install anything?',
+        answer: 'No. Studio opens in the browser, on a computer or on a phone.',
+      },
+      start: {
+        question: 'How do I start?',
+        answer:
+          'You create your account, invite your clients and assign their program. If you already train with Space, you sign in with that same account.',
+      },
     },
   },
   closing: {
     title: ['Your next client', 'starts with an invitation.'],
     cta: 'Start with Studio',
     note: 'Your Allfit One account works in both Studio and Space.',
-    shot: '«Invite a person» form: their email and what you want to be able to see.',
+    shot: 'The email your client receives, in Spanish: «Allfit Gym wants to train you», with a button to review the invitation.',
     price: {
       label: 'Pricing',
       text: 'Write to us and we will tell you the price for your case.',
