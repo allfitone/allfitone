@@ -544,6 +544,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
       <SiteFooter>
         <SiteFooterPartner>
           <Image
+            data-studio-footer-partner
             src="/partners/nvidia-inception-program-logo.png"
             alt="NVIDIA Inception Program"
             width={526}

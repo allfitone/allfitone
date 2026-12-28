@@ -4126,7 +4126,7 @@ td [data-client-program-session-started] {
 }
 
 /* A credit, not a headline: smaller than the 200px the Design System gives it. */
-[data-slot='site-footer-partner'] img {
+[data-studio-footer-partner] {
   width: 140px;
 }
 
