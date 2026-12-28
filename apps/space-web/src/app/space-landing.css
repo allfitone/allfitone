@@ -1057,6 +1057,13 @@ html[data-motion='on'] .app-sets:not(.is-in) span {
   }
 }
 
+/* «HYPERTROPHY» is the longest goal, and its poster is 124px wide on the smallest phones. */
+@media (max-width: 339px) {
+  .poster h3 {
+    font-size: 6.2vw;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .poster,
   .poster__photo,
