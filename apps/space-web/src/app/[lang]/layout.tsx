@@ -13,6 +13,7 @@ import '@allfitone/react/tokens.css'
 import '@allfitone/react/styles.css'
 import '../space.css'
 import '../space-account.css'
+import '../space-landing.css'
 
 const display = Barlow_Condensed({
   subsets: ['latin'],

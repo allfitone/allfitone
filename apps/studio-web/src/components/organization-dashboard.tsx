@@ -25,7 +25,7 @@ import {
 } from './organization-workspace'
 import type { TodayTeam } from '@/lib/studio-api'
 import { isStudioForbidden, todayQueryOptions } from '@/lib/studio-query'
-import { noticeHref, teamRoles } from '@/lib/studio-today'
+import { dashboardTitle, noticeHref, teamRoles } from '@/lib/studio-today'
 
 // Its own download: the charts bring a plotting library nothing else here needs.
 const TodayIndicators = dynamic(() => import('./today-indicators'), {
@@ -64,7 +64,7 @@ export function OrganizationDashboard() {
             <time dateTime={today.generated_at}>{dayName(today.generated_at)}</time>
           </Text>
           <Text as="h2" role="control" size="2xl">
-            Cómo va la organización
+            {dashboardTitle(current.type_code)}
           </Text>
         </div>
         <Link

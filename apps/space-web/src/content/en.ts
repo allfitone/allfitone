@@ -17,10 +17,13 @@ export const en: Dictionary = {
     features: 'The app',
     programs: 'Programmes',
     privacy: 'Privacy',
-    gyms: 'Gyms',
+    questions: 'Questions',
     language: 'Language',
     home: 'Allfit Space, home',
     join: 'Join the list',
+    openMenu: 'Open the menu',
+    closeMenu: 'Close the menu',
+    menu: 'Sections of the page',
   },
   stores: {
     soon: 'Coming soon on',
@@ -32,43 +35,69 @@ export const en: Dictionary = {
     lines: ['BEAT', 'YOUR LAST', 'SESSION.'],
     lead: 'A programme for your goal, every set logged and what you eat against your target. All in one app, so your next session beats this one.',
     join: 'Join the waitlist',
-    todayAlt: "Allfit Space Today screen: the day's Pull session and the week at a glance.",
-    programAlt: 'Upper and lower programme detail: 10 weeks, 4 days a week and its sessions.',
+    note: 'Free. Coming soon to the App Store and Google Play.',
+    sessionAlt:
+      'Pull session in progress: four sets of pull-ups at 35 kg, against 32.5 kg last time.',
+    today: {
+      label: '4 of 4 sets',
+      value: '35 kg × 6, today',
+      previous: '32.5 last time',
+    },
   },
   features: {
     title: ['FROM THE FIRST SET', 'TO THE LAST BITE.'],
-    cards: [
-      {
+    cards: {
+      day: {
         title: 'YOUR WEEK, AT A GLANCE',
         text: "What's on today and how far into the week you are.",
-        alt: "Today screen with the weekly summary and the sessions you've done.",
+        alt: "Today's session, a pull day with 4 exercises and 14 sets, and the week below it: 1 of 4 sessions, 48 minutes, 16 sets and 7 tonnes lifted.",
       },
-      {
+      set: {
         title: 'EVERY SET COUNTS',
         text: 'See what you lifted last time and beat it, set by set.',
-        alt: 'Session in progress with pull-up sets and the previous weight.',
+        alt: 'Four sets of pull-ups logged at 35 kg for 6, beside the 32.5 kg of last time.',
       },
-      {
+      food: {
         title: 'WHAT YOU EAT, AGAINST YOUR GOAL',
         text: "The day's calories and macros against the goal that comes with your programme.",
-        alt: "The day's meals with calories and macros against the goal.",
+        alt: "The day's food: 1,086 kcal left to the minimum, with 91 g of protein, 150 g of carbs and 46 g of fat.",
       },
-    ],
+    },
   },
   programs: {
     title: ['A PROGRAMME', 'FOR YOUR GOAL.'],
     lead: "Tell it what you want to achieve and how much you've trained, and the app suggests where to start. Strength, hypertrophy, running or getting moving again.",
-    items: [
-      { name: 'UPPER AND LOWER', meta: '4 days · 10 weeks' },
-      { name: 'BASIC STRENGTH', meta: '3 days · 8 weeks' },
-      { name: 'HALF MARATHON', meta: '4 days · 12 weeks' },
-      { name: 'PUSH · PULL · LEGS', meta: '5 days · 12 weeks' },
-    ],
+    items: {
+      strength: { goal: 'STRENGTH', name: 'Basic strength', meta: '3 days · 8 weeks' },
+      muscle: { goal: 'HYPERTROPHY', name: 'Upper and lower', meta: '4 days · 10 weeks' },
+      race: { goal: 'RUNNING', name: 'Running base', meta: '3 days · 8 weeks' },
+      start: { goal: 'GETTING MOVING', name: 'Start moving', meta: '3 days · 6 weeks' },
+    },
   },
   privacy: {
     title: ['YOUR DATA', 'IS YOURS.'],
     lead: 'Your gym and your coach see only what you accept, category by category. And you take it back whenever you want, without losing anything of yours.',
     alt: 'What you share screen: each gym with the categories it can see.',
+    demo: {
+      label: 'Your gym sees',
+      hint: 'Try changing it',
+      items: {
+        training: {
+          name: 'Your training with them',
+          alt: 'In Allfit Studio: what Ana lifts in the deadlift, squat, row, bench press and pull-ups, and how much it went up.',
+        },
+        body: {
+          name: 'Your measurements and photos',
+          alt: 'In Allfit Studio: Ana’s weight, waist, hips and body fat, and one photo she chose to show.',
+        },
+        meals: {
+          name: 'Your meals',
+          alt: 'In Allfit Studio: the calories, protein, carbohydrates and fat of Ana’s three meals in a day.',
+        },
+      },
+      on: 'Sees it',
+      off: 'Does not see it',
+    },
     pillars: [
       {
         title: 'Nothing is shared on its own',
@@ -84,37 +113,45 @@ export const en: Dictionary = {
       },
     ],
   },
-  records: {
-    title: ['EVERY', 'RECORD', 'COUNTS.'],
-    lead: 'Finish your workout and the app already has your card ready: your record, the muscles you worked or your own photo. One tap from your stories.',
-    steps: [
-      { verb: 'FINISH', text: 'The card is built from your real data.' },
-      { verb: 'CHOOSE', text: 'Muscles, a record or your photo behind it.' },
-      { verb: 'POST', text: 'Straight to your stories, no screenshots.' },
-    ],
-    cards: [
-      'Muscles card: lats and upper back, worked in the Pull session.',
-      'Personal record card: 35 kg pull-ups, 2.5 kg more than last time.',
-      'Workout completed card with a photo: Pull session, 26:05 and 1,920 kg in total.',
-    ],
-    editor: {
-      label: 'Preview of a story ready to post',
-      caption: 'Add a caption…',
-      story: 'Your story',
-      friends: 'Friends',
-      published: 'Shared to your story',
-    },
-  },
   pro: {
     title: ['DOES YOUR GYM', 'PAY FOR ALLFIT STUDIO?', 'PRO IS INCLUDED.'],
     highlight: 'ALLFIT STUDIO',
     text: 'The app is free. Allfit Pro gives you unlimited programmes and all your progress in detail. If your gym or your coach has a paid Allfit Studio plan, Pro is included while you stay with them.',
-    alt: 'Athlete doing a biceps curl with a dumbbell in each hand.',
+    alt: 'A woman smiles at her phone, sitting on a gym bench after training.',
   },
   studio: {
     title: 'Do you run a gym or coach others?',
     text: 'Invite your clients, assign their programme and follow them from Allfit Studio.',
     cta: 'Discover Allfit Studio',
+  },
+  questions: {
+    title: ['YOUR QUESTIONS,', 'ANSWERED.'],
+    items: {
+      alone: {
+        question: 'Do I need a gym or a coach?',
+        answer:
+          'No. You train on your own, with a programme from the app or with your own routines. If a gym or a coach invites you, you join with this same account.',
+      },
+      beginner: {
+        question: 'Is it for me if I am just starting?',
+        answer:
+          'Yes. You say what you want to achieve and how much you have trained, and the app suggests a programme for your level, from three days a week.',
+      },
+      free: {
+        question: 'What is free and what does Allfit Pro add?',
+        answer:
+          'For free you log your workouts and your meals, follow a selection of programmes, keep up to three routines of your own and see your last month. With Allfit Pro you get every programme, unlimited routines and all of your history.',
+      },
+      history: {
+        question: 'Can I bring my workouts from another app?',
+        answer:
+          'Yes, from Hevy. You export your history, import it into Allfit Space and carry on without starting from zero.',
+      },
+      phones: {
+        question: 'Which phones does it work on?',
+        answer: "On iPhone and Android. Join the waitlist and we'll let you know when it opens.",
+      },
+    },
   },
   closing: {
     title: ['EVERY WEEK,', 'A LITTLE MORE.'],

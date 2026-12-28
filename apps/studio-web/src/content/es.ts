@@ -19,12 +19,17 @@ export const es = {
   },
   nav: {
     label: 'Principal',
+    uses: 'Para qué sirve',
     how: 'Cómo funciona',
+    audience: 'Para quién',
     privacy: 'Privacidad',
-    modules: 'Módulos',
+    questions: 'Preguntas',
     language: 'Idioma',
     enter: 'Entrar',
     skip: 'Saltar al contenido',
+    openMenu: 'Abrir el menú',
+    closeMenu: 'Cerrar el menú',
+    menu: 'Secciones de la página',
   },
   links: {
     newTab: '(se abre en una pestaña nueva)',
@@ -47,43 +52,64 @@ export const es = {
   },
   hero: {
     title: ['Tus clientes', 'entrenan.', 'Tú ves cada', 'sesión.'],
-    lead: 'Allfit Studio reúne a tus clientes, sus programas y lo que registran en cada sesión. Comparas el plan con lo que pasó y ajustas sin perder el hilo.',
+    screen:
+      'El dashboard de Allfit Gym en Allfit Studio: 55 clientes activos, 86 % de adherencia en la última semana y las altas y bajas de cada mes.',
+    lead: 'El software para entrenadores, estudios y gimnasios. Armas los programas, ves lo que registra cada cliente y ajustas a tiempo.',
     cta: 'Empezar con Studio',
-    account: '¿Ya tienes cuenta?',
-    signIn: 'Entra',
   },
-  people: {
-    title: 'Personas',
-    laura: 'Sesión registrada',
-    camilo: 'Aceptó tu invitación',
-    valentina: 'Programa asignado',
-  },
-  sheet: {
-    program: 'Fuerza · Programa v3 · Semana 4',
-    shared: 'Comparte contigo su entrenamiento y su progreso',
-    columns: { exercise: 'Ejercicio', planned: 'Plan', logged: 'Registró' },
-    exercises: {
-      squat: 'Sentadilla trasera',
-      bench: 'Press de banca',
-      row: 'Remo con barra',
-      deadlift: 'Peso muerto rumano',
+  uses: {
+    title: 'Para qué sirve Studio.',
+    items: {
+      progress: {
+        title: 'Sabes si cada cliente avanza.',
+        text: 'Sus cargas y sus sesiones, semana a semana.',
+        shot: 'El avance de una clienta en Allfit Studio: su mejor peso en cada ejercicio y cuánto subió, como 120 kg en sentadilla trasera, 7,5 kg más.',
+      },
+      library: {
+        title: 'Armas una vez, asignas muchas.',
+        text: 'Tus rutinas y programas quedan en tu biblioteca.',
+        shot: 'La biblioteca de Allfit Gym con cuatro programas publicados, como «Hipertrofia en 8 semanas», con 32 sesiones.',
+      },
+      team: {
+        title: 'Tu equipo sabe a quién atiende.',
+        text: 'Quién lleva a cada cliente y quién lo cubre.',
+        shot: 'Los clientes que tiene a cargo cada profesional de Allfit Gym: Laura Gómez 14, Andrés Ruiz 11 y cuatro más.',
+      },
+      business: {
+        title: 'Ves cómo va el negocio.',
+        text: 'Clientes activos, altas, bajas y los planes que vendes.',
+        shot: 'Los planes que vende Allfit Gym, cada uno con su precio al mes, como «Mensual ilimitado» a $ 120.000.',
+      },
     },
-    changes: { bench: 'Una serie menos', row: 'Dos repeticiones más' },
-    footer: 'Registrada hoy, 07:42',
   },
-  sharing: {
-    yours: 'Lo que te comparte',
-    shared: 'Compartido',
-    notShared: 'No compartido',
-    categories: {
-      training: 'Entrenamiento',
-      progress: 'Progreso',
-      nutrition: 'Nutrición',
-      health: 'Contexto de salud',
+  audience: {
+    title: 'Para quién es Studio.',
+    items: {
+      solo: {
+        title: 'Entrenador independiente',
+        text: 'Tus clientes, sus programas y su avance en un solo lugar, sin hojas de cálculo ni chats sueltos.',
+      },
+      studio: {
+        title: 'Estudio',
+        text: 'Todo tu equipo trabaja con los mismos programas, y cada coach ve a los clientes que atiende.',
+      },
+      gym: {
+        title: 'Gimnasio',
+        text: 'Tus coaches, sus clientes y los planes que vendes, con un dashboard que dice cómo va todo.',
+      },
     },
   },
   how: {
     title: ['Del plan', 'a lo que pasó.'],
+    shots: {
+      invite:
+        'Invitación a una clienta: su correo y lo que el gimnasio pide poder ver, su entrenamiento y su progreso corporal.',
+      versions:
+        'Programa de cuatro semanas: tren inferior, tren superior, cuerpo completo y movilidad, cada sesión con su versión.',
+      agenda:
+        'Agenda de una clienta: cuatro sesiones hechas y una programada, cada una con su fecha.',
+      adjust: 'Ajuste de la sentadilla trasera para una clienta: la rutina pide 40 kg y pasa a 45.',
+    },
     steps: {
       invite: {
         title: 'Invita a tus clientes',
@@ -116,6 +142,13 @@ export const es = {
   },
   privacy: {
     title: ['Solo ves lo que', 'te comparten.'],
+    shots: {
+      training: 'Permiso concedido por una clienta: su entrenamiento con el gimnasio.',
+      body: 'Permiso que ella retiró: su progreso corporal, con la fecha en que dejó de compartirlo.',
+      team: 'Quién atiende a una clienta: Laura Gómez, y Andrés Ruiz mientras la cubre. Estar a cargo no es tener permiso.',
+      history:
+        'Historial congelado de Mateo Rojas: la fecha de corte, el propósito, la justificación y el plazo del caso.',
+    },
     lead: 'Cada persona decide qué categorías ve tu organización y puede retirarlas cuando quiera. Studio lo respeta en cada pantalla.',
     pillars: {
       consent: {
@@ -133,8 +166,6 @@ export const es = {
     },
   },
   modules: {
-    title: ['Lo que gestionas', 'desde Studio.'],
-    lead: 'Lo que hoy llevas en hojas de cálculo y chats, en un solo lugar.',
     items: {
       people: {
         name: 'Personas',
@@ -155,16 +186,41 @@ export const es = {
           'Planes que vendes y suscripciones activas. Cada pago pasa por tu propia pasarela.',
       },
     },
-    space: {
-      title: 'Tus clientes entrenan en Allfit Space',
-      text: 'Ahí siguen el programa que les asignas, registran cada serie y deciden qué te comparten.',
-      cta: 'Conocer Allfit Space',
+  },
+  questions: {
+    title: 'Tus preguntas, resueltas.',
+    items: {
+      clients: {
+        question: '¿Qué necesitan mis clientes?',
+        answer:
+          'La app Allfit Space, que es gratis. Ahí siguen el programa que les asignas, registran cada serie y deciden qué te comparten.',
+      },
+      team: {
+        question: '¿Puedo trabajar con mi equipo?',
+        answer:
+          'Sí. Invitas a cada persona y le das su rol. Cada coach ve a los clientes que tiene asignados, y solo lo que ellos comparten.',
+      },
+      install: {
+        question: '¿Tengo que instalar algo?',
+        answer: 'No. Studio se abre en el navegador, en el computador o en el teléfono.',
+      },
+      start: {
+        question: '¿Cómo empiezo?',
+        answer:
+          'Creas tu cuenta, invitas a tus clientes y les asignas su programa. Si ya entrenas con Space, entras con esa misma cuenta.',
+      },
     },
   },
   closing: {
     title: ['Tu próximo cliente', 'empieza con una invitación.'],
     cta: 'Empezar con Studio',
     note: 'Tu cuenta de Allfit One sirve para Studio y para Space.',
+    shot: 'Correo que recibe tu cliente: «Allfit Gym quiere entrenarte», con el botón «Revisar invitación».',
+    price: {
+      label: 'Precio',
+      text: 'Escríbenos y te decimos el precio para tu caso.',
+      cta: 'Hablar con ventas',
+    },
   },
   signIn: {
     metaTitle: 'Allfit Studio | Entrar',

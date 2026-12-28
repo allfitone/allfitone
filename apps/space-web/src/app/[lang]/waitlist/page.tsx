@@ -1,22 +1,18 @@
 /**
- * The waitlist page, where the landing's actions lead. The offer is the title;
- * the form sits beside it from 1081px and stays in view while the context
- * scrolls: the Founding Members, what Allfit Pro is and the terms. Below that
- * width the form comes right after the lead, so the action is never more than a
- * screen away.
+ * The waitlist page, where the landing's actions lead, drawn as the landing is:
+ * the offer and the form side by side over the same slow light, then what a
+ * Founding Member gets as a board, and last the reading: what Allfit Pro is and
+ * the terms, each beside its title.
  *
- * The title rises once, on load, the page's one moment of motion. The context
- * is a document: sentence-case headings, hairlines and term–value rows, with no
- * cards or labels above headings. The form's panel takes the cyan edge, since
- * it is the one place to act.
+ * The terms stay in the open, never behind a tap: they are what the offer promises.
  */
 
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { Ambient, highlighted } from '@/components/ambient'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { Title } from '@/components/title'
 import { WaitlistForm } from '@/components/waitlist-form'
 import { dictionaryFor } from '@/content'
 import type { LocaleParams } from '@/lib/route'
@@ -38,62 +34,80 @@ export default async function WaitlistPage({ params }: LocaleParams) {
   const page = copy.waitlistPage
 
   return (
-    <>
+    <div className="landing">
       <Header locale={lang} copy={copy.nav} path={WAITLIST_PATH} sections={false} />
-      <main id="content" className="join">
-        <div className="wrap join__grid">
-          <header className="join__intro">
-            <Title as="h1" lines={page.title} highlight={page.highlight} reveal={false} />
-            <p className="lead">{page.lead}</p>
-          </header>
-
-          <section className="join__form" aria-labelledby="join-title">
-            <div className="join-panel">
+      <main id="content" className="wl">
+        <Ambient />
+        <div className="shell wl__inner">
+          <div className="wl__grid">
+            <div>
+              <h1 className="ltitle wl__title">
+                {page.title.map((line) => (
+                  <span key={line}>{highlighted(line, page.highlight)} </span>
+                ))}
+              </h1>
+              <p className="llead wl__lead">{page.lead}</p>
+            </div>
+            <section className="join-panel wl__form" aria-labelledby="join-title">
               <h2 id="join-title" className="join-panel__title">
                 {page.joinTitle}
               </h2>
               <WaitlistForm locale={lang} copy={copy.form} newWindow={copy.footer.newWindow} />
-            </div>
-          </section>
-
-          <div className="join__details">
-            <section className="terms-block" aria-labelledby="founding-title">
-              <h2 id="founding-title">{copy.founding.title}</h2>
-              <Rows rows={copy.founding.rows} />
-            </section>
-
-            <section className="terms-block" aria-labelledby="pro-title">
-              <h2 id="pro-title">{page.pro.title}</h2>
-              <p>{page.pro.text}</p>
-              <Rows rows={page.pro.rows} />
-            </section>
-
-            <section id="terms" className="terms-block" aria-labelledby="terms-title">
-              <h2 id="terms-title">{page.terms.title}</h2>
-              <ul className="terms-block__list">
-                {page.terms.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
             </section>
           </div>
+
+          <section aria-labelledby="founding-title">
+            <h2 id="founding-title" className="sr-only">
+              {copy.founding.title}
+            </h2>
+            <ul className="offer" role="list">
+              {copy.founding.rows.map(({ term, value }, index) => (
+                <li key={term} className="app-card offer__card">
+                  <div>
+                    <h3>{term}</h3>
+                    <p>{value}</p>
+                  </div>
+                  {index === 0 ? (
+                    <p className="offer__numbers" aria-hidden="true">
+                      <span>#001</span>
+                      <span>#100</span>
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="wl__reading lsection" aria-labelledby="pro-title">
+            <div>
+              <h2 id="pro-title" className="ltitle ltitle--md">
+                {page.pro.title}
+              </h2>
+              <p className="llead">{page.pro.text}</p>
+            </div>
+            <dl className="wl__rows">
+              {page.pro.rows.map(({ term, value }) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section id="terms" className="wl__reading lsection" aria-labelledby="terms-title">
+            <h2 id="terms-title" className="ltitle ltitle--md">
+              {page.terms.title}
+            </h2>
+            <ul className="wl__rows" role="list">
+              {page.terms.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
         </div>
       </main>
       <Footer locale={lang} copy={copy} />
-    </>
-  )
-}
-
-/** Term and value pairs: the condition dimmed on the left, what follows at full strength. */
-function Rows({ rows }: { rows: readonly { term: string; value: string }[] }) {
-  return (
-    <dl className="terms-block__rows">
-      {rows.map(({ term, value }) => (
-        <div key={term}>
-          <dt>{term}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    </div>
   )
 }

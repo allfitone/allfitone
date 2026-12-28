@@ -49,7 +49,8 @@ test.describe('language', () => {
 
   test('the switch keeps the visitor on the same page', async ({ page }) => {
     await page.goto('/es')
-    await page.getByRole('link', { name: 'EN', exact: true }).click()
+    // The same switch as www.allfit.one: two buttons named by their language.
+    await page.getByRole('banner').getByRole('button', { name: 'English' }).click()
     await expect(page).toHaveURL(/\/en$/)
   })
 })
@@ -69,26 +70,58 @@ test('every section link in the header lands on its section, named in English', 
     const hrefs = await page
       .locator('header a[href^="#"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    expect(hrefs).toEqual(['#app', '#programs', '#privacy', '#gyms'])
+    expect(hrefs).toEqual(['#app', '#programs', '#privacy', '#questions'])
     for (const href of hrefs) await expect(page.locator(`section${href ?? ''}`)).toHaveCount(1)
     await expect(page.locator('a.skip')).toHaveAttribute('href', '#content')
     await expect(page.locator('main#content')).toHaveCount(1)
   }
 })
 
-test('the share story moves only when the visitor picks a step', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+// What the page promises: a category the person turns off leaves the gym's screen.
+test('each sharing switch shows or hides its piece of what the gym sees', async ({ page }) => {
   await page.goto('/es')
-  const story = page.locator('#records-story')
-  await story.scrollIntoViewIfNeeded()
-  // It used to advance on its own every 2.8 s, with no way to pause it (WCAG 2.2.2).
-  await page.waitForTimeout(3500)
-  await expect(story).toHaveAttribute('data-step', '0')
+  const demo = page.locator('#privacy')
+  for (const [item, name, shared] of [
+    ['training', /^Tu entrenamiento con ellos/, true],
+    ['body', /^Tus medidas y fotos/, true],
+    ['meals', /^Tus comidas/, false],
+  ] as const) {
+    const toggle = demo.getByRole('button', { name })
+    const seen = demo.locator(`.sharing__piece[data-item="${item}"] .sharing__seen`)
+    await expect(toggle).toHaveAttribute('aria-pressed', String(shared))
+    await expect(seen).toBeVisible({ visible: shared })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', String(!shared))
+    await expect(seen).toBeVisible({ visible: !shared })
+  }
+})
 
-  const choose = page.getByRole('button', { name: /ELIGES/ })
-  await choose.click()
-  await expect(story).toHaveAttribute('data-step', '1')
-  await expect(choose).toHaveAttribute('aria-current', 'step')
+test('every question opens its answer, from the keyboard too', async ({ page }) => {
+  await page.goto('/es')
+  const questions = page.locator('#questions details')
+  await expect(questions).toHaveCount(5)
+  for (const question of await questions.all()) {
+    await expect(question.locator('p')).toBeHidden()
+    await question.locator('summary').focus()
+    await page.keyboard.press('Enter')
+    await expect(question.locator('p')).toBeVisible()
+  }
+})
+
+test('«Founding Members» in the closing leads to what they get', async ({ page }) => {
+  await page.goto('/es')
+  await page.locator('#waitlist').getByRole('link', { name: 'Founding Members' }).click()
+  await expect(page).toHaveURL('/es/waitlist')
+  await expect(page.getByRole('heading', { level: 3, name: 'Tu número' })).toBeVisible()
+})
+
+// The hero's phone logs its three sets once and stays: nothing loops on the page.
+test('the phone in the hero logs its sets once and stays', async ({ page }) => {
+  await page.goto('/es')
+  const phone = page.locator('.session-phone')
+  await expect(phone).toHaveAttribute('data-logged', '3', { timeout: 8000 })
+  await page.waitForTimeout(3000)
+  await expect(phone).toHaveAttribute('data-logged', '3')
 })
 
 test('the footer opens Allfit One and Allfit Studio side by side, in new tabs', async ({

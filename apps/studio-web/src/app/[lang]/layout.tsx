@@ -13,6 +13,7 @@ import '@allfitone/react/tokens.css'
 import '@allfitone/react/app.css'
 import '@allfitone/react/styles.css'
 import '../studio.composition.css'
+import '../studio-landing.composition.css'
 
 /**
  * The landing's root layout, once per language: `/es` and `/en`. `/` itself is

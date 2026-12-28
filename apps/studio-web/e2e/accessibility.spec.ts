@@ -114,7 +114,9 @@ test.describe('layout', () => {
         // is narrower than its own content: a long word in a heading exceeds its
         // content box and still wraps and reads perfectly. Regions that declare a
         // horizontal scroll are exempt, because scrolling a wide table is the
-        // sanctioned pattern rather than a fault.
+        // sanctioned pattern rather than a fault. So is decoration hidden from
+        // assistive technology that its own box clips: the landing's light drifts
+        // past the edge on purpose, and nobody loses anything there.
         const offscreen = await page.evaluate(() => {
           const scrollable = new Set(
             [...document.querySelectorAll<HTMLElement>('body *')].filter((element) =>
@@ -127,13 +129,17 @@ test.describe('layout', () => {
             }
             return false
           }
+          const clippedDecoration = (element: HTMLElement) => {
+            const box = element.parentElement?.closest<HTMLElement>('[aria-hidden="true"]')
+            return box ? ['hidden', 'clip'].includes(getComputedStyle(box).overflowX) : false
+          }
           return [...document.querySelectorAll<HTMLElement>('body *')]
             .filter((element) => {
               const box = element.getBoundingClientRect()
               if (box.width === 0 || box.height === 0) return false
               return Math.round(box.right) > document.documentElement.clientWidth
             })
-            .filter((element) => !insideScrollRegion(element))
+            .filter((element) => !insideScrollRegion(element) && !clippedDecoration(element))
             .map((element) => {
               const marker = [...element.attributes]
                 .map((attribute) => attribute.name)

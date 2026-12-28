@@ -1,0 +1,1930 @@
+/*
+ * The Space landing as the owner drew it in December 2026, and the bar at the
+ * top of every page, which is the one www.allfit.one has.
+ *
+ * `space.css` keeps the base, the phone frame, the actions and the form; this
+ * file holds the page's own layout. The page is one centred column, 1248px with
+ * its gutters, like www.
+ */
+
+:root {
+  --landing-max: 1248px;
+  --landing-gutter: clamp(20px, 4vw, 54px);
+  --soft: color-mix(in srgb, var(--text) 74%, transparent);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.shell {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--landing-max);
+  margin-inline: auto;
+  padding-inline: var(--landing-gutter);
+}
+
+/* ------------------------------------------------------------------- bar */
+
+/* The dock takes no room, so the page begins behind the bar. */
+.site-top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.site-nav-dock {
+  display: flow-root;
+  height: 0;
+}
+
+.site-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  margin-top: 16px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-deep) 86%, transparent);
+  box-shadow: 0 18px 55px color-mix(in srgb, var(--bg-deep) 24%, transparent);
+  backdrop-filter: blur(24px);
+}
+
+.site-nav__home {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+}
+
+.site-nav__home svg,
+.site-mobile-sheet-bar > svg {
+  display: block;
+  width: auto;
+  height: 32px;
+}
+
+.site-nav__links {
+  display: none;
+  justify-content: center;
+  gap: 24px;
+}
+
+.site-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: color-mix(in srgb, var(--afo-color-neutral-white) 64%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.site-nav__link:hover {
+  color: var(--cyan);
+}
+
+.site-nav__end {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 12px;
+  grid-column: 3;
+}
+
+.site-nav__language {
+  display: none;
+}
+
+.site-nav__action {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--cyan);
+  color: var(--on-cyan);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.site-nav__action:hover {
+  background: var(--cyan-light);
+}
+
+.locale-toggle {
+  gap: 2px;
+  padding: 2px;
+}
+
+.locale-toggle-item {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+@media (min-width: 400px) {
+  .site-nav__language {
+    display: block;
+  }
+}
+
+@media (min-width: 640px) {
+  .site-nav__action {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 768px) {
+  .site-nav {
+    padding-inline: 32px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-nav__links {
+    display: flex;
+  }
+
+  .site-nav__menu {
+    display: none;
+  }
+}
+
+.site-mobile-sheet {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  border: 0;
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in srgb, var(--cyan) 9%, transparent),
+      transparent 38%
+    ),
+    var(--panel);
+  backdrop-filter: blur(40px);
+}
+
+.site-mobile-sheet[data-starting-style],
+.site-mobile-sheet[data-ending-style] {
+  transform: none;
+}
+
+.site-mobile-sheet-bar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  left: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-deep) 86%, transparent);
+  box-shadow: 0 18px 55px color-mix(in srgb, var(--bg-deep) 24%, transparent);
+  backdrop-filter: blur(24px);
+}
+
+.site-mobile-sheet-bar__end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.site-mobile-sheet-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: 100%;
+  padding: 112px 24px 24px;
+  overflow-y: auto;
+}
+
+.site-mobile-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-nav-link {
+  display: flex;
+  align-items: flex-end;
+  min-height: 44px;
+  padding-block: 24px;
+  border-bottom: 1px solid var(--line);
+  color: color-mix(in srgb, var(--text) 74%, transparent);
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(38px, 10vw, 64px);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: color 0.2s ease;
+}
+
+.mobile-nav-link:hover {
+  color: var(--cyan);
+}
+
+.site-mobile-sheet__action {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------------ page */
+
+.landing {
+  background: var(--bg-deep);
+  overflow-x: clip;
+}
+
+.landing section[id] {
+  scroll-margin-top: 24px;
+}
+
+.landing .tone-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 92%, transparent);
+}
+
+.lsection {
+  padding-top: clamp(96px, 10vw, 140px);
+}
+
+.ltitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  /* Barlow's accented capitals touch the line above under 0.9. */
+  line-height: 0.9;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.ltitle--xl {
+  font-size: clamp(52px, 7.8vw, 112px);
+}
+
+.ltitle--wide {
+  max-width: 860px;
+  font-size: clamp(44px, 6.4vw, 92px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+}
+
+.ltitle--md {
+  font-size: clamp(40px, 5vw, 68px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+}
+
+.llead {
+  max-width: 560px;
+  margin: 24px 0 0;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.lhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 64px;
+}
+
+.lhead .ltitle {
+  flex: 1 1 520px;
+}
+
+.lhead .llead {
+  flex: 1 1 340px;
+  max-width: 440px;
+  margin: 0;
+}
+
+.landing .cta {
+  min-height: 52px;
+  padding: 0 26px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* A slow light behind the hero and the waitlist, under a film grain. */
+.ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* The light dies into the page: no edge where the section ends. */
+  mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+}
+
+.lwaitlist .ambient {
+  mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+}
+
+.ambient > span {
+  position: absolute;
+}
+
+.ambient__a {
+  left: -42%;
+  top: -60%;
+  width: 116%;
+  height: 128%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--cyan) 30%, transparent) 0%,
+    transparent 64%
+  );
+  opacity: 0.8;
+  animation: drift-a 18s ease-in-out infinite;
+}
+
+.ambient__b {
+  left: 44%;
+  top: -30%;
+  width: 92%;
+  height: 112%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--cyan) 22%, var(--bg-deep)) 0%,
+    transparent 70%
+  );
+  opacity: 0.75;
+  animation: drift-b 23s ease-in-out infinite;
+}
+
+.ambient__c {
+  left: -20%;
+  top: 48%;
+  width: 140%;
+  height: 140%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--cyan) 10%, transparent) 0%,
+    transparent 70%
+  );
+  animation: drift-c 15s ease-in-out infinite;
+}
+
+.ambient__grain {
+  inset: 0;
+  background-image: url('/images/grain.png');
+  background-size: 220px 220px;
+  opacity: 0.55;
+}
+
+/* ------------------------------------------------------------------ hero */
+
+.lhero {
+  position: relative;
+  overflow: hidden;
+}
+
+.lhero__grid {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 48px 40px;
+  padding-top: calc(88px + clamp(40px, 5vw, 72px));
+  padding-bottom: clamp(56px, 7vw, 104px);
+}
+
+.lhero__copy {
+  flex: 1 1 440px;
+}
+
+.lhero__title {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(64px, 9.4vw, 136px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+  text-transform: uppercase;
+}
+
+.lhero__line {
+  display: block;
+}
+
+.lhero__lead {
+  max-width: 470px;
+  margin: 28px 0 0;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  font-size: 18px;
+  line-height: 1.56;
+}
+
+.lhero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 36px;
+}
+
+.lhero__note {
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lhero__stage {
+  display: flex;
+  flex: 1 1 480px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px 36px;
+}
+
+.lhero__phone {
+  flex: none;
+  width: min(300px, 100%);
+}
+
+/* The phone of www's Allfit Space section, measure for measure: its frame, and a
+   capture of the app. The frame's measures are shares of its width, set where
+   300px gives 10px of body around the screen and corners of 44px outside and
+   34px inside; the box above gives it that width to take its shares from. The
+   capture keeps its own shape and is centred, so anything placed over it sits on
+   the capture's pixels at every width. Sizes inside are the app's own points:
+   the capture is 402pt wide. */
+.session-phone {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1206 / 2622;
+  padding: 3.333%;
+  border: 1.5px solid color-mix(in srgb, var(--cyan) 34%, transparent);
+  border-radius: 14.667% / 6.746%;
+  background: #0b1016;
+  box-shadow:
+    0 32px 70px color-mix(in srgb, var(--bg-deep) 60%, transparent),
+    0 8px 18px color-mix(in srgb, var(--bg-deep) 40%, transparent);
+}
+
+.session-phone__screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12.27% / 5.4%;
+  background: var(--panel);
+}
+
+.session-phone__capture {
+  --pt: calc(100cqw / 402);
+  --app-text: #fbffff;
+  --app-muted: #8798a0;
+  --app-surface: #0b151d;
+  --app-canvas: #060f15;
+
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 720 / 1566;
+  transform: translateX(-50%);
+  container-type: inline-size;
+  color: var(--app-text);
+}
+
+.session-phone__capture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A number the capture shows, drawn over it so it can change. */
+.session-live {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.session-live--volume,
+.session-live--sets {
+  background: #09181e;
+  font-family: var(--font-display), sans-serif;
+  font-size: calc(var(--pt) * 20);
+  font-weight: 600;
+}
+
+.session-live--volume {
+  justify-content: flex-end;
+  padding-right: calc(var(--pt) * 1.5);
+  background: #0b1a1f;
+}
+
+.session-live--sets {
+  justify-content: center;
+}
+
+.session-live--row {
+  justify-content: center;
+  background: var(--app-surface);
+  color: var(--app-muted);
+  font-size: calc(var(--pt) * 12);
+  font-weight: 700;
+}
+
+.session-roll {
+  display: block;
+}
+
+.session-phone[data-live='true'] .session-roll {
+  animation: session-roll 0.32s var(--ease-out) both;
+}
+
+/* The bar is redrawn whole: a cover over the capture's own, then the track and its fill. */
+.session-progress {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background: #0b1a1e;
+}
+
+.session-progress__track {
+  display: block;
+  width: 100%;
+  height: calc(var(--pt) * 4);
+  overflow: hidden;
+  border-radius: 999px;
+  background: #101d2b;
+}
+
+.session-progress__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #9db5bb;
+  transition: width 0.5s var(--ease-out);
+}
+
+/* A set still to log, as the app draws it. Logged, it fades to show the
+   capture's own ticked row under it. */
+.session-set {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--pt) * 6);
+  padding: calc(var(--pt) * 4);
+  border-radius: calc(var(--pt) * 12);
+  background: var(--app-surface);
+  font-size: calc(var(--pt) * 16);
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.session-set[data-waiting='true'] {
+  opacity: 1;
+}
+
+.session-set > * {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--pt) * 34);
+  border-radius: calc(var(--pt) * 10);
+}
+
+.session-set__kind {
+  gap: calc(var(--pt) * 3);
+  width: calc(var(--pt) * 46);
+  background: var(--app-canvas);
+  font-size: calc(var(--pt) * 15);
+  font-weight: 700;
+}
+
+.session-set__kind svg {
+  width: calc(var(--pt) * 10);
+  height: calc(var(--pt) * 10);
+  color: var(--app-muted);
+}
+
+.session-set > .session-set__previous {
+  justify-content: flex-start;
+  width: calc(var(--pt) * 88);
+  color: #a8bdc6;
+  font-size: calc(var(--pt) * 14);
+}
+
+.session-set > .session-set__field {
+  flex: 1;
+  background: var(--app-canvas);
+}
+
+.session-set__effort {
+  width: calc(var(--pt) * 38);
+  background: var(--app-canvas);
+  color: var(--app-muted);
+  font-size: calc(var(--pt) * 13);
+}
+
+.session-set__tick {
+  width: calc(var(--pt) * 34);
+  border: 1px solid color-mix(in srgb, var(--afo-color-neutral-white) 16%, transparent);
+  background: var(--app-canvas);
+}
+
+/* A ring leaves the box a set was just ticked in. */
+.session-set__pulse {
+  position: absolute;
+  width: calc(var(--pt) * 34);
+  height: calc(var(--pt) * 34);
+  border: 1.5px solid var(--cyan);
+  border-radius: calc(var(--pt) * 10);
+  pointer-events: none;
+  animation: session-pulse 0.5s ease-out both;
+}
+
+@keyframes session-roll {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes session-pulse {
+  from {
+    opacity: 0.7;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-phone[data-live='true'] .session-roll,
+  .session-set__pulse {
+    animation: none;
+  }
+
+  .session-progress__fill,
+  .session-set {
+    transition: none;
+  }
+}
+
+.lhero__today {
+  flex: 0 1 190px;
+}
+
+.lhero__today p {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  text-transform: uppercase;
+}
+
+.lhero__today .lhero__today-label {
+  color: var(--cyan);
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+}
+
+.lhero__today-value {
+  margin-top: 10px !important;
+  color: var(--cyan);
+  font-size: clamp(120px, 14vw, 200px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.78;
+}
+
+.lhero__today-unit {
+  margin-top: 10px !important;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lhero__before-value {
+  margin-top: 28px !important;
+  color: transparent;
+  font-size: clamp(60px, 6.6vw, 94px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.lhero__before-label {
+  margin-top: 6px !important;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* -------------------------------------------------------------- the app */
+
+/* A board of three: the day, tall, beside the set and the plate. Each card is one
+   surface with no edge of another colour, and every piece of the app is whole. */
+.app-board {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 12px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-card {
+  display: grid;
+  gap: 28px;
+  padding: 32px;
+  border-radius: 28px;
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 62%, var(--bg-deep)),
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 24%, var(--bg-deep))
+  );
+}
+
+.app-card--day {
+  grid-row: span 2;
+  align-content: space-between;
+}
+
+.app-card--set,
+.app-card--food {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  align-items: center;
+}
+
+/* The one bright card: the set is what the page is about. */
+.app-card--set {
+  background: linear-gradient(160deg, var(--cyan-light), var(--cyan));
+  color: var(--on-cyan);
+}
+
+.app-card__copy {
+  align-self: start;
+}
+
+.app-card h3 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.app-card p {
+  max-width: 340px;
+  margin: 12px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.app-card--set p {
+  color: color-mix(in srgb, var(--on-cyan) 82%, transparent);
+}
+
+.app-card__pieces {
+  display: grid;
+  gap: 12px;
+}
+
+.app-piece {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--bg);
+  box-shadow: 0 28px 48px -28px color-mix(in srgb, var(--bg-deep) 90%, transparent);
+}
+
+.app-piece img {
+  width: 100%;
+  height: auto;
+}
+
+/* Placed by the piece's own pixels, 642 by 730: each set waits under a veil until
+   its turn to be logged. Without motion there is no veil. */
+.app-sets span {
+  position: absolute;
+  top: calc((255 + 93.2 * var(--i)) / 730 * 100%);
+  left: calc(19 / 642 * 100%);
+  width: calc(603 / 642 * 100%);
+  height: calc(76 / 730 * 100%);
+  border-radius: 12px;
+  background: var(--bg);
+  opacity: 0;
+}
+
+.app-sets.is-in span {
+  transition: opacity 420ms var(--ease-out) calc(500ms + 420ms * var(--i));
+}
+
+/* The veils move, never their box, so the page's own entrance is off here. */
+html[data-motion='on'] .app-sets[data-reveal] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+html[data-motion='on'] .app-sets:not(.is-in) span {
+  opacity: 0.78;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sets.is-in span {
+    transition: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .app-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-card--day {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-content: start;
+  }
+}
+
+@media (max-width: 700px) {
+  .app-board {
+    margin-top: 40px;
+  }
+
+  .app-card,
+  .app-card--day {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 20px 20px;
+  }
+}
+
+/* -------------------------------------------------------------- programs */
+
+/* Four posters in a row. One is open: the first, until the pointer is on another. */
+.posters {
+  --gap: 12px;
+  /* The open poster's width: 2.5 parts of the row's 5.5. Every photograph is drawn at it. */
+  --open: calc((100cqw - 3 * var(--gap)) * 2.5 / 5.5);
+
+  display: flex;
+  gap: var(--gap);
+  height: 560px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.poster {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--panel);
+  transition: flex-grow 640ms var(--ease-out);
+}
+
+/* The photograph keeps its size and its place moves, so opening uncovers it. */
+.poster__photo {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: var(--open);
+  transform: translateX(calc(-50% + (0.5 - var(--centre)) * var(--open)));
+  transition: transform 640ms var(--ease-out);
+}
+
+.poster__photo img {
+  object-fit: cover;
+  object-position: 50% var(--top);
+}
+
+.poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 42%,
+    color-mix(in srgb, var(--bg-deep) 62%, transparent) 70%,
+    color-mix(in srgb, var(--bg-deep) 94%, transparent) 100%
+  );
+}
+
+.poster__copy {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  z-index: 1;
+  width: 164px;
+}
+
+.poster h3 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  /* A share of the closed poster, so the longest goal keeps its margin at every width. */
+  font-size: calc((100cqw - 3 * var(--gap)) / 5.5 * 0.163);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 0.94;
+  text-transform: uppercase;
+  transition: color 320ms ease;
+}
+
+.poster p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.poster .poster__name {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.poster .poster__meta {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+@media (min-width: 1081px) {
+  .posters:not(:has(.poster:hover)) .poster:first-child,
+  .poster:hover {
+    flex-grow: 2.5;
+  }
+
+  .posters:not(:has(.poster:hover)) .poster:first-child .poster__photo,
+  .poster:hover .poster__photo {
+    transform: translateX(-50%);
+  }
+
+  .posters:not(:has(.poster:hover)) .poster:first-child h3,
+  .poster:hover h3 {
+    color: var(--cyan);
+  }
+}
+
+@media (min-width: 1081px) and (max-width: 1240px) {
+  .poster__copy {
+    left: 18px;
+    width: 148px;
+  }
+}
+
+/* No pointer to open them: two by two, all the same size. */
+@media (max-width: 1080px) {
+  .posters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(264px, 52vw, 420px);
+    height: auto;
+    margin-top: 40px;
+  }
+
+  .poster__photo {
+    inset: 0;
+    width: auto;
+    transform: none;
+  }
+
+  .poster__photo img {
+    object-position: calc(var(--centre) * 100%) var(--top);
+  }
+
+  .poster h3 {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 700px) {
+  .poster {
+    border-radius: 20px;
+  }
+
+  .poster__copy {
+    right: 12px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+  }
+
+  .poster h3 {
+    font-size: clamp(22px, 7vw, 30px);
+  }
+
+  .poster p {
+    font-size: 14px;
+  }
+
+  .poster .poster__name {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster,
+  .poster__photo,
+  .poster h3 {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- privacy */
+
+/*
+ * Her side on the left, the gym's on the right, in one grid: on a narrow screen
+ * each piece falls under its own switch, so a change is seen where it is made.
+ */
+.sharing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 20px 296px 12px 296px 20px;
+  grid-template-rows: 60px auto repeat(3, minmax(68px, auto)) 20px;
+}
+
+/* The gym's side: one surface behind its three pieces. */
+.sharing::before {
+  content: '';
+  grid-area: 1 / 3 / -1 / -1;
+  border-radius: 28px;
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 62%, var(--bg-deep)),
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 24%, var(--bg-deep))
+  );
+}
+
+.sharing__intro {
+  display: flex;
+  grid-area: 1 / 1 / 3 / 2;
+  flex-direction: column;
+}
+
+.sharing__intro .ltitle {
+  font-size: clamp(52px, 7.2vw, 104px);
+}
+
+.sharing__intro .llead {
+  margin-top: 28px;
+}
+
+.sharing__label {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.sharing__intro .sharing__label {
+  margin-top: auto;
+  padding: 32px 0 12px;
+}
+
+.sharing__gym {
+  z-index: 1;
+  grid-area: 1 / 4 / 2 / 7;
+  align-self: center;
+}
+
+.sharing__row {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: color-mix(in srgb, var(--text) 66%, transparent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.sharing__row[data-item='training'] {
+  grid-row: 3;
+}
+
+.sharing__row[data-item='body'] {
+  grid-row: 4;
+}
+
+.sharing__row[data-item='meals'] {
+  grid-row: 5;
+}
+
+.sharing__row[aria-pressed='true'],
+.sharing__row:hover {
+  color: var(--text);
+}
+
+.sharing__name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sharing__state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sharing__row[aria-pressed='true'] .sharing__state {
+  color: var(--cyan);
+}
+
+.sharing__switch {
+  display: block;
+  width: 52px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent);
+  transition: background-color 0.3s ease;
+}
+
+.sharing__switch::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 60%, transparent);
+  transition: transform 0.3s ease;
+}
+
+.sharing__row[aria-pressed='true'] .sharing__switch {
+  background: var(--cyan);
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+
+.sharing__row[aria-pressed='true'] .sharing__switch::before {
+  background: var(--bg-deep);
+  transform: translateX(22px);
+}
+
+/* The background is the one the captures carry, so a piece has no seam. */
+.sharing__piece {
+  position: relative;
+  padding: 20px;
+  border-radius: 20px;
+  background: #0b141d;
+  transition: background-color 320ms ease;
+}
+
+.sharing__piece[data-item='training'] {
+  grid-area: 2 / 4 / 6 / 5;
+}
+
+.sharing__piece[data-item='body'] {
+  grid-area: 2 / 6 / 3 / 7;
+}
+
+.sharing__piece[data-item='meals'] {
+  grid-area: 3 / 6 / 6 / 7;
+  margin-top: 12px;
+}
+
+.sharing__piece[data-shared='false'] {
+  background: color-mix(in srgb, var(--bg-deep) 34%, transparent);
+}
+
+.sharing__seen {
+  display: grid;
+  gap: 28px;
+  transition:
+    opacity 320ms ease,
+    visibility 0s;
+}
+
+.sharing__seen img {
+  display: block;
+  width: 100%;
+  max-width: 256px;
+  height: auto;
+}
+
+.sharing__piece[data-shared='false'] .sharing__seen {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 320ms ease,
+    visibility 0s 320ms;
+}
+
+.sharing__unseen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.sharing__piece[data-shared='false'] .sharing__unseen {
+  opacity: 1;
+}
+
+@media (max-width: 1100px) {
+  .sharing {
+    grid-template-columns: minmax(0, 1fr) 296px;
+    grid-template-rows: none;
+    gap: 0 40px;
+  }
+
+  .sharing::before,
+  .sharing__gym {
+    display: none;
+  }
+
+  .sharing__intro {
+    grid-area: auto / 1 / auto / -1;
+  }
+
+  .sharing .sharing__row {
+    grid-area: auto / 1;
+    align-self: start;
+    min-height: 68px;
+  }
+
+  .sharing .sharing__piece {
+    grid-area: auto / 2;
+    margin: 0 0 12px;
+  }
+
+  /* Under its own switch, a piece that is not shared takes no room at all. */
+  .sharing .sharing__piece[data-shared='false'] {
+    display: none;
+  }
+
+  /* Three of the five lifts: the picture ends on the line under the third. */
+  .sharing__piece[data-item='training'] img {
+    aspect-ratio: 256 / 306;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+@media (max-width: 700px) {
+  .sharing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sharing .sharing__row,
+  .sharing .sharing__piece {
+    grid-column: 1;
+  }
+
+  .sharing .sharing__piece {
+    max-width: 380px;
+    margin-bottom: 20px;
+  }
+
+  .sharing__seen img {
+    max-width: none;
+  }
+
+  .sharing__row {
+    gap: 12px;
+  }
+
+  .sharing__name {
+    font-size: 17px;
+  }
+}
+
+.lpillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 32px 40px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lpillars h3,
+.for-gyms h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lpillars p,
+.for-gyms p {
+  margin: 6px 0 0;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------------- gyms */
+
+/* One photograph, and what it says over the half of it that is dark. */
+.pro-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 540px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--bg-deep);
+}
+
+.pro-banner__photo {
+  position: absolute;
+  inset: 0;
+}
+
+.pro-banner__photo img {
+  object-fit: cover;
+  object-position: 100% 2%;
+}
+
+.pro-banner__photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bg-deep) 88%, transparent) 0%,
+    color-mix(in srgb, var(--bg-deep) 74%, transparent) 38%,
+    transparent 66%
+  );
+}
+
+.pro-banner__copy {
+  position: relative;
+  width: min(100%, 640px);
+  padding: 48px 56px;
+}
+
+/* The opening mark hangs below its line: it needs the room not to touch the next one. */
+.pro-banner__copy .ltitle {
+  line-height: 1;
+}
+
+.pro-banner__copy .ltitle > span {
+  display: block;
+}
+
+.pro-banner__copy .llead {
+  max-width: 480px;
+  margin-top: 24px;
+  text-wrap: pretty;
+}
+
+.for-gyms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  margin-top: 32px;
+}
+
+@media (max-width: 1140px) {
+  .pro-banner__copy {
+    padding: 40px;
+  }
+
+  .pro-banner__copy .llead {
+    max-width: 380px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The photograph above and the words under it, on the same surface. */
+  .pro-banner {
+    display: block;
+    min-height: 0;
+    background: var(--panel);
+  }
+
+  .pro-banner__photo {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  .pro-banner__photo img {
+    object-position: 84% 0;
+  }
+
+  .pro-banner__photo::after {
+    background: linear-gradient(180deg, transparent 62%, var(--panel) 100%);
+  }
+
+  .pro-banner__copy {
+    width: auto;
+    padding: 12px 24px 32px;
+  }
+
+  .pro-banner__copy .llead {
+    max-width: 560px;
+  }
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--cyan);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.text-link:hover {
+  color: var(--cyan-light);
+}
+
+/* -------------------------------------------------------------- questions */
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 32px 64px;
+  align-items: start;
+}
+
+.questions__list {
+  border-top: 1px solid var(--line);
+}
+
+.question {
+  border-bottom: 1px solid var(--line);
+  interpolate-size: allow-keywords;
+}
+
+.question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 22px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.question summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The ring goes around the question alone, so it never crosses the answer under it. */
+.question summary:focus-visible {
+  outline: none;
+}
+
+.question summary:focus-visible h3 {
+  outline: 2px solid var(--cyan);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.question h3 {
+  margin: 0;
+  font-size: clamp(18px, 1.5vw, 21px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.question summary svg {
+  flex: none;
+  color: var(--soft);
+  transition: transform 240ms var(--ease-out);
+}
+
+.question[open] summary svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .question summary:hover {
+    color: var(--cyan);
+  }
+}
+
+.question p {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0 44px 26px 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Where the browser can, the answer opens instead of appearing. */
+.question::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 240ms var(--ease-out),
+    content-visibility 240ms allow-discrete;
+}
+
+.question[open]::details-content {
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question summary svg,
+  .question::details-content {
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------------- waitlist */
+
+/* The page ends as it began, over the same slow light: what it promises on the left
+   and the way in on the right. */
+.lwaitlist {
+  position: relative;
+  margin-top: clamp(72px, 8vw, 120px);
+  overflow: hidden;
+}
+
+.lwaitlist__grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: center;
+  gap: 64px;
+  padding-block: clamp(72px, 8vw, 136px);
+}
+
+.lwaitlist .ltitle--xl > span {
+  display: block;
+}
+
+.lwaitlist .llead {
+  max-width: 480px;
+  margin-top: 32px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.lwaitlist__offer {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 44%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.lwaitlist__offer:hover {
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 1080px) {
+  .lwaitlist__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    gap: 40px;
+  }
+
+  .lwaitlist .ltitle--xl {
+    font-size: 7vw;
+  }
+}
+
+@media (max-width: 760px) {
+  .lwaitlist__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lwaitlist .ltitle--xl {
+    font-size: clamp(52px, 13vw, 84px);
+  }
+
+  .lwaitlist .llead {
+    max-width: none;
+  }
+}
+
+/* One surface: it stands out by its own tone, with no line around it. */
+.landing .join-panel {
+  padding: 32px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel);
+}
+
+.landing .join-panel__title {
+  margin-bottom: 24px;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+}
+
+.landing .field__input {
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 16px;
+}
+
+.landing > footer {
+  margin-top: 120px;
+}
+
+/* ---------------------------------------------------------- waitlist page */
+
+/* The landing's own language on the page its actions lead to: the offer and the form
+   over the same light, what the first hundred get as a board, and the reading last. */
+.wl,
+.link-page {
+  position: relative;
+}
+
+.wl > .ambient,
+.link-page > .ambient {
+  height: min(820px, 100%);
+}
+
+.wl__inner {
+  position: relative;
+  padding-top: calc(88px + clamp(40px, 5vw, 72px));
+}
+
+.wl__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: center;
+  gap: 64px;
+}
+
+/* Two lines that must not break: «LOS PRIMEROS 100 SON» is the longest. */
+.wl__title {
+  font-size: min(6.1vw, 84px);
+}
+
+.wl__title > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.wl__lead {
+  max-width: 480px;
+  margin-top: 28px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+/* The number is what only a hundred people get, so it takes the bright card. */
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 12px;
+  margin: clamp(56px, 6vw, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer__card {
+  align-content: space-between;
+}
+
+.offer__card p {
+  max-width: 420px;
+}
+
+.offer__card:first-child {
+  grid-row: span 2;
+  background: linear-gradient(160deg, var(--cyan-light), var(--cyan));
+  color: var(--on-cyan);
+}
+
+.offer__card:first-child p {
+  color: color-mix(in srgb, var(--on-cyan) 82%, transparent);
+}
+
+.offer__card .offer__numbers {
+  display: flex;
+  gap: 0.18em;
+  max-width: none;
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(84px, 10.4vw, 148px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+}
+
+.offer__numbers span:first-child {
+  color: var(--on-cyan);
+}
+
+.offer__numbers span:last-child {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--on-cyan);
+}
+
+.wl__reading {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  align-items: start;
+  gap: 32px 64px;
+}
+
+.wl__rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.6;
+  list-style: none;
+}
+
+.wl__rows > * {
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+  text-wrap: pretty;
+}
+
+.wl__rows dt {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wl__rows dd {
+  margin: 8px 0 0;
+}
+
+/* A panel's own heading, after joining and on the pages an email opens. */
+.landing .joined__title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+}
+
+.landing .link-page {
+  padding-block: calc(88px + clamp(48px, 6vw, 88px)) 0;
+}
+
+.link-page__shell {
+  position: relative;
+}
+
+@media (max-width: 1080px) {
+  .wl__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .wl__title {
+    font-size: min(9.6vw, 92px);
+  }
+
+  .wl__lead {
+    max-width: 600px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1080px) {
+  /* The form takes the whole width here, so its two fields share a line. */
+  .wl__form .join-form__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .wl__reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .offer__card {
+    padding: 24px;
+  }
+
+  .offer__card .offer__numbers {
+    font-size: min(20vw, 120px);
+  }
+
+  .wl__rows {
+    font-size: 15px;
+  }
+
+  .wl__rows > * {
+    padding-block: 16px;
+  }
+
+  /* Larger, and broken where the words fall. */
+  .wl__title {
+    font-size: 13vw;
+    text-wrap: wrap;
+  }
+
+  .wl__title > span {
+    display: inline;
+    white-space: normal;
+  }
+}
+
+/* ------------------------------------------------------------- keyframes */
+
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translate(10%, 8%) scale(1.1);
+  }
+  70% {
+    transform: translate(-4%, 12%) scale(0.94);
+  }
+}
+
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translate(-12%, 9%) scale(1.12);
+  }
+  75% {
+    transform: translate(6%, -7%) scale(0.95);
+  }
+}
+
+@keyframes drift-c {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate(-9%, -7%) scale(1.06);
+  }
+  65% {
+    transform: translate(10%, -3%) scale(1.1);
+  }
+}

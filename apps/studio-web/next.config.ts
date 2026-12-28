@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     : {}),
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
+  // The captures of the landing ask for 90; without it here they are served at 75.
+  images: { qualities: [75, 90] },
   // Two root layouts leave no single one for an unmatched address to render in.
   experimental: { globalNotFound: true },
   async headers() {

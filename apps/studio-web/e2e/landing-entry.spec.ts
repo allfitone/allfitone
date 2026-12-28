@@ -47,12 +47,14 @@ test('without a Studio session, the main action creates an account', async ({ pa
   expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
 })
 
-test('without a Studio session, «Entra» beside it opens the sign-in screen', async ({ page }) => {
+test('without a Studio session, «Entrar» in the header opens the sign-in screen', async ({
+  page,
+}) => {
   const fixture = createStudioApiFixture({ signedOut: true })
   await installStudioApiMock(page, fixture)
   await page.goto('/es')
 
-  await page.locator('[data-studio-actions]').getByRole('link', { name: 'Entra' }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'Entrar', exact: true }).click()
 
   await expect(page).toHaveURL('/es/sign-in')
   expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
@@ -82,12 +84,13 @@ test('the first Tab offers to skip to the content', async ({ page }) => {
 
 /**
  * The header follows the scroll, so it is where someone who comes back every
- * day looks for the way in. From 390px it holds the language switch too; below
- * that the switch moves to the footer rather than push «Entrar» off the screen.
+ * day looks for the way in. From 400px it holds the language switch too; below
+ * that the switch waits in the menu rather than push «Entrar» off the screen.
  */
 for (const { width, switchIn } of [
-  { width: 360, switchIn: 'footer' },
-  { width: 390, switchIn: 'header' },
+  { width: 360, switchIn: 'menu' },
+  { width: 390, switchIn: 'menu' },
+  { width: 430, switchIn: 'header' },
 ] as const) {
   test(`at ${String(width)}px the header keeps «Entrar» and one language switch shows`, async ({
     page,
@@ -98,9 +101,13 @@ for (const { width, switchIn } of [
 
     const enter = page.getByRole('banner').getByRole('link', { name: 'Entrar', exact: true })
     await expect(enter).toBeInViewport({ ratio: 1 })
-    const languages = page.getByRole('navigation', { name: 'Idioma' })
+    const languages = page.getByRole('group', { name: 'Idioma' })
+    if (switchIn === 'menu') {
+      await expect(languages).toHaveCount(0)
+      await page.getByRole('button', { name: 'Abrir el menú' }).click()
+    }
     await expect(languages).toHaveCount(1)
-    await expect(languages).toHaveAttribute('data-studio-language', switchIn)
+    await expect(languages).toBeInViewport({ ratio: 1 })
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0)
@@ -267,7 +274,7 @@ test('every section link in the header lands on its section, named in English', 
     const hrefs = await page
       .locator('header a[href^="#"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    expect(hrefs).toEqual(['#how-it-works', '#privacy', '#modules'])
+    expect(hrefs).toEqual(['#uses', '#how-it-works', '#audience', '#privacy', '#questions'])
     for (const href of hrefs) await expect(page.locator(`section${href ?? ''}`)).toHaveCount(1)
     await expect(page.locator('main#content')).toHaveCount(1)
   }
@@ -364,13 +371,13 @@ test.describe('languages', () => {
   test('the switch opens the same landing in the other language', async ({ page }) => {
     await installStudioApiMock(page, createStudioApiFixture({ signedOut: true }))
     await page.goto('/es')
-    const languages = page.getByRole('navigation', { name: 'Idioma' })
-    await expect(languages.getByRole('link', { name: 'ES' })).toHaveAttribute(
-      'aria-current',
+    const languages = page.getByRole('group', { name: 'Idioma' })
+    await expect(languages.getByRole('button', { name: 'Español' })).toHaveAttribute(
+      'aria-pressed',
       'true',
     )
 
-    await languages.getByRole('link', { name: 'EN' }).click()
+    await languages.getByRole('button', { name: 'English' }).click()
 
     await expect(page).toHaveURL('/en')
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
