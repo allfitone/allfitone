@@ -686,6 +686,11 @@ button.pill-link {
 
 /* ----------------------------------------------------------------- footer */
 
+/* A credit, not a headline: smaller than the 200px the Design System gives it. */
+[data-slot='site-footer-partner'] img {
+  width: 140px;
+}
+
 .footer-family {
   display: flex;
   flex-wrap: wrap;

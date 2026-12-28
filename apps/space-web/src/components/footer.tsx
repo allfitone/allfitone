@@ -44,7 +44,7 @@ export function Footer({ locale, copy }: { locale: Locale; copy: Dictionary }) {
           alt={copy.nvidia.alt}
           width={526}
           height={181}
-          sizes="200px"
+          sizes="140px"
         />
         <div>
           <SiteFooterPartnerText>{copy.nvidia.member}</SiteFooterPartnerText>
