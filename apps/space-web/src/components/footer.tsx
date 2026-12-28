@@ -40,10 +40,11 @@ export function Footer({ locale, copy }: { locale: Locale; copy: Dictionary }) {
     <SiteFooter>
       <SiteFooterPartner>
         <Image
-          src="/partners/nvidia-inception-program-badge.svg"
+          src="/partners/nvidia-inception-program-logo-white.png"
           alt={copy.nvidia.alt}
-          width={200}
-          height={86}
+          width={526}
+          height={181}
+          sizes="200px"
         />
         <div>
           <SiteFooterPartnerText>{copy.nvidia.member}</SiteFooterPartnerText>

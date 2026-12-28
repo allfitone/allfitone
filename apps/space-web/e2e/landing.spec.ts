@@ -70,37 +70,49 @@ test('every section link in the header lands on its section, named in English', 
     const hrefs = await page
       .locator('header a[href^="#"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    expect(hrefs).toEqual(['#app', '#programs', '#privacy', '#gyms'])
+    expect(hrefs).toEqual(['#app', '#programs', '#privacy', '#questions'])
     for (const href of hrefs) await expect(page.locator(`section${href ?? ''}`)).toHaveCount(1)
     await expect(page.locator('a.skip')).toHaveAttribute('href', '#content')
     await expect(page.locator('main#content')).toHaveCount(1)
   }
 })
 
-// The cards turn on their own, so the visitor needs a way to stop them (WCAG 2.2.2):
-// picking one, or reaching the choices with the keyboard, holds them for good.
-test('the share cards stop turning once the visitor picks one', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+// What the page promises: a category the person turns off leaves the gym's screen.
+test('each sharing switch shows or hides its piece of what the gym sees', async ({ page }) => {
   await page.goto('/es')
-  const cards = page.getByRole('group', { name: 'Elige la tarjeta' })
-  await cards.scrollIntoViewIfNeeded()
-  const muscles = cards.getByRole('button', { name: 'Músculos' })
-  await muscles.click()
-  await expect(muscles).toHaveAttribute('aria-pressed', 'true')
-  // One turn takes 5 s.
-  await page.waitForTimeout(6000)
-  await expect(muscles).toHaveAttribute('aria-pressed', 'true')
+  const demo = page.locator('#privacy')
+  for (const [item, name, shared] of [
+    ['training', /^Tu entrenamiento con ellos/, true],
+    ['body', /^Tus medidas y fotos/, true],
+    ['meals', /^Tus comidas/, false],
+  ] as const) {
+    const toggle = demo.getByRole('button', { name })
+    const seen = demo.locator(`.sharing__piece[data-item="${item}"] .sharing__seen`)
+    await expect(toggle).toHaveAttribute('aria-pressed', String(shared))
+    await expect(seen).toBeVisible({ visible: shared })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', String(!shared))
+    await expect(seen).toBeVisible({ visible: !shared })
+  }
 })
 
-test('the share cards stop turning when the keyboard reaches them', async ({ page }) => {
+test('every question opens its answer, from the keyboard too', async ({ page }) => {
   await page.goto('/es')
-  const cards = page.getByRole('group', { name: 'Elige la tarjeta' })
-  await cards.scrollIntoViewIfNeeded()
-  await cards.getByRole('button').first().focus()
-  const pressed = cards.locator('[aria-pressed="true"]')
-  const held = await pressed.textContent()
-  await page.waitForTimeout(6000)
-  await expect(pressed).toHaveText(held ?? '')
+  const questions = page.locator('#questions details')
+  await expect(questions).toHaveCount(5)
+  for (const question of await questions.all()) {
+    await expect(question.locator('p')).toBeHidden()
+    await question.locator('summary').focus()
+    await page.keyboard.press('Enter')
+    await expect(question.locator('p')).toBeVisible()
+  }
+})
+
+test('«Founding Members» in the closing leads to what they get', async ({ page }) => {
+  await page.goto('/es')
+  await page.locator('#waitlist').getByRole('link', { name: 'Founding Members' }).click()
+  await expect(page).toHaveURL('/es/waitlist')
+  await expect(page.getByRole('heading', { level: 3, name: 'Tu número' })).toBeVisible()
 })
 
 // The hero's phone logs its three sets once and stays: nothing loops on the page.

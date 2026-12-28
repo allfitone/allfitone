@@ -1,156 +1,89 @@
 'use client'
 
 /**
- * The three parts of the landing a visitor can touch: the programme list, the
- * share cards and the sharing switches.
+ * What a person shares and, beside it, what her gym gets to see.
  *
- * The first two turn on their own until the visitor picks one, and never under
- * reduced motion. The switches change nothing but the page: they show what
+ * Each switch puts one piece of Allfit Studio on the gym's side or takes it
+ * away, which is what the permission does. The pieces are captures of Studio
+ * with sample data. The switches change nothing but the page: they show what
  * sharing looks like, they are not a setting.
  */
 
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 
 import type { Dictionary } from '@/content'
 
-function useTurn(count: number, every: number, first = 0) {
-  const [index, setIndex] = useState(first)
-  const [held, setHeld] = useState(false)
+type Item = keyof Dictionary['privacy']['demo']['items']
 
-  useEffect(() => {
-    if (held || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % count), every)
-    return () => window.clearInterval(timer)
-  }, [held, count, every])
-
-  return {
-    index,
-    /** The visitor chose: it stays there and stops turning for good. */
-    pick: (next: number) => {
-      setHeld(true)
-      setIndex(next)
-    },
-    /** Stops the turning where it is, as soon as the keyboard reaches the choices. */
-    hold: () => {
-      setHeld(true)
-    },
-  }
-}
-
-const PROGRAM_PHOTOS = [
-  '/images/photos/program-upper-lower.webp',
-  '/images/photos/program-strength.webp',
-  '/images/photos/program-half-marathon.webp',
-  '/images/photos/program-ppl.webp',
+/** Captured at three pixels per point, so a piece is drawn at a third of its size. */
+const PIECE_WIDTH = 256
+const PIECES: readonly { item: Item; captures: readonly { file: string; height: number }[] }[] = [
+  { item: 'training', captures: [{ file: 'gym-training', height: 531 }] },
+  {
+    item: 'body',
+    captures: [
+      { file: 'gym-body', height: 131 },
+      { file: 'gym-photos', height: 102 },
+    ],
+  },
+  { item: 'meals', captures: [{ file: 'gym-meals', height: 160 }] },
 ]
 
-export function ProgramPicker({ items }: { items: Dictionary['programs']['items'] }) {
-  const { index: active, pick, hold } = useTurn(items.length, 4000)
-  const current = items[active]
-
-  return (
-    <>
-      <ul className="program-list" role="list" onFocus={hold}>
-        {items.map((program, index) => (
-          <li key={program.name}>
-            <button
-              type="button"
-              className="program-row"
-              aria-pressed={index === active}
-              onClick={() => pick(index)}
-              onMouseEnter={() => pick(index)}
-            >
-              <span className="program-row__name">{program.name}</span>
-              <span className="program-row__meta">{program.meta}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="program-photo">
-        {PROGRAM_PHOTOS.map((photo, index) => (
-          <Image
-            key={photo}
-            src={photo}
-            alt=""
-            fill
-            quality={88}
-            sizes="(max-width: 900px) 100vw, 480px"
-            data-active={index === active}
-          />
-        ))}
-        <p className="program-photo__caption" aria-hidden="true">
-          {current?.name}
-          <span>{current?.meta}</span>
-        </p>
-      </div>
-    </>
-  )
-}
-
-const CARDS = ['/images/cards/card5.webp', '/images/cards/card2.webp', '/images/cards/photoA.webp']
-
-export function RecordCards({ copy }: { copy: Dictionary['records'] }) {
-  const { index: active, pick, hold } = useTurn(CARDS.length, 5000, 1)
-
-  return (
-    <>
-      <div className="record-tabs" role="group" aria-label={copy.pick} onFocus={hold}>
-        {copy.tabs.map((tab, index) => (
-          <button
-            key={tab}
-            type="button"
-            className="record-tab"
-            aria-pressed={index === active}
-            onClick={() => pick(index)}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-      <div className="record-fan">
-        {CARDS.map((card, index) => (
-          <Image
-            key={card}
-            src={card}
-            alt={index === active ? (copy.cards[index] ?? '') : ''}
-            width={640}
-            height={1137}
-            sizes="320px"
-            data-place={(index - active + CARDS.length) % CARDS.length}
-          />
-        ))}
-      </div>
-    </>
-  )
-}
-
-export function SharingDemo({ copy }: { copy: Dictionary['privacy']['demo'] }) {
-  const [shared, setShared] = useState([true, false, false])
+export function SharingDemo({
+  copy,
+  children,
+}: {
+  copy: Dictionary['privacy']['demo']
+  children: ReactNode
+}) {
+  const [shared, setShared] = useState<Record<Item, boolean>>({
+    training: true,
+    body: true,
+    meals: false,
+  })
 
   return (
     <div className="sharing">
-      <p className="sharing__label">
-        {copy.label}
-        <span aria-hidden="true"> · </span>
-        {copy.hint}
-      </p>
-      {copy.items.map((item, index) => (
-        <button
-          key={item}
-          type="button"
-          className="sharing__row"
-          aria-pressed={Boolean(shared[index])}
-          onClick={() =>
-            setShared((now) => now.map((value, at) => (at === index ? !value : value)))
-          }
-        >
-          <span className="sharing__name">{item}</span>
-          <span className="sharing__state">
-            <span>{shared[index] ? copy.on : copy.off}</span>
-            <span className="sharing__switch" aria-hidden="true" />
-          </span>
-        </button>
+      <div className="sharing__intro">
+        {children}
+        <p className="sharing__label">{copy.hint}</p>
+      </div>
+      <p className="sharing__gym sharing__label">{copy.label}</p>
+      {PIECES.map(({ item, captures }) => (
+        <Fragment key={item}>
+          <button
+            type="button"
+            className="sharing__row"
+            data-item={item}
+            aria-pressed={shared[item]}
+            onClick={() => setShared((now) => ({ ...now, [item]: !now[item] }))}
+          >
+            <span className="sharing__name">{copy.items[item].name}</span>
+            <span className="sharing__state">
+              <span>{shared[item] ? copy.on : copy.off}</span>
+              <span className="sharing__switch" aria-hidden="true" />
+            </span>
+          </button>
+          <div className="sharing__piece" data-item={item} data-shared={shared[item]}>
+            <div className="sharing__seen" aria-hidden={!shared[item]}>
+              {captures.map(({ file, height }, index) => (
+                <Image
+                  key={file}
+                  src={`/images/screens/${file}.webp`}
+                  alt={index === 0 ? copy.items[item].alt : ''}
+                  width={PIECE_WIDTH * 3}
+                  height={height * 3}
+                  quality={88}
+                  sizes="256px"
+                />
+              ))}
+            </div>
+            <span className="sharing__unseen" aria-hidden="true">
+              {copy.off}
+            </span>
+          </div>
+        </Fragment>
       ))}
     </div>
   )

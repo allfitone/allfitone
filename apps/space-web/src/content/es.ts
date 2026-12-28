@@ -22,7 +22,7 @@ export const es = {
     features: 'La app',
     programs: 'Programas',
     privacy: 'Privacidad',
-    gyms: 'Gimnasios',
+    questions: 'Preguntas',
     language: 'Idioma',
     home: 'Allfit Space, inicio',
     join: 'Únete a la lista',
@@ -49,39 +49,36 @@ export const es = {
       value: '35 kg × 6, hoy',
       previous: '32,5 la vez anterior',
     },
-    todayAlt: 'Pantalla Hoy de Allfit Space: la sesión de Tirón del día y el resumen de la semana.',
-    programAlt:
-      'Detalle del programa Torso y pierna: 10 semanas, 4 días por semana y sus sesiones.',
   },
   features: {
     title: ['DE LA PRIMERA SERIE', 'AL ÚLTIMO BOCADO.'],
-    cards: [
-      {
+    cards: {
+      day: {
         title: 'TU SEMANA, A LA VISTA',
         text: 'Qué toca hoy y cuánto llevas esta semana.',
-        alt: 'Pantalla Hoy con el resumen de la semana y las sesiones que ya hiciste.',
+        alt: 'La sesión de hoy, Tirón, con 4 ejercicios y 14 series, y la semana debajo: 1 de 4 sesiones, 48 minutos, 16 series y 7 toneladas levantadas.',
       },
-      {
+      set: {
         title: 'CADA SERIE CUENTA',
         text: 'Ves lo que levantaste la vez anterior y le ganas, serie por serie.',
-        alt: 'Sesión en curso con las series de dominadas y el peso anterior.',
+        alt: 'Cuatro series de dominadas registradas con 35 kg por 6, junto a los 32,5 kg de la vez anterior.',
       },
-      {
+      food: {
         title: 'LO QUE COMES, CONTRA TU META',
         text: 'Calorías y macros del día frente a la meta que va con tu programa.',
-        alt: 'Registro de comidas del día con calorías y macros frente a la meta.',
+        alt: 'La comida del día: faltan 1.086 kcal para el mínimo, con 91 g de proteína, 150 g de carbos y 46 g de grasa.',
       },
-    ],
+    },
   },
   programs: {
     title: ['UN PROGRAMA', 'PARA TU OBJETIVO.'],
     lead: 'Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone por dónde empezar. Fuerza, hipertrofia, carrera o volver a moverte.',
-    items: [
-      { name: 'TORSO Y PIERNA', meta: '4 días · 10 semanas' },
-      { name: 'FUERZA BÁSICA', meta: '3 días · 8 semanas' },
-      { name: 'MEDIA MARATÓN', meta: '4 días · 12 semanas' },
-      { name: 'EMPUJE · TIRÓN · PIERNA', meta: '5 días · 12 semanas' },
-    ],
+    items: {
+      strength: { goal: 'FUERZA', name: 'Fuerza básica', meta: '3 días · 8 semanas' },
+      muscle: { goal: 'HIPERTROFIA', name: 'Torso y pierna', meta: '4 días · 10 semanas' },
+      race: { goal: 'CARRERA', name: 'Base de carrera', meta: '3 días · 8 semanas' },
+      start: { goal: 'VOLVER A MOVERTE', name: 'Empieza a moverte', meta: '3 días · 6 semanas' },
+    },
   },
   privacy: {
     title: ['TUS DATOS', 'SON TUYOS.'],
@@ -90,7 +87,20 @@ export const es = {
     demo: {
       label: 'Tu gimnasio ve',
       hint: 'Prueba a cambiarlo',
-      items: ['Tu entrenamiento con ellos', 'Tus medidas y fotos', 'Tus comidas'],
+      items: {
+        training: {
+          name: 'Tu entrenamiento con ellos',
+          alt: 'En Allfit Studio: lo que levanta Ana en peso muerto, sentadilla, remo, press de banca y dominadas, y cuánto subió.',
+        },
+        body: {
+          name: 'Tus medidas y fotos',
+          alt: 'En Allfit Studio: el peso, la cintura, la cadera y la grasa corporal de Ana, y una foto que eligió mostrar.',
+        },
+        meals: {
+          name: 'Tus comidas',
+          alt: 'En Allfit Studio: las calorías, la proteína, los carbohidratos y la grasa de las tres comidas de Ana en un día.',
+        },
+      },
       on: 'Lo ve',
       off: 'No lo ve',
     },
@@ -109,43 +119,48 @@ export const es = {
       },
     ],
   },
-  records: {
-    title: ['CADA', 'RÉCORD', 'SE CUENTA.'],
-    tabs: ['Músculos', 'Récord', 'Tu foto'],
-    pick: 'Elige la tarjeta',
-    lead: 'Terminas el entreno y la app ya tiene tu tarjeta lista: tu récord, los músculos que trabajaste o tu propia foto. A un toque de tus historias.',
-    steps: [
-      { verb: 'TERMINAS', text: 'La tarjeta se arma con tus datos reales.' },
-      { verb: 'ELIGES', text: 'Músculos, récord o tu foto de fondo.' },
-      { verb: 'PUBLICAS', text: 'Directo a tus historias, sin capturas.' },
-    ],
-    cards: [
-      'Tarjeta de músculos: dorsales y espalda superior, trabajados en la sesión de Tirón.',
-      'Tarjeta de récord personal: 35 kg en dominadas, 2,5 kg más que la vez anterior.',
-      'Tarjeta de entreno completado con foto: sesión de Tirón, 26:05 y 1.920 kg en total.',
-    ],
-    editor: {
-      label: 'Vista previa de una historia lista para publicar',
-      caption: 'Añade un pie de foto…',
-      story: 'Tu historia',
-      friends: 'Amigos',
-      published: 'Compartida en tu historia',
-    },
-  },
   pro: {
     title: ['¿TU GIMNASIO PAGA', 'ALLFIT STUDIO?', 'PRO VA INCLUIDO.'],
     highlight: 'ALLFIT STUDIO',
     text: 'La app es gratis. Allfit Pro te da programas ilimitados y todo tu progreso en detalle. Si tu gimnasio o tu entrenador tiene un plan pago de Allfit Studio, Pro va incluido mientras sigas con ellos.',
-    alt: 'Atleta haciendo curl de bíceps con una mancuerna en cada mano.',
+    alt: 'Una mujer sonríe mirando su teléfono, sentada en un banco del gimnasio después de entrenar.',
   },
   studio: {
     title: '¿Tienes un gimnasio o entrenas a otros?',
     text: 'Invita a tus clientes, asígnales su programa y acompáñalos desde Allfit Studio.',
     cta: 'Conocer Allfit Studio',
   },
+  questions: {
+    title: ['TUS PREGUNTAS,', 'RESUELTAS.'],
+    items: {
+      alone: {
+        question: '¿Necesito un gimnasio o un entrenador?',
+        answer:
+          'No. Entrenas por tu cuenta, con un programa de la app o con tus propias rutinas. Si un gimnasio o un entrenador te invita, entras con esta misma cuenta.',
+      },
+      beginner: {
+        question: '¿Sirve si estoy empezando?',
+        answer:
+          'Sí. Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone un programa para tu nivel, desde tres días por semana.',
+      },
+      free: {
+        question: '¿Qué tengo gratis y qué agrega Allfit Pro?',
+        answer:
+          'Gratis registras tus entrenos y tus comidas, sigues una selección de programas, guardas hasta tres rutinas tuyas y ves tu último mes. Con Allfit Pro tienes todos los programas, rutinas sin límite y todo tu historial.',
+      },
+      history: {
+        question: '¿Puedo traer mis entrenos de otra app?',
+        answer:
+          'Sí, desde Hevy. Exportas tu historial, lo importas en Allfit Space y sigues tu progreso sin empezar de cero.',
+      },
+      phones: {
+        question: '¿En qué teléfonos funciona?',
+        answer: 'En iPhone y en Android. Únete a la lista de espera y te avisamos cuando abra.',
+      },
+    },
+  },
   closing: {
     title: ['CADA SEMANA,', 'UN POCO MÁS.'],
-    weeks: { first: 'Semana 1', last: 'Semana 10' },
   },
   // The waitlist follows the owner's launch strategy (November 2026). The landing's
   // section is only the title, the lead and the form; the offer lives on `/waitlist`.

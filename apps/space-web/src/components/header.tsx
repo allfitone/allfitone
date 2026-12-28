@@ -74,7 +74,7 @@ export function Header({
         { href: '#app', label: copy.features },
         { href: '#programs', label: copy.programs },
         { href: '#privacy', label: copy.privacy },
-        { href: '#gyms', label: copy.gyms },
+        { href: '#questions', label: copy.questions },
       ]
     : []
   const lockup = <ProductLockup product="space" surface="dark" aria-hidden="true" />

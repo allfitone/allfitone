@@ -260,10 +260,6 @@
   padding-top: clamp(96px, 10vw, 140px);
 }
 
-.lsection--center {
-  text-align: center;
-}
-
 .ltitle {
   margin: 0;
   font-family: var(--font-display), sans-serif;
@@ -294,24 +290,12 @@
   line-height: 0.92;
 }
 
-.ltitle--sm {
-  max-width: 600px;
-  font-size: clamp(36px, 4.2vw, 58px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 0.94;
-}
-
 .llead {
   max-width: 560px;
   margin: 24px 0 0;
   color: var(--soft);
   font-size: 17px;
   line-height: 1.6;
-}
-
-.llead--center {
-  margin-inline: auto;
 }
 
 .lhead {
@@ -768,306 +752,358 @@
 
 /* -------------------------------------------------------------- the app */
 
-.steps-line {
-  position: relative;
+/* A board of three: the day, tall, beside the set and the plate. Each card is one
+   surface with no edge of another colour, and every piece of the app is whole. */
+.app-board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
-  gap: 48px 28px;
-  margin: 64px 0 0;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 12px;
+  margin: 56px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.steps-line::before {
-  content: '';
-  position: absolute;
-  inset: 5px 0 auto;
-  height: 1px;
-  background: var(--line);
+.app-card {
+  display: grid;
+  gap: 28px;
+  padding: 32px;
+  border-radius: 28px;
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 62%, var(--bg-deep)),
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 24%, var(--bg-deep))
+  );
 }
 
-.step-card__dot {
-  position: relative;
-  display: block;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--cyan) 18%, transparent);
+.app-card--day {
+  grid-row: span 2;
+  align-content: space-between;
 }
 
-/* A window onto the real screen, opened where the card's subject is. */
-.step-card__shot {
-  aspect-ratio: 6 / 5;
-  margin-top: 28px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--panel);
+.app-card--set,
+.app-card--food {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  align-items: center;
 }
 
-.step-card__shot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* The one bright card: the set is what the page is about. */
+.app-card--set {
+  background: linear-gradient(160deg, var(--cyan-light), var(--cyan));
+  color: var(--on-cyan);
 }
 
-.step-card h3,
-.record-steps h3 {
-  margin: 24px 0 0;
+.app-card__copy {
+  align-self: start;
+}
+
+.app-card h3 {
+  margin: 0;
   font-family: var(--font-display), sans-serif;
   font-size: 32px;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
-.step-card p {
-  max-width: 320px;
-  margin: 10px 0 0;
+.app-card p {
+  max-width: 340px;
+  margin: 12px 0 0;
   color: var(--soft);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
+}
+
+.app-card--set p {
+  color: color-mix(in srgb, var(--on-cyan) 82%, transparent);
+}
+
+.app-card__pieces {
+  display: grid;
+  gap: 12px;
+}
+
+.app-piece {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--bg);
+  box-shadow: 0 28px 48px -28px color-mix(in srgb, var(--bg-deep) 90%, transparent);
+}
+
+.app-piece img {
+  width: 100%;
+  height: auto;
+}
+
+/* Placed by the piece's own pixels, 642 by 730: each set waits under a veil until
+   its turn to be logged. Without motion there is no veil. */
+.app-sets span {
+  position: absolute;
+  top: calc((255 + 93.2 * var(--i)) / 730 * 100%);
+  left: calc(19 / 642 * 100%);
+  width: calc(603 / 642 * 100%);
+  height: calc(76 / 730 * 100%);
+  border-radius: 12px;
+  background: var(--bg);
+  opacity: 0;
+}
+
+.app-sets.is-in span {
+  transition: opacity 420ms var(--ease-out) calc(500ms + 420ms * var(--i));
+}
+
+/* The veils move, never their box, so the page's own entrance is off here. */
+html[data-motion='on'] .app-sets[data-reveal] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+html[data-motion='on'] .app-sets:not(.is-in) span {
+  opacity: 0.78;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sets.is-in span {
+    transition: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .app-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-card--day {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-content: start;
+  }
+}
+
+@media (max-width: 700px) {
+  .app-board {
+    margin-top: 40px;
+  }
+
+  .app-card,
+  .app-card--day {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 20px 20px;
+  }
 }
 
 /* -------------------------------------------------------------- programs */
 
-.programs {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas:
-    'copy photo'
-    'list photo';
-  align-items: center;
-  column-gap: clamp(40px, 6vw, 88px);
-}
+/* Four posters in a row. One is open: the first, until the pointer is on another. */
+.posters {
+  --gap: 12px;
+  /* The open poster's width: 2.5 parts of the row's 5.5. Every photograph is drawn at it. */
+  --open: calc((100cqw - 3 * var(--gap)) * 2.5 / 5.5);
 
-.programs__copy {
-  grid-area: copy;
-  align-self: end;
-}
-
-.program-list {
-  grid-area: list;
-  align-self: start;
-  margin: 40px 0 0;
+  display: flex;
+  gap: var(--gap);
+  height: 560px;
+  margin: 48px 0 0;
   padding: 0;
   list-style: none;
-  border-bottom: 1px solid var(--line);
+  container-type: inline-size;
 }
 
-.program-list li {
-  border-top: 1px solid var(--line);
-}
-
-.program-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  min-height: 44px;
-  padding: 16px 0;
-  border: 0;
-  background: none;
-  color: color-mix(in srgb, var(--text) 62%, transparent);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: color 0.3s ease;
-}
-
-.program-row[aria-pressed='true'] {
-  color: var(--cyan);
-}
-
-.program-row__name {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(30px, 4.2vw, 58px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 0.95;
-  text-transform: uppercase;
-}
-
-.program-row__meta {
-  flex: none;
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.program-photo {
-  grid-area: photo;
+.poster {
   position: relative;
-  aspect-ratio: 4 / 5;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   border-radius: 24px;
   background: var(--panel);
+  transition: flex-grow 640ms var(--ease-out);
 }
 
-.program-photo img {
+/* The photograph keeps its size and its place moves, so opening uncovers it. */
+.poster__photo {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: var(--open);
+  transform: translateX(calc(-50% + (0.5 - var(--centre)) * var(--open)));
+  transition: transform 640ms var(--ease-out);
+}
+
+.poster__photo img {
   object-fit: cover;
-  opacity: 0;
-  transition: opacity 0.6s ease;
+  object-position: 50% var(--top);
 }
 
-.program-photo img[data-active='true'] {
-  opacity: 1;
-}
-
-.program-photo::after {
+.poster::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    transparent 55%,
-    color-mix(in srgb, var(--bg-deep) 88%, transparent) 100%
+    transparent 42%,
+    color-mix(in srgb, var(--bg-deep) 62%, transparent) 70%,
+    color-mix(in srgb, var(--bg-deep) 94%, transparent) 100%
   );
 }
 
-.program-photo__caption {
+.poster__copy {
   position: absolute;
-  right: 24px;
-  bottom: 20px;
+  bottom: 24px;
   left: 24px;
   z-index: 1;
+  width: 164px;
+}
+
+.poster h3 {
   margin: 0;
   font-family: var(--font-display), sans-serif;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1;
+  /* A share of the closed poster, so the longest goal keeps its margin at every width. */
+  font-size: calc((100cqw - 3 * var(--gap)) / 5.5 * 0.163);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 0.94;
   text-transform: uppercase;
+  transition: color 320ms ease;
 }
 
-.program-photo__caption span {
-  display: block;
-  margin-top: 6px;
-  color: color-mix(in srgb, var(--text) 84%, transparent);
-  font-family: var(--font-body), sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-  text-transform: none;
-}
-
-@media (max-width: 900px) {
-  .programs {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      'copy'
-      'list'
-      'photo';
-    row-gap: 0;
-  }
-
-  .program-photo {
-    margin-top: 48px;
-  }
-}
-
-/* ---------------------------------------------------------------- records */
-
-.record-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 28px;
-  margin-top: 36px;
-}
-
-.record-tab {
-  min-height: 44px;
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: color-mix(in srgb, var(--text) 66%, transparent);
-  font-family: var(--font-display), sans-serif;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    color 0.3s ease,
-    border-color 0.3s ease;
-}
-
-.record-tab[aria-pressed='true'] {
-  border-bottom-color: var(--cyan);
-  color: var(--cyan);
-}
-
-/* Three cards in a fan: the chosen one in front, the others leaning behind it. */
-.record-fan {
-  position: relative;
-  height: clamp(300px, 39vw, 540px);
-  margin-top: 40px;
-}
-
-.record-fan img {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: auto;
-  max-width: none;
-  height: 100%;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  transition:
-    transform 0.6s var(--ease-out),
-    opacity 0.4s ease;
-}
-
-.record-fan img[data-place='0'] {
-  z-index: 3;
-  transform: translateX(-50%);
-}
-
-.record-fan img[data-place='1'] {
-  z-index: 1;
-  opacity: 0.62;
-  transform: translateX(-50%) translateX(74%) rotate(8deg) scale(0.86);
-}
-
-.record-fan img[data-place='2'] {
-  z-index: 1;
-  opacity: 0.62;
-  transform: translateX(-50%) translateX(-74%) rotate(-8deg) scale(0.86);
-}
-
-.record-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: 24px 32px;
-  max-width: 920px;
-  margin: 56px auto 0;
-  padding: 0;
-  list-style: none;
-}
-
-.record-steps h3 {
+.poster p {
   margin: 0;
-}
-
-.record-steps p {
-  margin: 8px 0 0;
-  color: var(--soft);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.5;
+}
+
+.poster .poster__name {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.poster .poster__meta {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+@media (min-width: 1081px) {
+  .posters:not(:has(.poster:hover)) .poster:first-child,
+  .poster:hover {
+    flex-grow: 2.5;
+  }
+
+  .posters:not(:has(.poster:hover)) .poster:first-child .poster__photo,
+  .poster:hover .poster__photo {
+    transform: translateX(-50%);
+  }
+
+  .posters:not(:has(.poster:hover)) .poster:first-child h3,
+  .poster:hover h3 {
+    color: var(--cyan);
+  }
+}
+
+@media (min-width: 1081px) and (max-width: 1240px) {
+  .poster__copy {
+    left: 18px;
+    width: 148px;
+  }
+}
+
+/* No pointer to open them: two by two, all the same size. */
+@media (max-width: 1080px) {
+  .posters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(264px, 52vw, 420px);
+    height: auto;
+    margin-top: 40px;
+  }
+
+  .poster__photo {
+    inset: 0;
+    width: auto;
+    transform: none;
+  }
+
+  .poster__photo img {
+    object-position: calc(var(--centre) * 100%) var(--top);
+  }
+
+  .poster h3 {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 700px) {
+  .poster {
+    border-radius: 20px;
+  }
+
+  .poster__copy {
+    right: 12px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+  }
+
+  .poster h3 {
+    font-size: clamp(22px, 7vw, 30px);
+  }
+
+  .poster p {
+    font-size: 14px;
+  }
+
+  .poster .poster__name {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster,
+  .poster__photo,
+  .poster h3 {
+    transition: none;
+  }
 }
 
 /* ---------------------------------------------------------------- privacy */
 
+/*
+ * Her side on the left, the gym's on the right, in one grid: on a narrow screen
+ * each piece falls under its own switch, so a change is seen where it is made.
+ */
 .sharing {
-  margin-top: 56px;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 20px 296px 12px 296px 20px;
+  grid-template-rows: 60px auto repeat(3, minmax(68px, auto)) 20px;
+}
+
+/* The gym's side: one surface behind its three pieces. */
+.sharing::before {
+  content: '';
+  grid-area: 1 / 3 / -1 / -1;
+  border-radius: 28px;
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 62%, var(--bg-deep)),
+    color-mix(in srgb, var(--afo-color-brand-turquoise-deep) 24%, var(--bg-deep))
+  );
+}
+
+.sharing__intro {
+  display: flex;
+  grid-area: 1 / 1 / 3 / 2;
+  flex-direction: column;
+}
+
+.sharing__intro .ltitle {
+  font-size: clamp(52px, 7.2vw, 104px);
+}
+
+.sharing__intro .llead {
+  margin-top: 28px;
 }
 
 .sharing__label {
   margin: 0;
-  padding-bottom: 14px;
   color: var(--cyan);
   font-size: 11px;
   font-weight: 800;
@@ -1076,41 +1112,56 @@
   text-transform: uppercase;
 }
 
+.sharing__intro .sharing__label {
+  margin-top: auto;
+  padding: 32px 0 12px;
+}
+
+.sharing__gym {
+  z-index: 1;
+  grid-area: 1 / 4 / 2 / 7;
+  align-self: center;
+}
+
 .sharing__row {
   display: flex;
+  grid-column: 1;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  min-height: 44px;
-  padding: 16px 0;
+  gap: 20px;
+  min-height: 60px;
+  padding: 0;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;
-  color: color-mix(in srgb, var(--text) 50%, transparent);
+  color: color-mix(in srgb, var(--text) 66%, transparent);
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: color 0.3s ease;
 }
 
-.sharing__row[aria-pressed='true'] {
-  color: var(--cyan);
+.sharing__row[data-item='training'] {
+  grid-row: 3;
+}
+
+.sharing__row[data-item='body'] {
+  grid-row: 4;
+}
+
+.sharing__row[data-item='meals'] {
+  grid-row: 5;
+}
+
+.sharing__row[aria-pressed='true'],
+.sharing__row:hover {
+  color: var(--text);
 }
 
 .sharing__name {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(32px, 5.4vw, 78px);
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 0.92;
-  text-decoration: line-through;
-  text-decoration-thickness: 3px;
-  text-transform: uppercase;
-}
-
-.sharing__row[aria-pressed='true'] .sharing__name {
-  text-decoration: none;
+  line-height: 1.3;
 }
 
 .sharing__state {
@@ -1123,10 +1174,14 @@
   white-space: nowrap;
 }
 
+.sharing__row[aria-pressed='true'] .sharing__state {
+  color: var(--cyan);
+}
+
 .sharing__switch {
   display: block;
-  width: 56px;
-  height: 32px;
+  width: 52px;
+  height: 30px;
   padding: 4px;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent);
@@ -1136,8 +1191,8 @@
 .sharing__switch::before {
   content: '';
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--text) 60%, transparent);
   transition: transform 0.3s ease;
@@ -1150,7 +1205,140 @@
 
 .sharing__row[aria-pressed='true'] .sharing__switch::before {
   background: var(--bg-deep);
-  transform: translateX(24px);
+  transform: translateX(22px);
+}
+
+/* The background is the one the captures carry, so a piece has no seam. */
+.sharing__piece {
+  position: relative;
+  padding: 20px;
+  border-radius: 20px;
+  background: #0b141d;
+  transition: background-color 320ms ease;
+}
+
+.sharing__piece[data-item='training'] {
+  grid-area: 2 / 4 / 6 / 5;
+}
+
+.sharing__piece[data-item='body'] {
+  grid-area: 2 / 6 / 3 / 7;
+}
+
+.sharing__piece[data-item='meals'] {
+  grid-area: 3 / 6 / 6 / 7;
+  margin-top: 12px;
+}
+
+.sharing__piece[data-shared='false'] {
+  background: color-mix(in srgb, var(--bg-deep) 34%, transparent);
+}
+
+.sharing__seen {
+  display: grid;
+  gap: 28px;
+  transition:
+    opacity 320ms ease,
+    visibility 0s;
+}
+
+.sharing__seen img {
+  display: block;
+  width: 100%;
+  max-width: 256px;
+  height: auto;
+}
+
+.sharing__piece[data-shared='false'] .sharing__seen {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 320ms ease,
+    visibility 0s 320ms;
+}
+
+.sharing__unseen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.sharing__piece[data-shared='false'] .sharing__unseen {
+  opacity: 1;
+}
+
+@media (max-width: 1100px) {
+  .sharing {
+    grid-template-columns: minmax(0, 1fr) 296px;
+    grid-template-rows: none;
+    gap: 0 40px;
+  }
+
+  .sharing::before,
+  .sharing__gym {
+    display: none;
+  }
+
+  .sharing__intro {
+    grid-area: auto / 1 / auto / -1;
+  }
+
+  .sharing .sharing__row {
+    grid-area: auto / 1;
+    align-self: start;
+    min-height: 68px;
+  }
+
+  .sharing .sharing__piece {
+    grid-area: auto / 2;
+    margin: 0 0 12px;
+  }
+
+  /* Under its own switch, a piece that is not shared takes no room at all. */
+  .sharing .sharing__piece[data-shared='false'] {
+    display: none;
+  }
+
+  /* Three of the five lifts: the picture ends on the line under the third. */
+  .sharing__piece[data-item='training'] img {
+    aspect-ratio: 256 / 306;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+@media (max-width: 700px) {
+  .sharing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sharing .sharing__row,
+  .sharing .sharing__piece {
+    grid-column: 1;
+  }
+
+  .sharing .sharing__piece {
+    max-width: 380px;
+    margin-bottom: 20px;
+  }
+
+  .sharing__seen img {
+    max-width: none;
+  }
+
+  .sharing__row {
+    gap: 12px;
+  }
+
+  .sharing__name {
+    font-size: 17px;
+  }
 }
 
 .lpillars {
@@ -1163,7 +1351,7 @@
 }
 
 .lpillars h3,
-.gyms__studio h3 {
+.for-gyms h3 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
@@ -1171,7 +1359,7 @@
 }
 
 .lpillars p,
-.gyms__studio p {
+.for-gyms p {
   margin: 6px 0 0;
   color: var(--soft);
   font-size: 15px;
@@ -1180,25 +1368,109 @@
 
 /* ------------------------------------------------------------------- gyms */
 
-.gyms {
+/* One photograph, and what it says over the half of it that is dark. */
+.pro-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 540px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--bg-deep);
+}
+
+.pro-banner__photo {
+  position: absolute;
+  inset: 0;
+}
+
+.pro-banner__photo img {
+  object-fit: cover;
+  object-position: 100% 2%;
+}
+
+.pro-banner__photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bg-deep) 88%, transparent) 0%,
+    color-mix(in srgb, var(--bg-deep) 74%, transparent) 38%,
+    transparent 66%
+  );
+}
+
+.pro-banner__copy {
+  position: relative;
+  width: min(100%, 640px);
+  padding: 48px 56px;
+}
+
+/* The opening mark hangs below its line: it needs the room not to touch the next one. */
+.pro-banner__copy .ltitle {
+  line-height: 1;
+}
+
+.pro-banner__copy .ltitle > span {
+  display: block;
+}
+
+.pro-banner__copy .llead {
+  max-width: 480px;
+  margin-top: 24px;
+  text-wrap: pretty;
+}
+
+.for-gyms {
   display: flex;
   flex-wrap: wrap;
-  gap: 40px clamp(40px, 7vw, 104px);
-  padding: clamp(32px, 4vw, 56px) 0;
-  border-block: 1px solid var(--line);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  margin-top: 32px;
 }
 
-.gyms__pro {
-  flex: 1.3 1 460px;
+@media (max-width: 1140px) {
+  .pro-banner__copy {
+    padding: 40px;
+  }
+
+  .pro-banner__copy .llead {
+    max-width: 380px;
+  }
 }
 
-.gyms__studio {
-  flex: 1 1 320px;
-  align-self: flex-end;
-}
+@media (max-width: 900px) {
+  /* The photograph above and the words under it, on the same surface. */
+  .pro-banner {
+    display: block;
+    min-height: 0;
+    background: var(--panel);
+  }
 
-.gyms__studio p {
-  max-width: 420px;
+  .pro-banner__photo {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  .pro-banner__photo img {
+    object-position: 84% 0;
+  }
+
+  .pro-banner__photo::after {
+    background: linear-gradient(180deg, transparent 62%, var(--panel) 100%);
+  }
+
+  .pro-banner__copy {
+    width: auto;
+    padding: 12px 24px 32px;
+  }
+
+  .pro-banner__copy .llead {
+    max-width: 560px;
+  }
 }
 
 .text-link {
@@ -1217,84 +1489,182 @@
   color: var(--cyan-light);
 }
 
+/* -------------------------------------------------------------- questions */
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 32px 64px;
+  align-items: start;
+}
+
+.questions__list {
+  border-top: 1px solid var(--line);
+}
+
+.question {
+  border-bottom: 1px solid var(--line);
+  interpolate-size: allow-keywords;
+}
+
+.question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 22px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.question summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The ring goes around the question alone, so it never crosses the answer under it. */
+.question summary:focus-visible {
+  outline: none;
+}
+
+.question summary:focus-visible h3 {
+  outline: 2px solid var(--cyan);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.question h3 {
+  margin: 0;
+  font-size: clamp(18px, 1.5vw, 21px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.question summary svg {
+  flex: none;
+  color: var(--soft);
+  transition: transform 240ms var(--ease-out);
+}
+
+.question[open] summary svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .question summary:hover {
+    color: var(--cyan);
+  }
+}
+
+.question p {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0 44px 26px 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Where the browser can, the answer opens instead of appearing. */
+.question::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 240ms var(--ease-out),
+    content-visibility 240ms allow-discrete;
+}
+
+.question[open]::details-content {
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question summary svg,
+  .question::details-content {
+    transition: none;
+  }
+}
+
 /* --------------------------------------------------------------- waitlist */
 
+/* The page ends as it began, over the same slow light: what it promises on the left
+   and the way in on the right. */
 .lwaitlist {
   position: relative;
-  margin-top: 120px;
+  margin-top: clamp(72px, 8vw, 120px);
   overflow: hidden;
 }
 
 .lwaitlist__grid {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
   align-items: center;
-  justify-content: space-between;
-  gap: 56px 64px;
-  padding-block: clamp(72px, 8vw, 120px);
+  gap: 64px;
+  padding-block: clamp(72px, 8vw, 136px);
 }
 
-.lwaitlist__copy {
-  flex: 1.3 1 460px;
-  min-width: 0;
+.lwaitlist .ltitle--xl > span {
+  display: block;
 }
 
-.lwaitlist__join {
-  flex: 0 1 420px;
-  min-width: 0;
+.lwaitlist .llead {
+  max-width: 480px;
+  margin-top: 32px;
+  color: var(--text);
+  text-wrap: pretty;
 }
 
-.lwaitlist__lead {
-  max-width: 560px;
-  margin: 32px 0 0;
-  font-size: 17px;
-  line-height: 1.6;
-}
-
-/* Ten weeks, each a little taller than the one before. */
-.weeks {
-  margin-top: 40px;
-}
-
-.weeks__bars {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(5px, 0.9vw, 12px);
-  height: clamp(110px, 14vw, 190px);
-}
-
-.weeks__bars span {
-  flex: 1 1 0;
-  height: var(--h);
-  border-radius: 6px 6px 0 0;
-  background: color-mix(in srgb, var(--text) calc(14% + var(--i) * 3%), transparent);
-  transform-origin: 50% 100%;
-  animation: rise-bar 7s var(--ease-out) infinite;
-  animation-delay: calc(var(--i) * 0.09s);
-}
-
-.weeks__bars span:last-child {
-  background: var(--cyan);
-}
-
-.weeks__labels {
-  display: flex;
-  justify-content: space-between;
-  margin: 10px 0 0;
-  color: var(--soft);
-  font-size: 12px;
-}
-
-.weeks__labels span:last-child {
-  color: var(--cyan);
+.lwaitlist__offer {
+  color: inherit;
   font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 44%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
+.lwaitlist__offer:hover {
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 1080px) {
+  .lwaitlist__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    gap: 40px;
+  }
+
+  .lwaitlist .ltitle--xl {
+    font-size: 7vw;
+  }
+}
+
+@media (max-width: 760px) {
+  .lwaitlist__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lwaitlist .ltitle--xl {
+    font-size: clamp(52px, 13vw, 84px);
+  }
+
+  .lwaitlist .llead {
+    max-width: none;
+  }
+}
+
+/* One surface: it stands out by its own tone, with no line around it. */
 .landing .join-panel {
   padding: 32px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--bg-deep) 72%, transparent);
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel);
 }
 
 .landing .join-panel__title {
@@ -1307,8 +1677,9 @@
 
 .landing .field__input {
   min-height: 52px;
-  border-radius: 8px;
-  font-size: 15px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 16px;
 }
 
 .landing > footer {
@@ -1317,8 +1688,8 @@
 
 /* ---------------------------------------------------------- waitlist page */
 
-/* The landing's own language on the page its actions lead to: the offer across
-   the page over the same light, then the form beside the context. */
+/* The landing's own language on the page its actions lead to: the offer and the form
+   over the same light, what the first hundred get as a board, and the reading last. */
 .wl,
 .link-page {
   position: relative;
@@ -1334,10 +1705,16 @@
   padding-top: calc(88px + clamp(40px, 5vw, 72px));
 }
 
+.wl__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: center;
+  gap: 64px;
+}
+
 /* Two lines that must not break: «LOS PRIMEROS 100 SON» is the longest. */
 .wl__title {
-  font-size: clamp(34px, 9.6vw, 112px);
-  letter-spacing: -0.035em;
+  font-size: min(6.1vw, 84px);
 }
 
 .wl__title > span {
@@ -1345,61 +1722,94 @@
   white-space: nowrap;
 }
 
-.wl__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
-  align-items: start;
-  column-gap: clamp(48px, 7vw, 112px);
-  margin-top: clamp(32px, 4vw, 56px);
-}
-
 .wl__lead {
-  max-width: 600px;
+  max-width: 480px;
+  margin-top: 28px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+/* The number is what only a hundred people get, so it takes the bright card. */
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 12px;
+  margin: clamp(56px, 6vw, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer__card {
+  align-content: space-between;
+}
+
+.offer__card p {
+  max-width: 420px;
+}
+
+.offer__card:first-child {
+  grid-row: span 2;
+  background: linear-gradient(160deg, var(--cyan-light), var(--cyan));
+  color: var(--on-cyan);
+}
+
+.offer__card:first-child p {
+  color: color-mix(in srgb, var(--on-cyan) 82%, transparent);
+}
+
+.offer__card .offer__numbers {
+  display: flex;
+  gap: 0.18em;
+  max-width: none;
   margin: 0;
-  color: color-mix(in srgb, var(--text) 80%, transparent);
-  font-size: 18px;
-  line-height: 1.56;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(84px, 10.4vw, 148px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
 }
 
-.wl__form {
-  position: sticky;
-  top: 112px;
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.offer__numbers span:first-child {
+  color: var(--on-cyan);
 }
 
-.wl__details {
-  margin-top: clamp(56px, 7vw, 96px);
+.offer__numbers span:last-child {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--on-cyan);
 }
 
-.landing .terms-block {
-  padding-block: clamp(40px, 5vw, 56px);
+.wl__reading {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  align-items: start;
+  gap: 32px 64px;
 }
 
-.landing .terms-block:last-child {
-  padding-bottom: 0;
-}
-
-.landing .terms-block h2 {
-  font-size: clamp(32px, 3.6vw, 46px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 0.96;
-}
-
-.landing .terms-block > p,
-.landing .terms-block__list {
+.wl__rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
   color: var(--soft);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
+  list-style: none;
 }
 
-.landing .terms-block__rows dt {
-  color: var(--soft);
+.wl__rows > * {
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+  text-wrap: pretty;
 }
 
-.landing .terms-block__rows dd {
-  font-size: 15px;
+.wl__rows dt {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wl__rows dd {
+  margin: 8px 0 0;
 }
 
 /* A panel's own heading, after joining and on the pages an email opens. */
@@ -1420,13 +1830,61 @@
 @media (max-width: 1080px) {
   .wl__grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
   }
 
-  .wl__form {
-    position: static;
-    grid-column: auto;
-    grid-row: auto;
-    margin-top: 40px;
+  .wl__title {
+    font-size: min(9.6vw, 92px);
+  }
+
+  .wl__lead {
+    max-width: 600px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1080px) {
+  /* The form takes the whole width here, so its two fields share a line. */
+  .wl__form .join-form__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .wl__reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .offer__card {
+    padding: 24px;
+  }
+
+  .offer__card .offer__numbers {
+    font-size: min(20vw, 120px);
+  }
+
+  .wl__rows {
+    font-size: 15px;
+  }
+
+  .wl__rows > * {
+    padding-block: 16px;
+  }
+
+  /* Larger, and broken where the words fall. */
+  .wl__title {
+    font-size: 13vw;
+    text-wrap: wrap;
+  }
+
+  .wl__title > span {
+    display: inline;
+    white-space: normal;
   }
 }
 
@@ -1468,15 +1926,5 @@
   }
   65% {
     transform: translate(10%, -3%) scale(1.1);
-  }
-}
-
-@keyframes rise-bar {
-  0% {
-    transform: scaleY(0.12);
-  }
-  16%,
-  100% {
-    transform: scaleY(1);
   }
 }
