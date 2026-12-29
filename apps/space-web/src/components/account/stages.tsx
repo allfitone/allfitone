@@ -21,8 +21,8 @@ export interface Row {
 }
 
 const PHOTOS = {
-  lift: '/images/photos/account-lift.webp',
-  press: '/images/photos/account-press.webp',
+  lunge: '/images/photos/account-lunge.webp',
+  'pull-up': '/images/photos/account-pull-up.webp',
 } as const
 
 export function PageHeader({ title, lead }: { title: string; lead?: string }) {
@@ -137,7 +137,7 @@ interface StageWords {
 /** A gym's photo blending into ink from the left, its state and the plan's numbers. */
 export function PhotoHero({
   id,
-  photo = 'lift',
+  photo = 'lunge',
   tone,
   eyebrow,
   title,

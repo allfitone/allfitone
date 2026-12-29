@@ -123,7 +123,7 @@ export const es = {
     title: ['¿TU GIMNASIO PAGA', 'ALLFIT STUDIO?', 'PRO VA INCLUIDO.'],
     highlight: 'ALLFIT STUDIO',
     text: 'La app es gratis. Allfit Pro te da programas ilimitados y todo tu progreso en detalle. Si tu gimnasio o tu entrenador tiene un plan pago de Allfit Studio, Pro va incluido mientras sigas con ellos.',
-    alt: 'Una mujer sonríe mirando su teléfono, sentada en un banco del gimnasio después de entrenar.',
+    alt: 'Una mujer balancea una pesa rusa, borrosa por el movimiento, contra una luz turquesa.',
   },
   studio: {
     title: '¿Tienes un gimnasio o entrenas a otros?',

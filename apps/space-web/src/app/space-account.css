@@ -1261,16 +1261,19 @@ html[data-afo-theme='light'] [data-hero] {
     0 40px 70px -36px rgb(3 7 19/0.45),
     0 2px 6px rgb(3 7 19/0.12);
 }
+/* The photograph ends where the strip of figures begins, so the whole movement is seen. */
 [data-hero-media] {
   position: absolute;
-  inset: 0 0 0 38%;
+  inset: 0 0 5.5rem auto;
+  aspect-ratio: 8 / 5;
+  max-width: 66%;
   z-index: -2;
 }
 [data-hero-media] img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--pos, 50% 45%);
+  object-position: var(--pos, 100% 35%);
   display: block;
 }
 [data-hero-media]::after {
@@ -1278,8 +1281,8 @@ html[data-afo-theme='light'] [data-hero] {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #04070d 0%, rgb(4 7 13/0.7) 22%, rgb(4 7 13/0) 60%),
-    linear-gradient(0deg, rgb(4 7 13/0.85) 0%, rgb(4 7 13/0) 45%);
+    linear-gradient(90deg, #04070d 0%, rgb(4 7 13/0.6) 20%, rgb(4 7 13/0) 46%),
+    linear-gradient(0deg, #04070d 0%, rgb(4 7 13/0) 16%);
 }
 [data-hero]::before {
   content: '';
@@ -1340,7 +1343,8 @@ html[data-afo-theme='light'] [data-hero] {
   min-height: 17rem;
 }
 [data-hero='short'] [data-hero-media] {
-  inset: 0 0 0 30%;
+  inset: 0 0 0 46%;
+  aspect-ratio: auto;
 }
 @media (prefers-reduced-transparency: reduce) {
   [data-hero-strip] {
@@ -1419,11 +1423,13 @@ html[data-afo-theme='light'] [data-hero] {
   [data-hero='short'] [data-hero-media] {
     position: relative;
     inset: auto;
-    height: 15rem;
+    aspect-ratio: auto;
+    max-width: none;
+    height: 17rem;
     z-index: -2;
   }
   [data-hero-media]::after {
-    background: linear-gradient(0deg, #04070d 0%, rgb(4 7 13/0) 60%);
+    background: linear-gradient(0deg, #04070d 0%, rgb(4 7 13/0) 34%);
   }
   [data-hero-body] {
     padding: 0 22px 22px;
@@ -1739,10 +1745,10 @@ html[data-afo-theme='light'] [data-blank] {
 /* The hero photo is a next/image filling its frame. */
 [data-hero-media] img {
   object-fit: cover;
-  object-position: var(--pos, 50% 45%);
+  object-position: var(--pos, 100% 35%);
 }
-[data-hero-media][data-photo='press'] {
-  --pos: 50% 30%;
+[data-hero-media][data-photo='pull-up'] {
+  --pos: 100% 0;
 }
 [data-account] [data-page]:focus {
   outline: none;

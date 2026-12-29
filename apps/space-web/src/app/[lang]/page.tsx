@@ -176,11 +176,11 @@ export default async function Landing({ params }: LocaleParams) {
           <div className="pro-banner">
             <div className="pro-banner__photo">
               <Image
-                src="/images/photos/records.webp"
+                src="/images/photos/gyms-kettlebell.webp"
                 alt={copy.pro.alt}
                 fill
                 quality={88}
-                sizes="(max-width: 900px) 100vw, 1140px"
+                sizes="(max-width: 900px) 150vw, 860px"
               />
             </div>
             <div className="pro-banner__copy">
