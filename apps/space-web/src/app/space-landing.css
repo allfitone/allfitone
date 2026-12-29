@@ -1387,26 +1387,18 @@ html[data-motion='on'] .app-sets:not(.is-in) span {
   background: var(--bg-deep);
 }
 
+/* The whole photograph at the banner's height, on the right: its own dark half fades into
+   the surface the words stand on. */
 .pro-banner__photo {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 auto;
+  aspect-ratio: 1800 / 1245;
+  mask-image: linear-gradient(90deg, transparent, #000 40%);
 }
 
 .pro-banner__photo img {
   object-fit: cover;
-  object-position: 100% 2%;
-}
-
-.pro-banner__photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--bg-deep) 88%, transparent) 0%,
-    color-mix(in srgb, var(--bg-deep) 74%, transparent) 38%,
-    transparent 66%
-  );
+  object-position: 100% 0;
 }
 
 .pro-banner__copy {
@@ -1460,15 +1452,10 @@ html[data-motion='on'] .app-sets:not(.is-in) span {
   .pro-banner__photo {
     position: relative;
     inset: auto;
-    aspect-ratio: 4 / 3;
-  }
-
-  .pro-banner__photo img {
-    object-position: 84% 0;
-  }
-
-  .pro-banner__photo::after {
-    background: linear-gradient(180deg, transparent 62%, var(--panel) 100%);
+    aspect-ratio: 1;
+    max-height: 560px;
+    width: 100%;
+    mask-image: linear-gradient(180deg, #000 70%, transparent);
   }
 
   .pro-banner__copy {

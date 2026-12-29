@@ -72,12 +72,12 @@ export const es = {
   },
   programs: {
     title: ['UN PROGRAMA', 'PARA TU OBJETIVO.'],
-    lead: 'Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone por dónde empezar. Fuerza, hipertrofia, carrera o volver a moverte.',
+    lead: 'Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone por dónde empezar. Ganar fuerza, sumar músculo, mejorar tu cardio o ponerte en movimiento.',
     items: {
       strength: { goal: 'FUERZA', name: 'Fuerza básica', meta: '3 días · 8 semanas' },
       muscle: { goal: 'HIPERTROFIA', name: 'Torso y pierna', meta: '4 días · 10 semanas' },
-      race: { goal: 'CARRERA', name: 'Base de carrera', meta: '3 días · 8 semanas' },
-      start: { goal: 'VOLVER A MOVERTE', name: 'Empieza a moverte', meta: '3 días · 6 semanas' },
+      race: { goal: 'CARDIO', name: 'Base de carrera', meta: '3 días · 8 semanas' },
+      start: { goal: 'MOVIMIENTO', name: 'Empieza a moverte', meta: '3 días · 6 semanas' },
     },
   },
   privacy: {
@@ -123,7 +123,7 @@ export const es = {
     title: ['¿TU GIMNASIO PAGA', 'ALLFIT STUDIO?', 'PRO VA INCLUIDO.'],
     highlight: 'ALLFIT STUDIO',
     text: 'La app es gratis. Allfit Pro te da programas ilimitados y todo tu progreso en detalle. Si tu gimnasio o tu entrenador tiene un plan pago de Allfit Studio, Pro va incluido mientras sigas con ellos.',
-    alt: 'Una mujer sonríe mirando su teléfono, sentada en un banco del gimnasio después de entrenar.',
+    alt: 'Una mujer balancea una pesa rusa, borrosa por el movimiento, contra una luz turquesa.',
   },
   studio: {
     title: '¿Tienes un gimnasio o entrenas a otros?',

@@ -117,7 +117,7 @@ export const en: Dictionary = {
     title: ['DOES YOUR GYM', 'PAY FOR ALLFIT STUDIO?', 'PRO IS INCLUDED.'],
     highlight: 'ALLFIT STUDIO',
     text: 'The app is free. Allfit Pro gives you unlimited programmes and all your progress in detail. If your gym or your coach has a paid Allfit Studio plan, Pro is included while you stay with them.',
-    alt: 'A woman smiles at her phone, sitting on a gym bench after training.',
+    alt: 'A woman swings a kettlebell, blurred by the movement, against a teal light.',
   },
   studio: {
     title: 'Do you run a gym or coach others?',
