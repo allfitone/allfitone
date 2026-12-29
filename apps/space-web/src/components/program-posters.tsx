@@ -16,10 +16,10 @@ type Goal = keyof Dictionary['programs']['items']
 
 /** `centre` is where the person stands in the photograph, `top` how far down the crop begins. */
 const POSTERS: readonly { goal: Goal; photo: string; centre: number; top: string }[] = [
-  { goal: 'strength', photo: 'program-strength', centre: 0.48, top: '34%' },
-  { goal: 'muscle', photo: 'program-upper-lower', centre: 0.63, top: '16%' },
-  { goal: 'race', photo: 'program-half-marathon', centre: 0.52, top: '42%' },
-  { goal: 'start', photo: 'program-start', centre: 0.5, top: '8%' },
+  { goal: 'strength', photo: 'program-strength-deadlift', centre: 0.55, top: '0%' },
+  { goal: 'muscle', photo: 'program-muscle-pull-up', centre: 0.68, top: '0%' },
+  { goal: 'race', photo: 'program-race-sprint', centre: 0.5, top: '0%' },
+  { goal: 'start', photo: 'program-start-lunge', centre: 0.56, top: '0%' },
 ]
 
 export function ProgramPosters({ items }: { items: Dictionary['programs']['items'] }) {
