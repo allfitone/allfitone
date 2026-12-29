@@ -304,7 +304,7 @@ export function GymPlans({
   return (
     <AccountShell locale={locale} copy={copy.shell} crumbs={crumbs}>
       <PhotoHero
-        photo="pull-up"
+        photo="press"
         tone="short"
         eyebrow={text.eyebrow}
         title={gym ?? text.title}
