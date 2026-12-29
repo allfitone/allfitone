@@ -27,12 +27,15 @@ import type { LocaleParams } from '@/lib/route'
 import { isLocale } from '@/lib/locale'
 import { WAITLIST_PATH } from '@/lib/waitlist'
 
-/** The pieces of the app each card shows, whole: cut from the real captures by their own edges. */
+/**
+ * The pieces of the app each card shows, whole: cut from the real captures by their own edges.
+ * `piece-today` is the app's own card drawn again around the landing's photograph.
+ */
 const FEATURES = [
   {
     key: 'day',
     pieces: [
-      { src: '/images/screens/piece-day.webp', width: 631, height: 660 },
+      { src: '/images/screens/piece-today.webp', width: 1262, height: 1320 },
       { src: '/images/screens/piece-week.webp', width: 672, height: 296 },
     ],
   },
