@@ -72,16 +72,12 @@ export const es = {
   },
   programs: {
     title: ['UN PROGRAMA', 'PARA TU OBJETIVO.'],
-    lead: 'Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone por dónde empezar. Ganar fuerza, sumar músculo, correr o arrancar de cero.',
+    lead: 'Le cuentas qué quieres lograr y cuánto has entrenado, y la app te propone por dónde empezar. Ganar fuerza, sumar músculo, mejorar tu cardio o ponerte en movimiento.',
     items: {
       strength: { goal: 'FUERZA', name: 'Fuerza básica', meta: '3 días · 8 semanas' },
       muscle: { goal: 'HIPERTROFIA', name: 'Torso y pierna', meta: '4 días · 10 semanas' },
-      race: { goal: 'CORRER', name: 'Base de carrera', meta: '3 días · 8 semanas' },
-      start: {
-        goal: 'EMPEZAR DE\u00a0CERO',
-        name: 'Empieza a moverte',
-        meta: '3 días · 6 semanas',
-      },
+      race: { goal: 'CARDIO', name: 'Base de carrera', meta: '3 días · 8 semanas' },
+      start: { goal: 'MOVIMIENTO', name: 'Empieza a moverte', meta: '3 días · 6 semanas' },
     },
   },
   privacy: {
