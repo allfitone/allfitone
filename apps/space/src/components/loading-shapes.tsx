@@ -20,8 +20,8 @@ import { StyleSheet, View } from 'react-native'
 
 import { CARD_TALL } from './home-card'
 
-/** Hoy: the week's carousel card, the week's row and its three figures. */
-export function TodayLoading({ label }: { readonly label: string }) {
+/** Entrenamiento: the week's carousel card, the week's row and its three figures. */
+export function TrainLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label} style={styles.stack}>
       <Skeleton shape="block" height={CARD_TALL} />
@@ -39,21 +39,17 @@ export function TodayLoading({ label }: { readonly label: string }) {
   )
 }
 
-/** Hoy's carousel alone: the day has answered and the week has not yet. */
-export function CarouselLoading({ label }: { readonly label: string }) {
+/** One card whose height is known: the week of Inicio, or the programme in course. */
+export function CardLoading({
+  height,
+  label,
+}: {
+  readonly height: number
+  readonly label: string
+}) {
   return (
     <View accessible accessibilityLabel={label}>
-      <Skeleton shape="block" height={CARD_TALL} />
-    </View>
-  )
-}
-
-/** Entrenamiento: the programme in progress, its days, and what else she follows. */
-export function TrainLoading({ label }: { readonly label: string }) {
-  return (
-    <View accessible accessibilityLabel={label} style={styles.stack}>
-      <Skeleton shape="block" height={180} />
-      <ListLoading rows={4} />
+      <Skeleton shape="block" height={height} />
     </View>
   )
 }

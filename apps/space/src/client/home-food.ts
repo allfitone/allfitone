@@ -6,10 +6,21 @@
  * range counts down to its minimum here too (TECH-379), and a day past its maximum
  * says so. Without a goal there is nothing to count down to, so the figure is what she
  * ate and the row invites her to set one.
+ *
+ * **Her week of food is the days that have a meal**, the same dot Comida puts under a
+ * date. It says that she registered, never how much: a day under her goal is not a miss.
  */
 
 import { intlLocale, textFor, type Locale } from '../i18n'
-import { rangeCardCopy, rangeProgress, remainingFor, type GoalTarget } from './nutrition'
+import { mondayOf } from './history'
+import { programDayOn } from './local-day'
+import {
+  rangeCardCopy,
+  rangeProgress,
+  remainingFor,
+  type DailySummary,
+  type GoalTarget,
+} from './nutrition'
 
 export interface HomeFood {
   /** Kilocalories, grouped as the locale groups them. */
@@ -55,5 +66,33 @@ export function homeFood(goal: GoalTarget | undefined, eaten: number, locale: Lo
     share: remaining.share,
     over: false,
     setGoal: false,
+  }
+}
+
+export interface HomeFoodWeek {
+  /** Monday to Sunday; `lit` is a day with at least one meal registered. */
+  readonly days: readonly {
+    readonly day: number
+    readonly lit: boolean
+    readonly today: boolean
+  }[]
+  readonly count: number
+}
+
+export function foodWeek(summaries: readonly DailySummary[], todayIso: string): HomeFoodWeek {
+  const monday = mondayOf(todayIso)
+  const today = programDayOn(todayIso)
+  const logged = new Set(
+    summaries
+      .filter((one) => (one.meal_count ?? 0) > 0 && mondayOf(one.local_date) === monday)
+      .map((one) => programDayOn(one.local_date)),
+  )
+  return {
+    days: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+      day,
+      lit: logged.has(day),
+      today: day === today,
+    })),
+    count: logged.size,
   }
 }

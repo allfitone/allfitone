@@ -7,7 +7,7 @@
  *
  * **Y se decide mirando, no leyendo.** La pantalla era una lista de nombres: el
  * programa, sus días y sus ejercicios, todo en texto. Ahora la fotografía del programa
- * encabeza, cada día del reparto lleva la de su rutina —la misma que tendrá en Hoy si
+ * encabeza, cada día del reparto lleva la de su rutina —la misma que tendrá en Entrenamiento si
  * se toma, para que abrirlo y vivirlo no sean dos productos— y cada ejercicio su
  * demostración.
  *
@@ -31,7 +31,7 @@
  * alguien se cree.
  *
  * The footer says where the program goes, because "tomar" is otherwise ambiguous: it
- * lands on the agenda and starts from Hoy.
+ * lands on the agenda and starts from Entrenamiento.
  *
  * **It also opens the programme she already follows.** Inicio shows one that has not
  * started with «Ver el programa», and that one may be a gym's or her own. The heading
@@ -63,6 +63,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ApiError } from '../../src/client'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { deviceTimezone } from '../../src/client/timezone'
+import { askForWeek } from '../../src/client/train-visit'
 import type { ProgramDetail } from '../../src/client/programs'
 import {
   programEyebrow,
@@ -164,7 +165,8 @@ export default function ProgramVersion() {
         timezone: deviceTimezone(),
         adopt_nutrition: detail.nutrition !== null && adoptNutrition,
       })
-      router.dismissTo('/today')
+      askForWeek()
+      router.dismissTo('/train')
     } catch (cause: unknown) {
       if (upgrade.handled(cause)) return
       // Taken meanwhile, from another screen: the footer says so instead of an error.

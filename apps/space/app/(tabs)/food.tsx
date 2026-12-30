@@ -91,14 +91,10 @@ import { RangeEnergyCard } from '../../src/components/range-energy-card'
 import { useMealPhoto } from '../../src/components/use-meal-photo'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { intlLocale, type Locale } from '../../src/i18n'
+import { plusDays } from '../../src/client/local-day'
 
 const localDay = (timeZone: string, at = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(at)
-const plusDays = (iso: string, days: number) => {
-  const at = new Date(`${iso}T12:00:00Z`)
-  at.setUTCDate(at.getUTCDate() + days)
-  return at.toISOString().slice(0, 10)
-}
 const clock = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-GB', {
     timeZone,

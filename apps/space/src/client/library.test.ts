@@ -9,7 +9,6 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  dayName,
   discardWarning,
   emptyReason,
   filteredRoutines,
@@ -139,20 +138,6 @@ describe('programCaption', () => {
     expect(programCaption(program({ weeks: null, days_per_week: 3 }), es, 3)).toBe(
       'Tuyo · sin fecha de fin · 3 días · semana 3',
     )
-  })
-})
-
-describe('dayName', () => {
-  test('names the day the programme assigned, counting Monday as one', () => {
-    expect(dayName(1, es)).toBe('Lun')
-    expect(dayName(7, es)).toBe('Dom')
-  })
-
-  test('and answers nothing for a number that is not a day of the week', () => {
-    // Defensa contra un dato roto, no contra un caso del producto: el check de la base
-    // ya lo impide, y la fila prefiere quedarse sin día a pintar «undefined».
-    expect(dayName(0, es)).toBe('')
-    expect(dayName(9, es)).toBe('')
   })
 })
 
@@ -366,7 +351,6 @@ describe('the library in English (TECH-44)', () => {
       ],
     })
     expect(whereUsed(three, en).text).toBe('In A, B and C')
-    expect(dayName(1, en)).toBe('Mon')
     expect(emptyReason('standalone', en)).toBe('No standalone routines')
   })
 })

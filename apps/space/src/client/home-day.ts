@@ -1,15 +1,16 @@
 /**
- * What Inicio says about today.
+ * What today is, for the two tabs that speak of it: the line of Inicio (`home-line.ts`)
+ * and the week of Entrenamiento (TECH-455).
  *
  * Inicio used to draw the week and leave the day to be worked out: a programme that
  * started next Monday read as «Semana libre», and a rest day showed the card of
- * another day. This module decides the one thing the screen is about, so the screen
- * only draws it and every case can be asserted without drawing anything.
+ * another day. This module decides the one thing the day is about, so the screens
+ * only draw it and every case can be asserted without drawing anything.
  *
  * **The order is the urgency.** An attempt left open and a session the plan asks for
  * today come first; then what she already did today; then a day that asks for nothing,
- * which names what follows. A session left behind earlier in the week is not offered
- * again here: it keeps its place in Entrenamiento, as that tab's rule says.
+ * which names what follows. A session left behind earlier in the week does not make the
+ * day: its card stays in Entrenamiento, where it can still be done.
  *
  * **Today's session is the one the week put today**, which is `scheduled_on` and not
  * the day the programme wrote: the first week waits on the day the programme starts,
@@ -111,6 +112,17 @@ export function homeDay(input: HomeDayInput): HomeDay {
   if (startsOn) return { kind: 'upcoming', startsOn, next }
   if (input.cards.length === 0 && next === null) return { kind: 'free' }
   return { kind: 'rest', next }
+}
+
+/**
+ * Whether the cards of the week are shown: on every day of a programme in course, so that
+ * a session can be done early or recovered. Before it starts nothing of it is offered,
+ * except the way back to a session already open.
+ */
+export function showsWeek(day: HomeDay, startsOn: string | undefined, todayIso: string): boolean {
+  if (day.kind === 'session') return true
+  const begun = startsOn !== undefined && startsOn <= todayIso
+  return begun && (day.kind === 'done' || day.kind === 'rest')
 }
 
 export interface HomeWeekDay {

@@ -1,8 +1,8 @@
 /**
- * The sessions Hoy has just started, kept until the week has caught up with them.
+ * The sessions just started, kept until the week has caught up with them.
  *
  * After «Empezar», the week on screen can still be a read from before the start: back
- * on Hoy, the card said «Empezar» again and a second tap opened a second session of the
+ * on it, the card said «Empezar» again and a second tap opened a second session of the
  * same routine (TECH-384). Until a week read asked after the start lands, the session
  * started here is a hint, and the server confirms it is still open before it is reused:
  * finished or discarded in the meantime, a new one starts as it should.

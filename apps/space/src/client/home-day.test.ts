@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { textFor } from '../i18n'
 import type { HistoryItem } from './history'
-import { dayAhead, doneDetail, homeDay, homeWeek, type HomeDayInput } from './home-day'
+import { dayAhead, doneDetail, homeDay, homeWeek, showsWeek, type HomeDayInput } from './home-day'
 import { cardsFor, type WeekPlan, type WeekRoutine } from './week-plan'
 
 /** Wednesday 30 December 2026: the third day of the week that starts on Monday 28. */
@@ -334,5 +334,31 @@ describe('how a finished session reads on Inicio', () => {
         words,
       ),
     ).toBe('1 min')
+  })
+})
+
+describe('when Entrenamiento shows the cards of the week', () => {
+  const STARTED = '2026-12-01'
+  const LATER = '2027-01-04'
+
+  test('T-SPC-UNIT-1054 every day of a programme in course, rest days included', () => {
+    const rest = day({ sessions: [monday(), friday()] })
+
+    expect(rest.kind).toBe('rest')
+    expect(showsWeek(rest, STARTED, TODAY)).toBe(true)
+    expect(
+      showsWeek(day({ sessions: [closedToday()], trained: [trained()] }), STARTED, TODAY),
+    ).toBe(true)
+    expect(showsWeek({ kind: 'loading' }, STARTED, TODAY)).toBe(false)
+    expect(showsWeek({ kind: 'none' }, undefined, TODAY)).toBe(false)
+  })
+
+  test('T-SPC-UNIT-1055 not before the programme starts, except to go back to an open session', () => {
+    // She trained freely today, and the programme starts on Monday: nothing of it is offered.
+    const done = day({ sessions: [friday()], startsOn: LATER, trained: [free()] })
+
+    expect(done.kind).toBe('done')
+    expect(showsWeek(done, LATER, TODAY)).toBe(false)
+    expect(showsWeek({ kind: 'session' }, LATER, TODAY)).toBe(true)
   })
 })

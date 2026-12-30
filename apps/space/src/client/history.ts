@@ -126,7 +126,7 @@ export function recordsLine(count: number, words: HistoryWords): string | null {
 }
 
 // A label starts with a capital, as every label in the app does.
-const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
+export const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
 /** «Mié» over «26». */
 export function dayParts(
