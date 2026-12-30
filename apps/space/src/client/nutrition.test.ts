@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, test } from 'bun:test'
 
 import { textFor } from '../i18n'
@@ -11,7 +13,6 @@ import {
   dayAfterDeleting,
   deletionHeldNote,
   dayTitle,
-  foodTitle,
   daysBefore,
   emptyDaysNote,
   eatenFor,
@@ -221,11 +222,17 @@ describe('days and history (N-5)', () => {
     expect(recognitionFailure(new Error('camera'), words)).toBe(words.recognitionFailed)
   })
 
-  test('T-SPC-UNIT-801 the food tab names itself, then the day (TECH-407)', () => {
-    // Titled «Hoy» alone, it read as the first tab.
-    expect(foodTitle('2026-09-30', '2026-09-30', 'es')).toBe('Comida · Hoy')
-    expect(foodTitle('2026-09-27', '2026-09-30', 'es')).toBe('Comida · Domingo 27')
-    expect(foodTitle('2026-09-30', '2026-09-30', 'en')).toBe('Food · Today')
+  test('T-SPC-UNIT-801 the food tab is titled like the others, and the day goes over the week', () => {
+    // «Hoy» alone read as the first tab (TECH-407), and «Comida · Hoy» was no title (TECH-455).
+    const screen = readFileSync(new URL('../../app/(tabs)/food.tsx', import.meta.url), 'utf8')
+    const title = screen.indexOf('{text.training.tabs.food}')
+    const day = screen.indexOf('{dayTitle(day, today, locale)}')
+
+    expect(title).toBeGreaterThan(-1)
+    expect(day).toBeGreaterThan(title)
+    expect(screen.indexOf('<View style={styles.week}>')).toBeGreaterThan(day)
+    expect(textFor('es').training.tabs.food).toBe('Comida')
+    expect(textFor('en').training.tabs.food).toBe('Food')
   })
 
   // The history screen adds the date under «Hoy» and «Ayer» from this, not from the words.

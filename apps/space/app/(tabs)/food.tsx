@@ -52,7 +52,6 @@ import { mondayOf } from '../../src/client/history'
 import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import {
   dayTitle,
-  foodTitle,
   eatenFor,
   deletionHeldNote,
   goalFigure,
@@ -225,6 +224,9 @@ export default function FoodScreen() {
   return (
     <Screen edges={['top']} padded={false}>
       <View style={styles.header}>
+        <Text role="control" size="2xl" style={styles.headerTitle} accessibilityRole="header">
+          {text.training.tabs.food}
+        </Text>
         {/* Kept in place but unseen until read: «0» would be an answer nobody gave yet. */}
         <View
           style={[
@@ -243,9 +245,6 @@ export default function FoodScreen() {
             {String(streak)}
           </Text>
         </View>
-        <Text role="control" size="lg" style={styles.headerTitle} accessibilityRole="header">
-          {foodTitle(day, today, locale)}
-        </Text>
         <IconButton
           icon="history"
           accessibilityLabel={text.nutrition.food.history}
@@ -257,6 +256,11 @@ export default function FoodScreen() {
           onPress={() => router.push('/nutrition/goal')}
         />
       </View>
+
+      {/* The day the strip has picked, over it: the title is the tab's, like in the others. */}
+      <Text role="control" size="lg" style={styles.day} accessibilityRole="header">
+        {dayTitle(day, today, locale)}
+      </Text>
 
       <View style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => {
@@ -816,11 +820,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingHorizontal: 24,
+    paddingTop: 6,
+    paddingBottom: 12,
   },
-  headerTitle: { flex: 1, textAlign: 'center' },
+  headerTitle: { flex: 1 },
+  day: { paddingHorizontal: 24, paddingBottom: 10 },
   streak: {
     flexDirection: 'row',
     alignItems: 'center',

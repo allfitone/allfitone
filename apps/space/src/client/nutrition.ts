@@ -457,14 +457,6 @@ export function dayTitle(date: string, today: string, locale: Locale): string {
 }
 
 /**
- * The food tab's title: its own name, then the day it shows. «Hoy» alone read as the
- * first tab, which is called that (TECH-407).
- */
-export function foodTitle(date: string, today: string, locale: Locale): string {
-  return `${textFor(locale).training.tabs.food} · ${dayTitle(date, today, locale)}`
-}
-
-/**
  * What the camera says when a photo was not recognised. A day of recognitions used up is
  * not a failure: the API answers 429 past thirty in 24 hours (TECH-405), and the person
  * logs the meal by hand meanwhile.
