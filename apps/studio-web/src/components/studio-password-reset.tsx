@@ -55,7 +55,7 @@ export function StudioPasswordReset({ locale, copy }: { locale: Locale; copy: Di
   }
 
   return (
-    <StudioAuthShell locale={locale} copy={copy} panel={text.panel}>
+    <StudioAuthShell locale={locale} copy={copy} panel={text.panel} languageFixed={sent}>
       {sent ? (
         <div data-sign-in-done role="status">
           <span data-sign-in-badge aria-hidden="true">

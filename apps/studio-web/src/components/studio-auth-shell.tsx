@@ -2,6 +2,7 @@
 
 import { ProductLockup } from '@allfitone/react/brand'
 import { buttonVariants } from '@allfitone/react/components/button'
+import { Text } from '@allfitone/react/components/text'
 import { CheckIcon } from '@allfitone/react/icons'
 import { GoogleGlyph } from '@allfitone/react/third-party'
 import Link from 'next/link'
@@ -19,6 +20,8 @@ import {
   subscribeToStudioTheme,
   type StudioTheme,
 } from '@/lib/theme'
+
+import { LanguageSwitch } from './language-switch'
 
 /**
  * The frame every Studio way-in screen shares (ADR-055): an ink panel that shows
@@ -63,12 +66,15 @@ export function StudioAuthShell({
   copy,
   panel,
   firstStepDone = false,
+  languageFixed = false,
   children,
 }: {
   locale: Locale
   copy: Dictionary
   panel: { title: string; lead: string }
   firstStepDone?: boolean
+  /** For a step kept in memory, which loading the other language would throw away. */
+  languageFixed?: boolean
   children: ReactNode
 }) {
   const text = copy.signIn
@@ -107,6 +113,12 @@ export function StudioAuthShell({
               ))}
             </ol>
           </section>
+
+          {languageFixed ? null : (
+            <Text as="div" role="control" size="xs" data-sign-in-language>
+              <LanguageSwitch locale={locale} label={copy.nav.language} />
+            </Text>
+          )}
 
           <section data-sign-in-form-side>
             <div data-sign-in-form-column>

@@ -123,7 +123,13 @@ export function StudioSignUp({ locale, copy }: { locale: Locale; copy: Dictionar
 
   if (step === 'code') {
     return (
-      <StudioAuthShell locale={locale} copy={copy} panel={text.code.panel} firstStepDone>
+      <StudioAuthShell
+        locale={locale}
+        copy={copy}
+        panel={text.code.panel}
+        firstStepDone
+        languageFixed
+      >
         <span data-sign-in-badge data-sign-in-rise="100" aria-hidden="true">
           <MailIcon size="lg" decorative />
         </span>

@@ -133,6 +133,18 @@ test('a wrong or expired code is explained', async ({ page }) => {
   await expect(page).toHaveURL('/es/sign-up')
 })
 
+// Changing the language loads the other page, which would lose the account and its code.
+test('the language is chosen before the code is sent, not while it is typed', async ({ page }) => {
+  await installStudioApiMock(page, signUpFixture())
+  await page.goto('/es/sign-up')
+  await expect(page.getByRole('group', { name: 'Idioma' })).toBeVisible()
+
+  await fillAccount(page)
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Escribe el código' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Idioma' })).toHaveCount(0)
+})
+
 test('the person can go back and change the email', async ({ page }) => {
   await installStudioApiMock(page, signUpFixture())
   await page.goto('/es/sign-up')
