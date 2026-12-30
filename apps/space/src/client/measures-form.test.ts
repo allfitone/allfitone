@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
+import { textFor } from '../i18n'
 import { kilogramsFrom, massIn } from '../units/units'
 import {
   CANONICAL_LENGTH,
   CANONICAL_MASS,
   canSubmitMeasure,
-  missingMeasure,
+  restingQuestion,
   declarationFor,
   displayIn,
   formatInches,
@@ -19,6 +20,9 @@ import {
   unitFromSaved,
   type MeasureUnit,
 } from './measures-form'
+
+const es = textFor('es')
+const en = textFor('en')
 
 /** The same numbers the unit catalogue holds. Drifting apart is the defect. */
 const CATALOGUE_FACTORS: Record<MeasureUnit, number> = {
@@ -191,14 +195,28 @@ describe('canSubmitMeasure', () => {
   })
 })
 
-describe('missingMeasure', () => {
+describe('restingQuestion', () => {
+  const readings = { weight: '70 kg', height: '170 cm' }
+
   test.each([
-    { weight: false, height: false, missing: 'both' },
-    { weight: true, height: false, missing: 'height' },
-    { weight: false, height: true, missing: 'weight' },
-    { weight: true, height: true, missing: undefined },
-  ] as const)('T-SP-MEASURE-MISSING names what is left: $missing', ({ missing, ...touched }) => {
-    expect(missingMeasure(touched)).toBe(missing)
+    { weight: true, height: false, asked: '¿Mides 170 cm?' },
+    { weight: false, height: true, asked: '¿Pesas 70 kg?' },
+    { weight: false, height: false, asked: '¿Pesas 70 kg y mides 170 cm?' },
+    { weight: true, height: true, asked: undefined },
+  ])('T-SP-MEASURE-CONFIRM asks only for the wheel left alone: $asked', ({ asked, ...touched }) => {
+    expect(restingQuestion(touched, readings, es.onboarding.measures.confirm)).toBe(asked)
+  })
+
+  test('T-SP-MEASURE-CONFIRM-UNIT asks in the unit on screen, not the one it is kept in', () => {
+    const shown = readingFor(RESTING_HEIGHT_CM, 'in')
+    const question = restingQuestion(
+      { weight: true, height: false },
+      { weight: '154 lb', height: shown.text },
+      en.onboarding.measures.confirm,
+    )
+
+    expect(question).toBe(`Are you ${shown.text} tall?`)
+    expect(question).not.toContain('170')
   })
 })
 

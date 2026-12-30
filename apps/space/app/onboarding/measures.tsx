@@ -23,9 +23,12 @@
  * weight is the baseline of the progress series, so without it nothing measured later
  * has anything to be compared against.
  *
- * Continuing requires having moved **both** tapes. They rest at 70 and 170 because a
+ * **A tape left alone is asked about, never blocked.** They rest at 70 and 170 because a
  * tape has to be somewhere, and a number nobody chose cannot be the first record of a
- * series. They are still two commands — `OP-IDN-006` makes the record's id the
+ * series. The button used to wait for both to move, so whoever is 170 had to move the
+ * tape away and back (TECH-457). Now it asks «¿Mides 170 cm?», and the yes is the answer.
+ *
+ * They are still two commands — `OP-IDN-006` makes the record's id the
  * command's own — so a failure on the second leaves the first saved and the retry
  * replays it.
  */
@@ -35,6 +38,7 @@ import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { SegmentedControl } from '@allfitone/react-native/segmented-control'
+import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
 import { WheelPicker } from '@allfitone/react-native/wheel-picker'
 import { useRouter } from 'expo-router'
@@ -51,12 +55,11 @@ import { selectionTick } from '../../src/client/selection-tick'
 import {
   CANONICAL_LENGTH,
   CANONICAL_MASS,
-  canSubmitMeasure,
   displayIn,
-  missingMeasure,
   readingFor,
   RESTING_HEIGHT_CM,
   RESTING_WEIGHT_KG,
+  restingQuestion,
   runFor,
   toCanonical,
   unitFromSaved,
@@ -90,6 +93,11 @@ export default function OnboardingMeasures() {
   const [lengthUnit, setLengthUnit] = useState<LengthUnit>(CANONICAL_LENGTH)
   const [weightTouched, setWeightTouched] = useState(false)
   const [heightTouched, setHeightTouched] = useState(false)
+  // Until her saved answers are read, the resting numbers are not hers to be asked about.
+  const [ready, setReady] = useState(false)
+  // The question outlives the asking, so the sheet keeps its title while it leaves.
+  const [asked, setAsked] = useState('')
+  const [asking, setAsking] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [failure, setFailure] = useState<Failure | undefined>(undefined)
@@ -127,6 +135,9 @@ export default function OnboardingMeasures() {
         }
         setFailure('readFailed')
       })
+      .finally(() => {
+        if (active) setReady(true)
+      })
 
     return () => {
       active = false
@@ -134,11 +145,6 @@ export default function OnboardingMeasures() {
   }, [flow, router])
 
   const pressable = !submitting && !sessionExpired
-  const submittable =
-    canSubmitMeasure({ touched: weightTouched, submitting, sessionExpired }) &&
-    canSubmitMeasure({ touched: heightTouched, submitting, sessionExpired })
-
-  const missing = missingMeasure({ weight: weightTouched, height: heightTouched })
 
   const submit = async () => {
     setSubmitting(true)
@@ -198,6 +204,30 @@ export default function OnboardingMeasures() {
   // re-render every one of them on every scroll frame.
   const weightRun = useMemo(() => runFor(massUnit), [massUnit])
   const heightRun = useMemo(() => runFor(lengthUnit), [lengthUnit])
+
+  const question = restingQuestion(
+    { weight: weightTouched, height: heightTouched },
+    {
+      weight: `${weightReading.text} ${weightReading.suffix}`.trim(),
+      height: `${heightReading.text} ${heightReading.suffix}`.trim(),
+    },
+    words.measures.confirm,
+  )
+
+  const proceed = () => {
+    if (question) {
+      setAsked(question)
+      setAsking(true)
+    } else void submit()
+  }
+
+  // Her yes answers for good: a save that fails is retried without asking again.
+  const confirm = () => {
+    setWeightTouched(true)
+    setHeightTouched(true)
+    setAsking(false)
+    void submit()
+  }
 
   const failures: Record<Failure, string> = {
     expired: words.expired,
@@ -273,16 +303,15 @@ export default function OnboardingMeasures() {
       </ScrollView>
 
       <View style={styles.footer}>
-        {/* One note, so finishing does not move the wheels: first what is left, then what it is for. */}
-        <Note>{missing ? words.measures.missing[missing] : words.measures.note}</Note>
+        <Note>{words.measures.note}</Note>
 
         {failure ? <InlineAlert message={failures[failure]} style={styles.alert} /> : null}
 
         <Button
           label={words.continue}
-          disabled={!submittable}
+          disabled={!pressable || !ready}
           loading={submitting}
-          onPress={submit}
+          onPress={proceed}
           style={styles.cta}
         />
 
@@ -295,6 +324,17 @@ export default function OnboardingMeasures() {
           />
         ) : null}
       </View>
+
+      <Sheet visible={asking} onDismiss={() => setAsking(false)} title={asked}>
+        <View style={styles.decisions}>
+          <Button label={words.measures.confirm.yes} onPress={confirm} />
+          <Button
+            label={words.measures.confirm.change}
+            variant="secondary"
+            onPress={() => setAsking(false)}
+          />
+        </View>
+      </Sheet>
     </Screen>
   )
 }
@@ -319,4 +359,5 @@ const styles = StyleSheet.create({
   alert: { marginTop: 12 },
   cta: { minHeight: 44, marginTop: 10 },
   signIn: { minHeight: 44, marginTop: 10 },
+  decisions: { gap: 10 },
 })

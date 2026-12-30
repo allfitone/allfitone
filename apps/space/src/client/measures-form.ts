@@ -23,12 +23,12 @@
  * factor lives here, because no other screen converts a length.
  *
  * Nothing is preselected in the sense that matters: the rulers are parked at 70 and
- * 170 because a ruler has to be somewhere, but continuing requires having moved both.
- * A number nobody chose cannot be the baseline every future measurement is compared
- * against — and whoever does not want to give it has Skip, which this screen offers
- * because criterion 3 asks for it.
+ * 170 because a ruler has to be somewhere, and a number nobody chose cannot be the
+ * baseline every future measurement is compared against. So a ruler left alone is asked
+ * about before it is saved, and her yes is what makes the number hers (TECH-457).
  */
 
+import type { Dictionary } from '../i18n'
 import { kilogramsFrom, massIn, type MassUnit } from '../units/units'
 
 export type { MassUnit } from '../units/units'
@@ -128,14 +128,18 @@ export function canSubmitMeasure({
   return touched
 }
 
-/** Which wheel is still to be moved: until both are, the resting numbers are nobody's answer. */
-export function missingMeasure(touched: {
-  readonly weight: boolean
-  readonly height: boolean
-}): 'both' | 'weight' | 'height' | undefined {
-  if (!touched.weight && !touched.height) return 'both'
-  if (!touched.weight) return 'weight'
-  return touched.height ? undefined : 'height'
+/**
+ * What to ask before saving, for a wheel nobody moved (TECH-457). The number it rests on may
+ * be hers, and only she can say so; with both moved there is nothing to ask.
+ */
+export function restingQuestion(
+  touched: { readonly weight: boolean; readonly height: boolean },
+  readings: { readonly weight: string; readonly height: string },
+  words: Dictionary['onboarding']['measures']['confirm'],
+): string | undefined {
+  if (!touched.weight && !touched.height) return words.both(readings.weight, readings.height)
+  if (!touched.weight) return words.weight(readings.weight)
+  return touched.height ? undefined : words.height(readings.height)
 }
 
 /** What the screen sends: what she read, in the unit she read it in. */
