@@ -97,6 +97,8 @@ import {
   startLabel,
   type RoutineCard,
 } from '../../src/client/week-plan'
+import { todayWithout, weekWithout } from '../../src/client/open-session'
+import { closeSession } from '../../src/client/session-close'
 import { openFor } from '../../src/client/session-form'
 import { forgetSessionCopy } from '../../src/client/session-copies'
 import { utcDay } from '../../src/client/local-day'
@@ -131,7 +133,7 @@ interface FoodToday {
   readonly goal: GoalTarget | undefined
 }
 
-type Failure = 'expired' | 'read' | 'week' | 'start' | 'discard'
+type Failure = 'expired' | 'read' | 'week' | 'start'
 
 /** El margen de la pantalla cuando hay programa. El carrusel lo sangra para asomar. */
 const GUTTER = 24
@@ -376,26 +378,34 @@ export default function Today() {
   const [startingFree, setStartingFree] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [discardFailed, setDiscardFailed] = useState(false)
 
   /**
-   * Descartar desde aquí es lo mismo que descartar dentro de la sesión: `abandon`, y lo
-   * registrado se queda. Después se relee la semana, que es la que dice si sigue abierta.
+   * The same `abandon` as inside the session, and what was recorded stays. The server's yes
+   * takes the bar away; the reads after it only bring the screen up to date (TECH-460).
    */
   const discard = (executionId: string) => {
     setLeaving(true)
-    training
-      .abandon(executionId)
+    setDiscardFailed(false)
+    closeSession(
+      'abandoned',
+      () => training.abandon(executionId),
+      () => training.readExecution(executionId).then((current) => current.execution_status),
+    )
       .then(() => {
         forgetSessionCopy(executionId)
-        return Promise.all([training.readToday(timezone), programs.readWeekPlan(timezone)])
-      })
-      .then(([current, week]) => {
-        setToday(current)
-        setPlan(week)
+        setToday((held) => held && todayWithout(held, executionId))
+        setPlan((held) => held && weekWithout(held, executionId))
         setDiscarding(false)
+        setAttempt((count) => count + 1)
       })
-      .catch(() => setFailure('discard'))
+      .catch(() => setDiscardFailed(true))
       .finally(() => setLeaving(false))
+  }
+
+  const keepTraining = () => {
+    setDiscarding(false)
+    setDiscardFailed(false)
   }
 
   /** Empezar la rutina de una tarjeta, o volver a la que quedó abierta. */
@@ -718,11 +728,13 @@ export default function Today() {
         />
       ) : null}
 
-      <Sheet visible={discarding} onDismiss={() => setDiscarding(false)} title={words.discardTitle}>
+      <Sheet visible={discarding} onDismiss={keepTraining} title={words.discardTitle}>
         <View style={styles.decisions}>
           <Text role="body" size="md" color="secondary">
             {words.discardBody}
           </Text>
+          {/* Inside the sheet: on the screen behind it, nobody could read it. */}
+          {discardFailed ? <InlineAlert message={words.failure.discard} /> : null}
           <Button
             label={words.discard}
             variant="danger"
@@ -731,11 +743,7 @@ export default function Today() {
               if (openSession) discard(openSession.executed_session_id)
             }}
           />
-          <Button
-            label={words.keepTraining}
-            variant="secondary"
-            onPress={() => setDiscarding(false)}
-          />
+          <Button label={words.keepTraining} variant="secondary" onPress={keepTraining} />
         </View>
       </Sheet>
     </Screen>
