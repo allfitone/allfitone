@@ -29,7 +29,8 @@
  *
  * Each row carries a second target that opens the movement's detail. Somebody who has
  * never done a hip thrust has to be able to find out what it is before putting it in
- * their routine, and the row alone cannot say.
+ * their routine, and the row alone cannot say. Holding the row answers the quick version of
+ * that without leaving the list (TECH-459); `movement-peek.tsx` says how.
  *
  * **The row leads with the picture.** Four hundred names, many of which differ by one
  * word, are not something anybody reads their way through; the thumbnail is what makes
@@ -60,7 +61,7 @@ import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { FlatList, Pressable, StyleSheet, View } from 'react-native'
+import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '../../src/client'
 import type { CatalogueTerm, Movement, MuscleTerm } from '../../src/client/content'
@@ -71,11 +72,13 @@ import {
   facetSummary,
   listSummary,
   movementCaption,
+  movementTerms,
   pillsFor,
   toggleFilter,
   type ExerciseFilter,
 } from '../../src/client/exercise-catalogue'
 import { readExerciseLibrary } from '../../src/client/exercise-library'
+import { selectionTick } from '../../src/client/selection-tick'
 import {
   alreadyIn,
   exerciseFilter,
@@ -91,6 +94,7 @@ import {
   type PickedMovement,
 } from '../../src/client/exercise-pick'
 import { ScreenHeader } from '../../src/components/screen-header'
+import { HoldToPeek, MovementPeek } from '../../src/components/movement-peek'
 import { useText } from '../../src/i18n/use-text'
 import { KeyboardSpacer } from '../../src/components/keyboard-spacer'
 import { RetryAlert } from '../../src/components/retry-alert'
@@ -113,6 +117,8 @@ export default function ExercisePicker() {
   const [muscles, setMuscles] = useState<readonly MuscleTerm[]>([])
   const [equipment, setEquipment] = useState<readonly CatalogueTerm[]>([])
   const [picked, setPicked] = useState<readonly PickedMovement[]>([])
+  /** The exercise under a finger that is holding it, shown for as long as it does. */
+  const [held, setHeld] = useState<Movement | undefined>(undefined)
   const [failure, setFailure] = useState<'expired' | 'search' | undefined>(undefined)
   const { attempt, retrying, retry, settled } = useRetry()
   const ended = useSessionEnded()
@@ -188,6 +194,13 @@ export default function ExercisePicker() {
     (movement: Movement) => router.push(`/routines/exercises/${movement.id}`),
     [router],
   )
+  const hold = useCallback((movement: Movement) => {
+    // Up, the keyboard covers half of what is about to be shown.
+    Keyboard.dismiss()
+    selectionTick()
+    setHeld(movement)
+  }, [])
+  const release = useCallback(() => setHeld(undefined), [])
   const filtering = anyFilter(filter) || query.trim() !== ''
 
   const confirm = () => {
@@ -331,6 +344,8 @@ export default function ExercisePicker() {
             selected={isPicked(picked, item.id)}
             onToggle={toggle}
             onOpen={open}
+            onHold={hold}
+            onRelease={release}
           />
         )}
         contentContainerStyle={styles.content}
@@ -360,6 +375,14 @@ export default function ExercisePicker() {
           </View>
         }
       />
+
+      {held ? (
+        <MovementPeek
+          movement={held}
+          terms={movementTerms(held, muscles, equipment)}
+          muscles={muscles}
+        />
+      ) : null}
     </Screen>
   )
 }
@@ -377,42 +400,48 @@ const MovementRow = memo(function MovementRow({
   selected,
   onToggle,
   onOpen,
+  onHold,
+  onRelease,
 }: {
   readonly movement: Movement
   readonly caption: string
   readonly selected: boolean
   readonly onToggle: (movement: Movement) => void
   readonly onOpen: (movement: Movement) => void
+  readonly onHold: (movement: Movement) => void
+  readonly onRelease: () => void
 }) {
   const words = useText().training.exercises
   return (
-    <SelectableRow
-      name={movement.name}
-      caption={caption}
-      // Still, not playing: four hundred animations at once would cost more than the
-      // recognition they buy, and one frame is enough to place the exercise.
-      preview={
-        <Image
-          source={movement.demo_url}
-          style={styles.preview}
-          contentFit="contain"
-          autoplay={false}
-          // Names the picture for the row a recycled view is showing now, so a fast
-          // scroll never leaves the previous exercise's frame behind.
-          recyclingKey={movement.id}
-          accessible={false}
-        />
-      }
-      selected={selected}
-      onPress={() => onToggle(movement)}
-      // Choosing and reading about it are different intents, so they are different
-      // targets.
-      action={{
-        icon: 'info',
-        accessibilityLabel: words.details(movement.name),
-        onPress: () => onOpen(movement),
-      }}
-    />
+    <HoldToPeek onHold={() => onHold(movement)} onRelease={onRelease}>
+      <SelectableRow
+        name={movement.name}
+        caption={caption}
+        // Still, not playing: four hundred animations at once would cost more than the
+        // recognition they buy, and one frame is enough to place the exercise.
+        preview={
+          <Image
+            source={movement.demo_url}
+            style={styles.preview}
+            contentFit="contain"
+            autoplay={false}
+            // Names the picture for the row a recycled view is showing now, so a fast
+            // scroll never leaves the previous exercise's frame behind.
+            recyclingKey={movement.id}
+            accessible={false}
+          />
+        }
+        selected={selected}
+        onPress={() => onToggle(movement)}
+        // Choosing and reading about it are different intents, so they are different
+        // targets.
+        action={{
+          icon: 'info',
+          accessibilityLabel: words.details(movement.name),
+          onPress: () => onOpen(movement),
+        }}
+      />
+    </HoldToPeek>
   )
 })
 

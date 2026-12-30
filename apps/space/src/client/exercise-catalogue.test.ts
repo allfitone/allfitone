@@ -12,6 +12,7 @@ import {
   listSummary,
   litSlugsFor,
   movementCaption,
+  movementTerms,
   muscleBlocks,
   pillsFor,
   resultLabel,
@@ -165,6 +166,19 @@ describe('what each row and each pill says', () => {
 
     expect(movementCaption(odd, MUSCLES, EQUIPMENT)).toBe('')
     expect(pillsFor({ muscles: ['retired'], equipment: [] }, MUSCLES, EQUIPMENT)).toEqual([])
+  })
+
+  test('T-SP-CAT-27 held, a movement names everything it works and everything it needs', () => {
+    const many = move('Peso muerto', ['chest', 'retired', 'triceps'], ['barbell', 'gone', 'bench'])
+
+    expect(movementTerms(many, MUSCLES, EQUIPMENT)).toEqual({
+      works: 'Pecho · Tríceps',
+      needs: 'Barra · Banco',
+    })
+    expect(movementTerms(move('Rara', [], []), MUSCLES, EQUIPMENT)).toEqual({
+      works: '',
+      needs: '',
+    })
   })
 
   test('T-SP-CAT-14 each pill knows its own facet, so removing one removes only it', () => {

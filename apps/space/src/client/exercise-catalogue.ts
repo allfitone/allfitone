@@ -143,16 +143,30 @@ export function movementCaption(
   muscles: readonly CatalogueTerm[],
   equipment: readonly CatalogueTerm[],
 ): string {
-  const worked = movement.muscles
-    .map((code) => nameFor(muscles, code))
-    .filter((name) => name !== undefined)
-    .slice(0, CAPTION_MUSCLES)
-  const needed = movement.equipment
-    .map((code) => nameFor(equipment, code))
-    .filter((name) => name !== undefined)
-    .slice(0, CAPTION_EQUIPMENT)
+  const worked = namesFor(muscles, movement.muscles).slice(0, CAPTION_MUSCLES)
+  const needed = namesFor(equipment, movement.equipment).slice(0, CAPTION_EQUIPMENT)
   return [...worked, ...needed].join(' · ')
 }
+
+export interface MovementTerms {
+  readonly works: string
+  readonly needs: string
+}
+
+/** The same two things in full, for a card that has the room a row does not. */
+export function movementTerms(
+  movement: Movement,
+  muscles: readonly CatalogueTerm[],
+  equipment: readonly CatalogueTerm[],
+): MovementTerms {
+  return {
+    works: namesFor(muscles, movement.muscles).join(' · '),
+    needs: namesFor(equipment, movement.equipment).join(' · '),
+  }
+}
+
+/** Where the drawings come from. Owed wherever one is shown at a size worth looking at. */
+export const PICTURE_SOURCE = 'ExerciseDB · provisional'
 
 export interface FilterPill {
   readonly facet: FilterFacet
@@ -186,6 +200,13 @@ function pillsOf(
 
 function nameFor(vocabulary: readonly CatalogueTerm[], code: string): string | undefined {
   return vocabulary.find((term) => term.code === code)?.name
+}
+
+/** A code the vocabulary cannot name is dropped, never drawn blank. */
+function namesFor(vocabulary: readonly CatalogueTerm[], codes: readonly string[]): string[] {
+  return codes
+    .map((code) => nameFor(vocabulary, code))
+    .filter((name): name is string => name !== undefined)
 }
 
 export interface MuscleBlock {
