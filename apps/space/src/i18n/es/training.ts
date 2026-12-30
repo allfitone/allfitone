@@ -260,6 +260,7 @@ export const training = {
             }`
       }`,
     startsOn: (day: string) => `Empieza el ${day}`,
+    firstSession: (title: string) => `Primera sesión: ${title}`,
     seeProgram: 'Ver el programa',
     doneToday: 'Hecha hoy',
     seeSummary: 'Ver resumen',

@@ -194,11 +194,14 @@ export function RestLine({
 export function DoneLine({
   title,
   detail,
+  records,
   onOpen,
 }: {
   readonly title: string
   /** «57 min · 20 series · 6.700 kg». */
   readonly detail: string
+  /** «2 récords nuevos», or nothing: no record is not news. */
+  readonly records: string | null
   readonly onOpen: () => void
 }) {
   const theme = useTheme()
@@ -206,7 +209,9 @@ export function DoneLine({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${words.doneToday}. ${detail}. ${words.seeSummary}`}
+      accessibilityLabel={[title, words.doneToday, detail, records, words.seeSummary]
+        .filter((part) => part !== null)
+        .join('. ')}
       onPress={onOpen}
       style={styles.dayRow}
     >
@@ -217,6 +222,11 @@ export function DoneLine({
           </Text>
           {` · ${detail}`}
         </Text>
+        {records === null ? null : (
+          <Text role="control" size="sm" color="accent">
+            {records}
+          </Text>
+        )}
       </DayRow>
       <FoundationIcon name="next" size="sm" color={theme.color.icon.secondary} decorative />
     </Pressable>

@@ -236,6 +236,7 @@ export const training: Dictionary['training'] = {
       } ${String(day)}`
     },
     startsOn: (day) => `Starts on ${day}`,
+    firstSession: (title) => `First session: ${title}`,
     seeProgram: 'See the program',
     doneToday: 'Done today',
     seeSummary: 'See summary',

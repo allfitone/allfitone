@@ -47,6 +47,7 @@ import { discardFailure } from '../../src/client/save-failure'
 import { keepIfSame } from '../../src/client/same-answer'
 import { aboveDock, contentAboveDock } from '../../src/client/dock'
 import { dayAhead, doneDetail, showsWeek } from '../../src/client/home-day'
+import { recordsLine } from '../../src/client/history'
 import { knownEmpty } from '../../src/client/list-state'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
@@ -389,6 +390,7 @@ export default function Train() {
                 // A free session has no title of its own.
                 title={done.trained.title ?? homeWords.free}
                 detail={doneDetail(done.trained, locale, mass, text.session)}
+                records={recordsLine(done.trained.record_count, text.session)}
                 onOpen={() => openSummary(done.trained.executed_session_id)}
               />
             ) : null}
@@ -443,8 +445,12 @@ export default function Train() {
                 coverUrl={current.cover_url}
                 week={cards.length > 0 ? plan?.program_week : undefined}
                 note={
-                  // Without sessions the week says nothing, so the card says it is free.
-                  cards.length === 0 && startsOn === null ? homeWords.freeWeekNote : null
+                  // Before it starts, what it opens with; in a week it asks nothing of, that.
+                  day.kind === 'upcoming' && day.next
+                    ? homeWords.firstSession(day.next.title)
+                    : cards.length === 0 && startsOn === null
+                      ? homeWords.freeWeekNote
+                      : null
                 }
                 startsOn={
                   startsOn === null
@@ -712,7 +718,7 @@ function CurrentProgram({
   readonly coverUrl: string | null
   /** Undefined when this week has no sessions: before the start it counts zero. */
   readonly week: number | undefined
-  /** What to say of a week the programme asks nothing of. */
+  /** What it opens with before it starts, or that this week it asks for nothing. */
   readonly note: string | null
   /** «Empieza el lunes 28», already worded; null once it has started. */
   readonly startsOn: string | null
