@@ -1,26 +1,18 @@
 /**
  * How much have you trained — HU-SP-012, criterion 2.
  *
- * **Una sola escala, de pie.** Tres paradas en un recorrido vertical, de menos a más.
- * Antes eran tres tarjetas con una barra de rango en cada una, y tres escalas dibujadas
- * una dentro de otra dicen peor lo que una sola dice entera.
+ * **Three cards, least to most.** They were stops on one vertical line for a while, and
+ * people read the line as a timeline and the page as one that informs (TECH-458). Each
+ * level is its own box with its own mark now, because this is a question.
  *
- * **La línea no se llena.** Se probó llenándola hasta la parada marcada —un nivel
- * contiene a los de abajo— y se leía como si la línea se moviera al elegir, que es lo
- * que una lista de opciones no puede hacer. Lo único que cambia al marcar es su círculo.
+ * The words carry no rank. `HU-SP-012` asks for simple terms and the reason is behaviour
+ * and not style: «avanzado» makes people underrate themselves, choose below their level and
+ * end up with a plan that bores them. The order says the scale, and nothing names it.
  *
- * Las palabras siguen sin llevar rango. `HU-SP-012` pide términos simples y la razón es
- * de comportamiento y no de estilo: «avanzado» hace que la gente se subestime, elija por
- * debajo y acabe con un plan que la aburre. La escala se dibuja y no se nombra, y ahora
- * se dibuja mejor.
- *
- * **La parada marcada dice qué cambia en el plan.** Una que sólo se encienda obliga a
- * adivinar qué se está eligiendo; nombrar la consecuencia es lo que deja contestar con
- * honestidad en vez de con modestia, que es el sentido entero de la pregunta.
- *
- * La consecuencia **no se despliega**: está en su sitio desde el principio y sólo
- * aparece la de la parada marcada. Nada cambia de alto al tocar, así que la lista no se
- * mueve bajo el dedo — que es lo que costaba el cajón animado que había aquí.
+ * **The chosen card says what changes in the plan.** One that only lit up would leave people
+ * guessing what they are choosing; naming the consequence is what lets them answer
+ * honestly instead of modestly, which is the whole point of asking. It does not unfold:
+ * it has its place from the start, so nothing changes height under the finger.
  *
  * El aviso de debajo es **fijo, no revelado**. Quien teme que lo etiqueten tiene que
  * leer que las cargas se mueven desde la primera semana **antes** de contestar;
@@ -218,8 +210,8 @@ export default function OnboardingExperience() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  // Crece para llenar la pantalla cuando el contenido es corto, y se desplaza
-  // cuando el texto del sistema lo estira. Sin esto el recorrido no se reparte.
+  // Fills the screen when the content is short, and scrolls when the system's text size
+  // stretches it: without this the cards would not share what is left.
   scrollContent: { paddingBottom: 4, flexGrow: 1 },
   lede: { marginTop: 9, marginBottom: 18 },
   footer: { paddingTop: 4, paddingBottom: FOOTER_LIFT },

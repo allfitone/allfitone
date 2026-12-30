@@ -1,10 +1,10 @@
 /**
- * Choosing how much somebody has trained (`HU-SP-012`, criterion 2): the three stops of
- * one scale and the fixed notice under them.
+ * Choosing how much somebody has trained (`HU-SP-012`, criterion 2): one card per level,
+ * least to most, and the fixed notice under them.
  *
  * Shared by the onboarding and by the screen that edits the level later. It holds the
- * answer's drawing and nothing of the screen around it. Why the line does not fill and
- * why the notice is fixed rather than revealed is in `app/onboarding/experience.tsx`.
+ * answer's drawing and nothing of the screen around it. Why the levels are cards is in
+ * `level-card.tsx`, and why the notice is fixed in `app/onboarding/experience.tsx`.
  */
 
 import { Note } from '@allfitone/react-native/note'
@@ -14,12 +14,12 @@ import Animated, { type FadeInDown } from 'react-native-reanimated'
 
 import {
   chooseLevel,
-  experienceStops,
+  experienceChoices,
   TRAINING_EXPERIENCE,
   type TrainingExperience,
 } from '../client/experience-form'
 import { useText } from '../i18n/use-text'
-import { LevelStopRow } from './level-stop'
+import { LevelCard } from './level-card'
 
 export function ExperiencePicker({
   level,
@@ -30,24 +30,22 @@ export function ExperiencePicker({
   readonly level: TrainingExperience | undefined
   readonly onChoose: (level: TrainingExperience) => void
   readonly pressable: boolean
-  /** One per stop and one for the notice, in order; absent draws everything at once. */
+  /** One per level and one for the notice, in order; absent draws everything at once. */
   readonly entering?: readonly (FadeInDown | undefined)[] | undefined
 }) {
   const text = useText().fitness.experience
   const notice = entering?.[TRAINING_EXPERIENCE.length]
   return (
     <>
-      {/* El recorrido entero, frío, desde el primer fotograma. Si apareciera al
-          elegir, la escala sólo la vería quien ya decidió. */}
-      <View style={styles.track}>
-        {experienceStops(level, text).map((stop, index) => {
+      <View style={styles.cards} accessibilityRole="radiogroup">
+        {experienceChoices(level, text).map((choice, index) => {
           const enter = entering?.[index]
           return (
-            <LevelStopRow
-              key={stop.entry.level}
-              stop={stop}
+            <LevelCard
+              key={choice.entry.level}
+              choice={choice}
               pressable={pressable}
-              onPress={() => onChoose(chooseLevel(level, stop.entry.level))}
+              onPress={() => onChoose(chooseLevel(level, choice.entry.level))}
               {...(enter ? { entering: enter } : {})}
             />
           )
@@ -68,7 +66,7 @@ export function ExperiencePicker({
 }
 
 const styles = StyleSheet.create({
-  // Crece con lo que lleva dentro, y no al revés: ver `stopSlot` en `level-stop`.
-  track: { flexGrow: 1, marginBottom: 4 },
+  // Grows with what it holds and not the other way round: see `slot` in `level-card`.
+  cards: { flexGrow: 1, gap: 10, marginBottom: 12 },
   notice: { marginTop: 2 },
 })
