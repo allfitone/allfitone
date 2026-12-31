@@ -41,8 +41,18 @@ describe('client invitation email', () => {
   test('says accepting the relationship is not accepting the data it asked for', () => {
     const { html, text } = renderClientInvitationEmail(INPUT)
 
-    expect(text).toContain('Aceptar entrenar con el gimnasio no le da acceso a tus datos')
-    expect(html).toContain('Aceptar entrenar con el gimnasio no le da acceso a tus datos')
+    expect(text).toContain('Aceptar entrenar con Entrena Norte no le da acceso a tus datos')
+    expect(html).toContain('Aceptar entrenar con Entrena Norte no le da acceso a tus datos')
+  })
+
+  test('T-NOT-CLIENT-UNIT-01 calls nobody a gym: a coach who works alone invites too', () => {
+    for (const locale of ['es', 'en'] as const) {
+      const { subject, html, text } = renderClientInvitationEmail({ ...INPUT, locale })
+      const visible = html.slice(html.indexOf('<body')).replace(/<[^>]*>/g, ' ')
+      expect(`${subject} ${text} ${visible}`).not.toMatch(/gimnasio|\bgym\b/i)
+    }
+    const { html } = renderClientInvitationEmail(INPUT)
+    expect(html.replaceAll('&nbsp;', ' ')).toContain('TE INVITA')
   })
 
   test('escapes the organization name and the link in every HTML context', () => {

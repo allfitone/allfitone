@@ -151,6 +151,19 @@ export interface ClientInvitationDatabase {
     },
   ): Promise<CommandResult<ClientInvitation>>
 
+  /** Leaves one ready while the organization waits for Allfit; another replaces it. */
+  hold(
+    input: CommandContext & {
+      personId: string
+      organizationId: string
+      channel: 'email'
+      contact: string
+      scopes: ClientInvitationScopeRequest[]
+      tokenHash: Uint8Array
+      tokenKeyVersion: number
+    },
+  ): Promise<CommandResult<{ contactHint: string }>>
+
   resolve(input: {
     personId: string
     verifiedEmail: string

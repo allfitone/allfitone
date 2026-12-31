@@ -31,17 +31,17 @@ const CLIENT_INVITATION = {
     subject: (org: string) => `${org} te invitó como cliente en Allfit One`,
     opening: (org: string) => `${org} quiere entrenarte en Allfit One.`,
     asks: 'te pide permiso para ver información sobre ti',
-    lead: (asks: string, separately: string) => `Para hacerlo ${asks}. ${separately}`,
+    lead: (_org: string, asks: string, separately: string) => `Para hacerlo ${asks}. ${separately}`,
     separately: 'Verás exactamente qué pide, y para qué, y decides cada uno por separado.',
     validUntil: 'Válida hasta',
     review: 'Revisar invitación',
-    note: 'Aceptar entrenar con el gimnasio no le da acceso a tus datos.',
+    note: (org: string) => `Aceptar entrenar con ${org} no le da acceso a tus datos.`,
     openingDecides: 'Abrir este correo tampoco decide nada.',
     ignore: 'Si no esperabas esta invitación, puedes ignorar este correo.',
     preheader: (org: string, asks: string, expires: string) =>
       `${org} quiere entrenarte y ${asks}. Revisa la invitación antes del ${expires}.`,
     heading: (org: string) => `${org} quiere entrenarte`,
-    detailLabel: 'GIMNASIO',
+    detailLabel: 'TE INVITA',
     footer: (org: string) =>
       `Puedes ignorar este correo; no se hará ningún cambio. Allfit One lo envió en nombre de ${org}.`,
   },
@@ -49,24 +49,26 @@ const CLIENT_INVITATION = {
     subject: (org: string) => `${org} invited you as a client on Allfit One`,
     opening: (org: string) => `${org} wants to train you on Allfit One.`,
     asks: 'asks your permission to see information about you',
-    lead: (asks: string, separately: string) => `To do so, the gym ${asks}. ${separately}`,
+    lead: (org: string, asks: string, separately: string) =>
+      `To do so, ${org} ${asks}. ${separately}`,
     separately: 'You’ll see exactly what it asks for, and why, and decide on each one separately.',
     validUntil: 'Valid until',
     review: 'Review invitation',
-    note: 'Agreeing to train with the gym doesn’t give it access to your data.',
+    note: (org: string) => `Agreeing to train with ${org} doesn’t give them access to your data.`,
     openingDecides: 'Opening this email doesn’t decide anything either.',
     ignore: 'If you weren’t expecting this invitation, you can ignore this email.',
     preheader: (org: string, asks: string, expires: string) =>
       `${org} wants to train you and ${asks}. Review the invitation before ${expires}.`,
     heading: (org: string) => `${org} wants to train you`,
-    detailLabel: 'GYM',
+    detailLabel: 'INVITED BY',
     footer: (org: string) =>
       `You can ignore this email; nothing will change. Allfit One sent it on behalf of ${org}.`,
   },
 } as const
 
 /**
- * The email a gym's client invitation sends.
+ * The email a client invitation sends, from a team or from a coach who works alone: it
+ * names who invites and never calls them a gym.
  *
  * **It is an offer over health data, so it says so up front.** The gym is asking for
  * permission to see things about the person's body, health or food. Burying that until
@@ -92,15 +94,14 @@ export function renderClientInvitationEmail(input: {
   const words = CLIENT_INVITATION[locale]
   const organization = escapeHtml(input.organizationName)
   const expires = formatDay(input.expiresAt, locale, 'UTC')
-  const lead = words.lead(words.asks, words.separately)
   return {
     subject: words.subject(input.organizationName),
     text: [
       words.opening(input.organizationName),
-      lead,
+      words.lead(input.organizationName, words.asks, words.separately),
       `${words.validUntil}: ${expires}`,
       `${words.review}: ${input.invitationUrl}`,
-      `${words.note} ${words.openingDecides}`,
+      `${words.note(input.organizationName)} ${words.openingDecides}`,
       words.ignore,
     ].join('\n\n'),
     html: invitationEmailHtml({
@@ -109,13 +110,13 @@ export function renderClientInvitationEmail(input: {
       title: words.subject(organization),
       preheader: words.preheader(organization, words.asks, expires),
       heading: words.heading(organization),
-      lead,
+      lead: words.lead(organization, words.asks, words.separately),
       detailLabel: words.detailLabel,
       detailValue: organization,
       expires,
       actionUrl: escapeHtml(input.invitationUrl),
       brandAssetUrl: input.brandAssetUrl,
-      note: `${words.note} ${words.openingDecides}`,
+      note: `${words.note(organization)} ${words.openingDecides}`,
       footer: words.footer(organization),
     }),
   }

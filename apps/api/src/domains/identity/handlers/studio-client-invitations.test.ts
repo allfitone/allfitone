@@ -88,6 +88,7 @@ function invitations(overrides: Partial<ClientInvitationService> = {}): ClientIn
       },
       replayed: false,
     }),
+    hold: async () => ({ resource: { contactHint: 'a***@example.test' }, replayed: false }),
     resolve: async () => {
       throw new Error('not used here')
     },
@@ -452,5 +453,70 @@ describe('HU-STUDIO-023 criteria 2, 6 and 7: a first program in the invitation',
     })
     const response = await app(service).fetch(post(WITH_PROGRAM))
     expect(response.status).toBe(403)
+  })
+})
+
+describe('leaving the first client ready while the organization waits (OP-REL-021)', () => {
+  const put = (body: unknown, headers: Record<string, string> = HEADERS) =>
+    new Request(
+      `https://api.example.test/studio/v1/organizations/${ORGANIZATION}/held-client-invitation`,
+      { method: 'PUT', headers, body: JSON.stringify(body) },
+    )
+
+  test('T-REL-HOLD-API-01 keeps it, answers the contact masked and matches the contract', async () => {
+    const seen: unknown[] = []
+    const service = invitations({
+      hold: async (_actor, input) => {
+        seen.push([input.organizationId, input.contact, input.scopes, 'program' in input])
+        return { resource: { contactHint: 'a***@example.test' }, replayed: true }
+      },
+    })
+    const response = await app(service).fetch(put(BODY))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Idempotent-Replay')).toBe('true')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const payload = await response.json()
+    expect(payload).toEqual({ contact_hint: 'a***@example.test' })
+    assertMatchesContract('HeldClientInvitation', payload)
+    assertMatchesContract('HeldClientInvitationPut', BODY)
+    expect(seen).toEqual([
+      [
+        ORGANIZATION,
+        'ana@example.test',
+        [
+          {
+            scopeCode: 'body_progress',
+            accessLevel: 'read',
+            purpose: 'Seguimiento de medidas',
+            presentedSnapshot: { title: 'Progreso corporal' },
+          },
+        ],
+        false,
+      ],
+    ])
+  })
+
+  test('T-REL-HOLD-API-02 refuses another origin, missing command headers and a program', async () => {
+    const answer = async (body: unknown, headers: Record<string, string> = HEADERS) =>
+      (await app().fetch(put(body, headers))).status
+    expect(await answer(BODY, { ...HEADERS, origin: 'https://evil.test' })).toBe(403)
+    expect(await answer(BODY, { ...HEADERS, 'command-id': 'nope' })).toBe(400)
+    expect(await answer({ ...BODY, scopes: [] })).toBe(422)
+    const program = {
+      program_version_id: ORGANIZATION,
+      starts_on: '2027-02-01',
+      timezone: 'America/Bogota',
+    }
+    expect(await answer({ ...BODY, program })).toBe(422)
+  })
+
+  test('T-REL-HOLD-API-03 an organization that no longer waits answers a conflict', async () => {
+    const service = invitations({
+      hold: async () => {
+        throw Object.assign(new Error('the organization no longer waits'), { code: 'P0004' })
+      },
+    })
+    expect((await app(service).fetch(put(BODY))).status).toBe(409)
   })
 })

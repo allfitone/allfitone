@@ -2352,6 +2352,28 @@ export interface paths {
     patch: operations['updateStudioOrganization']
     trace?: never
   }
+  '/studio/v1/organizations/{organizationId}/setup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * How far a new organization is from its first client
+     * @description What Studio's home needs on the first day. `awaiting_activation` says whether Allfit still has to activate the organization, which takes no clients meanwhile. `first_day` is true while it has no session template and has never had a client.
+     *
+     *     `held_client_invitation` is the one `holdStudioClientInvitation` left ready, for whoever left it and for whoever may see the whole directory; for anybody else, and once it is sent, it is null.
+     */
+    get: operations['getStudioOrganizationSetup']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/studio/v1/organizations/{organizationId}/sites': {
     parameters: {
       query?: never
@@ -2882,7 +2904,7 @@ export interface paths {
      * Invite a person to become a client of the organization
      * @description HU-STUDIO-023. Creates an invitation and, separately, one option per scope the organization is asking for. It creates nothing else: no account, no person, no relationship, no grant. Those only exist once the person answers, and each scope is answered on its own.
      *
-     *     TECH-403: an organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`), so inviting one answers `409` with `organization-not-operating` and creates nothing.
+     *     TECH-403: an organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`), so inviting one answers `409` with `organization-not-operating` and creates nothing. It may leave one ready with `holdStudioClientInvitation`.
      *
      *     Reissuing the same offer to the same contact reuses the pending invitation so the person does not receive two. Asking for a different set of scopes is a different proposal and issues a new one, because the person would be answering a different question.
      *
@@ -2895,6 +2917,30 @@ export interface paths {
      *     HU-STUDIO-087: a new invitation takes a guest place. When the organization has none left the answer is `409` with `guest-quota-exhausted`; reusing a pending invitation takes no second place. An organization without a quota has no limit.
      */
     post: operations['createStudioClientInvitation']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/studio/v1/organizations/{organizationId}/held-client-invitation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Leave the first client's invitation ready while the organization waits
+     * @description An organization created in Studio takes no clients until Allfit activates it (`OP-ORG-026`). This keeps one invitation ready for that moment: nothing is sent, nothing is an invitation yet, and activating turns it into a normal one with its seven days counted from then.
+     *
+     *     An organization holds one, so a second request replaces the first. When the organization no longer waits the answer is `409`: invite the person with `createStudioClientInvitation`.
+     *
+     *     Activating re-checks what inviting checks. When whoever left it may no longer invite, or no guest place is left, it is dropped instead of sent.
+     */
+    put: operations['holdStudioClientInvitation']
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -10248,7 +10294,10 @@ export interface components {
       /** @constant */
       registration_status: 'complete'
     }
-    /** @enum {string} */
+    /**
+     * @description One person or a team. `gym` is every team, whatever it trains. `studio` is retired: no organization is created with it, and those that had it are `gym`.
+     * @enum {string}
+     */
     OrganizationTypeCode: 'professional_practice' | 'gym' | 'studio'
     OrganizationType: {
       code: components['schemas']['OrganizationTypeCode']
@@ -10273,6 +10322,11 @@ export interface components {
       type_code: components['schemas']['OrganizationTypeCode']
       membership_id: components['schemas']['UuidV7']
       roles: ('owner' | 'admin' | 'coach' | 'staff')[]
+    }
+    OrganizationSetup: {
+      awaiting_activation: boolean
+      first_day: boolean
+      held_client_invitation: components['schemas']['HeldClientInvitation'] | null
     }
     OrganizationUpdate: {
       display_name?: string
@@ -10498,6 +10552,17 @@ export interface components {
       contact: string
       scopes: components['schemas']['ClientInvitationScopeRequest'][]
       program?: components['schemas']['ClientInvitationProgramRequest']
+    }
+    HeldClientInvitationPut: {
+      /** @enum {string} */
+      channel: 'email'
+      /** Format: email */
+      contact: string
+      scopes: components['schemas']['ClientInvitationScopeRequest'][]
+    }
+    HeldClientInvitation: {
+      /** @description The address masked, as every invitation shows it. */
+      contact_hint: string
     }
     /**
      * @description A first program for the person, answered by her on its own. Only a coach may propose one, and only beside a request for `relationship_training` at `contribute`.
@@ -21211,6 +21276,33 @@ export interface operations {
       503: components['responses']['UpstreamUnavailable']
     }
   }
+  getStudioOrganizationSetup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The state of the organization's first day */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['PrivateNoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OrganizationSetup']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   createStudioOrganizationSite: {
     parameters: {
       query?: never
@@ -22226,6 +22318,45 @@ export interface operations {
       409: components['responses']['Conflict']
       422: components['responses']['ValidationFailed']
       429: components['responses']['RateLimited']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
+  holdStudioClientInvitation: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description UUIDv4 reused only for HTTP retries of this operation. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey']
+        /** @description UUIDv7 durable identity generated when the user intention is created. */
+        'Command-Id': components['parameters']['CommandId']
+      }
+      path: {
+        organizationId: components['parameters']['OrganizationId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HeldClientInvitationPut']
+      }
+    }
+    responses: {
+      /** @description The invitation the organization holds */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HeldClientInvitation']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['Conflict']
+      422: components['responses']['ValidationFailed']
       503: components['responses']['UpstreamUnavailable']
     }
   }
