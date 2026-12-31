@@ -629,9 +629,9 @@ const failingFor = (memberships: StudioApiFixture['memberships'], paths: RegExp)
 const SESSION_STORAGE_KEY = 'allfit-studio-session:v1'
 
 /**
- * Seeds the locally ended session the guard finds on load. Which screen it then
- * shows depends on what the API answers when it verifies: a session still alive
- * locks the recovery closed, an unreachable one leaves the retry open.
+ * Seeds the locally ended session the guard finds on load. What it then does
+ * depends on what the API answers when it verifies: a session still alive is
+ * closed, an unreachable one leaves the retry on the sign-in screen.
  */
 const endedSession = (reason: 'manual' | 'inactivity') => async (page: Page) => {
   await page.addInitScript(
@@ -4822,17 +4822,16 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    stories: 'HU-002 · complete the close before signing in again',
-    path: workspace,
-    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
-    setup: endedSession('manual'),
+    stories: 'HU-002 · the session ended on its own',
+    path: '/es/sign-in?ended=inactivity',
+    fixture: () => createStudioApiFixture({ signedOut: true }),
     settled: async (page) => {
-      await expect(page.getByRole('heading', { name: 'Tu sesión está protegida' })).toBeVisible()
+      await expect(page.getByText('Tu sesión terminó por inactividad.')).toBeVisible()
     },
   },
   {
-    stories: 'HU-002 · the close could not be verified',
-    path: workspace,
+    stories: 'HU-002 · the previous session could not be closed',
+    path: '/es/sign-in',
     fixture: failing('/studio/v1/session', 503, 'upstream-unavailable'),
     setup: endedSession('inactivity'),
     settled: async (page) => {

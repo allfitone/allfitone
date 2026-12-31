@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import {
   activeMembership,
@@ -8,6 +8,27 @@ import {
 } from './studio-api-mock'
 
 const STUDIO_ORIGIN = 'http://127.0.0.1:3101'
+const SESSION_KEY = 'allfit-studio-session:v1'
+const LOGOUT = '/studio/v1/auth/logout'
+
+/** The closes a tab sent to the API, by the reason each one carried. */
+function closesIn(fixture: ReturnType<typeof createStudioApiFixture>): unknown[] {
+  return fixture.requests
+    .filter((request) => request.method === 'POST' && request.path === LOGOUT)
+    .map((request) => request.body)
+}
+
+/** Seeds what this browser remembers, once: the pages a close returns to keep what it wrote. */
+async function remember(page: Page, record: Record<string, unknown>): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (sessionStorage.getItem('e2e-seeded')) return
+      sessionStorage.setItem('e2e-seeded', 'yes')
+      localStorage.setItem(key, value)
+    },
+    [SESSION_KEY, JSON.stringify({ version: 1, ...record })] as const,
+  )
+}
 
 test('ignores a manual logout form submission without explicit button activation', async ({
   page,
@@ -45,7 +66,6 @@ test('clears the browser session and browser history cannot reveal the workspace
   await expect(page).toHaveURL('/es')
   await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
   await expect(page.getByText(activeMembership.display_name)).not.toBeVisible()
-  await expect(page.locator('[data-session-lock]')).toHaveCount(0)
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -182,19 +202,15 @@ test('a manual logout covers another Studio tab immediately', async ({ context, 
   const logoutNavigation = page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await logoutRequested
 
-  // The tab that did not ask is the one that gets told what changed.
-  await expect(other.locator('[data-session-closing]')).toBeVisible()
-  await expect(other.getByText('Cerraste la sesión en otra pestaña de Studio.')).toBeVisible()
-  await expect(
-    other.locator('[data-session-closing]').getByRole('button', { name: 'Completar cierre' }),
-  ).toHaveCount(0)
-  await expect(other.getByText(activeMembership.display_name)).not.toBeVisible()
+  await expect(other.getByRole('status')).toHaveText('Cerrando tu sesión…')
+  await expect(other.getByText(activeMembership.display_name)).toHaveCount(0)
 
   releaseLogout?.()
   await logoutNavigation
-  await expect(other).toHaveURL('/es')
-  await expect(other.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
-  await expect(other.locator('[data-session-closing]')).toHaveCount(0)
+  // The tab that did not ask is the one that gets told what changed.
+  await expect(other).toHaveURL('/es/sign-in')
+  await expect(other.getByText('Cerraste la sesión en otra pestaña.')).toBeVisible()
+  await expect(page).toHaveURL('/es')
 })
 
 test('a new cross-tab session cannot reuse the previous session query cache', async ({
@@ -247,7 +263,7 @@ test('a new cross-tab session cannot reuse the previous session query cache', as
   ).toBeGreaterThan(requestsBeforeSessionChange)
 })
 
-test('locks at thirty minutes and deliberate activity resets the deadline', async ({ page }) => {
+test('closes at thirty minutes and deliberate activity resets the deadline', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-08-10T12:00:00.000Z') })
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
@@ -261,17 +277,14 @@ test('locks at thirty minutes and deliberate activity resets the deadline', asyn
   })
 
   await page.clock.fastForward(30 * 60 * 1000 - 1_000)
-  await expect(page.locator('[data-session-lock]')).toHaveCount(0)
+  await expect(page.locator('[data-session-closing]')).toHaveCount(0)
 
   await page.keyboard.press('Tab')
   await page.clock.fastForward(1_000)
-  await expect(page.locator('[data-session-lock]')).toHaveCount(0)
+  await expect(page.locator('[data-session-closing]')).toHaveCount(0)
 
   await page.clock.fastForward(30 * 60 * 1000)
   await expect(page.locator('[data-session-closing]')).toBeVisible()
-  await expect(
-    page.locator('[data-session-closing]').getByRole('button', { name: 'Completar cierre' }),
-  ).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('data-logout-reason', 'inactivity')
   await expect(page.locator('[data-session-content]')).toHaveCount(0)
   await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
@@ -312,7 +325,6 @@ test('offers reauthentication when a restored page retains the secure logout loc
   await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')))
   await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
-  await expect(page.locator('[data-session-lock]')).toHaveCount(0)
   await page
     .getByRole('link', { name: 'Empezar con Studio' })
     .first()
@@ -325,130 +337,193 @@ test('offers reauthentication when a restored page retains the secure logout loc
     .toBeNull()
 })
 
-test('requires explicit recovery when a locally ended session is still authenticated', async ({
+/**
+ * A browser holds back animation frames in a tab nobody is looking at, and an idle
+ * tab is exactly that. A close that waited for one never left the browser, so the
+ * session stayed open at the API and the next Studio tab found it half closed.
+ */
+test('an idle close reaches the API from a tab in the background', async ({ page }) => {
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  await installStudioApiMock(page, fixture)
+  await page.addInitScript(() => {
+    // Only while the tab is away: the sign-in screen is what the person comes back to.
+    if (!window.location.pathname.startsWith('/organizations')) return
+    window.requestAnimationFrame = () => 0
+    Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' })
+  })
+  await remember(page, { status: 'active', lastActivityAt: Date.now() - 30 * 60 * 1000 + 4_000 })
+
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  await expect.poll(() => closesIn(fixture), { timeout: 12_000 }).toEqual(['reason=inactivity'])
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByText('Tu sesión terminó por inactividad.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Entra a Studio' })).toBeVisible()
+})
+
+test('Studio finishes a half-closed session by itself and opens the sign-in screen', async ({
   page,
 }) => {
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'allfit-studio-session:v1',
-      JSON.stringify({
-        version: 1,
-        status: 'ended',
-        endedAt: Date.now(),
-      }),
-    )
-  })
+  await remember(page, { status: 'ended', endedAt: Date.now(), reason: 'inactivity' })
 
   await page.goto(`/organizations/${activeMembership.organization_id}`)
 
-  await expect(page.getByRole('heading', { name: 'Tu sesión está protegida' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Completar cierre' })).toBeVisible()
-  await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Completar cierre' }).click()
-
-  await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
-  const recovery = fixture.requests.find(
-    (request) => request.method === 'POST' && request.path === '/studio/v1/auth/logout',
-  )
-  expect(recovery?.body).toBe('reason=recovery')
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByText('Tu sesión terminó por inactividad.')).toBeVisible()
+  await expect(page.getByLabel('Correo', { exact: true })).toBeVisible()
+  expect(closesIn(fixture)).toEqual(['reason=recovery'])
+  // The previous session never asked for anything beyond whether it was still open.
+  expect(
+    fixture.requests.filter(
+      (request) => request.method === 'GET' && request.path !== '/studio/v1/session',
+    ),
+  ).toEqual([])
 })
 
-test('keeps recovery visible on verification failure and retries without mounting content', async ({
+test('a close with no reason to tell opens the sign-in screen without a notice', async ({
   page,
 }) => {
-  let sessionChecks = 0
+  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
+  await installStudioApiMock(page, fixture)
+  await remember(page, { status: 'ended', endedAt: Date.now() })
+
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByRole('heading', { level: 1, name: 'Entra a Studio' })).toBeVisible()
+  await expect(page.locator('[data-session-notice]')).toHaveCount(0)
+  expect(closesIn(fixture)).toEqual(['reason=recovery'])
+})
+
+test('a close Studio cannot check says so on the sign-in screen and can be retried', async ({
+  page,
+}) => {
+  let reachable = false
+  const fixture = createStudioApiFixture({
+    memberships: [activeMembership],
+    intercept: (request) =>
+      request.path === '/studio/v1/session' && !reachable
+        ? { status: 503, body: { error: { code: 'upstream-unavailable' } } }
+        : undefined,
+  })
+  await installStudioApiMock(page, fixture)
+  await remember(page, { status: 'ended', endedAt: Date.now(), reason: 'inactivity' })
+
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  await expect(page).toHaveURL('/es/sign-in', { timeout: 15_000 })
+  await expect(page.getByText('No pudimos cerrar tu sesión anterior.')).toBeVisible()
+  await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
+  expect(closesIn(fixture)).toEqual([])
+
+  reachable = true
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+
+  await expect.poll(() => closesIn(fixture)).toEqual(['reason=recovery'])
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByText('Tu sesión terminó por inactividad.')).toBeVisible()
+  await expect(page.getByText('No pudimos cerrar tu sesión anterior.')).toHaveCount(0)
+})
+
+/**
+ * Forgetting the ended session before the API lets go of it would leave the old
+ * cookie alone with a browser that no longer knows to distrust it: one Back from
+ * Google and the previous person's workspace opens.
+ */
+test('a close the API never completes is tried once and keeps Google shut', async ({ page }) => {
+  const fixture = createStudioApiFixture({
+    memberships: [activeMembership],
+    intercept: (request) =>
+      request.method === 'POST' && request.path === LOGOUT
+        ? { status: 303, headers: { Location: `${STUDIO_ORIGIN}/` } }
+        : undefined,
+  })
+  await installStudioApiMock(page, fixture)
+  await remember(page, { status: 'ended', endedAt: Date.now(), reason: 'manual' })
+
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+
+  await expect(page.getByText('No pudimos cerrar tu sesión anterior.')).toBeVisible()
+  await expect(page).toHaveURL('/es/sign-in')
+  expect(closesIn(fixture)).toEqual(['reason=recovery'])
+
+  await page.getByRole('link', { name: 'Continuar con Google' }).click()
+
+  await expect.poll(() => closesIn(fixture)).toEqual(['reason=recovery', 'reason=recovery'])
+  await expect(page.getByText('No pudimos cerrar tu sesión anterior.')).toBeVisible()
+  expect(fixture.requests.some((request) => request.path === '/studio/v1/auth/start')).toBe(false)
+  await page.goto(`/organizations/${activeMembership.organization_id}`)
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
+})
+
+test('a new password sign-in replaces the session that could not be closed', async ({ page }) => {
+  let reachable = false
   const fixture = createStudioApiFixture({
     memberships: [activeMembership],
     intercept: (request) => {
-      if (request.method === 'GET' && request.path === '/studio/v1/session') {
-        sessionChecks += 1
-        if (sessionChecks === 1) {
-          return { status: 503, body: { error: { code: 'upstream-unavailable' } } }
-        }
+      if (request.path === '/studio/v1/session' && !reachable) {
+        return { status: 503, body: { error: { code: 'upstream-unavailable' } } }
+      }
+      if (request.method === 'POST' && request.path === '/studio/v1/auth/sessions') {
+        reachable = true
+        return { status: 204 }
       }
       return undefined
     },
   })
   await installStudioApiMock(page, fixture)
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'allfit-studio-session:v1',
-      JSON.stringify({
-        version: 1,
-        status: 'ended',
-        endedAt: Date.now(),
-        reason: 'inactivity',
-      }),
-    )
-  })
+  await remember(page, { status: 'ended', endedAt: Date.now(), reason: 'inactivity' })
+  await page.goto('/es/sign-in')
+  await expect(page.getByText('No pudimos cerrar tu sesión anterior.')).toBeVisible()
 
-  await page.goto(`/organizations/${activeMembership.organization_id}`)
+  await page.getByLabel('Correo', { exact: true }).fill('entrenadora@estudio.co')
+  await page.getByLabel('Contraseña', { exact: true }).fill('Fuerza2026')
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
 
-  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
-  await expect(page.getByText(activeMembership.display_name)).toHaveCount(0)
-  fixture.signedOut = true
-  await page.getByRole('button', { name: 'Reintentar' }).click()
-
-  await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
+  await expect(page).toHaveURL(`/organizations/${activeMembership.organization_id}`)
+  await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible()
+  expect(closesIn(fixture)).toEqual([])
 })
 
-test('keeps recovery locked when session verification has no network', async ({ page }) => {
+test('an idle close waits for the network instead of leaving for an error page', async ({
+  context,
+  page,
+}) => {
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
-  let abortVerification = true
-  await page.route('http://127.0.0.1:8080/studio/v1/session', async (route) => {
-    if (abortVerification) {
-      abortVerification = false
-      await route.abort('failed')
-      return
-    }
-    await route.fallback()
-  })
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'allfit-studio-session:v1',
-      JSON.stringify({
-        version: 1,
-        status: 'ended',
-        endedAt: Date.now(),
-        reason: 'manual',
-      }),
-    )
-  })
+  await remember(page, { status: 'active', lastActivityAt: Date.now() - 30 * 60 * 1000 + 4_000 })
+  const workspace = `/organizations/${activeMembership.organization_id}`
+  await page.goto(workspace)
+  await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible()
 
-  await page.goto(`/organizations/${activeMembership.organization_id}`)
-
-  await expect(page.getByRole('heading', { name: 'Tu sesión está protegida' })).toBeVisible()
-  await expect(page.getByText('Solicitaste cerrar la sesión.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+  await context.setOffline(true)
+  await expect(page.getByRole('status')).toHaveText('Cerrando tu sesión…', { timeout: 10_000 })
   await expect(page.locator('[data-session-content]')).toHaveCount(0)
-  fixture.signedOut = true
-  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page).toHaveURL(workspace)
+  expect(closesIn(fixture)).toEqual([])
 
-  await expect(page).toHaveURL('/es')
-  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toBeVisible()
+  await context.setOffline(false)
+  await expect(page).toHaveURL('/es/sign-in')
+  await expect(page.getByText('Tu sesión terminó por inactividad.')).toBeVisible()
+  expect(closesIn(fixture)).toEqual(['reason=inactivity'])
 })
 
-test('preserves a pending team invitation while session recovery completes', async ({ page }) => {
+test('preserves a pending team invitation while Studio finishes the close', async ({ page }) => {
   const invitationToken = 'A'.repeat(43)
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
+  await remember(page, { status: 'ended', endedAt: Date.now() })
   await page.addInitScript((token) => {
-    localStorage.setItem(
-      'allfit-studio-session:v1',
-      JSON.stringify({ version: 1, status: 'ended', endedAt: Date.now() }),
-    )
     sessionStorage.setItem('allfit-invitation-token:v1', token)
   }, invitationToken)
 
   await page.goto('/es')
-  await page.getByRole('button', { name: 'Completar cierre' }).click()
 
+  await expect(page).toHaveURL('/invitations')
+  await expect.poll(() => closesIn(fixture)).toEqual(['reason=recovery'])
   await expect(page).toHaveURL('/invitations')
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem('allfit-invitation-token:v1')))

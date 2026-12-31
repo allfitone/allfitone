@@ -57,8 +57,16 @@ export function studioSessionConfirmedEnded(): boolean {
   return stored?.status === 'ended' && stored.confirmedAt !== undefined
 }
 
-export function prepareStudioAuthentication(): void {
+/**
+ * Lets a sign-in start by forgetting the session that ended. It refuses while that
+ * session may still be open at the API: with the record gone, the old cookie would open
+ * the previous workspace to anyone who came back before finishing the new sign-in.
+ */
+export function prepareStudioAuthentication(): boolean {
+  const stored = readStudioSessionActivity()
+  if (stored?.status === 'ended' && stored.confirmedAt === undefined) return false
   clearStudioSessionActivity()
+  return true
 }
 
 export function clearStudioSessionActivity(): void {

@@ -238,6 +238,12 @@ export const en: Dictionary = {
     legalLead: 'By continuing you accept the Allfit One documents:',
     terms: 'Terms',
     privacy: 'Privacy policy',
+    ended: {
+      inactivity: 'Your session ended due to inactivity.',
+      elsewhere: 'You signed out in another tab.',
+      unfinished: 'We couldn’t close your previous session.',
+      retry: 'Try again',
+    },
     panel: {
       pill: 'For trainers and gyms',
       title: 'Start your day in Studio',
