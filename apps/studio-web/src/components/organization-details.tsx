@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * The organization as its own members read it: identity, legal name, type and
+ * The organization as its own members read it: identity, legal name and
  * the sites it operates from. Read-only by design — every write in this area
  * belongs to a story of its own.
  *
@@ -44,7 +44,6 @@ import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 
-import { organizationTypeLabel } from './membership-selector'
 import { OrganizationAssistant } from './organization-assistant'
 import { OrganizationClosure } from './organization-closure'
 import { useOrganizationContext } from './organization-context'
@@ -122,7 +121,7 @@ export function OrganizationDetails() {
           No organization name either — it is one of the three facts below, and
           the bar carries it too. Said three times it informs nobody, and it
           made every locator for that name ambiguous. */}
-      <WorkspacePageHeader description="Los datos con los que Allfit identifica a tu organización, y las sedes desde las que opera." />
+      <WorkspacePageHeader description="Los datos con los que Allfit One identifica a tu organización, y las sedes desde las que opera." />
 
       <section data-workspace-section aria-labelledby="organization-facts-title">
         <header data-workspace-section-heading>
@@ -156,7 +155,6 @@ export function OrganizationDetails() {
             value={organization.legal_name ?? LEGAL_NAME_ABSENT}
             absent={organization.legal_name === null}
           />
-          <DetailFact label="Tipo" value={organizationTypeLabel(organization.type_code)} />
         </dl>
       </section>
 

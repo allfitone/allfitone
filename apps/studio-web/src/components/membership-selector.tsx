@@ -84,7 +84,8 @@ export function MembershipSelector({
 export function organizationTypeLabel(type: Membership['type_code']): string {
   return {
     professional_practice: 'Profesional independiente',
-    gym: 'Gimnasio',
-    studio: 'Estudio',
+    gym: 'Equipo',
+    // Retired: whoever had it is a team now, and the contract still names it.
+    studio: 'Equipo',
   }[type]
 }

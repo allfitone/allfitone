@@ -5,7 +5,6 @@ import {
   createStudioApiFixture,
   installStudioApiMock,
   organizationWithSites,
-  professionalPracticeOrganization,
   secondActiveMembership,
 } from './studio-api-mock'
 
@@ -72,83 +71,14 @@ test('with nothing changed there is nothing to save', async ({ page }) => {
   expect(fixture.requests.filter((entry) => entry.method === 'PATCH')).toHaveLength(0)
 })
 
-/**
- * Criterion 2, the half the screen can answer before anyone clicks: a gym has no
- * transition out, so the type is a value to read rather than a control that can
- * only refuse.
- */
-test('a gym is told its type is settled, instead of being offered a choice', async ({ page }) => {
-  const fixture = createStudioApiFixture({ memberships: [activeMembership] })
-  await installStudioApiMock(page, fixture)
+/** The type says how the space started: it is not shown here, and nothing offers to move it. */
+test('says nothing of the type, which is not hers to change', async ({ page }) => {
+  await installStudioApiMock(page, createStudioApiFixture({ memberships: [activeMembership] }))
   await page.goto(editPath)
 
-  // The menu's badge says «Gimnasio» too: unscoped, this held only while one of the two was up.
-  await expect(page.locator('[data-organization-type-fixed]').getByText('Gimnasio')).toBeVisible()
-  await expect(page.getByText('El tipo ya no se puede cambiar desde aquí')).toBeVisible()
+  await expect(page.getByLabel('Razón social')).toBeVisible()
   await expect(page.getByRole('combobox')).toHaveCount(0)
-})
-
-/**
- * Criterion 2, the other half. A professional practice may become a gym or a
- * studio, and nothing else — so those are the only two the list offers, and it
- * never offers the way back.
- */
-test('a professional practice is offered only the two moves the server accepts', async ({
-  page,
-}) => {
-  const fixture = createStudioApiFixture({
-    memberships: [activeMembership],
-    organization: structuredClone(professionalPracticeOrganization),
-  })
-  await installStudioApiMock(page, fixture)
-  await page.goto(editPath)
-
-  await page.getByRole('combobox').click()
-  const options = page.getByRole('option')
-  await expect(options).toHaveText(['Profesional independiente', 'Gimnasio', 'Estudio'])
-
-  await page.getByRole('option', { name: 'Estudio' }).click()
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
-
-  await expect(page).toHaveURL(new RegExp(`${organizationPath}$`))
-  const saved = fixture.requests.find((entry) => entry.method === 'PATCH')
-  expect(saved?.body).toEqual({
-    type_code: 'studio',
-    expected_revision: professionalPracticeOrganization.revision_number,
-  })
-})
-
-/**
- * The backstop for criterion 2. The list cannot offer this move, so the only way
- * to reach the refusal is to send it anyway — which is what a stale screen does
- * after someone else changes the type. The screen has to say which change was
- * refused, not just that something failed.
- */
-test('a type change the server refuses is explained, not swallowed', async ({ page }) => {
-  const fixture = createStudioApiFixture({
-    memberships: [activeMembership],
-    organization: structuredClone(professionalPracticeOrganization),
-    intercept: (request) => {
-      if (request.method === 'PATCH') {
-        // The organization became a gym elsewhere, so the move this screen is
-        // sending is no longer one the transition table lists.
-        return {
-          status: 422,
-          body: { type: 'about:blank', title: 'validation-failed', status: 422 },
-        }
-      }
-      return undefined
-    },
-  })
-  await installStudioApiMock(page, fixture)
-  await page.goto(editPath)
-
-  await page.getByRole('combobox').click()
-  await page.getByRole('option', { name: 'Gimnasio' }).click()
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
-
-  await expect(page.getByText('Ese cambio de tipo no está permitido')).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`${editPath}$`))
+  await expect(page.getByText('Tipo', { exact: true })).toHaveCount(0)
 })
 
 /**

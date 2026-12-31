@@ -7,7 +7,6 @@ import {
   monthChange,
   assistantRowHref,
   assistantWaitingWords,
-  dashboardTitle,
   noticeGroups,
   adherenceWeekName,
   adherenceWeekValue,
@@ -729,13 +728,5 @@ describe('the notices by urgency', () => {
   // An absent notice is the answer: it is not "clear", it was never the caller's.
   test('says nothing of a notice that never arrived', () => {
     expect(noticeGroups({})).toEqual({ waiting: [], next: [], clear: [] })
-  })
-})
-
-describe('The dashboard title', () => {
-  test('names the business as its owner does', () => {
-    expect(dashboardTitle('gym')).toBe('Cómo va el gimnasio')
-    expect(dashboardTitle('studio')).toBe('Cómo va el estudio')
-    expect(dashboardTitle('professional_practice')).toBe('Cómo van tus clientes')
   })
 })
