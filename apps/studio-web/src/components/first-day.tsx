@@ -2,6 +2,7 @@
 
 import { Button, buttonVariants } from '@allfitone/react/components/button'
 import { Card, CardContent } from '@allfitone/react/components/card'
+import { IconTile } from '@allfitone/react/components/icon-tile'
 import {
   SpotlightCard,
   SpotlightCardCopy,
@@ -106,9 +107,9 @@ function Line({ line, onHold }: { line: OnTheWayLine; onHold: () => void }) {
       data-today-notice-waiting={line.waiting ? '' : undefined}
     >
       <CardContent data-today-notice-body>
-        <span data-today-notice-icon aria-hidden="true">
+        <IconTile tone={line.waiting ? 'warning' : 'accent'} data-today-notice-icon>
           <FoundationIcon name={line.icon} decorative />
-        </span>
+        </IconTile>
         <div data-today-notice-text>
           <Text as="h3" role="control" size="sm" data-today-notice-title>
             {line.title}
