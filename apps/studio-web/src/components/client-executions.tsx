@@ -47,6 +47,7 @@ import { Separator } from '@allfitone/react/components/separator'
 import { Skeleton } from '@allfitone/react/components/skeleton'
 import { Spinner } from '@allfitone/react/components/spinner'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -222,9 +223,9 @@ function ExecutionRow({
         {/* The row's lead is what opens it, so the clickable thing is the one
             that identifies the session. Until HU-055 no row led anywhere. */}
         <strong data-client-execution-when>
-          <Link href={href} data-client-execution-open>
+          <TextLink tone="inherit" render={<Link href={href} />} data-client-execution-open>
             {when.line}
-          </Link>
+          </TextLink>
         </strong>
         <Badge variant={ours ? 'success' : 'secondary'} data-client-execution-origin>
           {originLabel(session.origin)}

@@ -23,6 +23,7 @@ import {
 } from '@allfitone/react/components/alert-dialog'
 import { Button } from '@allfitone/react/components/button'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { TextLinkButton } from '@allfitone/react/components/text-link'
 import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -152,19 +153,17 @@ export function ClientSessionReschedule({
         }
       }}
     >
-      {/* The Design System's own control, not a native button: a visible
-          native one is a boundary error here. `link` is the variant for a
-          control that reads inside a line of text, and the stylesheet takes it
-          down to the row's own ink. */}
-      <Button
-        variant="link"
+      {/* The day keeps the row's ink and height, and is a button: it opens a
+          dialog instead of going anywhere. */}
+      <TextLinkButton
+        tone="inherit"
         data-client-session-move
         onClick={() => {
           setOpen(true)
         }}
       >
         {day}
-      </Button>
+      </TextLinkButton>
 
       <AlertDialogContent data-client-session-move-dialog>
         <AlertDialogHeader>

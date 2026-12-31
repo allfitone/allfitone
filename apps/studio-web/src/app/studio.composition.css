@@ -919,70 +919,6 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-4);
 }
 
-[data-today-metric-bars] {
-  display: flex;
-  block-size: 2.25rem;
-  align-items: flex-end;
-  gap: var(--afo-space-1);
-}
-
-/* The last bar is now; the ones before it are how it got here. */
-[data-today-metric-bar] {
-  inline-size: var(--afo-space-2);
-  border-radius: var(--afo-radius-xs);
-  background: var(--afo-color-text-accent);
-  opacity: 0.35;
-}
-
-[data-today-metric-bar]:last-child {
-  opacity: 1;
-}
-
-[data-today-metric-bar='none'] {
-  opacity: 0.12;
-}
-
-/* One height per tenth: Studio sets no style inline. */
-[data-today-metric-bar-level='1'] {
-  block-size: 10%;
-}
-
-[data-today-metric-bar-level='2'] {
-  block-size: 20%;
-}
-
-[data-today-metric-bar-level='3'] {
-  block-size: 30%;
-}
-
-[data-today-metric-bar-level='4'] {
-  block-size: 40%;
-}
-
-[data-today-metric-bar-level='5'] {
-  block-size: 50%;
-}
-
-[data-today-metric-bar-level='6'] {
-  block-size: 60%;
-}
-
-[data-today-metric-bar-level='7'] {
-  block-size: 70%;
-}
-
-[data-today-metric-bar-level='8'] {
-  block-size: 80%;
-}
-
-[data-today-metric-bar-level='9'] {
-  block-size: 90%;
-}
-
-[data-today-metric-bar-level='10'] {
-  block-size: 100%;
-}
-
 [data-today-metric-detail] {
   display: flex;
   flex-wrap: wrap;
@@ -1018,31 +954,6 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-1) var(--afo-space-3);
 }
 
-[data-today-notice-icon] {
-  display: grid;
-  flex: none;
-  block-size: 2rem;
-  inline-size: 2rem;
-  place-items: center;
-  border-radius: var(--afo-radius-md);
-}
-
-[data-today-notice-icon] {
-  background: var(--afo-color-accent-tonal);
-  color: var(--afo-color-icon-accent);
-}
-
-/* The assistant is known by its own mark, which brings its own ground. */
-[data-today-notice-slot='assistant'] [data-today-notice-icon] {
-  background: none;
-}
-
-/* The one urgent tone, and only on what somebody already waits on. */
-[data-today-notice-waiting] [data-today-notice-icon] {
-  background: color-mix(in srgb, var(--afo-color-status-warning) 16%, transparent);
-  color: var(--afo-color-status-warning);
-}
-
 [data-today-notice-text] {
   display: grid;
   min-width: 0;
@@ -1070,67 +981,6 @@ td [data-client-program-session-started] {
 [data-today-chips] > li {
   min-width: 0;
   max-width: 100%;
-}
-
-/* A person as a pill: her initials, her name and why she is here. A chip with
-   no initials keeps the padding its text needs on both sides. */
-[data-today-chip] {
-  display: inline-flex;
-  max-width: 100%;
-  min-block-size: 2.75rem;
-  align-items: center;
-  gap: var(--afo-space-2);
-  padding: var(--afo-space-1) var(--afo-space-4);
-  border-radius: var(--afo-radius-pill);
-  background: var(--afo-color-background-surface-subtle);
-  color: inherit;
-  font-size: var(--afo-font-size-xs);
-  text-decoration: none;
-}
-
-[data-today-chip]:has(> :first-child:not([data-today-chip-text])) {
-  padding-inline-start: var(--afo-space-1);
-}
-
-[data-today-chip-link] {
-  transition: background-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
-}
-
-[data-today-chip-link]:hover,
-[data-today-chip-link]:focus-visible {
-  background: var(--afo-color-accent-tonal);
-}
-
-[data-today-chip-link]:focus-visible {
-  outline: 2px solid var(--afo-color-focus-ring);
-  outline-offset: 2px;
-}
-
-[data-today-chip-text] {
-  display: inline-flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  column-gap: var(--afo-space-1);
-}
-
-/* A masked contact is one unbroken token, so it may break anywhere. */
-[data-today-chip-name] {
-  font-weight: var(--afo-font-weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-[data-today-chip-detail]::before {
-  content: '· ';
-}
-
-[data-today-chip-remainder] > [data-today-chip] {
-  background: none;
-  color: var(--afo-color-text-muted);
-}
-
-[data-today-chip-remainder] > [data-today-chip-link]:hover,
-[data-today-chip-remainder] > [data-today-chip-link]:focus-visible {
-  background: var(--afo-color-accent-tonal);
 }
 
 /* What arrived empty, said once on a quiet line instead of a card each. */
@@ -1333,7 +1183,6 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-2);
   padding-inline-start: var(--afo-space-5);
   list-style: disc;
-  font-weight: var(--afo-font-weight-medium);
 }
 
 /* The level belongs to the row above it, so it sits under its text and not
@@ -1389,13 +1238,6 @@ td [data-client-program-session-started] {
 
 /* ------------------------------------------------------------------ editor */
 
-/* The published stylesheet carries no preflight, so a link of the trail came
-   out in the browser's blue. It takes the trail's own colour. */
-[data-editor-crumb] {
-  color: inherit;
-  text-decoration: none;
-}
-
 @media (max-width: 639px) {
   [data-editor-crumb-current] {
     display: none;
@@ -1444,9 +1286,6 @@ td [data-client-program-session-started] {
 /* The name of what is read, where an editor has it typed. */
 [data-editor-heading] {
   min-width: 0;
-  margin: 0;
-  font-size: var(--afo-font-size-xl);
-  font-weight: var(--afo-font-weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -1843,11 +1682,6 @@ td [data-client-program-session-started] {
   padding-block-start: var(--afo-space-3);
 }
 
-[data-program-week-name] {
-  margin: 0;
-  font-weight: var(--afo-font-weight-semibold);
-}
-
 /* The week's own button is what a phone adds with; the grid has one a day. */
 [data-program-week-head] > [data-program-week-add] {
   display: none;
@@ -2209,38 +2043,6 @@ td [data-client-program-session-started] {
   min-width: 0;
 }
 
-/* The whole card opens the item. The name stays the link a screen reader
-   meets; its hit area is stretched over the card it titles. */
-[data-library-card] {
-  position: relative;
-  transition: border-color var(--afo-motion-feedback-duration) var(--afo-motion-feedback-easing);
-}
-
-[data-library-card]:hover {
-  border-color: var(--afo-color-border-strong);
-}
-
-[data-library-card]:has([data-library-entry-link]:focus-visible) {
-  outline: 2px solid var(--afo-color-focus-ring);
-  outline-offset: 2px;
-}
-
-[data-library-entry-link] {
-  color: inherit;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-[data-library-card] [data-library-entry-link]:focus-visible {
-  outline: none;
-}
-
-[data-library-card] [data-library-entry-link]::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-}
-
 /* Over the stretched link, so the menu answers its own press. */
 [data-library-menu] {
   position: relative;
@@ -2307,14 +2109,6 @@ td [data-client-program-session-started] {
 [data-library-row],
 [data-billing-row] {
   height: 4.25rem;
-}
-
-[data-library-row] [data-library-entry-link] {
-  font-weight: var(--afo-font-weight-semibold);
-}
-
-[data-library-row] [data-library-entry-link]:hover {
-  text-decoration: underline;
 }
 
 /* The menu names versions and dates, which the menu's own minimum cut in two. */
@@ -2424,7 +2218,6 @@ td [data-client-program-session-started] {
 
 /* The name is what a row is found by. */
 [data-billing-name] {
-  font-weight: var(--afo-font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -2490,16 +2283,8 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-2);
   margin: 0;
   padding-inline-start: var(--afo-space-5);
-  font-size: var(--afo-font-size-sm);
   list-style: disc;
   text-wrap: pretty;
-}
-
-/* That the person is told is the one consequence outside the organization. */
-[data-billing-notice] {
-  margin: 0;
-  font-size: var(--afo-font-size-sm);
-  font-weight: var(--afo-font-weight-semibold);
 }
 
 /* Monthly or yearly beside in person or remote: two short choices share a row. */
@@ -2547,21 +2332,9 @@ td [data-client-program-session-started] {
   min-width: 0;
 }
 
-/* The price on sale, said once and large: it is the answer to «what does it cost». */
-[data-plan-offer-price],
-[data-plan-price-preview] {
-  margin: 0;
-  font-family: var(--afo-font-family-display);
-  font-size: var(--afo-font-size-3xl);
-  font-weight: var(--afo-font-weight-bold);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--afo-line-height-display);
-}
-
 /* In a dialog it is one step smaller, and one line tall even while empty. */
 [data-plan-price-preview] {
   min-height: 1lh;
-  font-size: var(--afo-font-size-2xl);
 }
 
 [data-plan-offer-note] {
@@ -2584,11 +2357,6 @@ td [data-client-program-session-started] {
 
 [data-divider] + [data-plan-price-entry] {
   padding-block-start: var(--afo-space-3);
-}
-
-[data-plan-price-line] {
-  font-size: var(--afo-font-size-sm);
-  font-weight: var(--afo-font-weight-medium);
 }
 
 [data-plan-price-span] {
@@ -2668,18 +2436,6 @@ td [data-client-program-session-started] {
   display: grid;
   gap: var(--afo-space-2);
   margin-block-start: var(--afo-space-3);
-  padding-inline-start: var(--afo-space-4);
-  border-inline-start: 2px solid var(--afo-color-border-default);
-}
-
-[data-category-client-label],
-[data-category-purpose-label] {
-  margin: 0;
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-font-weight-medium);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--afo-color-text-muted);
 }
 
 [data-category-purpose-label] {
@@ -3037,29 +2793,6 @@ td [data-client-program-session-started] {
   padding-block-end: 17rem;
 }
 
-/* A link that stands on its own line in content, rather than inside a sentence
-   as `data-legal-link` does: it keeps a 44px target without taking a button's
-   horizontal padding, so its text still starts flush with the block above it. */
-[data-credential-evidence] {
-  display: inline-flex;
-  min-height: 44px;
-  width: fit-content;
-  align-items: center;
-  color: var(--afo-color-text-accent);
-  font-size: var(--afo-font-size-sm);
-  font-weight: var(--afo-font-weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* The terms and the privacy policy, linked inside the activation's confirmations. */
-[data-legal-link] {
-  color: var(--afo-color-text-accent);
-  font-weight: var(--afo-font-weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 [data-analytics-body] {
   display: grid;
   gap: 10px;
@@ -3274,27 +3007,6 @@ td [data-client-program-session-started] {
   flex: none;
 }
 
-/*
- * The hour that opens a session, in her list. With no rule at all it rendered
- * as the browser's blue underlined link, which reads as a reference to
- * somewhere else rather than as the row opening.
- *
- * It keeps the row's own size and weight, because the hour is the row's title:
- * what changes is that it is underlined, and the underline darkens when
- * pointed at. Deliberately not folded into the `data-client-open` rule, which
- * still carries the token that does not exist — that one is STUDIO-157.
- */
-[data-client-execution-open] {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--afo-color-border-default);
-  text-underline-offset: 3px;
-}
-
-[data-client-execution-open]:hover {
-  text-decoration-color: currentcolor;
-}
-
 /* ----------------------------------------------------------- relationship */
 
 /* Suplencias is a separate matter from who holds the relationship, so it sits
@@ -3359,11 +3071,6 @@ td [data-client-program-session-started] {
    `nowrap` from the Design System, which is right for a figure and wrong here. */
 [data-client-progress-movement-name] {
   white-space: normal;
-}
-
-[data-client-progress-period-name] {
-  margin: 0;
-  font-size: var(--afo-font-size-md);
 }
 
 /* The one movement whose name is hers alone reads as a description rather than
@@ -3484,41 +3191,6 @@ td [data-client-program-session-started] {
 [data-client-program],
 [data-client-program-calendar] {
   min-width: 0;
-}
-
-/* The day of a session that can be moved, which is the control that moves it.
-   No fourth column: this register is measured at eight widths, and a column
-   would widen the table it already struggles to fit.
-
-   Same treatment the executions list settled on for the row that opens, and for
-   the same reason: as the Design System's `link` it rendered accented and
-   underlined, which reads as a reference to somewhere else rather than as this
-   row's own day. It keeps the row's size and weight — in the cards the `strong`
-   around it is the card's title — and the underline darkens when pointed at.
-   The padding and height of a button are what have to go: inside a table cell
-   they pushed the row 14px taller than the ones that cannot move. */
-[data-client-session-move] {
-  /* Measured against the plain day beside it, not guessed: as the Design
-     System's `link` the control kept `inline-flex`, a 44px minimum height, a
-     transparent 1px border, a pill radius and — the part that shows — a
-     shadow. The variant asks for `shadow-none` and the base rule wins. */
-  display: inline;
-  min-height: 0;
-  height: auto;
-  padding: 0;
-  gap: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--afo-color-border-default);
-  text-underline-offset: 3px;
-}
-
-[data-client-session-move]:hover {
-  text-decoration-color: currentcolor;
 }
 
 /* Seven days wrap rather than scroll: at 390px a row of seven never fits, and a
@@ -3713,51 +3385,6 @@ td [data-client-program-session-started] {
   margin-block-start: var(--afo-space-4);
 }
 
-/* The strip of screens a relationship opens, under the page header on each of
-   them. It wraps rather than scrolling — a door out of sight is a screen the
-   reader never learns she shares, which is the Design System's own reason for
-   wrapping its tabs — and it can hold nine, so on a phone it takes two rows
-   and that is the honest shape.
-
-   Not drawn as tabs on purpose: these are ten addresses, and a control that
-   looks like a tab promises a panel swapping under it. */
-[data-client-screen-strip] {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--afo-space-1) var(--afo-space-4);
-  font-size: var(--afo-font-size-sm);
-}
-
-/* The line under them takes a row of its own. */
-[data-client-screen-strip] > [data-divider] {
-  margin-block-start: var(--afo-space-2);
-}
-
-/* 24px is the floor WCAG 2.2 AA sets for anything you press (2.5.8), and on a
-   phone the strip wraps, so its own rows are what sit closest to each door. */
-[data-client-screen-door] {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  color: var(--afo-color-text-muted);
-  text-decoration: none;
-}
-
-[data-client-screen-door]:hover {
-  color: var(--afo-color-text-primary);
-}
-
-/* Where she is, in full ink and weight: the strip is read at a glance, so the
-   door the reader stands in has to be the one that stands out. Both values of
-   `aria-current` match — on a session or a prescription the current door is a
-   link, because it is also the way back up to its list. */
-[data-client-screen-door][aria-current] {
-  color: var(--afo-color-text-primary);
-  font-weight: 700;
-}
-
 /* Drawn as the same label every other value on the product carries, so the
    hierarchy here is the claim's value and not its name. Its own rule only
    places the badge that explains why more than one line follows. */
@@ -3821,11 +3448,6 @@ td [data-client-program-session-started] {
 
 [data-client-card-loss-reason] {
   margin: 0;
-}
-
-[data-relationship-subheading] {
-  margin: 0;
-  font-size: var(--afo-font-size-lg);
 }
 
 /* The form sits under the empty state it resolves, separated the way the
@@ -3973,20 +3595,6 @@ td [data-client-program-session-started] {
 [data-relationship-no-coaches],
 [data-relationship-no-substitutions] {
   max-width: var(--studio-measure);
-}
-
-/* The client's name is how you open their relationship, so it has to look like
-   a link rather than rely on the cursor. It keeps the weight the name already
-   had: underlining a `strong` is enough signal without changing the type. */
-[data-client-open] {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--afo-color-border-default);
-  text-underline-offset: 3px;
-}
-
-[data-client-open]:hover {
-  text-decoration-color: currentcolor;
 }
 
 /* The permissions panel caps its own measure: the sentence under the title is
@@ -4226,18 +3834,10 @@ td [data-client-program-session-started] {
 [data-correction-proposal-state],
 [data-correction-proposal-cancel],
 [data-correction-proposal-unreachable],
-[data-correction-proposal-when],
-[data-correction-proposal-reason] {
+[data-correction-proposal-when] {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Lo que él escribió y ella leyó, citado: es la única voz de otra pantalla que
-   aparece aquí, y la sangría lo dice sin repetirlo en palabras. */
-[data-correction-proposal-reason] {
-  padding-inline-start: var(--afo-space-4);
-  border-inline-start: 2px solid var(--afo-color-border-default);
 }
 
 /* El enlace a la sesión es una acción de fila: se queda a su ancho. */
@@ -4439,7 +4039,6 @@ td [data-client-program-session-started] {
 
 [data-account-assistant-name] {
   min-width: 0;
-  font-weight: var(--afo-font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -5448,12 +5047,6 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-3);
 }
 
-[data-client-assistant-heading] {
-  margin: 0;
-  font-size: var(--afo-font-size-md);
-  font-weight: var(--afo-font-weight-extrabold);
-}
-
 /* Two to a row where there is room: a proposal is read whole, and a card wider
    than its sentence only spreads its actions apart. */
 [data-client-assistant-cards] {
@@ -5486,45 +5079,16 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-1) var(--afo-space-4);
 }
 
-[data-client-assistant-change] > dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
 [data-client-assistant-pair] {
   display: inline-flex;
   align-items: baseline;
   gap: var(--afo-space-2);
 }
 
-[data-client-assistant-change] s {
-  color: var(--afo-color-text-muted);
-}
-
-[data-client-assistant-change] strong {
-  color: var(--afo-color-text-primary);
-  font-size: var(--afo-font-size-md);
-}
-
 [data-client-assistant-for-person] {
   display: grid;
   gap: var(--afo-space-1);
   margin: 0 0 var(--afo-space-3);
-}
-
-[data-client-assistant-for-person] > figcaption,
-[data-client-assistant-evidence-title] {
-  margin: 0;
-  color: var(--afo-color-text-muted);
-  font-size: var(--afo-font-size-xs);
-  font-weight: var(--afo-font-weight-bold);
-}
-
-[data-client-assistant-for-person] > blockquote {
-  margin: 0;
-  padding-inline-start: var(--afo-space-3);
-  border-inline-start: 2px solid var(--afo-color-border-default);
-  color: var(--afo-color-text-primary);
 }
 
 [data-client-assistant-evidence] {
@@ -5548,16 +5112,6 @@ td [data-client-program-session-started] {
   align-items: baseline;
   justify-content: space-between;
   gap: 0 var(--afo-space-4);
-  font-variant-numeric: tabular-nums;
-}
-
-[data-client-assistant-evidence] a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  color: var(--afo-color-text-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 [data-client-assistant-list] {
@@ -5601,19 +5155,6 @@ td [data-client-program-session-started] {
   margin: 0;
   max-width: 68ch;
   overflow-wrap: anywhere;
-}
-
-[data-client-assistant-row-changes] {
-  font-variant-numeric: tabular-nums;
-}
-
-[data-client-assistant-outcome] {
-  font-size: var(--afo-font-size-sm);
-}
-
-[data-client-assistant-outcome][data-result='waiting'],
-[data-client-assistant-outcome][data-result='unknown'] {
-  color: var(--afo-color-text-muted);
 }
 
 [data-client-assistant-mute-row] {

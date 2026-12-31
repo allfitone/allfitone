@@ -17,6 +17,7 @@
  */
 
 import { Button } from '@allfitone/react/components/button'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useState } from 'react'
 
@@ -98,9 +99,9 @@ export function ProgramGrid({
         {programGrid(sessions, weeks).map(({ week, days }) => (
           <li key={week} data-program-grid-week>
             <div data-program-week-head>
-              <p role="heading" aria-level={2} data-program-week-name>
+              <Text as="h2" weight="semibold">
                 Semana {week}
-              </p>
+              </Text>
               <AddSession
                 templates={templates}
                 hiddenTemplates={hiddenTemplates}

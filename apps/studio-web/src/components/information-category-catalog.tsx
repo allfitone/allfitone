@@ -14,7 +14,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@allfitone/react/components/collapsible'
+import { Quote } from '@allfitone/react/components/quote'
 import { Spinner } from '@allfitone/react/components/spinner'
+import { Text } from '@allfitone/react/components/text'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -164,12 +166,16 @@ function CategoryRegisterItem({ category }: { category: InformationCategory }) {
             {/* Written in the client's voice, because it is literally what the
                 invitation shows them. A member who knows these words knows what
                 is being promised on their behalf. */}
-            <div data-category-client-view>
-              <p data-category-client-label>Lo que verá tu cliente</p>
+            <Quote data-category-client-view>
+              <Text role="label" size="xs" color="muted" uppercase>
+                Lo que verá tu cliente
+              </Text>
               <p data-category-description>{category.description}</p>
-              <p data-category-purpose-label>Y para qué se lo pides</p>
+              <Text role="label" size="xs" color="muted" uppercase data-category-purpose-label>
+                Y para qué se lo pides
+              </Text>
               <p data-category-purpose>{category.default_purpose}</p>
-            </div>
+            </Quote>
           </CollapsibleContent>
         </CardContent>
       </Card>

@@ -107,16 +107,13 @@ export function LibraryTrail({
     <Breadcrumb aria-label="Ruta">
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink render={<Link href={libraryPath(organizationId)} />} data-editor-crumb>
+          <BreadcrumbLink render={<Link href={libraryPath(organizationId)} />}>
             Biblioteca
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbLink
-            render={<Link href={libraryPath(organizationId, tab)} />}
-            data-editor-crumb
-          >
+          <BreadcrumbLink render={<Link href={libraryPath(organizationId, tab)} />}>
             {TAB_NAME[tab]}
           </BreadcrumbLink>
         </BreadcrumbItem>

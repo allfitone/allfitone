@@ -21,9 +21,9 @@ export function MovementTitle({
 }) {
   return (
     <div data-editor-title data-movement-title>
-      <p role="heading" aria-level={2} data-editor-heading>
+      <Text as="h2" size="xl" weight="bold" data-editor-heading>
         {movement.name}
-      </p>
+      </Text>
       <span data-movement-badges>
         <Badge variant={movement.scope === 'global' ? 'secondary' : 'outline'}>
           {movementScopeLabel(movement.scope)}

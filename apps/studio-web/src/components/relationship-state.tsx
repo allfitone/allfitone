@@ -360,7 +360,9 @@ function ProfessionalsPanel({
         <div data-relationship-substitutions>
           <Separator aria-hidden data-divider />
           <div data-relationship-substitutions-head>
-            <h3 data-relationship-subheading>Suplencias</h3>
+            <Text as="h3" size="lg" weight="bold" data-relationship-subheading>
+              Suplencias
+            </Text>
             {mayPropose && holder && roster ? (
               <RelationshipSubstitutionPropose
                 organizationId={organizationId}

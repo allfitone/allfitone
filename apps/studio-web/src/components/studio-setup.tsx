@@ -26,6 +26,7 @@ import {
   type SetupSceneView,
 } from '@allfitone/react/components/setup-scene'
 import { SetupProgress, SetupProgressStep } from '@allfitone/react/components/setup-shell'
+import { TextLink } from '@allfitone/react/components/text-link'
 import {
   useEffect,
   useRef,
@@ -646,15 +647,14 @@ function PersonStep({
 
 function LegalLink({ href, children }: { href: string; children: string }) {
   return (
-    <a
-      data-legal-link
+    <TextLink
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${children} (se abre en una pestaña nueva)`}
     >
       {children}
-    </a>
+    </TextLink>
   )
 }
 

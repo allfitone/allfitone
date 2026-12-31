@@ -203,9 +203,9 @@ export function ClientScopeRequestPanel({
             </p>
             <ul data-client-scope-request-lines>
               {state.pending.options.map((option) => (
-                <li key={option.scope_code}>
+                <Text as="li" size="sm" weight="medium" key={option.scope_code}>
                   {askLine(name(option.scope_code), option.access_level, shared(option.scope_code))}
-                </li>
+                </Text>
               ))}
             </ul>
           </div>
@@ -367,9 +367,9 @@ function LastAnswer({
       <p>Respondió tu última solicitud el {requestDay(answered.decided_at)}.</p>
       <ul data-client-scope-request-lines>
         {[...accepted, ...declined].map((option) => (
-          <li key={option.scope_code}>
+          <Text as="li" size="sm" weight="medium" key={option.scope_code}>
             {answerLine(name(option.scope_code), option.access_level, option.decision)}
-          </li>
+          </Text>
         ))}
       </ul>
     </div>
@@ -505,7 +505,9 @@ function ScopeRequestConfirm({
         </AlertDialogHeader>
         <ul data-client-scope-request-lines>
           {lines.map((line) => (
-            <li key={line}>{line}</li>
+            <Text as="li" size="sm" weight="medium" key={line}>
+              {line}
+            </Text>
           ))}
         </ul>
         {requestConsequences(lines.length).map((line) => (

@@ -26,6 +26,7 @@ import {
   TableState,
 } from '@allfitone/react/components/table'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -380,9 +381,9 @@ function ClientCard({
             {entry.kind === 'invitation' ? (
               entry.contact_hint
             ) : (
-              <Link href={clientEntryPath(entry, reader)} data-client-open>
+              <TextLink tone="inherit" render={<Link href={clientEntryPath(entry, reader)} />}>
                 {entry.display_name}
-              </Link>
+              </TextLink>
             )}
           </strong>
         </div>
@@ -443,9 +444,9 @@ function ClientRow({
             <strong>{entry.contact_hint}</strong>
           ) : (
             <strong>
-              <Link href={clientEntryPath(entry, reader)} data-client-open>
+              <TextLink tone="inherit" render={<Link href={clientEntryPath(entry, reader)} />}>
                 {entry.display_name}
-              </Link>
+              </TextLink>
             </strong>
           )}
         </div>

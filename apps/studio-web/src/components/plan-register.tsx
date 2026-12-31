@@ -41,6 +41,7 @@ import {
   TableRow,
 } from '@allfitone/react/components/table'
 import { Text } from '@allfitone/react/components/text'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { FoundationIcon } from '@allfitone/react/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -200,9 +201,14 @@ function PlanCard({ plan, organizationId }: PlanEntryProps) {
     <Card size="sm" data-library-card="plans">
       <CardHeader>
         <CardTitle role="heading" aria-level={2}>
-          <Link href={planPath(organizationId, plan.plan_id)} data-library-entry-link>
+          <TextLink
+            tone="inherit"
+            underline="hover"
+            cover
+            render={<Link href={planPath(organizationId, plan.plan_id)} />}
+          >
             {plan.name}
-          </Link>
+          </TextLink>
         </CardTitle>
         <CardDescription data-plan-price={planState(plan)}>{planPriceLine(plan)}</CardDescription>
       </CardHeader>
@@ -222,9 +228,15 @@ function PlanRow({ plan, organizationId }: PlanEntryProps) {
   return (
     <TableRow data-library-row="plans">
       <TableCell>
-        <Link href={planPath(organizationId, plan.plan_id)} data-library-entry-link>
-          {plan.name}
-        </Link>
+        <Text as="span" size="sm" weight="semibold">
+          <TextLink
+            tone="inherit"
+            underline="hover"
+            render={<Link href={planPath(organizationId, plan.plan_id)} />}
+          >
+            {plan.name}
+          </TextLink>
+        </Text>
       </TableCell>
       <TableCell>
         <span data-plan-price={planState(plan)}>{planPriceLine(plan)}</span>

@@ -29,6 +29,7 @@ import {
   SetupPanelNote,
   SetupPanelTitle,
 } from '@allfitone/react/components/setup-shell'
+import { TextLink } from '@allfitone/react/components/text-link'
 import { useState, type FormEvent } from 'react'
 
 import { StudioFrame } from './studio-frame'
@@ -226,15 +227,14 @@ export function ActivationForm({
                   <FieldLabel htmlFor="terms-confirmation">
                     <span>
                       Acepto los{' '}
-                      <a
-                        data-legal-link
+                      <TextLink
                         href={LEGAL_URLS.terms}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Términos y condiciones (se abre en una pestaña nueva)"
                       >
                         Términos y condiciones
-                      </a>
+                      </TextLink>
                       .
                     </span>
                   </FieldLabel>
@@ -248,15 +248,14 @@ export function ActivationForm({
                   <FieldLabel htmlFor="privacy-confirmation">
                     <span>
                       Acepto la{' '}
-                      <a
-                        data-legal-link
+                      <TextLink
                         href={LEGAL_URLS.privacy}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Política de privacidad (se abre en una pestaña nueva)"
                       >
                         Política de privacidad
-                      </a>
+                      </TextLink>
                       .
                     </span>
                   </FieldLabel>
