@@ -1,0 +1,56 @@
+# Known vulnerabilities in the packages this repository installs.
+#
+# GitHub's alerts do not read `bun.lock`: they showed none while `bun audit` found
+# 157 (2026-12-31). `scripts/check-vulnerable-packages.mjs` asks npm instead.
+#
+# - A pull request that changes packages fails on a critical or high advisory nobody
+#   accepted: it is the one that can fix it.
+# - Any other pull request only says it. An advisory published this morning is not
+#   that author's doing, and stopping them would teach everybody to look away.
+# - Every morning it runs on main and goes red, so a new one is known the same day.
+
+name: Package advisories
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    # 07:00 in Bogotá.
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  advisories:
+    name: Package advisories
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.16
+
+      # It reads the lockfile and asks npm; nothing is installed.
+      - name: Check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ] && ! git diff --name-only "$BASE...$HEAD" \
+             | grep -qE '(^|/)package\.json$|^bun\.lock$|^scripts/(check-vulnerable-packages\.mjs|accepted-vulnerable-packages\.json)$'; then
+            node scripts/check-vulnerable-packages.mjs --report
+          else
+            node scripts/check-vulnerable-packages.mjs
+          fi

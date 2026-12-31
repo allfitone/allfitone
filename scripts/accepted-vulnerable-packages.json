@@ -1,0 +1,18 @@
+{
+  "domutils": {
+    "advisories": ["GHSA-42h4-gpjh-8xhf", "GHSA-67qx-9g9r-35qr"],
+    "reason": "react-native-svg keeps it for SVG files styled with CSS. Space draws none, so the bundle does not carry it."
+  },
+  "image-size": {
+    "advisories": ["GHSA-5p2g-fcmc-qvqq", "GHSA-w3rx-r6r6-pgpr"],
+    "reason": "Metro measures our own images with it while it builds the app. It never opens a file a person sent."
+  },
+  "js-yaml": {
+    "advisories": ["GHSA-5p4m-2wfm-xmqj", "GHSA-2883-xcg3-v3hh", "GHSA-2xrw-5p2q-h55j"],
+    "reason": "openapi-typescript pins 4.3.0 to read our own OpenAPI document. Everything else is on the fixed release."
+  },
+  "zod": {
+    "advisories": ["GHSA-mrhx-c7xc-m3w5"],
+    "reason": "Only Expo's command line keeps the 3.x line, on a developer's machine. The API and the assistant are on the fixed release."
+  }
+}
