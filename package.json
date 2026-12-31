@@ -10,6 +10,7 @@
     "infra/scripts"
   ],
   "overrides": {
+    "decode-uri-component": "0.5.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native-svg": "15.15.4",

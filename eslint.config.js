@@ -607,8 +607,15 @@ export default tseslint.config(
   // graph. `**/` is required — a bare `*.config.js` matches only the root, so
   // metro.config.js inside an app would go unchecked and then fail in CI. Expo
   // config plugins are the same kind of file: prebuild loads them with `require`.
+  // So are the shims Metro swaps in: what replaces CommonJS has to be CommonJS.
   {
-    files: ['**/*.config.js', '**/*.config.mjs', 'scripts/**/*.mjs', 'apps/*/plugins/**/*.js'],
+    files: [
+      '**/*.config.js',
+      '**/*.config.mjs',
+      'scripts/**/*.mjs',
+      'apps/*/plugins/**/*.js',
+      'apps/*/shims/**/*.js',
+    ],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {
