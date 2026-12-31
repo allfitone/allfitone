@@ -14,8 +14,8 @@ import type { Locale } from '@/lib/locale'
  * half-closed session must be settled before anyone signs in again, and doing
  * it here means "Entrar" already knows the answer when it is pressed.
  *
- * The guard's own screens — the recovery lock, the closing notice — belong to
- * the workspace and stay in Spanish on the English landing.
+ * The guard draws no screen of its own over a public page. What it has to say is
+ * a notice on the way-in screens, in the page's language.
  *
  * The workspace keeps the floating privacy control. The landing floats nothing:
  * its consent bar shows until the visitor answers, then leaves the page.

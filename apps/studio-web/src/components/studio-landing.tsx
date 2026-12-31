@@ -346,7 +346,7 @@ export function StudioLanding({ locale, copy }: { locale: Locale; copy: Dictiona
   const [first, second, third, fourth] = copy.hero.title
 
   // A tab that opened an invitation belongs on it, including after a close the
-  // recovery lock forced on the way: that close always returns here.
+  // session guard had to finish on the way: that close always returns here.
   useEffect(() => {
     if (readPendingInvitationToken()) router.replace('/invitations')
   }, [router])

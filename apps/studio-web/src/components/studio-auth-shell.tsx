@@ -6,12 +6,12 @@ import { Text } from '@allfitone/react/components/text'
 import { CheckIcon } from '@allfitone/react/icons'
 import { GoogleGlyph } from '@allfitone/react/third-party'
 import Link from 'next/link'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 
 import type { Dictionary } from '@/content'
 import { legalUrl } from '@/lib/legal'
 import type { Locale } from '@/lib/locale'
-import { prepareStudioAuthentication } from '@/lib/session-activity'
+import { clearStudioSessionActivity, prepareStudioAuthentication } from '@/lib/session-activity'
 import { studioApi } from '@/lib/studio-api'
 import { createStudioAuth } from '@/lib/studio-auth'
 import {
@@ -22,6 +22,8 @@ import {
 } from '@/lib/theme'
 
 import { LanguageSwitch } from './language-switch'
+import { useSessionClose } from './session-guard'
+import { UnfinishedCloseNotice } from './session-notice'
 
 /**
  * The frame every Studio way-in screen shares (ADR-055): an ink panel that shows
@@ -47,9 +49,12 @@ const GOOGLE_URL = `${studioApi.apiUrl}/studio/v1/auth/start?${new URLSearchPara
 /** A problem a way-in form shows, tied to the field it concerns or to the whole form. */
 export type AuthProblem = { at: 'email' | 'password' | 'code' | 'form'; message: string } | null
 
-/** The session cookie is already set; a full load lets the guard read it fresh. */
+/**
+ * The session cookie is already set, over whichever one this browser held, so the ended
+ * session is forgotten even if its close was pending. A full load lets the guard read it.
+ */
 export function enterWorkspace(): void {
-  prepareStudioAuthentication()
+  clearStudioSessionActivity()
   window.location.assign(WORKSPACE_ENTRY)
 }
 
@@ -122,6 +127,7 @@ export function StudioAuthShell({
 
           <section data-sign-in-form-side>
             <div data-sign-in-form-column>
+              <UnfinishedCloseNotice copy={copy} />
               {children}
               <p data-sign-in-legal>
                 {text.legalLead}{' '}
@@ -154,6 +160,15 @@ export function StudioAuthShell({
 /** Google skips every hosted screen: the API sends the person straight to Google. */
 export function StudioGoogleLink({ copy }: { copy: Dictionary }) {
   const text = copy.signIn
+  const { retry } = useSessionClose()
+
+  // Google comes back through the API, so a session still open there is closed first.
+  function start(event: MouseEvent<HTMLAnchorElement>) {
+    if (prepareStudioAuthentication()) return
+    event.preventDefault()
+    retry()
+  }
+
   return (
     <div data-sign-in-rise="320">
       <p data-sign-in-or>
@@ -163,7 +178,7 @@ export function StudioGoogleLink({ copy }: { copy: Dictionary }) {
       </p>
       <a
         href={GOOGLE_URL}
-        onClick={prepareStudioAuthentication}
+        onClick={start}
         data-slot="button"
         data-variant="outline"
         data-sign-in-google

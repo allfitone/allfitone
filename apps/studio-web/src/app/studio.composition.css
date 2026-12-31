@@ -189,14 +189,6 @@
   gap: var(--afo-space-6);
 }
 
-/* Two stacked actions that the Design System's own container does not space:
-   `AccessPanelAction` is `flex flex-col` with no gap, which is right for the one
-   action it was built around and leaves these two touching. */
-[data-access-recovery-actions] {
-  display: grid;
-  gap: var(--afo-space-3);
-}
-
 [data-studio-header-actions],
 [data-page-header-actions],
 [data-profile-setup-actions],
@@ -2597,8 +2589,7 @@ td [data-client-program-session-started] {
 }
 
 [data-session-checking],
-[data-session-closing],
-[data-session-lock] {
+[data-session-closing] {
   min-height: 100svh;
 }
 
@@ -4525,6 +4516,10 @@ td [data-client-program-session-started] {
   max-width: 360px;
 }
 
+[data-session-notice='unfinished'] {
+  margin-block-end: var(--afo-space-6);
+}
+
 [data-sign-in-title] {
   margin: 0 0 30px;
   font-size: 34px;
@@ -4921,6 +4916,11 @@ td [data-client-program-session-started] {
     margin-bottom: var(--afo-space-6);
     font-size: 28px;
   }
+
+  /* The title keeps less room below it here, so the line under it takes back less. */
+  [data-sign-in-sub] {
+    margin-top: calc(var(--afo-space-3) * -1);
+  }
 }
 
 /* Light: the form side follows the remembered Studio theme; the panel stays ink.
@@ -5005,6 +5005,10 @@ td [data-client-program-session-started] {
 
   [data-sign-in-title] {
     margin-bottom: var(--afo-space-4);
+  }
+
+  [data-sign-in-sub] {
+    margin-top: calc(var(--afo-space-1) * -1);
   }
 }
 

@@ -138,21 +138,37 @@ test('a signed-in browser enters its workspace without the provider', async ({ p
 
 /**
  * The landing has nothing to protect, but its way in does: a session this
- * browser ended may still be open at the API, and signing in over it is what
- * the recovery lock exists to prevent.
+ * browser ended may still be open at the API, and it is closed before anyone
+ * signs in over it. The visitor came to read the landing, so they stay on it.
  */
-test('a session ended here but still open is closed before anyone can enter', async ({ page }) => {
+test('a session ended here but still open is closed without leaving the landing', async ({
+  page,
+}) => {
   const fixture = createStudioApiFixture({ memberships: [activeMembership] })
   await installStudioApiMock(page, fixture)
   await page.addInitScript((key) => {
-    localStorage.setItem(key, JSON.stringify({ version: 1, status: 'ended', endedAt: Date.now() }))
+    if (sessionStorage.getItem('e2e-seeded')) return
+    sessionStorage.setItem('e2e-seeded', 'yes')
+    localStorage.setItem(
+      key,
+      JSON.stringify({ version: 1, status: 'ended', endedAt: Date.now(), reason: 'inactivity' }),
+    )
   }, SESSION_KEY)
 
   await page.goto('/es')
 
-  await expect(page.getByRole('heading', { name: 'Tu sesión está protegida' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Completar cierre' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Empezar con Studio' }).first()).toHaveCount(0)
+  const closes = () =>
+    fixture.requests.filter((request) => request.path === '/studio/v1/auth/logout')
+  await expect.poll(() => closes().length).toBe(1)
+  // Coming back, the guard asks once more: the 401 is what settles the close.
+  await expect
+    .poll(() => fixture.requests.filter((request) => request.path === '/studio/v1/session').length)
+    .toBe(2)
+  await expect(page).toHaveURL('/es')
+  await expect(page.getByRole('heading', { level: 1, name: /Tus clientes/ })).toBeVisible()
+  expect(closes()).toHaveLength(1)
+  await page.getByRole('banner').getByRole('link', { name: 'Entrar', exact: true }).click()
+  await expect(page).toHaveURL('/es/sign-in')
 })
 
 test('the workspace entry without a session returns to the landing', async ({ page }) => {

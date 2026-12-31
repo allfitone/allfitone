@@ -246,6 +246,12 @@ export const es = {
     legalLead: 'Al continuar aceptas los documentos de Allfit One:',
     terms: 'Términos',
     privacy: 'Política de privacidad',
+    ended: {
+      inactivity: 'Tu sesión terminó por inactividad.',
+      elsewhere: 'Cerraste la sesión en otra pestaña.',
+      unfinished: 'No pudimos cerrar tu sesión anterior.',
+      retry: 'Reintentar',
+    },
     panel: {
       pill: 'Para entrenadores y gimnasios',
       title: 'Empieza tu día en Studio',

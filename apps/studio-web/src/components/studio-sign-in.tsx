@@ -10,6 +10,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { Dictionary } from '@/content'
 import { passwordResetPath, signUpPath, type Locale } from '@/lib/locale'
 
+import { SessionEndReason } from './session-notice'
 import {
   EMAIL_PATTERN,
   enterWorkspace,
@@ -74,6 +75,7 @@ export function StudioSignIn({ locale, copy }: { locale: Locale; copy: Dictionar
       <h1 data-sign-in-title data-sign-in-rise="150">
         {text.title}
       </h1>
+      <SessionEndReason copy={copy} />
       <form noValidate onSubmit={submit} data-sign-in-form data-sign-in-rise="240">
         <Field data-invalid={problem?.at === 'email' || undefined}>
           <FieldLabel htmlFor="sign-in-email">{text.email}</FieldLabel>
