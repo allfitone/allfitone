@@ -17,7 +17,7 @@ select *
 from organizations.create_organization(
   '0199b000-0000-7000-8000-000000000001',
   'Equipo Invitaciones',
-  'studio',
+  'gym',
   'natural_person',
   'Ignored',
   'b1111111-1111-4111-8111-111111111111',

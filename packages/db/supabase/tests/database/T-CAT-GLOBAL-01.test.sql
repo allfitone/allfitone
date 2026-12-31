@@ -232,7 +232,7 @@ select set_config('app.actor_kind', 'person', true),
 
 create temporary table catalog_gym on commit drop as
 select * from organizations.create_organization(
-  '019b2000-0000-7000-8000-000000000004', 'Catálogo Norte', 'studio', 'natural_person',
+  '019b2000-0000-7000-8000-000000000004', 'Catálogo Norte', 'gym', 'natural_person',
   'Ignored', 'f0000000-0000-4000-8000-000000000001',
   '019b2000-0000-7000-8000-000000000801', decode(repeat('61', 32), 'hex')
 );

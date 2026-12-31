@@ -244,7 +244,7 @@ select ok(
      and file->'organization'->>'status' = 'active'
      and file->'organization'->>'party_kind' = 'legal_entity'
      and file->'organization'->>'legal_name' = 'Norte Fitness SAS'
-     and file->'organization'->>'type_name' = 'Gimnasio'
+     and file->'organization'->>'type_name' = 'Equipo'
    from norte_file),
   'the file says what the gym is, how it answers and in which state it is'
 );

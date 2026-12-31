@@ -74,7 +74,7 @@ select *
 from organizations.create_organization(
   '0199d000-0000-7000-8000-000000000006',
   'Other Organization',
-  'studio',
+  'gym',
   'natural_person',
   'Oscar Outsider',
   'd2222222-2222-4222-8222-222222222222',

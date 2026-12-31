@@ -271,7 +271,7 @@ select is(
 );
 
 select ok(
-  (select row.type_name = 'Gimnasio'
+  (select row.type_name = 'Equipo'
      and row.active_member_count = 1
      and row.site_count = 2
      and row.claimed_at is not null

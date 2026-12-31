@@ -19,7 +19,7 @@ select *
 from organizations.create_organization(
   '0199c000-0000-7000-8000-000000000001',
   'Studio Invitation Lifecycle',
-  'studio',
+  'gym',
   'natural_person',
   'Ignored',
   'c1111111-1111-4111-8111-111111111111',

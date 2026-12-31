@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(15);
 
 insert into identity.people (id, given_name, family_name)
 values
@@ -17,11 +17,11 @@ select is(
   (
     select count(*)
     from organizations.organization_types
-    where code in ('academy', 'clinic')
+    where code in ('academy', 'clinic', 'studio')
       and not active
   ),
-  2::bigint,
-  'academy and clinic remain governed but inactive'
+  3::bigint,
+  'academy, clinic and studio remain governed but inactive'
 );
 
 set local role allfit_api;
@@ -32,10 +32,9 @@ select results_eq(
   $$ select code, name from organizations.list_organization_types() $$,
   $$ values
     ('professional_practice'::text, 'Profesional independiente'::text),
-    ('gym'::text, 'Gimnasio'::text),
-    ('studio'::text, 'Estudio'::text)
+    ('gym'::text, 'Equipo'::text)
   $$,
-  'T-ORG-API-01 exposes only the three active organization types'
+  'T-ORG-API-01 offers two ways to work: alone or with a team'
 );
 
 create temporary table test_organization as
@@ -54,6 +53,14 @@ from organizations.create_organization(
 select is((select role_code from test_organization), 'owner', 'T-ORG-INT-01 creates the owner role');
 
 reset role;
+select is(
+  (select array_agg(role.role_code order by role.role_code)
+   from organizations.membership_roles as role
+   where role.membership_id = (select membership_id from test_organization)
+     and role.valid_to is null),
+  array['coach', 'owner'],
+  'who works alone also trains: the creator holds coach beside owner'
+);
 select is(
   (select responsible_party ->> 'party_name' from organizations.organizations where id = (select organization_id from test_organization)),
   'Ada Owner',
@@ -94,8 +101,8 @@ select is(
 );
 select is(
   (select roles from organizations.list_my_memberships('0198e000-0000-7000-8000-000000000001')),
-  array['owner']::text[],
-  'membership projection carries the effective role'
+  array['coach', 'owner']::text[],
+  'membership projection carries the effective roles'
 );
 
 select throws_ok(
