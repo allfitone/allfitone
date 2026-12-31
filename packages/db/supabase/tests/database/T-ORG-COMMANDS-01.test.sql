@@ -35,8 +35,8 @@ select policies_are(
 );
 select results_eq(
   $$ select from_type_code, to_type_code from organizations.organization_type_transitions where status = 'active' order by 1, 2 $$,
-  $$ values ('professional_practice'::text, 'gym'::text), ('professional_practice'::text, 'studio'::text) $$,
-  'T-ORG-INT-45 only approved V1 transitions are active'
+  $$ values ('professional_practice'::text, 'gym'::text) $$,
+  'T-ORG-INT-45 whoever works alone may only become a team'
 );
 
 insert into identity.people (id, given_name, family_name)
@@ -207,7 +207,7 @@ select throws_ok($$ select organizations.update_organization('019a1000-0000-7000
 select set_config('app.actor_person_id', '019a1000-0000-7000-8000-000000000104', true);
 select throws_ok($$ select organizations.update_organization('019a1000-0000-7000-8000-000000000104', '019a1000-0000-7000-8000-000000000201', 1, '{"display_name":"Forbidden"}', '71111111-1111-4111-8111-111111111114', '019a1000-0000-7000-8000-000000000404', decode(repeat('74', 32), 'hex')) $$, '42501', null, 'T-ORG-RLS-07 member cannot update');
 select set_config('app.actor_person_id', '019a1000-0000-7000-8000-000000000102', true);
-select is((select result from organizations.update_organization('019a1000-0000-7000-8000-000000000102', '019a1000-0000-7000-8000-000000000201', 1, '{"type_code":"studio"}', '71111111-1111-4111-8111-111111111115', '019a1000-0000-7000-8000-000000000405', decode(repeat('75', 32), 'hex')))->>'type_code', 'studio', 'T-ORG-INT-48 approved transition succeeds');
+select is((select result from organizations.update_organization('019a1000-0000-7000-8000-000000000102', '019a1000-0000-7000-8000-000000000201', 1, '{"type_code":"gym"}', '71111111-1111-4111-8111-111111111115', '019a1000-0000-7000-8000-000000000405', decode(repeat('75', 32), 'hex')))->>'type_code', 'gym', 'T-ORG-INT-48 approved transition succeeds');
 select set_config('app.actor_person_id', '019a1000-0000-7000-8000-000000000105', true);
 select throws_ok($$ select organizations.update_organization('019a1000-0000-7000-8000-000000000105', '019a1000-0000-7000-8000-000000000202', 0, '{"type_code":"studio"}', '71111111-1111-4111-8111-111111111116', '019a1000-0000-7000-8000-000000000406', decode(repeat('76', 32), 'hex')) $$, '23514', 'IX-45 organization type transition is not active', 'T-ORG-INT-49 unpublished transition fails IX-45');
 
@@ -472,7 +472,7 @@ select ok(
   ),
   'T-ORG-PHY-04 public cannot execute commands'
 );
-select is((select type_code from organizations.organizations where id = '019a1000-0000-7000-8000-000000000201'), 'studio', 'T-ORG-INT-56 team roles never change organization type');
+select is((select type_code from organizations.organizations where id = '019a1000-0000-7000-8000-000000000201'), 'gym', 'T-ORG-INT-56 team roles never change organization type');
 
 select ok(
   not exists (
@@ -540,8 +540,8 @@ select throws_ok(
   $$ insert into organizations.organization_events (organization_id, event_type, before_snapshot, after_snapshot) values (
     '019a1000-0000-7000-8000-000000000201',
     'organization.updated.v1',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2,"unexpected":true}'
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2,"unexpected":true}'
   ) $$,
   '23514', null,
   'T-ORG-AUDIT-05 organization snapshots reject additional keys'
@@ -550,8 +550,8 @@ select throws_ok(
   $$ insert into organizations.organization_events (organization_id, event_type, before_snapshot, after_snapshot) values (
     '019a1000-0000-7000-8000-000000000201',
     'organization.updated.v1',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active"}'
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active"}'
   ) $$,
   '23514', null,
   'T-ORG-AUDIT-06 organization snapshots reject missing keys'
@@ -597,8 +597,8 @@ select throws_ok(
   $$ insert into organizations.organization_events (organization_id, event_type, before_snapshot, after_snapshot) values (
     '019a1000-0000-7000-8000-000000000201',
     'organization.updated.v1',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
-    '{"type_code":"studio","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":"2"}'
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":2}',
+    '{"type_code":"gym","legal_name":"Core Practice SAS","display_name":"Core Practice Updated","status":"active","revision_number":"2"}'
   ) $$,
   '23514', null,
   'T-ORG-AUDIT-11 snapshots reject incorrect value types'

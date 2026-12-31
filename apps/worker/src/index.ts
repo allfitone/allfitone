@@ -69,6 +69,10 @@ import {
   createAssistantDailyEmailBatchProcessor,
   createDailyEmailDay,
 } from './assistant-daily-email.js'
+import {
+  createActivationBatchProcessor,
+  createActivationNoticeLookup,
+} from './organization-activations.js'
 import { createAssistantNoticeBatchProcessor } from './assistant-notices.js'
 import { createCorrectionProposalBatchProcessor } from './correction-proposals.js'
 import {
@@ -538,6 +542,14 @@ function processorsFromEnvironment(): WorkerJobProcessors {
     brandAssetUrl,
     deliveryEnabled,
   })
+  const activations = createActivationBatchProcessor({
+    queue,
+    email,
+    notice: createActivationNoticeLookup(sql),
+    publicBaseUrl,
+    brandAssetUrl,
+    deliveryEnabled,
+  })
   const backofficeAuthentication = createBackofficeAuthBatchProcessor({
     queue,
     database: createBackofficeAuthCleanupDatabase(sql),
@@ -759,6 +771,7 @@ function processorsFromEnvironment(): WorkerJobProcessors {
         await correctionProposals(),
         await assistantNotices(),
         await assistantDailyEmails(),
+        await activations(),
         await subscriptionNotices(),
         await checkoutPreparations(),
         await gatewayNotifications(),

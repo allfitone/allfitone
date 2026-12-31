@@ -22,7 +22,7 @@ function handoverPanel(page: Page) {
 async function fillCompany(page: Page) {
   await page.getByLabel('Nombre del gimnasio').fill('Gimnasio Norte')
   await page.getByRole('combobox', { name: 'Tipo' }).click()
-  await page.getByRole('option', { name: 'Gimnasio', exact: true }).click()
+  await page.getByRole('option', { name: 'Equipo', exact: true }).click()
   await page.getByRole('button', { name: 'Una empresa' }).click()
   await page.getByLabel('Razón social').fill('Norte Fitness SAS')
   await page.getByLabel('Correo de quien será el dueño').fill(' Dueno@Example.test ')
@@ -85,7 +85,7 @@ test('never asks for the name of a natural person', async ({ context, page }) =>
   await page.goto('/organizations/new')
   await page.getByLabel('Nombre del gimnasio').fill('Estudio de Ana')
   await page.getByRole('combobox', { name: 'Tipo' }).click()
-  await page.getByRole('option', { name: 'Estudio', exact: true }).click()
+  await page.getByRole('option', { name: 'Equipo', exact: true }).click()
   await page.getByRole('button', { name: 'Una persona natural' }).click()
 
   await expect(page.getByLabel('Razón social')).toHaveCount(0)
@@ -121,7 +121,7 @@ test('refuses an incomplete form before it is sent', async ({ context, page }) =
 
   // A malformed address is said under the address.
   await page.getByRole('combobox', { name: 'Tipo' }).click()
-  await page.getByRole('option', { name: 'Gimnasio', exact: true }).click()
+  await page.getByRole('option', { name: 'Equipo', exact: true }).click()
   await page.getByRole('button', { name: 'Una empresa' }).click()
   await page.getByLabel('Razón social').fill('Norte Fitness SAS')
   await page.getByLabel('Correo de quien será el dueño').fill('no es un correo')

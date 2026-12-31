@@ -77,11 +77,16 @@ function organizations(
       typeCode: 'professional_practice',
       roles: ['owner'],
     }),
+    readSetup: async () => ({
+      awaitingActivation: true,
+      firstDay: true,
+      heldClientInvitation: { contactHint: 'a***@example.test' },
+    }),
     get: async () => ({
       id: ORGANIZATION_ID,
       displayName: 'Ada Entrena',
       legalName: 'Ada Entrena SAS',
-      typeCode: 'studio',
+      typeCode: 'gym',
       status: 'active',
       revisionNumber: 2,
       sites: [],
@@ -91,7 +96,7 @@ function organizations(
         id: ORGANIZATION_ID,
         displayName: 'Ada Entrena Actualizada',
         legalName: 'Ada Entrena SAS',
-        typeCode: 'studio',
+        typeCode: 'gym',
         status: 'active',
         revisionNumber: 3,
         sites: [],
@@ -174,6 +179,54 @@ beforeEach(() => {
 })
 
 describe('Studio organization routes', () => {
+  test('T-ORG-API-SETUP-01 says how far a new organization is from its first client', async () => {
+    const response = await app().request(`/studio/v1/organizations/${ORGANIZATION_ID}/setup`, {
+      headers: HEADERS,
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(await response.json()).toEqual({
+      awaiting_activation: true,
+      first_day: true,
+      held_client_invitation: { contact_hint: 'a***@example.test' },
+    })
+  })
+
+  test('T-ORG-API-SETUP-02 an organization with nothing held says so, and a stranger is refused', async () => {
+    const settled = await app(
+      organizations({
+        readSetup: async () => ({
+          awaitingActivation: false,
+          firstDay: false,
+          heldClientInvitation: null,
+        }),
+      }),
+    ).request(`/studio/v1/organizations/${ORGANIZATION_ID}/setup`, { headers: HEADERS })
+    expect(await settled.json()).toEqual({
+      awaiting_activation: false,
+      first_day: false,
+      held_client_invitation: null,
+    })
+
+    const refused = await app(
+      organizations({
+        readSetup: async () => {
+          throw Object.assign(new Error('a live membership is required'), { code: '42501' })
+        },
+      }),
+    ).request(`/studio/v1/organizations/${ORGANIZATION_ID}/setup`, { headers: HEADERS })
+    expect(refused.status).toBe(403)
+
+    const foreign = await app().request(`/studio/v1/organizations/${ORGANIZATION_ID}/setup`, {
+      headers: { ...HEADERS, origin: 'https://evil.test' },
+    })
+    expect(foreign.status).toBe(403)
+    expect(
+      (await app().request('/studio/v1/organizations/no/setup', { headers: HEADERS })).status,
+    ).toBe(400)
+  })
+
   test('T-ORG-API-REV-01 removes a role without a body and returns its closing instant', async () => {
     const response = await app().request(
       `/studio/v1/organizations/${ORGANIZATION_ID}/memberships/${TARGET_MEMBERSHIP_ID}/roles/coach`,
@@ -1012,7 +1065,7 @@ describe('Studio organization routes', () => {
       id: ORGANIZATION_ID,
       display_name: 'Ada Entrena',
       legal_name: 'Ada Entrena SAS',
-      type_code: 'studio',
+      type_code: 'gym',
       status: 'active',
       revision_number: 2,
       sites: [],
@@ -1031,7 +1084,7 @@ describe('Studio organization routes', () => {
               id: ORGANIZATION_ID,
               displayName: 'Ada Entrena Actualizada',
               legalName: null,
-              typeCode: 'studio',
+              typeCode: 'gym',
               status: 'active',
               revisionNumber: 3,
               sites: [],

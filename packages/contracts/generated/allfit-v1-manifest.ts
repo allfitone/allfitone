@@ -2558,6 +2558,14 @@ export const allfitV1ContractManifest = {
       security: ['cookieAuth'],
     },
     {
+      method: 'PUT',
+      path: '/studio/v1/organizations/{organizationId}/held-client-invitation',
+      operationId: 'holdStudioClientInvitation',
+      allfitOperation: 'OP-REL-021',
+      responses: ['200', '400', '401', '403', '404', '409', '422', '503'],
+      security: ['cookieAuth'],
+    },
+    {
       method: 'GET',
       path: '/studio/v1/organizations/{organizationId}/historical-access-cases',
       operationId: 'listHistoricalAccessCases',
@@ -3099,6 +3107,14 @@ export const allfitV1ContractManifest = {
       operationId: 'deriveOrganizationSessionTemplateVersion',
       allfitOperation: 'OP-PLN-004',
       responses: ['200', '400', '401', '403', '404', '409', '415', '428', '503'],
+      security: ['cookieAuth'],
+    },
+    {
+      method: 'GET',
+      path: '/studio/v1/organizations/{organizationId}/setup',
+      operationId: 'getStudioOrganizationSetup',
+      allfitOperation: 'OP-ORG-027',
+      responses: ['200', '400', '401', '403', '503'],
       security: ['cookieAuth'],
     },
     {

@@ -52,12 +52,11 @@ describe('professional profile API', () => {
 
     await Promise.all([
       studioApi.me(controller.signal),
-      studioApi.organizationTypes(controller.signal),
       studioApi.professionalSpecialties(controller.signal),
       studioApi.professionalCredentialTypes(controller.signal),
     ])
 
-    expect(requests).toHaveLength(4)
+    expect(requests).toHaveLength(3)
     expect(requests.every((request) => request.signal === controller.signal)).toBe(true)
   })
 

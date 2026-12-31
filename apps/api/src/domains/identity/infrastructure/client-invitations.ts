@@ -1,7 +1,7 @@
 /**
  * PostgreSQL access for client invitations.
  *
- * All three operations run as a signed-in person. Resolution is the one that
+ * Every operation runs as a signed-in person. Resolution is the one that
  * differs from every other invitation in this codebase: ownership and staff
  * invitations resolve anonymously, because the invited person may have no
  * account yet. This one returns the health-data categories an organization is
@@ -20,6 +20,7 @@ import type {
   ClientInvitationPresentation,
   ClientInvitationProgramOutcome,
   ClientInvitationProgramProposal,
+  ClientInvitationScopeRequest,
   ClientInvitationStatus,
   ConsentDecision,
   ProgramUnmaterializedReason,
@@ -107,12 +108,7 @@ export function createClientInvitationDatabase(): ClientInvitationDatabase {
 
   return {
     async issue(input) {
-      const scopeOptions = input.scopes.map((scope) => ({
-        scope_code: scope.scopeCode,
-        access_level: scope.accessLevel,
-        purpose: scope.purpose,
-        presented_snapshot: scope.presentedSnapshot,
-      }))
+      const scopeOptions = scopeOptionsOf(input.scopes)
 
       const row = await sql.begin(async (transaction) => {
         await transaction`
@@ -156,6 +152,35 @@ export function createClientInvitationDatabase(): ClientInvitationDatabase {
         },
         replayed: row.replayed,
       }
+    },
+
+    async hold(input) {
+      const row = await sql.begin(async (transaction) => {
+        await transaction`
+          select set_config('app.actor_kind', 'person', true),
+                 set_config('app.actor_person_id', ${input.personId}, true),
+                 set_config('app.actor_org_id', ${input.organizationId}, true),
+                 set_config('app.request_id', ${input.commandId}, true)
+        `
+        const [held] = await transaction<{ contact_hint: string; replayed: boolean }[]>`
+          select * from identity.hold_client_invitation(
+            ${input.personId}::uuid,
+            ${input.organizationId}::uuid,
+            ${input.channel},
+            ${input.contact},
+            ${JSON.stringify(scopeOptionsOf(input.scopes))}::text::jsonb,
+            ${input.tokenHash},
+            ${input.tokenKeyVersion}::smallint,
+            ${input.idempotencyKey}::uuid,
+            ${input.commandId}::uuid,
+            ${input.requestHash}
+          )
+        `
+        return held
+      })
+
+      if (!row) throw new Error('hold_client_invitation returned no row')
+      return { resource: { contactHint: row.contact_hint }, replayed: row.replayed }
     },
 
     async resolve(input) {
@@ -318,4 +343,14 @@ function outcomeFrom(row: DecisionRow['program_proposal']): ClientInvitationProg
     assignmentId: row.assignment_id,
     unmaterializedReason: row.unmaterialized_reason,
   }
+}
+
+/** What the organization asks for, with the names PostgreSQL reads. */
+function scopeOptionsOf(scopes: ClientInvitationScopeRequest[]) {
+  return scopes.map((scope) => ({
+    scope_code: scope.scopeCode,
+    access_level: scope.accessLevel,
+    purpose: scope.purpose,
+    presented_snapshot: scope.presentedSnapshot,
+  }))
 }

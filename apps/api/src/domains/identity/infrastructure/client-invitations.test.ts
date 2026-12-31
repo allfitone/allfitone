@@ -212,3 +212,50 @@ describe('T-REL-INVITE-PROGRAM-API-15 reading carries the offer as she is shown 
     })
   })
 })
+
+describe('T-REL-HOLD-API-04 holding binds what PostgreSQL keeps', () => {
+  test('in the order the function declares it, with the scopes as it reads them', async () => {
+    const captured: unknown[][] = []
+    await setDatabase(
+      recordingDatabase(captured, { contact_hint: 'a***@example.test', replayed: false }),
+    )
+    const tokenHash = new Uint8Array(32)
+    const held = await createClientInvitationDatabase().hold({
+      personId: PERSON,
+      organizationId: '019f1602-0000-7000-8000-000000000101',
+      channel: 'email',
+      contact: 'ana@example.test',
+      scopes: [
+        {
+          scopeCode: 'relationship_training',
+          accessLevel: 'read',
+          purpose: 'Entrenar',
+          presentedSnapshot: { display_name: 'Entrenamiento' },
+        },
+      ],
+      tokenHash,
+      tokenKeyVersion: 1,
+      ...command,
+    })
+    expect(held).toEqual({ resource: { contactHint: 'a***@example.test' }, replayed: false })
+    expect(captured.at(-1)).toEqual([
+      PERSON,
+      '019f1602-0000-7000-8000-000000000101',
+      'email',
+      'ana@example.test',
+      JSON.stringify([
+        {
+          scope_code: 'relationship_training',
+          access_level: 'read',
+          purpose: 'Entrenar',
+          presented_snapshot: { display_name: 'Entrenamiento' },
+        },
+      ]),
+      tokenHash,
+      1,
+      command.idempotencyKey,
+      command.commandId,
+      command.requestHash,
+    ])
+  })
+})

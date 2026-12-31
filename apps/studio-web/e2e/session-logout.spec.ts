@@ -15,13 +15,13 @@ test('ignores a manual logout form submission without explicit button activation
   const fixture = createStudioApiFixture()
   await installStudioApiMock(page, fixture)
   await page.goto('/app')
-  await expect(page.getByRole('heading', { name: '¿Cómo trabajas hoy?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '¿Cómo trabajas?' })).toBeVisible()
 
   await page.locator('form:has(input[name="reason"][value="manual"])').evaluate((form) => {
     ;(form as HTMLFormElement).requestSubmit()
   })
 
-  await expect(page.getByRole('heading', { name: '¿Cómo trabajas hoy?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '¿Cómo trabajas?' })).toBeVisible()
   expect(
     fixture.requests.filter(
       (request) => request.method === 'POST' && request.path === '/studio/v1/auth/logout',
@@ -289,8 +289,6 @@ test('shows a recoverable notice when only the browser logout can be confirmed',
   })
   await installStudioApiMock(page, fixture)
   await page.goto('/app')
-  await page.getByRole('button', { name: 'Esperar una invitación' }).click()
-
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 
   await expect(page.getByText('La sesión se cerró en este equipo')).toBeVisible()

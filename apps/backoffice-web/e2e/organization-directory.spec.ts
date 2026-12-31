@@ -19,7 +19,10 @@ test('lists the directory with name, type and state without asking for a filter'
     organizationDirectory: {
       organizations: [
         directoryOrganization({ display_name: 'Gimnasio Norte', site_count: 2 }),
-        directoryOrganization({ display_name: 'Estudio Sur', type_name: 'Estudio' }),
+        directoryOrganization({
+          display_name: 'Estudio Sur',
+          type_name: 'Profesional independiente',
+        }),
       ],
     },
   })
@@ -29,7 +32,9 @@ test('lists the directory with name, type and state without asking for a filter'
 
   await expect(page.locator('[data-organization-row]')).toHaveCount(2)
   await expect(page.getByRole('cell', { name: 'Gimnasio Norte' })).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Estudio', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('cell', { name: 'Profesional independiente', exact: true }),
+  ).toBeVisible()
   await expect(page.getByText('2 gimnasios.')).toBeVisible()
 
   // Development mounts effects twice, so the count varies; what must hold is that

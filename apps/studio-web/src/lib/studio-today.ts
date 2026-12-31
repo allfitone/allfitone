@@ -18,7 +18,6 @@ import { relationshipPath } from './client-directory'
 import { organizationRoleName } from './team-directory'
 import { teamPath } from './team-sections'
 import type {
-  Membership,
   StudioToday,
   TodayLink,
   TodayProfessionalLoad,
@@ -588,11 +587,5 @@ export function noticeGroups(notices: StudioToday['notices']): {
   return { waiting, next, clear }
 }
 
-/** The dashboard's title, in the words of the business it belongs to. */
-export function dashboardTitle(type: Membership['type_code']): string {
-  return {
-    gym: 'Cómo va el gimnasio',
-    studio: 'Cómo va el estudio',
-    professional_practice: 'Cómo van tus clientes',
-  }[type]
-}
+/** One title for a gym, a studio or a coach alone: none of them is called something else. */
+export const DASHBOARD_TITLE = 'Cómo va tu espacio'

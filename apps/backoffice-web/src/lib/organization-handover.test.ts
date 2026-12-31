@@ -25,7 +25,7 @@ function handover(overrides: Partial<OrganizationHandover> = {}): OrganizationHa
     organization_id: '019a6000-0000-7000-8000-000000000001',
     display_name: 'Handover Norte',
     type_code: 'gym',
-    type_name: 'Gimnasio',
+    type_name: 'Equipo',
     party_kind: 'legal_entity',
     legal_name: 'Norte Fitness SAS',
     status: 'unclaimed',
@@ -49,8 +49,7 @@ function handover(overrides: Partial<OrganizationHandover> = {}): OrganizationHa
 describe('the types a gym can be created as', () => {
   test("a solo trainer's practice reads as Studio and the catalogue name it", () => {
     expect(ORGANIZATION_TYPES.map((type) => type.label)).toEqual([
-      'Gimnasio',
-      'Estudio',
+      'Equipo',
       'Profesional independiente',
     ])
   })

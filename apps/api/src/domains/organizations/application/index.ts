@@ -46,6 +46,10 @@ export interface StudioOrganizationService {
     organizationId: string,
     requestId: string,
   ): ReturnType<OrganizationDatabase['get']>
+  readSetup(
+    actor: AccountActor,
+    organizationId: string,
+  ): ReturnType<OrganizationDatabase['readSetup']>
   update(
     actor: AccountActor,
     input: OrganizationCommand & {
@@ -126,6 +130,7 @@ export function createStudioOrganizationService(
     create: (actor, input) => database.create({ personId: personId(actor), ...input }),
     get: (actor, organizationId, requestId) =>
       database.get(personId(actor), organizationId, requestId),
+    readSetup: (actor, organizationId) => database.readSetup(personId(actor), organizationId),
     update: (actor, input) => database.update({ personId: personId(actor), ...input }),
     createSite: (actor, input) => database.createSite({ personId: personId(actor), ...input }),
     updateSite: (actor, input) => database.updateSite({ personId: personId(actor), ...input }),

@@ -5,13 +5,10 @@ import { Button } from '@allfitone/react/components/button'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { ActivationForm } from './activation-form'
-import { InvitationWaiting } from './invitation-waiting'
 import { MembershipSelector } from './membership-selector'
-import { OrganizationReadyScreen } from './organization-ready-screen'
-import { SpaceSetup } from './space-setup'
 import { useStudioEntryContext } from './studio-entry-context'
 import { LoadingStage, StudioFrame } from './studio-frame'
+import { StudioSetup } from './studio-setup'
 import { useAnnouncedWait } from '@/lib/announced-wait'
 import { resolveMembershipDestination } from '@/lib/membership-routing'
 import { readPendingInvitationToken } from '@/lib/invitation-token'
@@ -22,21 +19,13 @@ import {
   newCommand,
   studioApi,
   type Membership,
-  type OrganizationCreated,
   type OnboardingAttempt,
-  type OrganizationType,
-  type StudioEntryContext,
 } from '@/lib/studio-api'
 
 type FlowState =
   | { kind: 'loading' }
   | { kind: 'access' }
-  | { kind: 'activation'; attempt: OnboardingAttempt; identity: StudioEntryContext['identity'] }
-  | { kind: 'space'; organizationTypes: OrganizationType[]; fullName?: string }
-  | { kind: 'ready'; organization: OrganizationCreated }
-  // Waiting carries what the choice screen needs to render, because choosing to
-  // wait must not be the one decision here that cannot be taken back.
-  | { kind: 'waiting'; organizationTypes: OrganizationType[]; fullName?: string }
+  | { kind: 'setup'; attempt: OnboardingAttempt | undefined; knownName: string | null }
   | { kind: 'select'; memberships: Membership[] }
   | { kind: 'error'; message: string }
 
@@ -46,14 +35,9 @@ export function StudioEntry() {
   const [flow, setFlow] = useState<FlowState>({ kind: 'loading' })
   const bootstrapStarted = useRef(false)
 
-  const resolveMemberships = useCallback(
-    async (
-      fullName?: string,
-      emptyDestination: 'space' | 'waiting' = 'space',
-      suppliedMemberships?: Membership[],
-    ) => {
-      const memberships = suppliedMemberships ?? (await studioApi.memberships()).items
-      entryContext.storeMemberships(memberships)
+  /** Opens the space this person belongs to. False when there is none yet. */
+  const enterMembership = useCallback(
+    (memberships: Membership[]): boolean => {
       // A historical access case asked for a fresh sign-in; this brings the person back to it.
       const back = takeReturn(Date.now())
       if (
@@ -64,44 +48,47 @@ export function StudioEntry() {
         )
       ) {
         router.replace(back)
-        return
+        return true
       }
       const destination = resolveMembershipDestination(memberships)
       if (destination.kind === 'organization') {
         router.replace(`/organizations/${destination.organizationId}`)
-        return
+        return true
       }
       if (destination.kind === 'select') {
         setFlow({ kind: 'select', memberships: destination.memberships })
-        return
+        return true
       }
-      if (emptyDestination === 'waiting') {
-        // Only the waiting screen asks for this, and no membership arrived, so it
-        // stays exactly as it is. Rebuilding the state would drop what it needs to
-        // offer the way back.
-        return
+      return false
+    },
+    [router],
+  )
+
+  /** Someone waiting for a team asks again; with one, this leaves for it. */
+  const checkInvitations = useCallback(async () => {
+    try {
+      const context = await studioApi.entryContext()
+      entryContext.storeEntry(context)
+      return enterMembership(context.memberships)
+    } catch (caught) {
+      if (!(caught instanceof StudioApiError) || caught.status !== 401) throw caught
+      setFlow({ kind: 'access' })
+      return true
+    }
+  }, [enterMembership, entryContext])
+
+  /** While the window opens, what the workspace needs to paint at once. */
+  const prepareWorkspace = useCallback(
+    async (organizationId: string) => {
+      router.prefetch(`/organizations/${organizationId}`)
+      try {
+        entryContext.storeMemberships((await studioApi.memberships()).items)
+      } catch {
+        // The workspace asks for them itself and says what happened.
       }
-      const typeList = await studioApi.organizationTypes()
-      setFlow({
-        kind: 'space',
-        organizationTypes: typeList.items,
-        ...(fullName ? { fullName } : {}),
-      })
     },
     [entryContext, router],
   )
-
-  const checkWaitingMemberships = useCallback(async () => {
-    try {
-      await resolveMemberships(undefined, 'waiting')
-    } catch (caught) {
-      if (caught instanceof StudioApiError && caught.status === 401) {
-        setFlow({ kind: 'access' })
-        return
-      }
-      throw caught
-    }
-  }, [resolveMemberships])
 
   const bootstrap = useCallback(async () => {
     setFlow({ kind: 'loading' })
@@ -119,13 +106,15 @@ export function StudioEntry() {
     try {
       const context = await studioApi.entryContext()
       entryContext.storeEntry(context)
-      const fullName = context.identity.name ?? undefined
+      const knownName = context.identity.name
       if (context.registration_status === 'incomplete') {
         const attempt = await studioApi.startAttempt(newCommand())
-        setFlow({ kind: 'activation', attempt, identity: context.identity })
+        setFlow({ kind: 'setup', attempt, knownName })
         return
       }
-      await resolveMemberships(fullName, 'space', context.memberships)
+      if (!enterMembership(context.memberships)) {
+        setFlow({ kind: 'setup', attempt: undefined, knownName })
+      }
     } catch (caught) {
       if (caught instanceof StudioApiError && caught.status === 401) {
         setFlow({ kind: 'access' })
@@ -139,7 +128,7 @@ export function StudioEntry() {
             : 'No pudimos determinar el estado de tu cuenta.',
       })
     }
-  }, [entryContext, resolveMemberships, router])
+  }, [enterMembership, entryContext, router])
 
   useEffect(() => {
     if (bootstrapStarted.current) return
@@ -157,56 +146,15 @@ export function StudioEntry() {
 
   if (flow.kind === 'loading') return announceWait ? <LoadingStage /> : null
   if (flow.kind === 'access') return null
-  if (flow.kind === 'activation') {
+  if (flow.kind === 'setup') {
     return (
-      <ActivationForm
+      <StudioSetup
         attempt={flow.attempt}
-        identity={flow.identity}
-        onComplete={(fullName) => void resolveMemberships(fullName)}
+        knownName={flow.knownName}
+        onOpened={(space) => void prepareWorkspace(space.id)}
+        onEnter={(space) => router.replace(`/organizations/${space.id}`)}
+        onCheckInvitations={checkInvitations}
         onSessionExpired={() => setFlow({ kind: 'access' })}
-        onRetryAttempt={async () => {
-          const attempt = await studioApi.startAttempt(newCommand())
-          setFlow({ kind: 'activation', attempt, identity: flow.identity })
-        }}
-      />
-    )
-  }
-  if (flow.kind === 'space') {
-    return (
-      <SpaceSetup
-        organizationTypes={flow.organizationTypes}
-        fullName={flow.fullName}
-        onCreated={(organization) => setFlow({ kind: 'ready', organization })}
-        onWait={() =>
-          setFlow({
-            kind: 'waiting',
-            organizationTypes: flow.organizationTypes,
-            ...(flow.fullName ? { fullName: flow.fullName } : {}),
-          })
-        }
-        onSessionExpired={() => setFlow({ kind: 'access' })}
-      />
-    )
-  }
-  if (flow.kind === 'ready') {
-    return (
-      <OrganizationReadyScreen
-        organization={flow.organization}
-        onEnter={() => router.replace(`/organizations/${flow.organization.id}`)}
-      />
-    )
-  }
-  if (flow.kind === 'waiting') {
-    return (
-      <InvitationWaiting
-        onCheck={checkWaitingMemberships}
-        onBack={() =>
-          setFlow({
-            kind: 'space',
-            organizationTypes: flow.organizationTypes,
-            ...(flow.fullName ? { fullName: flow.fullName } : {}),
-          })
-        }
       />
     )
   }
@@ -218,9 +166,8 @@ export function StudioEntry() {
       />
     )
   }
-  // No step. The bootstrap call is what decides which of the nine entry screens
-  // to show, so when it fails Studio knows nothing about this person — least of
-  // all that they are on step one of a setup they may have finished years ago.
+  // The bootstrap call is what decides which entry screen to show, so when it
+  // fails Studio knows nothing about this person, least of all that they are new.
   return (
     <StudioFrame showLogout={false}>
       <div data-studio-error-stage>

@@ -116,7 +116,8 @@ test.describe('layout', () => {
         // horizontal scroll are exempt, because scrolling a wide table is the
         // sanctioned pattern rather than a fault. So is decoration hidden from
         // assistive technology that its own box clips: the landing's light drifts
-        // past the edge on purpose, and nobody loses anything there.
+        // past the edge on purpose, and nobody loses anything there. The window of
+        // the setup runs off the screen the same way, clipped by the scene around it.
         const offscreen = await page.evaluate(() => {
           const scrollable = new Set(
             [...document.querySelectorAll<HTMLElement>('body *')].filter((element) =>
@@ -130,8 +131,10 @@ test.describe('layout', () => {
             return false
           }
           const clippedDecoration = (element: HTMLElement) => {
-            const box = element.parentElement?.closest<HTMLElement>('[aria-hidden="true"]')
-            return box ? ['hidden', 'clip'].includes(getComputedStyle(box).overflowX) : false
+            const box = element.closest<HTMLElement>('[aria-hidden="true"]')
+            const clips = (node: HTMLElement | null) =>
+              node !== null && ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)
+            return box !== null && ((box !== element && clips(box)) || clips(box.parentElement))
           }
           return [...document.querySelectorAll<HTMLElement>('body *')]
             .filter((element) => {
@@ -291,6 +294,9 @@ test.describe('layout', () => {
                 }
                 const node = side === 'last' ? last : first
                 if (!node) return null
+                // Words only a screen reader gets sit in a 1px box and touch nothing.
+                const painted = node.parentElement?.getBoundingClientRect()
+                if (painted && painted.width <= 1 && painted.height <= 1) return null
                 const span = document.createRange()
                 span.selectNodeContents(node)
                 return span.getBoundingClientRect()

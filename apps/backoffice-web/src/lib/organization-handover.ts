@@ -26,8 +26,7 @@ export type OrganizationTypeCode = AllfitV1Schemas['OrganizationTypeCode']
 export type PartyKind = AllfitV1Schemas['OrganizationPartyKind']
 
 export const ORGANIZATION_TYPES: ReadonlyArray<{ code: OrganizationTypeCode; label: string }> = [
-  { code: 'gym', label: 'Gimnasio' },
-  { code: 'studio', label: 'Estudio' },
+  { code: 'gym', label: 'Equipo' },
   { code: 'professional_practice', label: 'Profesional independiente' },
 ]
 

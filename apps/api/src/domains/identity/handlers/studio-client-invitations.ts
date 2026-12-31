@@ -62,7 +62,7 @@ export function studioClientInvitationRoutes(
     cors({
       origin: studioOrigin,
       credentials: true,
-      allowMethods: ['POST', 'OPTIONS'],
+      allowMethods: ['POST', 'PUT', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Idempotency-Key', 'Command-Id'],
       maxAge: 600,
     }),
@@ -97,12 +97,7 @@ export function studioClientInvitationRoutes(
         organizationId,
         channel: body.channel,
         contact: body.contact.trim().toLowerCase(),
-        scopes: body.scopes.map((scope) => ({
-          scopeCode: scope.scope_code as ScopeCode,
-          accessLevel: scope.access_level as AccessLevel,
-          purpose: scope.purpose.trim(),
-          presentedSnapshot: scope.presented_snapshot as Record<string, unknown>,
-        })),
+        scopes: scopeRequests(body.scopes),
         program: body.program
           ? {
               programVersionId: body.program.program_version_id,
@@ -139,7 +134,48 @@ export function studioClientInvitationRoutes(
     }
   })
 
+  /*
+   * OP-REL-021. The first client of an organization that still waits for Allfit: kept,
+   * not sent. Activating the organization turns it into an invitation.
+   */
+  routes.put('/organizations/:organizationId/held-client-invitation', async (c) => {
+    if (c.req.header('origin') !== studioOrigin) {
+      return fail(c, 'forbidden', 'origin is not allowed')
+    }
+    const organizationId = c.req.param('organizationId')
+    if (!UUID.test(organizationId)) return fail(c, 'invalid-request')
+    const body = await readJson(c)
+    if (!isClientInvitationCreate(body) || 'program' in body) return fail(c, 'validation-failed')
+    const command = commandContext(c, body)
+    if (!command) return fail(c, 'invalid-request', 'valid command headers are required')
+
+    try {
+      const actor = await studioActor(c, sessions())
+      if (actor instanceof Response) return actor
+      const result = await invitations().hold(actor, {
+        organizationId,
+        channel: body.channel,
+        contact: body.contact.trim().toLowerCase(),
+        scopes: scopeRequests(body.scopes),
+        ...command,
+      })
+      if (result.replayed) c.header('Idempotent-Replay', 'true')
+      return c.json({ contact_hint: result.resource.contactHint })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   return routes
+}
+
+function scopeRequests(scopes: ClientInvitationCreate['scopes']) {
+  return scopes.map((scope) => ({
+    scopeCode: scope.scope_code as ScopeCode,
+    accessLevel: scope.access_level as AccessLevel,
+    purpose: scope.purpose.trim(),
+    presentedSnapshot: scope.presented_snapshot as Record<string, unknown>,
+  }))
 }
 
 /*

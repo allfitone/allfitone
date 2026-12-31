@@ -138,8 +138,7 @@
 }
 
 [data-profile-section-heading-text],
-[data-workspace-section-heading-text],
-[data-ready-later-heading] {
+[data-workspace-section-heading-text] {
   display: grid;
   min-width: 0;
   gap: var(--afo-space-2);
@@ -337,7 +336,6 @@
 /* --------------------------------------------------------------- sequences */
 
 [data-studio-form],
-[data-invitation-waiting],
 [data-team-page],
 [data-team-panel],
 [data-content-page],
@@ -359,7 +357,6 @@
 }
 
 [data-membership-list],
-[data-ready-later],
 [data-role-register],
 [data-template-steps],
 [data-program-weeks],
@@ -597,16 +594,6 @@
 
 /* ------------------------------------------------------------------- grids */
 
-[data-studio-choice-grid] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--afo-space-4);
-}
-
-[data-studio-choice-grid] > :last-child {
-  grid-column: 1 / -1;
-}
-
 [data-studio-field-grid],
 [data-profile-field-grid] {
   display: grid;
@@ -657,7 +644,6 @@
 }
 
 [data-team-role-badges],
-[data-ready-confirmations],
 [data-membership-roles],
 [data-role-disclosure],
 [data-movement-variant-actions],
@@ -668,17 +654,6 @@
   gap: var(--afo-space-3);
 }
 
-[data-ready-confirmations] {
-  margin-block: var(--afo-space-6);
-}
-
-[data-ready-confirmations] > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--afo-space-2);
-}
-
-[data-ready-later-item],
 [data-team-member-identity],
 [data-client-identity],
 [data-billing-person],
@@ -2898,7 +2873,6 @@ td [data-client-program-session-started] {
 }
 
 @media (max-width: 640px) {
-  [data-studio-choice-grid],
   [data-studio-field-grid],
   [data-profile-field-grid],
   [data-membership-context-grid],
@@ -2909,10 +2883,6 @@ td [data-client-program-session-started] {
   [data-version-details],
   [data-template-target-fields] {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-studio-choice-grid] > :last-child {
-    grid-column: auto;
   }
 
   [data-page-header],
@@ -3004,9 +2974,13 @@ td [data-client-program-session-started] {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  [data-today-notice-action] {
+  [data-today-notice-action],
+  [data-on-the-way-action] {
     grid-column: 2;
     justify-self: start;
+  }
+
+  [data-today-notice-action] {
     margin-inline: -0.875rem 0;
   }
 
@@ -3225,14 +3199,6 @@ td [data-client-program-session-started] {
   gap: var(--afo-space-3);
 }
 
-/* The type when it has nowhere to move to. It sits among the form's fields, so
-   it keeps their rhythm, but it is a term and its value — the same pair the read
-   screen shows — rather than a label and a control. */
-[data-organization-type-fixed] {
-  display: grid;
-  gap: var(--afo-space-2);
-}
-
 /* A site name is one word as often as not, and nothing caps how long that word
    is. Without a break opportunity it set the column's minimum width, pushed the
    whole identity past its own box, and painted the name and the address over
@@ -3292,8 +3258,7 @@ td [data-client-program-session-started] {
   margin-block-start: var(--afo-space-6);
 }
 
-[data-site-status-description],
-[data-organization-type-note] {
+[data-site-status-description] {
   max-width: var(--studio-measure);
 }
 
@@ -5667,4 +5632,38 @@ td [data-client-program-session-started] {
   [data-client-assistant-mute-row] {
     grid-template-columns: 1fr;
   }
+}
+
+/* The setup of a new space. The Design System draws the scene; these are its pairs. */
+[data-setup-ask] {
+  padding-block-end: var(--studio-floating-control-space);
+}
+
+/* The scene is exactly the window, so the open privacy bar takes its room from the
+   column of questions, which scrolls, and not from a page that has nothing below. */
+@media (min-width: 901px) {
+  :root:has([data-analytics-controls][data-expanded='true']):has([data-studio-setup]) body {
+    padding-block-end: 0;
+  }
+
+  :root:has([data-analytics-controls][data-expanded='true']) [data-setup-ask] {
+    padding-block-end: 10rem;
+  }
+}
+
+[data-setup-aside] {
+  margin-block-start: var(--afo-space-3);
+  margin-inline-start: -1.25rem;
+}
+
+[data-setup-names] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--afo-space-4);
+  align-items: start;
+}
+
+[data-setup-confirmations] {
+  display: grid;
+  gap: 0.875rem;
 }

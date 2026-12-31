@@ -54,7 +54,7 @@ const WORKER_SOURCE = import.meta.dir
  * no worker tells either of them yet. Each joins the list with its consumer.
  */
 const DELIVERY_EVENT =
-  /^(organization\.(\w*invited|membership_resigned)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned)|contact\.message_received)\.v1$/
+  /^(organization\.(\w*invited|membership_resigned|activated)|relationship\.(client_invited|professional_reassigned|substitution_proposed)|identity\.(account_recovery_requested|account_erased|contact_changed|contact_verified|password_changed)|execution\.correction_proposed|intelligence\.(proposal_written|notice_written|left_for_professional)|payments\.subscription_(suspended|reactivated|ended)|waitlist\.(email_requested|signup_confirmed|founding_number_assigned)|contact\.message_received)\.v1$/
 
 function enqueuedDeliveryEvents(): string[] {
   const found = new Set<string>()

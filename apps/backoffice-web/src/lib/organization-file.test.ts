@@ -27,7 +27,7 @@ function file(overrides: Partial<OrganizationFile> = {}): OrganizationFile {
       organization_id: '019a8000-0000-7000-8000-000000000301',
       display_name: 'Ficha Norte',
       type_code: 'gym',
-      type_name: 'Gimnasio',
+      type_name: 'Equipo',
       status: 'active',
       party_kind: 'legal_entity',
       legal_name: 'Norte Fitness SAS',

@@ -18,7 +18,7 @@ const presentation = {
   organization: {
     id: activeMembership.organization_id,
     display_name: 'Handover Norte',
-    type_name: 'Gimnasio',
+    type_name: 'Equipo',
     party_kind: 'legal_entity',
     legal_name: 'Norte Fitness SAS',
     site_name: 'Sede Principal',

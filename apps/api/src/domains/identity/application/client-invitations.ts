@@ -48,6 +48,16 @@ export interface ClientInvitationService {
     },
   ): ReturnType<ClientInvitationDatabase['issue']>
 
+  hold(
+    actor: AccountActor,
+    input: CommandContext & {
+      organizationId: string
+      channel: 'email'
+      contact: string
+      scopes: ClientInvitationScopeRequest[]
+    },
+  ): ReturnType<ClientInvitationDatabase['hold']>
+
   resolve(
     identity: SpaceInvitationIdentity,
     input: { token: string; requestId: string },
@@ -80,22 +90,23 @@ export function createClientInvitationService(
   database: ClientInvitationDatabase,
   options: { enabled: boolean; environment?: NodeJS.ProcessEnv },
 ): ClientInvitationService {
+  /** The member who invites, and the token of the invitation this command becomes. */
+  function issuing(actor: AccountActor, commandId: string) {
+    if (!options.enabled) throw new StudioInvitationError('service-degraded')
+    if (!actor.personId) throw new StudioInvitationError('registration-incomplete')
+    const environment = options.environment ?? process.env
+    const tokenKeyVersion = activeInvitationTokenKeyVersion(environment)
+    const token = createInvitationToken(commandId, invitationTokenKey(tokenKeyVersion, environment))
+    return { personId: actor.personId, tokenHash: hashInvitationToken(token), tokenKeyVersion }
+  }
+
   return {
     issue(actor, input) {
-      if (!options.enabled) throw new StudioInvitationError('service-degraded')
-      if (!actor.personId) throw new StudioInvitationError('registration-incomplete')
-      const environment = options.environment ?? process.env
-      const tokenKeyVersion = activeInvitationTokenKeyVersion(environment)
-      const token = createInvitationToken(
-        input.commandId,
-        invitationTokenKey(tokenKeyVersion, environment),
-      )
-      return database.issue({
-        personId: actor.personId,
-        ...input,
-        tokenHash: hashInvitationToken(token),
-        tokenKeyVersion,
-      })
+      return database.issue({ ...input, ...issuing(actor, input.commandId) })
+    },
+
+    hold(actor, input) {
+      return database.hold({ ...input, ...issuing(actor, input.commandId) })
     },
 
     async resolve(identity, input) {

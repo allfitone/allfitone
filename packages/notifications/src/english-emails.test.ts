@@ -43,7 +43,7 @@ describe('the Space notice emails speak English when she chose it (ADR-054 decis
     expect(rendered.text).toContain('Valid until: 11 October 2026')
     expect(rendered.text).toContain('Opening this email doesn’t decide anything either.')
     expect(readable(rendered.html)).toContain('Review invitation')
-    expect(readable(rendered.html)).toContain('GYM')
+    expect(readable(rendered.html)).toContain('INVITED BY')
   })
 
   test('the reassignment says what did not change', () => {

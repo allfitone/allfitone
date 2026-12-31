@@ -265,6 +265,30 @@ export function studioOrganizationRoutes(
     }
   })
 
+  routes.get('/organizations/:organizationId/setup', async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    if (c.req.header('origin') !== studioOrigin) {
+      return fail(c, 'forbidden', 'origin is not allowed')
+    }
+    const organizationId = c.req.param('organizationId')
+    if (!UUID.test(organizationId)) return fail(c, 'invalid-request')
+
+    try {
+      const actor = await studioActor(c, sessions())
+      if (actor instanceof Response) return actor
+      const setup = await organizations().readSetup(actor, organizationId)
+      return c.json({
+        awaiting_activation: setup.awaitingActivation,
+        first_day: setup.firstDay,
+        held_client_invitation: setup.heldClientInvitation && {
+          contact_hint: setup.heldClientInvitation.contactHint,
+        },
+      })
+    } catch (error) {
+      return operationFailure(c, error)
+    }
+  })
+
   routes.patch('/organizations/:organizationId', async (c) => {
     c.header('Cache-Control', 'no-store')
     if (c.req.header('origin') !== studioOrigin) {

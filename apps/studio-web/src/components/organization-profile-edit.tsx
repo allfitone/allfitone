@@ -1,16 +1,8 @@
 'use client'
 
 /**
- * Editing what the organization is called and what kind of organization it is.
- *
- * Two things worth knowing before changing this screen.
- *
- * The type is not an ordinary field. PostgreSQL allows only the moves listed in
- * `organization_type_transitions`, and today every one of them starts at
- * `professional_practice`. A gym or a studio has nowhere to go, so for those the
- * type is rendered as a fact with the reason beside it rather than as a select
- * that can only refuse. See `lib/organization-profile.ts` for why the list of
- * moves lives in the client at all.
+ * Editing what the organization is called. Its type is not offered here nor shown in
+ * the register: it says how the space started, and nothing its owner has to manage.
  *
  * Every save carries the revision the screen was showing, so a second person
  * editing the same organization is refused rather than silently overwritten.
@@ -30,13 +22,6 @@ import {
 } from '@allfitone/react/components/field'
 import { Input } from '@allfitone/react/components/input'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@allfitone/react/components/select'
-import {
   SetupPanel,
   SetupPanelActions,
   SetupPanelContent,
@@ -50,18 +35,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useId, useState } from 'react'
 
-import { organizationTypeLabel } from './membership-selector'
 import { useOrganizationContext } from './organization-context'
 import { useStudioSessionMutation } from './studio-query-provider'
 import {
-  allowedTypeCodes,
   canManageOrganization,
   organizationChanges,
   organizationDraftErrors,
   organizationToDraft,
-  typeIsFixed,
   type OrganizationDraft,
-  type OrganizationTypeCode,
 } from '@/lib/organization-profile'
 import {
   StudioApiError,
@@ -83,7 +64,6 @@ export function OrganizationProfileEdit() {
   const { current } = useOrganizationContext()
   const nameId = useId()
   const legalNameId = useId()
-  const typeId = useId()
   const organizationPath = `/organizations/${current.organization_id}/organization`
 
   const organizationQuery = useQuery(organizationQueryOptions(current.organization_id))
@@ -153,8 +133,6 @@ export function OrganizationProfileEdit() {
   const editing = draft ?? organizationToDraft(organization)
   const fieldErrors = submitted ? organizationDraftErrors(editing) : {}
   const pending = organizationChanges(organization, editing)
-  const fixedType = typeIsFixed(organization.type_code)
-  const typeOptions = allowedTypeCodes(organization.type_code)
 
   function change(patch: Partial<OrganizationDraft>) {
     setDraft({ ...editing, ...patch })
@@ -197,7 +175,8 @@ export function OrganizationProfileEdit() {
         <SetupPanelEyebrow>Organización</SetupPanelEyebrow>
         <SetupPanelTitle as="h2">Actualiza los datos.</SetupPanelTitle>
         <SetupPanelDescription>
-          Así te identifica Allfit. Cambiarlos no toca roles, permisos ni relaciones con clientes.
+          Así te identifica Allfit One. Cambiarlos no toca roles, permisos ni relaciones con
+          clientes.
         </SetupPanelDescription>
       </SetupPanelIntro>
 
@@ -232,60 +211,6 @@ export function OrganizationProfileEdit() {
                 Opcional. Déjala vacía para quitar la que estaba registrada.
               </FieldDescription>
             </Field>
-
-            {fixedType ? (
-              /* Nowhere to move to, so the control would exist only to refuse.
-                 It is a fact now, not a field, and it is marked up as the one
-                 the read screen already shows: a `label` pointing at a
-                 paragraph is not a label, because a paragraph is not something
-                 a label can name. The reason sits beside the value — without it
-                 this reads as a field that broke rather than one that settled. */
-              <div data-organization-type-fixed>
-                <dl data-organization-facts>
-                  <div data-organization-fact>
-                    <Text as="dt" size="sm" color="muted">
-                      Tipo
-                    </Text>
-                    <dd>{organizationTypeLabel(organization.type_code)}</dd>
-                  </div>
-                </dl>
-                <Text color="muted" data-organization-type-note>
-                  El tipo ya no se puede cambiar desde aquí. Escríbenos si tu organización cambió de
-                  naturaleza.
-                </Text>
-              </div>
-            ) : (
-              <Field>
-                <FieldLabel htmlFor={typeId}>Tipo</FieldLabel>
-                <Select
-                  value={editing.typeCode}
-                  onValueChange={(value) =>
-                    change({ typeCode: (value ?? organization.type_code) as OrganizationTypeCode })
-                  }
-                  items={typeOptions.map((code) => ({
-                    value: code,
-                    label: organizationTypeLabel(code),
-                  }))}
-                >
-                  <SelectTrigger id={typeId} data-studio-select-trigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="start">
-                    {typeOptions.map((code) => (
-                      <SelectItem key={code} value={code}>
-                        {organizationTypeLabel(code)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {/* The list offers only the moves the server accepts, and the
-                    move is one way: saying so before the click is cheaper than
-                    explaining it afterwards. */}
-                <FieldDescription>
-                  Pasar a gimnasio o estudio no tiene vuelta atrás desde esta pantalla.
-                </FieldDescription>
-              </Field>
-            )}
           </FieldGroup>
 
           {error ? <FieldError data-organization-form-error>{error}</FieldError> : null}
@@ -323,10 +248,9 @@ const ORGANIZATION_UNKNOWN_ERROR =
   'No pudimos guardar el cambio. Conservamos el intento para que puedas reintentar.'
 
 /**
- * The 409 and the 422 are the two worth spelling out. The 409 means someone else
- * saved first, so retrying would overwrite their edit with a stale copy — the
- * only honest instruction is to look again. The 422 on this screen is almost
- * always the type: PostgreSQL refused a move its transition table does not list.
+ * The 409 is the one worth spelling out. It means someone else saved first, so
+ * retrying would overwrite their edit with a stale copy — the only honest
+ * instruction is to look again.
  */
 function organizationEditError(error: StudioApiError): string {
   if (error.status === 409) {
@@ -335,7 +259,7 @@ function organizationEditError(error: StudioApiError): string {
   if (error.status === 403) return 'Tu rol ya no administra esta organización.'
   if (error.status === 404) return 'Esta organización ya no existe.'
   if (error.status === 422) {
-    return 'Ese cambio de tipo no está permitido para tu organización. Revisa el nombre y vuelve a intentarlo.'
+    return 'Allfit One no aceptó esos datos. Revisa el nombre y vuelve a intentarlo.'
   }
   if (error.status === 428) {
     return 'Vuelve a abrir la pantalla para editarla con los datos actuales.'

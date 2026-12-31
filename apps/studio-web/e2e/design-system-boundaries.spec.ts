@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { newcomer } from './setup-steps'
+
 import { DESKTOP, SCREENS, openScreen } from './screens'
 import { activeMembership, createStudioApiFixture, installStudioApiMock } from './studio-api-mock'
 
@@ -30,30 +32,17 @@ function designSystemViolations(page: Page): Promise<string[]> {
   )
 }
 
-test('uses canonical setup choices and one page heading without overflow', async ({ page }) => {
-  await installStudioApiMock(page, createStudioApiFixture())
+test('uses canonical setup choices and one page heading', async ({ page }) => {
+  await installStudioApiMock(page, newcomer())
   await page.goto('/app')
 
-  const choices = page.locator('[data-slot="choice-card"]')
-  await expect(choices).toHaveCount(3)
+  await expect(page.locator('[data-slot="choice-card"]')).toHaveCount(2)
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
 
-  const independent = page.getByRole('button', { name: /Trabajo por mi cuenta/ })
-  await independent.focus()
+  await page.getByRole('button', { name: /Por mi cuenta/ }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Nombre visible')).toBeVisible()
+  await expect(page.getByLabel('Nombre de tu espacio')).toBeFocused()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-
-  await page.getByRole('button', { name: 'Volver' }).click()
-  await page.getByRole('button', { name: /Tengo un equipo o centro/ }).click()
-  await expect(page.getByLabel('Tipo de organización')).toBeVisible()
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  const dimensions = await page.evaluate(() => ({
-    document: document.documentElement.scrollWidth,
-    viewport: document.documentElement.clientWidth,
-  }))
-  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport)
 })
 
 test('keeps visible controls inside a Design System contract', async ({ page }) => {

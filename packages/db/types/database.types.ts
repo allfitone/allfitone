@@ -1911,6 +1911,39 @@ export type Database = {
           },
         ]
       }
+      held_client_invitations: {
+        Row: {
+          contact: string
+          created_at: string
+          id: string
+          issued_by_membership_id: string
+          organization_id: string
+          scope_options: Json
+          token_hash: string
+          token_key_version: number
+        }
+        Insert: {
+          contact: string
+          created_at?: string
+          id: string
+          issued_by_membership_id: string
+          organization_id: string
+          scope_options: Json
+          token_hash: string
+          token_key_version: number
+        }
+        Update: {
+          contact?: string
+          created_at?: string
+          id?: string
+          issued_by_membership_id?: string
+          organization_id?: string
+          scope_options?: Json
+          token_hash?: string
+          token_key_version?: number
+        }
+        Relationships: []
+      }
       identity_action_events: {
         Row: {
           actor_duty_assignment_id: string | null
@@ -3147,6 +3180,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      contact_hint: { Args: { p_contact: string }; Returns: string }
       correct_health_context: {
         Args: {
           p_body_area: string
@@ -3562,6 +3596,24 @@ export type Database = {
         Returns: Json
       }
       health_context_projection: { Args: { p_claim_id: string }; Returns: Json }
+      hold_client_invitation: {
+        Args: {
+          p_channel: string
+          p_command_id: string
+          p_contact: string
+          p_idempotency_key: string
+          p_organization_id: string
+          p_person_id: string
+          p_request_hash: string
+          p_scope_options: Json
+          p_token_hash: string
+          p_token_key_version: number
+        }
+        Returns: {
+          contact_hint: string
+          replayed: boolean
+        }[]
+      }
       issue_client_invitation: {
         Args: {
           p_channel: string
@@ -4330,6 +4382,10 @@ export type Database = {
       reject_password_change: {
         Args: { p_issuer: string; p_provider: string; p_subject: string }
         Returns: undefined
+      }
+      release_held_client_invitation: {
+        Args: { p_organization_id: string }
+        Returns: boolean
       }
       request_email_change: {
         Args: {
@@ -5280,6 +5336,7 @@ export type Database = {
           result: Json
         }[]
       }
+      activation_notice: { Args: { p_event_id: string }; Returns: Json }
       cancel_unclaimed_organization: {
         Args: {
           p_actor_person_id: string
@@ -5517,6 +5574,10 @@ export type Database = {
           p_actor_session_id: string
           p_organization_id: string
         }
+        Returns: Json
+      }
+      read_studio_setup: {
+        Args: { p_organization_id: string; p_person_id: string }
         Returns: Json
       }
       require_organization_directory_reader: {

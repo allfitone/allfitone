@@ -44,6 +44,12 @@ export interface StudioApiFixture {
    * that no longer lets them read the organization at all.
    */
   today: unknown
+  /** Where the space is in its first days, as `OP-ORG-027` answers it. */
+  setup: {
+    awaiting_activation: boolean
+    first_day: boolean
+    held_client_invitation: { contact_hint: string } | null
+  }
   /**
    * The card of the person `activeClient` names. `null` is the `404`
    * `OP-REL-019` answers for a person who does not exist and for one the
@@ -338,7 +344,6 @@ export interface StudioApiFixture {
   informationCategories: unknown[]
   organization: unknown
   organizationRoles: unknown[]
-  organizationTypes: unknown[]
   me: { profile: Record<string, unknown> | null; memberships: unknown[] }
   /**
    * What `OP-IDN-068` answers and `OP-IDN-069` replaces. `theme: null` is a
@@ -2897,18 +2902,6 @@ interface OrganizationRow {
   sites: SiteRow[]
 }
 
-/*
- * `organizations.organization_type_transitions` as the migration seeds it
- * (20260817154245_studio_organization_team_core.sql). This is the server's side
- * of the rule; the client keeps its own in `lib/organization-profile.ts`, and
- * the point of the pair is that a test fails when they disagree.
- */
-const MOCK_TYPE_TRANSITIONS: Record<string, readonly string[]> = {
-  professional_practice: ['gym', 'studio'],
-  gym: [],
-  studio: [],
-}
-
 let siteSequence = 900
 
 // Named rather than positional: the specs reach for a particular site, and
@@ -2968,19 +2961,6 @@ export const organizationWithSites = {
 export const organizationWithLongSite = {
   ...organizationWithSites,
   sites: [longestSite],
-}
-
-/*
- * The only type that can still become another one. Every organization in these
- * fixtures is a gym or a studio, and both of those have nowhere to move to, so
- * without this one the type field is never exercised as a field.
- */
-export const professionalPracticeOrganization = {
-  ...organizationWithSites,
-  display_name: 'Camila Restrepo',
-  legal_name: null,
-  type_code: 'professional_practice',
-  sites: [chapineroSite],
 }
 
 // No legal name and no site registered. Both absences are legitimate, and the
@@ -3959,6 +3939,7 @@ export function createStudioApiFixture(
     guestQuota: null,
     authorizedScopes: [grantedHealthContext, withdrawnBodyProgress],
     today: structuredClone(studioToday),
+    setup: { awaiting_activation: false, first_day: false, held_client_invitation: null },
     clientCard: structuredClone(clientCard),
     clientTrainingProfile: structuredClone(clientTrainingProfile),
     clientExecutions: structuredClone(clientExecutions),
@@ -4041,11 +4022,6 @@ export function createStudioApiFixture(
      */
     organization: structuredClone(organizationWithSites),
     organizationRoles: organizationRoleCatalog,
-    organizationTypes: [
-      { code: 'professional_practice', name: 'Profesional independiente', description: null },
-      { code: 'gym', name: 'Gimnasio', description: null },
-      { code: 'studio', name: 'Estudio', description: null },
-    ],
     me: { profile: null, memberships: [] },
     preferences: { theme: null },
     preferencesOutcome: 'saved',
@@ -4194,6 +4170,22 @@ function defaultResponse(
   ) {
     if (fixture.today === null) return { status: 403, body: error('forbidden') }
     return { status: 200, body: fixture.today }
+  }
+  if (
+    request.method === 'GET' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/setup$/.test(request.path)
+  ) {
+    return { status: 200, body: fixture.setup }
+  }
+  if (
+    request.method === 'PUT' &&
+    /^\/studio\/v1\/organizations\/[^/]+\/held-client-invitation$/.test(request.path)
+  ) {
+    if (!fixture.setup.awaiting_activation) return { status: 409, body: error('conflict') }
+    const contact = String(objectValue(request.body).contact)
+    const held = { contact_hint: contact.replace(/^(.).*(?=@)/, '$1***') }
+    fixture.setup = { ...fixture.setup, held_client_invitation: held }
+    return { status: 200, body: held }
   }
   if (
     request.method === 'GET' &&
@@ -6960,20 +6952,6 @@ function defaultResponse(
       return { status: 400, body: error('invalid-request') }
     }
 
-    /*
-     * What `trg_organizations_before_update_type_transition` enforces, read off
-     * the migration rather than off the client's copy of the same table. Taking
-     * it from the client would make every test agree with itself: both halves
-     * could be wrong together and nothing would fail.
-     */
-    if (
-      typeof fields.type_code === 'string' &&
-      fields.type_code !== existing.type_code &&
-      !(MOCK_TYPE_TRANSITIONS[existing.type_code] ?? []).includes(fields.type_code)
-    ) {
-      return { status: 422, body: error('validation-failed') }
-    }
-
     Object.assign(existing, fields, { revision_number: existing.revision_number + 1 })
     return { status: 200, body: existing }
   }
@@ -6984,9 +6962,6 @@ function defaultResponse(
       body: fixture.organization,
       headers: { ETag: '"organization-v1"' },
     }
-  }
-  if (request.method === 'GET' && request.path === '/studio/v1/organization-types') {
-    return { status: 200, body: { items: fixture.organizationTypes } }
   }
   if (request.method === 'GET' && request.path === '/studio/v1/me') {
     return { status: 200, body: fixture.me }
@@ -7040,18 +7015,48 @@ function defaultResponse(
       },
     }
   }
-  if (request.method === 'POST' && request.path === '/studio/v1/organizations') {
+  if (request.method === 'POST' && request.path.endsWith('/eligibility-evidence')) {
     return {
-      status: 201,
+      status: 200,
       body: {
-        id: '01991600-5000-7000-8000-000000000001',
-        display_name: 'Nuevo espacio',
-        type_code: 'gym',
-        status: 'active',
-        membership_id: '01991600-5000-7000-8000-000000000002',
-        role: 'owner',
+        result: 'pass',
+        evaluated_at: new Date().toISOString(),
+        policy: {
+          code: 'adult_eligibility',
+          version: 1,
+          minimum_age: 18,
+          jurisdiction: 'CO',
+          evidence_kind: 'self_declaration',
+        },
       },
     }
+  }
+  if (request.method === 'POST' && request.path.endsWith('/completion')) {
+    fixture.session = { ...objectValue(fixture.session), registration_status: 'complete' }
+    return { status: 200, body: { registration_status: 'complete' } }
+  }
+  if (request.method === 'POST' && request.path === '/studio/v1/organizations') {
+    const { display_name, type_code } = objectValue(request.body)
+    const created = {
+      display_name,
+      type_code,
+      membership_id: '01991600-5000-7000-8000-000000000002',
+      // `OP-ORG-001`: whoever works alone is born a coach of their own space.
+      roles: type_code === 'professional_practice' ? ['owner', 'coach'] : ['owner'],
+    }
+    const id = '01991600-5000-7000-8000-000000000001'
+    fixture.memberships = [
+      {
+        ...created,
+        organization_id: id,
+        status: 'active',
+        joined_at: new Date().toISOString(),
+        ended_at: null,
+      },
+    ]
+    fixture.today = { ...structuredClone(studioTodayEmpty), organization_id: id }
+    fixture.setup = { awaiting_activation: true, first_day: true, held_client_invitation: null }
+    return { status: 201, body: { ...created, id } }
   }
   if (
     request.method === 'POST' &&

@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@allfitone/contracts": "workspace:*",
-    "@allfitone/react": "0.22.1",
+    "@allfitone/react": "0.23.0",
     "@allfitone/telemetry": "workspace:*",
     "@tanstack/react-query": "5.101.4",
     "date-fns": "^4.4.0",
@@ -25,6 +25,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@allfitone/notifications": "workspace:*",
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "1.62.1",
     "@types/react": "19.2.18",

@@ -54,7 +54,7 @@ export interface CreatedOrganization {
   membershipId: string
   displayName: string
   typeCode: OrganizationTypeCode
-  roles: Array<'owner'>
+  roles: OrganizationRoleCode[]
 }
 
 export interface OrganizationSite {
@@ -116,6 +116,14 @@ export interface OrganizationCommandResult<T> {
   replayed: boolean
 }
 
+/** How far a new organization is from its first client. */
+export interface OrganizationSetup {
+  awaitingActivation: boolean
+  /** No session template yet, and no client ever. */
+  firstDay: boolean
+  heldClientInvitation: { contactHint: string } | null
+}
+
 export interface OrganizationDatabase {
   listTypes(personId: string): Promise<OrganizationType[]>
   listMemberships(personId: string): Promise<StudioMembership[]>
@@ -138,6 +146,7 @@ export interface OrganizationDatabase {
     },
   ): Promise<CreatedOrganization>
   get(personId: string, organizationId: string, requestId: string): Promise<Organization>
+  readSetup(personId: string, organizationId: string): Promise<OrganizationSetup>
   update(
     input: OrganizationCommand & {
       personId: string

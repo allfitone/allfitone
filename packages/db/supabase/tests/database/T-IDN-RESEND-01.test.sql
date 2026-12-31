@@ -102,7 +102,7 @@ select set_config('app.actor_kind', 'person', true);
 select set_config('app.actor_person_id', '019af000-0000-7000-8000-000000000006', true);
 create temporary table resend_gym on commit drop as
 select * from organizations.create_organization(
-  '019af000-0000-7000-8000-000000000006', 'Reenvío Norte', 'studio', 'natural_person', 'Ignored',
+  '019af000-0000-7000-8000-000000000006', 'Reenvío Norte', 'gym', 'natural_person', 'Ignored',
   'd0000000-0000-4000-8000-000000000001', '019af000-0000-7000-8000-000000000301',
   decode(repeat('d1', 32), 'hex')
 );
@@ -110,7 +110,7 @@ select * from organizations.create_organization(
 select set_config('app.actor_person_id', '019af000-0000-7000-8000-000000000008', true);
 create temporary table other_gym on commit drop as
 select * from organizations.create_organization(
-  '019af000-0000-7000-8000-000000000008', 'Reenvío Sur', 'studio', 'natural_person', 'Ignored',
+  '019af000-0000-7000-8000-000000000008', 'Reenvío Sur', 'gym', 'natural_person', 'Ignored',
   'd0000000-0000-4000-8000-000000000002', '019af000-0000-7000-8000-000000000302',
   decode(repeat('d2', 32), 'hex')
 );

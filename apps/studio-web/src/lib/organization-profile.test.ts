@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  allowedTypeCodes,
   canManageOrganization,
   organizationChanges,
   organizationDraftErrors,
   organizationToDraft,
-  typeIsFixed,
 } from './organization-profile.js'
 import type { Organization, OrganizationRole } from './studio-api.js'
 
@@ -65,58 +63,14 @@ describe('who may change the organization', () => {
   })
 })
 
-/*
- * These mirror `organizations.organization_type_transitions`, seeded in
- * 20260817154245_studio_organization_team_core.sql and pinned row by row by
- * T-ORG-COMMANDS-01. If that test changes, these change with it.
- */
-describe('where a type may still move', () => {
-  test('a professional practice may become a gym or a studio', () => {
-    expect(allowedTypeCodes('professional_practice')).toEqual([
-      'professional_practice',
-      'gym',
-      'studio',
-    ])
-    expect(typeIsFixed('professional_practice')).toBe(false)
-  })
-
-  test('a gym and a studio have nowhere to go', () => {
-    expect(allowedTypeCodes('gym')).toEqual(['gym'])
-    expect(allowedTypeCodes('studio')).toEqual(['studio'])
-    expect(typeIsFixed('gym')).toBe(true)
-    expect(typeIsFixed('studio')).toBe(true)
-  })
-
-  /*
-   * The move is one way, and nothing in the table walks it back. A list that
-   * offered the origin again would promise an undo the trigger refuses.
-   */
-  test('nothing leads back to a professional practice', () => {
-    expect(allowedTypeCodes('gym')).not.toContain('professional_practice')
-    expect(allowedTypeCodes('studio')).not.toContain('professional_practice')
-  })
-
-  test('the current type is always offered, so the field can show itself', () => {
-    for (const code of ['professional_practice', 'gym', 'studio'] as const) {
-      expect(allowedTypeCodes(code)[0]).toBe(code)
-    }
-  })
-})
-
 describe('what the form refuses to send', () => {
   test('a name is required and blank space is not a name', () => {
-    expect(
-      organizationDraftErrors({ displayName: '', legalName: '', typeCode: 'gym' }).displayName,
-    ).toBeDefined()
-    expect(
-      organizationDraftErrors({ displayName: '   ', legalName: '', typeCode: 'gym' }).displayName,
-    ).toBeDefined()
+    expect(organizationDraftErrors({ displayName: '', legalName: '' }).displayName).toBeDefined()
+    expect(organizationDraftErrors({ displayName: '   ', legalName: '' }).displayName).toBeDefined()
   })
 
   test('a name is enough on its own: the legal name is optional', () => {
-    expect(
-      organizationDraftErrors({ displayName: 'Mi gimnasio', legalName: '', typeCode: 'gym' }),
-    ).toEqual({})
+    expect(organizationDraftErrors({ displayName: 'Mi gimnasio', legalName: '' })).toEqual({})
   })
 })
 
@@ -143,7 +97,6 @@ describe('what an edit actually sends', () => {
       organizationChanges(organization(), {
         displayName: '  Gimnasio Chapinero  ',
         legalName: ' Gimnasio Chapinero S.A.S. ',
-        typeCode: 'gym',
       }),
     ).toBeNull()
   })
@@ -153,7 +106,6 @@ describe('what an edit actually sends', () => {
       organizationChanges(organization(), {
         displayName: 'Gimnasio Chapinero Norte',
         legalName: 'Gimnasio Chapinero S.A.S.',
-        typeCode: 'gym',
       }),
     ).toEqual({ display_name: 'Gimnasio Chapinero Norte' })
   })
@@ -167,7 +119,6 @@ describe('what an edit actually sends', () => {
       organizationChanges(organization(), {
         displayName: 'Gimnasio Chapinero',
         legalName: '   ',
-        typeCode: 'gym',
       }),
     ).toEqual({ legal_name: null })
   })
@@ -177,32 +128,19 @@ describe('what an edit actually sends', () => {
       organizationChanges(organization({ legal_name: null }), {
         displayName: 'Gimnasio Chapinero',
         legalName: 'Chapinero S.A.S.',
-        typeCode: 'gym',
       }),
     ).toEqual({ legal_name: 'Chapinero S.A.S.' })
   })
 
-  test('a type change travels on its own', () => {
+  test('both at once', () => {
     expect(
-      organizationChanges(organization({ type_code: 'professional_practice' }), {
-        displayName: 'Gimnasio Chapinero',
-        legalName: 'Gimnasio Chapinero S.A.S.',
-        typeCode: 'studio',
-      }),
-    ).toEqual({ type_code: 'studio' })
-  })
-
-  test('all three at once', () => {
-    expect(
-      organizationChanges(organization({ type_code: 'professional_practice' }), {
+      organizationChanges(organization(), {
         displayName: 'Estudio Norte',
         legalName: 'Estudio Norte S.A.S.',
-        typeCode: 'studio',
       }),
     ).toEqual({
       display_name: 'Estudio Norte',
       legal_name: 'Estudio Norte S.A.S.',
-      type_code: 'studio',
     })
   })
 
@@ -211,7 +149,6 @@ describe('what an edit actually sends', () => {
       organizationChanges(organization({ legal_name: null }), {
         displayName: 'Gimnasio Chapinero',
         legalName: '',
-        typeCode: 'gym',
       }),
     ).toBeNull()
   })

@@ -8033,6 +8033,42 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     type: 'string',
     enum: ['pain', 'limitation', 'recovery'],
   },
+  HeldClientInvitation: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['contact_hint'],
+    properties: {
+      contact_hint: {
+        type: 'string',
+        description: 'The address masked, as every invitation shows it.',
+      },
+    },
+  },
+  HeldClientInvitationPut: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['channel', 'contact', 'scopes'],
+    properties: {
+      channel: {
+        type: 'string',
+        enum: ['email'],
+      },
+      contact: {
+        type: 'string',
+        format: 'email',
+        minLength: 3,
+        maxLength: 254,
+      },
+      scopes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 7,
+        items: {
+          $ref: '#/components/schemas/ClientInvitationScopeRequest',
+        },
+      },
+    },
+  },
   HistoricalAccessCase: {
     description:
       'One case and where it stands. `expired` is an open case whose time ran out: it reads nothing, whether or not anyone has closed it yet.',
@@ -13186,6 +13222,29 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  OrganizationSetup: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['awaiting_activation', 'first_day', 'held_client_invitation'],
+    properties: {
+      awaiting_activation: {
+        type: 'boolean',
+      },
+      first_day: {
+        type: 'boolean',
+      },
+      held_client_invitation: {
+        anyOf: [
+          {
+            $ref: '#/components/schemas/HeldClientInvitation',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+    },
+  },
   OrganizationSite: {
     type: 'object',
     additionalProperties: false,
@@ -13497,6 +13556,8 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
     },
   },
   OrganizationTypeCode: {
+    description:
+      'One person or a team. `gym` is every team, whatever it trains. `studio` is retired: no organization is created with it, and those that had it are `gym`.',
     type: 'string',
     enum: ['professional_practice', 'gym', 'studio'],
   },

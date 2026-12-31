@@ -145,7 +145,7 @@ export function ActivationForm({
   }
 
   return (
-    <StudioFrame step="identity">
+    <StudioFrame>
       <SetupPanel>
         <SetupPanelIntro>
           <SetupPanelEyebrow>Activación personal</SetupPanelEyebrow>

@@ -22,12 +22,13 @@ test('reads the organization and every site it operates from', async ({ page }) 
   // cached in the membership.
   await expect(page.getByRole('heading', { name: 'Organización', level: 1 })).toBeVisible()
 
-  // Scoped to the fact list: the sidebar carries the organization name and its
-  // type too, so an unscoped match finds the navigation rather than the screen.
+  // Scoped to the fact list: the sidebar carries the organization name too, so an
+  // unscoped match finds the navigation rather than the screen.
   const facts = page.locator('[data-organization-facts]')
   await expect(facts.getByText('Allfit Gym', { exact: true })).toBeVisible()
   await expect(facts.getByText('Allfit Gym SAS')).toBeVisible()
-  await expect(facts.getByText('Gimnasio')).toBeVisible()
+  // A gym, a studio or a club is called a team nowhere it does not need to be.
+  await expect(facts.getByText('Tipo', { exact: true })).toHaveCount(0)
 
   // A withdrawn site stays on the list. It is the only way to tell that the
   // organization once operated from there, and the count says so out loud.

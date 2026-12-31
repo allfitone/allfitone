@@ -10,7 +10,6 @@ export type StudioEntryContext = AllfitV1Schemas['StudioEntryContext']
 export type OnboardingAttempt = AllfitV1Schemas['StudioOnboardingAttempt']
 export type AdultEligibilityEvidence = AllfitV1Schemas['AdultEligibilityEvidence']
 export type Membership = AllfitV1Schemas['StudioMembership']
-export type OrganizationType = AllfitV1Schemas['OrganizationType']
 export type OrganizationCreate = AllfitV1Schemas['OrganizationCreate']
 export type OrganizationCreated = AllfitV1Schemas['OrganizationCreated']
 export type Completion = AllfitV1Schemas['StudioOnboardingCompletion']
@@ -41,6 +40,9 @@ export type InformationCategoryList = AllfitV1Schemas['CatalogInformationCategor
 export type InformationCategory = AllfitV1Schemas['CatalogInformationCategory']
 export type OfferableScope = AllfitV1Schemas['OfferableScope']
 export type ClientInvitationCreate = AllfitV1Schemas['ClientInvitationCreate']
+export type HeldClientInvitationPut = AllfitV1Schemas['HeldClientInvitationPut']
+export type HeldClientInvitation = AllfitV1Schemas['HeldClientInvitation']
+export type OrganizationSetup = AllfitV1Schemas['OrganizationSetup']
 export type ClientInvitation = AllfitV1Schemas['ClientInvitation']
 export type Program = AllfitV1Schemas['Program']
 export type ProgramPage = AllfitV1Schemas['ProgramPage']
@@ -318,12 +320,6 @@ export const studioApi = {
   memberships: (signal?: AbortSignal) =>
     request<AllfitV1Schemas['StudioMembershipList']>(
       '/studio/v1/me/memberships',
-      signal ? { signal } : {},
-    ),
-
-  organizationTypes: (signal?: AbortSignal) =>
-    request<AllfitV1Schemas['OrganizationTypeList']>(
-      '/studio/v1/organization-types',
       signal ? { signal } : {},
     ),
 
@@ -1891,6 +1887,31 @@ export const studioApi = {
       body: JSON.stringify(body),
     }),
 
+  /**
+   * `OP-REL-021`. Leaves one invitation ready while Allfit One reviews the organization;
+   * it goes out when the organization is activated. `409` once it no longer waits.
+   */
+  holdClientInvitation: (
+    organizationId: string,
+    body: HeldClientInvitationPut,
+    command: CommandHeaders,
+  ) =>
+    request<HeldClientInvitation>(
+      `/studio/v1/organizations/${organizationId}/held-client-invitation`,
+      {
+        method: 'PUT',
+        headers: commandHeaders(command),
+        body: JSON.stringify(body),
+      },
+    ),
+
+  /** `OP-ORG-027`. How far a new organization is from its first client. */
+  organizationSetup: (organizationId: string, signal?: AbortSignal) =>
+    request<OrganizationSetup>(
+      `/studio/v1/organizations/${organizationId}/setup`,
+      signal ? { signal } : {},
+    ),
+
   assignRelationshipHolder: (
     organizationId: string,
     relationshipId: string,
@@ -2385,11 +2406,19 @@ async function requestNoContent(path: string, init: RequestInit): Promise<void> 
   if (!response.ok) throw await responseError(response)
 }
 
+let answerFromMemory: ((path: string) => Response) | undefined
+
+/** For the window of the setup, whose document shows samples: from here on it reaches no server. */
+export function answerStudioApiFromMemory(answer: (path: string) => Response): void {
+  answerFromMemory = answer
+}
+
 async function fetchApi(
   path: string,
   init: RequestInit = {},
   telemetry: RequestTelemetryContext = {},
 ): Promise<Response> {
+  if (answerFromMemory) return answerFromMemory(path)
   const startedAt = performance.now()
   const method = requestMethod(init.method)
   const operation = studioOperation(path, method)

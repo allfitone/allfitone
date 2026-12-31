@@ -260,6 +260,26 @@ export function OrganizationContextBoundary({
   )
 }
 
+/** One organization that is already known and never checked: the window of the setup. */
+export function StaticOrganizationContext({
+  membership,
+  children,
+}: {
+  membership: Membership
+  children: ReactNode
+}) {
+  const value = useMemo<OrganizationContextValue>(
+    () => ({
+      current: membership,
+      memberships: [membership],
+      reload: () => undefined,
+      switchOrganization: () => undefined,
+    }),
+    [membership],
+  )
+  return <OrganizationContext value={value}>{children}</OrganizationContext>
+}
+
 export function useOrganizationContext(): OrganizationContextValue {
   const value = useContext(OrganizationContext)
   if (!value) throw new Error('useOrganizationContext requires OrganizationContextBoundary')

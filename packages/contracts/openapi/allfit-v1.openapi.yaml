@@ -5847,6 +5847,46 @@ paths:
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
+  /studio/v1/organizations/{organizationId}/setup:
+    get:
+      tags: [Studio Organizations]
+      operationId: getStudioOrganizationSetup
+      x-allfit-operation: OP-ORG-027
+      x-allfit-cache: private-no-store
+      summary: How far a new organization is from its first client
+      description: >-
+        What Studio's home needs on the first day. `awaiting_activation` says whether
+        Allfit still has to activate the organization, which takes no clients
+        meanwhile. `first_day` is true while it has no session template and has never
+        had a client.
+
+
+        `held_client_invitation` is the one `holdStudioClientInvitation` left ready,
+        for whoever left it and for whoever may see the whole directory; for anybody
+        else, and once it is sent, it is null.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      responses:
+        '200':
+          description: The state of the organization's first day
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationSetup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
   /studio/v1/organizations/{organizationId}/sites:
     post:
       tags: [Studio Organizations]
@@ -7184,7 +7224,8 @@ paths:
 
         TECH-403: an organization created in Studio takes no clients until Allfit
         activates it (`OP-ORG-026`), so inviting one answers `409` with
-        `organization-not-operating` and creates nothing.
+        `organization-not-operating` and creates nothing. It may leave one ready with
+        `holdStudioClientInvitation`.
 
 
         Reissuing the same offer to the same contact reuses the pending invitation
@@ -7264,6 +7305,64 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+
+  /studio/v1/organizations/{organizationId}/held-client-invitation:
+    put:
+      tags: [Studio Relationships]
+      operationId: holdStudioClientInvitation
+      x-allfit-operation: OP-REL-021
+      x-allfit-cache: no-store
+      summary: Leave the first client's invitation ready while the organization waits
+      description: >-
+        An organization created in Studio takes no clients until Allfit activates it
+        (`OP-ORG-026`). This keeps one invitation ready for that moment: nothing is
+        sent, nothing is an invitation yet, and activating turns it into a normal one
+        with its seven days counted from then.
+
+
+        An organization holds one, so a second request replaces the first. When the
+        organization no longer waits the answer is `409`: invite the person with
+        `createStudioClientInvitation`.
+
+
+        Activating re-checks what inviting checks. When whoever left it may no longer
+        invite, or no guest place is left, it is dropped instead of sent.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeldClientInvitationPut'
+      responses:
+        '200':
+          description: The invitation the organization holds
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeldClientInvitation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '503':
           $ref: '#/components/responses/UpstreamUnavailable'
 
@@ -26792,6 +26891,9 @@ components:
           type: string
           const: complete
     OrganizationTypeCode:
+      description: >-
+        One person or a team. `gym` is every team, whatever it trains. `studio` is
+        retired: no organization is created with it, and those that had it are `gym`.
       type: string
       enum: [professional_practice, gym, studio]
     OrganizationType:
@@ -26860,6 +26962,19 @@ components:
           items:
             type: string
             enum: [owner, admin, coach, staff]
+    OrganizationSetup:
+      type: object
+      additionalProperties: false
+      required: [awaiting_activation, first_day, held_client_invitation]
+      properties:
+        awaiting_activation:
+          type: boolean
+        first_day:
+          type: boolean
+        held_client_invitation:
+          anyOf:
+            - $ref: '#/components/schemas/HeldClientInvitation'
+            - type: 'null'
     OrganizationUpdate:
       type: object
       additionalProperties: false
@@ -27378,6 +27493,33 @@ components:
             $ref: '#/components/schemas/ClientInvitationScopeRequest'
         program:
           $ref: '#/components/schemas/ClientInvitationProgramRequest'
+    HeldClientInvitationPut:
+      type: object
+      additionalProperties: false
+      required: [channel, contact, scopes]
+      properties:
+        channel:
+          type: string
+          enum: [email]
+        contact:
+          type: string
+          format: email
+          minLength: 3
+          maxLength: 254
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/ClientInvitationScopeRequest'
+    HeldClientInvitation:
+      type: object
+      additionalProperties: false
+      required: [contact_hint]
+      properties:
+        contact_hint:
+          type: string
+          description: The address masked, as every invitation shows it.
     ClientInvitationProgramRequest:
       description: >-
         A first program for the person, answered by her on its own. Only a coach may

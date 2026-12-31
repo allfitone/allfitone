@@ -203,12 +203,17 @@ export function createOrganizationDatabase(): OrganizationDatabase {
           )
         `
           if (!row) throw new Error('PostgreSQL did not create the organization')
+          // Whoever works alone is born a coach too, so the roles are read, not assumed.
+          const [membership] = await transaction<{ roles: OrganizationRoleCode[] }[]>`
+            select roles from organizations.list_my_memberships(${input.personId}::uuid)
+            where membership_id = ${row.membership_id}::uuid
+          `
           return {
             id: row.organization_id,
             membershipId: row.membership_id,
             displayName: row.display_name,
             typeCode: row.type_code,
-            roles: [row.role_code],
+            roles: membership?.roles ?? [row.role_code],
           }
         }),
       )
@@ -223,6 +228,34 @@ export function createOrganizationDatabase(): OrganizationDatabase {
           `
           if (!row) throw new Error('PostgreSQL did not return the organization')
           return organizationFromJson(row.result)
+        }),
+      )
+    },
+
+    async readSetup(personId, organizationId) {
+      return measureStudioRequestPhase('business-db', () =>
+        sql.begin(async (transaction) => {
+          await setPersonActor(transaction, personId)
+          const [row] = await transaction<
+            {
+              result: {
+                awaiting_activation: boolean
+                first_day: boolean
+                held_client_invitation: { contact_hint: string } | null
+              }
+            }[]
+          >`
+            select organizations.read_studio_setup(
+              ${personId}::uuid, ${organizationId}::uuid
+            ) as result
+          `
+          if (!row) throw new Error('PostgreSQL did not return the organization setup')
+          const held = row.result.held_client_invitation
+          return {
+            awaitingActivation: row.result.awaiting_activation,
+            firstDay: row.result.first_day,
+            heldClientInvitation: held && { contactHint: held.contact_hint },
+          }
         }),
       )
     },

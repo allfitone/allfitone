@@ -27,6 +27,10 @@ describe('Studio organization registration boundary', () => {
         databaseCalls += 1
         throw new Error('must not be reached')
       },
+      readSetup: async () => {
+        databaseCalls += 1
+        throw new Error('must not be reached')
+      },
       get: async () => {
         databaseCalls += 1
         throw new Error('must not be reached')
@@ -72,7 +76,7 @@ describe('Studio organization registration boundary', () => {
     const accountOnlyActor = { accountId: 'account-without-person' }
     const command = {
       displayName: 'Unavailable',
-      typeCode: 'studio' as const,
+      typeCode: 'gym' as const,
       responsibleParty: { kind: 'natural_person' as const, name: 'Unavailable' },
       idempotencyKey: 'idempotency-key',
       commandId: 'command-id',

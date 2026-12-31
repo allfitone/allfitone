@@ -63,6 +63,9 @@ function invitations(overrides: Partial<ClientInvitationService> = {}): ClientIn
     issue: async () => {
       throw new Error('not used here')
     },
+    hold: async () => {
+      throw new Error('not used here')
+    },
     resolve: async () => ({
       id: '0199d000-0000-7000-8000-000000000031',
       intentId: INTENT,
