@@ -571,7 +571,7 @@ export function directoryOrganization(
     display_name: `Gimnasio ${directorySequence}`,
     legal_name: `Razón social ${directorySequence} S.A.S.`,
     type_code: 'gym',
-    type_name: 'Gimnasio',
+    type_name: 'Equipo',
     status,
     created_at: createdAt,
     claimed_at: status === 'active' || status === 'closed' ? createdAt : null,
@@ -851,7 +851,7 @@ export function organizationFileRecord(
       organization_id: `019a9200-0000-7000-8000-${suffix}`,
       display_name: `Ficha Norte ${fileSequence}`,
       type_code: 'gym',
-      type_name: 'Gimnasio',
+      type_name: 'Equipo',
       status: 'active',
       party_kind: 'legal_entity',
       legal_name: 'Norte Fitness SAS',
@@ -944,7 +944,7 @@ export function handoverRecord(
     organization_id: `019a7000-0000-7000-8000-${suffix}`,
     display_name: `Gimnasio entregado ${handoverSequence}`,
     type_code: 'gym',
-    type_name: 'Gimnasio',
+    type_name: 'Equipo',
     party_kind: 'legal_entity',
     legal_name: 'Entregado SAS',
     status: 'unclaimed',
@@ -4845,12 +4845,7 @@ async function routeOrganizationHandover(
     const record = handoverRecord({
       display_name: body.display_name.trim(),
       type_code: body.type_code as HandoverRecordFixture['type_code'],
-      type_name:
-        body.type_code === 'studio'
-          ? 'Estudio'
-          : body.type_code === 'gym'
-            ? 'Gimnasio'
-            : 'Profesional independiente',
+      type_name: body.type_code === 'gym' ? 'Equipo' : 'Profesional independiente',
       party_kind: partyKind,
       legal_name: partyKind === 'legal_entity' ? legalName : null,
       created_at: new Date().toISOString(),
