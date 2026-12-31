@@ -13,6 +13,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { activeMembership, createStudioApiFixture, installStudioApiMock } from './studio-api-mock'
 
+/** The steps of the setup, as the Design System marks them. */
+const SETUP_PROGRESS = '[data-slot="setup-progress"]'
+
 declare global {
   interface Window {
     __loadingStageSeen?: boolean
@@ -35,7 +38,7 @@ test.describe('server-rendered first paint', () => {
   test('does not announce a setup step it has not resolved', async ({ page }) => {
     await page.goto('/es')
 
-    await expect(page.locator('[data-studio-progress]')).toHaveCount(0)
+    await expect(page.locator(SETUP_PROGRESS)).toHaveCount(0)
   })
 
   // The landing is public, so it has nothing to wait for. Its way in points at
@@ -80,10 +83,12 @@ test('the setup progress appears once the step is actually known', async ({ page
   await page.goto('/app')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-  // The space setup screen does know where the person is, so it says so. This
-  // is the other half: the rule is "do not claim what you do not know", not
-  // "never show progress".
-  await expect(page.locator('[data-studio-progress]')).toHaveCount(1)
+  // The setup does know where the person is, so it says so. This is the other
+  // half: the rule is "do not claim what you do not know", not "never show progress".
+  await expect(page.locator(SETUP_PROGRESS)).toHaveCount(1)
+  await expect(page.locator(SETUP_PROGRESS).locator('[aria-current="step"]')).toContainText(
+    'Tu trabajo',
+  )
 })
 
 /**
@@ -160,5 +165,5 @@ test('consulting an invitation is not step one of onboarding', async ({ page }) 
   await page.goto(`/invitations#token=${'A'.repeat(43)}`)
 
   await expect(page.getByText('Consultando la invitación…')).toBeVisible()
-  await expect(page.locator('[data-studio-progress]')).toHaveCount(0)
+  await expect(page.locator(SETUP_PROGRESS)).toHaveCount(0)
 })
