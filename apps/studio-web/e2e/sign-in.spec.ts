@@ -163,6 +163,51 @@ test('the screen speaks English at /en/sign-in', async ({ page }) => {
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
 })
 
+for (const [screen, spanish, english] of [
+  ['sign-in', 'Entra a Studio', 'Sign in to Studio'],
+  ['sign-up', 'Crea tu cuenta', 'Create your account'],
+  ['password-reset', 'Recupera tu contraseña', 'Reset your password'],
+] as const) {
+  test(`the language switch keeps the person on /${screen}`, async ({ page }) => {
+    await installStudioApiMock(page, signInFixture())
+    await page.goto(`/es/${screen}`)
+    await expect(page.getByRole('heading', { level: 1, name: spanish })).toBeVisible()
+    const languages = page.getByRole('group', { name: 'Idioma' })
+    await expect(languages.getByRole('button', { name: 'Español' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await languages.getByRole('button', { name: 'English' }).click()
+
+    await expect(page).toHaveURL(`/en/${screen}`)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByRole('heading', { level: 1, name: english })).toBeVisible()
+
+    await page
+      .getByRole('group', { name: 'Language' })
+      .getByRole('button', { name: 'Español' })
+      .click()
+    await expect(page).toHaveURL(`/es/${screen}`)
+  })
+}
+
+// The longest title of the three, in the narrowest and the widest two-column card.
+for (const width of [901, 1440]) {
+  test(`at ${String(width)}px the language switch stays above the title`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await installStudioApiMock(page, signInFixture())
+    await page.goto('/en/sign-up')
+
+    const title = await page
+      .getByRole('heading', { level: 1, name: 'Create your account' })
+      .boundingBox()
+    const languages = await page.getByRole('group', { name: 'Language' }).boundingBox()
+    if (!title || !languages) throw new Error('The title or the switch is not on screen')
+    expect(languages.y + languages.height).toBeLessThanOrEqual(title.y)
+  })
+}
+
 test('the illustrative windows are hidden from assistive technology', async ({ page }) => {
   await installStudioApiMock(page, signInFixture())
   await page.goto('/es/sign-in')
@@ -183,5 +228,18 @@ test.describe('on a phone', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow).toBeLessThanOrEqual(0)
+  })
+
+  test('the language switch sits beside the logo without touching it', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await installStudioApiMock(page, signInFixture())
+    await page.goto('/es/sign-in')
+
+    const languages = page.getByRole('group', { name: 'Idioma' })
+    await expect(languages).toBeInViewport({ ratio: 1 })
+    const box = await languages.boundingBox()
+    const logo = await page.getByRole('link', { name: 'Allfit Studio, inicio' }).boundingBox()
+    if (!box || !logo) throw new Error('The switch or the logo is not on screen')
+    expect(box.x).toBeGreaterThan(logo.x + logo.width)
   })
 })

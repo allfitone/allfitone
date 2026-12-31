@@ -23,6 +23,12 @@ export function isLandingPath(pathname: string): boolean {
   return LOCALES.some((locale) => pathname === `/${locale}`)
 }
 
+/** The same page in another language. An address that has none opens that language's landing. */
+export function pathInLocale(pathname: string, locale: Locale): string {
+  const [, current = '', ...rest] = pathname.split('/')
+  return isLocale(current) ? ['', locale, ...rest].join('/') : `/${locale}`
+}
+
 /** The sign-in screen in one language. Its segment is named in English, like every route. */
 export function signInPath(locale: Locale): string {
   return `/${locale}/sign-in`

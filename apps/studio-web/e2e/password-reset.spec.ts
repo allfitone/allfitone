@@ -24,12 +24,15 @@ test('the link is asked for and the answer never says whether the account exists
   const fixture = resetFixture()
   await installStudioApiMock(page, fixture)
   await page.goto('/es/password-reset')
+  await expect(page.getByRole('group', { name: 'Idioma' })).toBeVisible()
 
   await page.getByLabel('Correo', { exact: true }).fill(' entrenadora@estudio.co ')
   await page.getByRole('button', { name: 'Enviar enlace' }).click()
 
   const status = page.getByRole('status').filter({ hasText: 'Revisa tu correo' })
   await expect(status).toContainText('Si ese correo tiene una cuenta')
+  // The other language would open an empty form and hide that the link was sent.
+  await expect(page.getByRole('group', { name: 'Idioma' })).toHaveCount(0)
   const post = fixture.requests.find((request) => request.path === RESETS)
   expect(post?.search).toBe('')
   expect(post?.body).toEqual({ email: 'entrenadora@estudio.co' })

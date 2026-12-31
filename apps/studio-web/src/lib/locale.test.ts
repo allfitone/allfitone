@@ -4,6 +4,7 @@ import {
   isLandingPath,
   isPublicEntryPath,
   passwordResetPath,
+  pathInLocale,
   signInPath,
   signUpPath,
 } from './locale'
@@ -37,6 +38,24 @@ describe('signUpPath and passwordResetPath', () => {
     expect(signUpPath('en')).toBe('/en/sign-up')
     expect(passwordResetPath('es')).toBe('/es/password-reset')
     expect(passwordResetPath('en')).toBe('/en/password-reset')
+  })
+})
+
+describe('pathInLocale', () => {
+  test('the same page in the other language', () => {
+    expect(pathInLocale('/es', 'en')).toBe('/en')
+    expect(pathInLocale('/es/sign-in', 'en')).toBe('/en/sign-in')
+    expect(pathInLocale('/en/password-reset', 'es')).toBe('/es/password-reset')
+    expect(pathInLocale('/es/sign-up', 'es')).toBe('/es/sign-up')
+  })
+
+  test('only the language segment changes', () => {
+    expect(pathInLocale('/es/es', 'en')).toBe('/en/es')
+  })
+
+  test('an address without a language opens the landing', () => {
+    expect(pathInLocale('/', 'en')).toBe('/en')
+    expect(pathInLocale('/app', 'en')).toBe('/en')
   })
 })
 

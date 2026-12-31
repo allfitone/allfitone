@@ -4549,6 +4549,7 @@ td [data-client-program-session-started] {
 }
 
 [data-sign-in-shell] {
+  position: relative;
   display: grid;
   grid-template-columns: 1.06fr 0.94fr;
   /* Never taller than the window: the page's padding and the bezel come off first. */
@@ -4919,6 +4920,26 @@ td [data-client-program-session-started] {
   font-variant-numeric: tabular-nums;
 }
 
+/* The language, in the card's top corner: beside the form, or over the panel on a phone. */
+[data-sign-in-language] {
+  position: absolute;
+  top: var(--afo-space-5);
+  right: var(--afo-space-5);
+  z-index: 3;
+}
+
+/* As compact as the landing's own switch. */
+[data-sign-in-language] [data-sl-language] {
+  gap: 2px;
+  padding: 2px;
+}
+
+[data-sign-in-language] [data-sl-language-item] {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px var(--afo-space-2);
+}
+
 /* The form side. */
 [data-sign-in-form-side] {
   position: relative;
@@ -4926,7 +4947,8 @@ td [data-client-program-session-started] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--afo-space-10) 56px;
+  /* The room above is the language's, so a long title never runs under it. */
+  padding: var(--afo-space-16) 56px var(--afo-space-10);
 }
 
 [data-sign-in-legal] a:focus-visible {
@@ -5291,6 +5313,12 @@ td [data-client-program-session-started] {
     max-width: 9ch;
     margin: 20px 0 0;
     font-size: 30px;
+  }
+
+  /* On the logo's line, at the panel's own margin. */
+  [data-sign-in-language] {
+    top: 22px;
+    right: 30px;
   }
 
   /* Narrower windows, so the scaled drawing ends inside the panel on a phone. */

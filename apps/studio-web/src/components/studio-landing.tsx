@@ -23,7 +23,6 @@ import {
   SiteFooterPartnerLegal,
   SiteFooterPartnerText,
 } from '@allfitone/react/components/site-shell'
-import { ToggleGroup, ToggleGroupItem } from '@allfitone/react/components/toggle-group'
 import { ExternalIcon, ForwardIcon, FoundationIcon } from '@allfitone/react/icons'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -31,6 +30,7 @@ import { Suspense, useEffect, useState, type MouseEvent } from 'react'
 
 import type { Dictionary } from '@/content'
 import { openAnalyticsPreferences } from './analytics-controls'
+import { LanguageSwitch } from './language-switch'
 import { StudioLaptop } from './studio-laptop'
 import { StudioPrivacy } from './studio-privacy'
 import { StudioQuestions } from './studio-questions'
@@ -224,31 +224,6 @@ function ReturnNotice({ copy }: { copy: Dictionary }) {
     )
   }
   return null
-}
-
-function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
-  const router = useRouter()
-  return (
-    <ToggleGroup
-      data-sl-language
-      aria-label={label}
-      value={[locale]}
-      onValueChange={(value) => {
-        const next: unknown = value[0]
-        // Keeps the visitor on the same section in the other language.
-        if (typeof next === 'string' && isLocale(next) && next !== locale) {
-          router.push(`/${next}${window.location.hash}`)
-        }
-      }}
-    >
-      <ToggleGroupItem data-sl-language-item value="es" aria-label="Español" lang="es">
-        ES
-      </ToggleGroupItem>
-      <ToggleGroupItem data-sl-language-item value="en" aria-label="English" lang="en">
-        EN
-      </ToggleGroupItem>
-    </ToggleGroup>
-  )
 }
 
 function Navbar({ locale, copy }: { locale: Locale; copy: Dictionary }) {
