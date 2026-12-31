@@ -25,6 +25,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@allfitone/notifications": "workspace:*",
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "1.62.1",
     "@types/react": "19.2.18",

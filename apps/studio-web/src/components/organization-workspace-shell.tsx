@@ -45,8 +45,16 @@ import { useOrganizationContext } from './organization-context'
 import { resolveWorkspaceRoute } from '@/lib/organization-navigation'
 import { useAccountTheme } from '@/lib/use-studio-theme'
 
-export function OrganizationWorkspaceShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
+export function OrganizationWorkspaceShell({
+  pathname: shown,
+  children,
+}: {
+  /** The screen on show when the address does not say it, as in the window of the setup. */
+  pathname?: string
+  children: ReactNode
+}) {
+  const address = usePathname()
+  const pathname = shown ?? address
   const { current } = useOrganizationContext()
   const basePath = `/organizations/${current.organization_id}`
   const route = resolveWorkspaceRoute(pathname, current.organization_id)

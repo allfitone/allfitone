@@ -20,8 +20,10 @@ import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { FirstDay, OnTheWay } from './first-day'
 import { useOrganizationContext } from './organization-context'
 import { clientInitials } from '@/lib/client-directory'
+import { canManageContent } from '@/lib/organization-content'
 import { organizationRoleName } from '@/lib/team-directory'
 import type {
   StudioToday,
@@ -31,7 +33,12 @@ import type {
   TodayTerminationRequests,
   TodayTraining,
 } from '@/lib/studio-api'
-import { isStudioForbidden, todayQueryOptions } from '@/lib/studio-query'
+import {
+  isStudioForbidden,
+  organizationRolesQueryOptions,
+  organizationSetupQueryOptions,
+  todayQueryOptions,
+} from '@/lib/studio-query'
 import {
   activeClients,
   adherenceWeeks,
@@ -96,12 +103,22 @@ export function OrganizationWorkspace() {
   const { current } = useOrganizationContext()
   const organizationId = current.organization_id
   const query = useQuery(todayQueryOptions(organizationId))
+  // A read that fails is a space that already started: the home stays as it always was.
+  const setupQuery = useQuery(organizationSetupQueryOptions(organizationId))
+  const setup = setupQuery.data
+  const rolesQuery = useQuery({
+    ...organizationRolesQueryOptions(organizationId),
+    enabled: setup?.first_day === true,
+  })
 
-  if (query.isPending) return <LoadingPanel />
+  if (query.isPending || setupQuery.isPending || rolesQuery.isLoading) return <LoadingPanel />
   if (isStudioForbidden(query.error)) return <DeniedPanel />
   if (!query.data) return <FailurePanel onRetry={() => void query.refetch()} />
 
   const today = query.data
+  if (setup?.first_day && canManageContent(current.roles, rolesQuery.data?.items)) {
+    return <FirstDay setup={setup} today={today} />
+  }
   const groups = noticeGroups(today.notices)
   const pending = [...groups.waiting, ...groups.next].reduce(
     (sum, kind) => sum + (today.notices[kind]?.count ?? 0),
@@ -135,6 +152,8 @@ export function OrganizationWorkspace() {
       </header>
 
       <TodayMetrics today={today} />
+
+      {setup?.awaiting_activation ? <OnTheWay setup={setup} today={today} /> : null}
 
       <section data-today-inbox aria-labelledby="today-inbox-heading">
         <div data-today-inbox-head>

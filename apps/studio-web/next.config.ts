@@ -15,7 +15,14 @@ const nextConfig: NextConfig = {
   experimental: { globalNotFound: true },
   async headers() {
     const noStore = [{ key: 'Cache-Control', value: 'private, no-store, max-age=0' }]
-    return [{ source: '/organizations/:path*', headers: noStore }]
+    return [
+      { source: '/organizations/:path*', headers: noStore },
+      // The window of the setup is a page made to be framed, by Studio and nobody else.
+      {
+        source: '/setup/preview',
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }],
+      },
+    ]
   },
 }
 

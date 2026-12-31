@@ -71,13 +71,14 @@ const ROOT_KEY = ['studio'] as const
 
 export const studioQueryKeys = {
   all: ROOT_KEY,
-  organizationTypes: () => [...ROOT_KEY, 'organization-types'] as const,
   me: () => [...ROOT_KEY, 'me'] as const,
   preferences: () => [...ROOT_KEY, 'me', 'preferences'] as const,
   professionalSpecialties: () => [...ROOT_KEY, 'catalog', 'professional-specialties'] as const,
   professionalCredentialTypes: () =>
     [...ROOT_KEY, 'catalog', 'professional-credential-types'] as const,
   organization: (organizationId: string) => [...ROOT_KEY, 'organization', organizationId] as const,
+  organizationSetup: (organizationId: string) =>
+    [...ROOT_KEY, 'organization', organizationId, 'setup'] as const,
   organizationRoles: (organizationId: string) =>
     [...ROOT_KEY, 'organization', organizationId, 'roles'] as const,
   organizationMembershipsRoot: (organizationId: string) =>
@@ -491,6 +492,20 @@ export function isStudioNotFound(error: unknown): boolean {
   return error instanceof StudioApiError && error.status === 404
 }
 
+/**
+ * How far a new organization is from its first client. Read again on every visit to
+ * Inicio: Allfit One activates the organization, so nothing here would hear of it.
+ */
+export function organizationSetupQueryOptions(organizationId: string) {
+  return queryOptions({
+    queryKey: studioQueryKeys.organizationSetup(organizationId),
+    queryFn: ({ signal }) => studioApi.organizationSetup(organizationId, signal),
+    staleTime: 0,
+    // Inicio waits for this and goes on without it, so a failure is not worth the wait.
+    retry: false,
+  })
+}
+
 export function organizationQueryOptions(organizationId: string) {
   return queryOptions({
     queryKey: studioQueryKeys.organization(organizationId),
@@ -853,14 +868,6 @@ export function relationshipHistoryQueryOptions(
     initialPageParam: null as string | null,
     getNextPageParam: nextPageCursor,
     staleTime: STUDIO_TEAM_STALE_TIME_MS,
-  })
-}
-
-export function organizationTypesQueryOptions() {
-  return queryOptions({
-    queryKey: studioQueryKeys.organizationTypes(),
-    queryFn: ({ signal }) => studioApi.organizationTypes(signal),
-    staleTime: STUDIO_CATALOG_STALE_TIME_MS,
   })
 }
 

@@ -4,13 +4,14 @@
  * check and the Design System contract.
  *
  * A screen is what a person can be looking at, not a route. Most of these live
- * as states of a machine inside one route — `/` alone renders nine of them — so
+ * as states of a machine inside one route — `/app` alone renders them all — so
  * counting `page.tsx` files undercounts the surface an audit has to cover.
  *
  * Kept in one place so a new screen is declared once and every sweep picks it
  * up, rather than three lists drifting apart.
  */
 import { typed } from './day-field'
+import { chooseWork, createSpace, nameSpace, newcomer, presentYourself } from './setup-steps'
 import { expect, type Page } from '@playwright/test'
 
 import {
@@ -39,7 +40,6 @@ import {
   publishedTemplate,
   unpublishedTemplate,
   professionalCredential,
-  professionalPracticeOrganization,
   endedRelationshipState,
   professionalProfile,
   holderMembership,
@@ -682,6 +682,7 @@ const invitationPresentation = {
 interface InvitationOptions {
   stallResolve?: boolean
   registrationIncomplete?: boolean
+  attemptExpired?: boolean
   resolve?: { status: number; body: unknown }
   decision?: { status: number; body: unknown }
   decisionOutcome?: 'accepted' | 'rejected'
@@ -702,7 +703,7 @@ const ownershipPresentation = {
   organization: {
     id: activeMembership.organization_id,
     display_name: activeMembership.display_name,
-    type_name: 'Gimnasio',
+    type_name: 'Equipo',
     party_kind: 'legal_entity',
     legal_name: 'Norte Fitness SAS',
     site_name: 'Sede Principal',
@@ -730,6 +731,19 @@ function invitationFixture(options: InvitationOptions = {}): StudioApiFixture {
         // here before the page will ask about it.
         if (options.ownership) return { status: 404, body: error('not-found') }
         return options.resolve ?? { status: 200, body: invitationPresentation }
+      }
+      if (options.attemptExpired && request.path === '/studio/v1/onboarding-attempts') {
+        return {
+          status: 201,
+          body: {
+            id: '01991600-4000-7000-8000-000000000001',
+            status: 'open',
+            eligibility_status: 'unknown',
+            expires_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+            terms_version: 'platform_terms_v1',
+            privacy_notice_version: 'privacy_notice_v1',
+          },
+        }
       }
       if (request.path === '/studio/v1/ownership-invitations/resolve') {
         return { status: 200, body: ownershipPresentation }
@@ -773,7 +787,7 @@ function invitationFixture(options: InvitationOptions = {}): StudioApiFixture {
 }
 
 export const SCREENS: Screen[] = [
-  // --- `/app` · StudioEntry renders nine screens through one state machine ----
+  // --- `/app` · StudioEntry renders them all through one state machine ------
   {
     stories: 'entry · resolving the account',
     path: '/app',
@@ -831,125 +845,78 @@ export const SCREENS: Screen[] = [
     fixture: () => createStudioApiFixture({ signedOut: true }),
   },
   {
-    stories: 'entry · personal activation',
+    stories: 'setup · how do you work',
     path: '/app',
-    fixture: () =>
-      createStudioApiFixture({
-        session: {
-          authenticated: true,
-          registration_status: 'registration_incomplete',
-          identity: { given_name: 'Ada', family_name: 'Lovelace' },
-          analytics: { distinct_id: TEST_ANALYTICS_ID },
-        },
-      }),
+    fixture: newcomer,
   },
   {
-    // The link outlives its window. The form stays on screen with its submit
-    // disabled, so the person can read why nothing they type will be accepted.
-    stories: 'entry · the activation window closed',
+    // What a person meets on their very first visit: the question and the privacy
+    // notice at once, in a scene that is exactly as tall as the window.
+    stories: 'setup · how do you work, with the consent panel open',
     path: '/app',
-    fixture: () =>
-      createStudioApiFixture({
-        session: {
-          authenticated: true,
-          registration_status: 'registration_incomplete',
-          identity: { given_name: 'Ada', family_name: 'Lovelace' },
-          analytics: { distinct_id: TEST_ANALYTICS_ID },
-        },
-        intercept: (request) =>
-          request.method === 'POST' && request.path === '/studio/v1/onboarding-attempts'
-            ? {
-                status: 201,
-                body: {
-                  id: '01991600-4000-7000-8000-000000000001',
-                  status: 'open',
-                  eligibility_status: 'unknown',
-                  expires_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-                  terms_version: 'platform_terms_v1',
-                  privacy_notice_version: 'privacy_notice_v1',
-                },
-              }
-            : undefined,
-      }),
-    settled: async (page) => {
-      await settledByHeading(page)
-      await expect(page.getByText('La activación venció')).toBeVisible()
+    fixture: newcomer,
+    consent: 'undecided',
+  },
+  {
+    stories: 'setup · name the space of a coach alone',
+    path: '/app',
+    fixture: newcomer,
+    reveal: (page) => chooseWork(page, 'solo'),
+  },
+  {
+    // A team may belong to a company, whose legal name is a field of its own.
+    stories: 'setup · name the space of a team',
+    path: '/app',
+    fixture: newcomer,
+    reveal: async (page) => {
+      await chooseWork(page, 'team')
+      await nameSpace(page, 'Box Norte', 'Box Norte S.A.S.')
     },
   },
   {
-    // The waiting panel checks on demand rather than polling, so its failure is
-    // the only one in the product a person provokes by pressing a button.
-    stories: 'entry · the membership check did not finish',
+    stories: 'setup · who you are, with every answer missing',
     path: '/app',
-    fixture: () =>
-      createStudioApiFixture({
-        intercept: (request) =>
-          request.method === 'GET' && request.path === '/studio/v1/me/memberships'
-            ? { status: 503, body: error('upstream-unavailable') }
-            : undefined,
-      }),
+    fixture: newcomer,
     reveal: async (page) => {
-      await page.getByRole('button', { name: /Esperar una invitación/ }).click()
-      await page.getByRole('button', { name: 'Comprobar de nuevo' }).click()
-      await expect(page.getByText('La comprobación no terminó')).toBeVisible()
+      await chooseWork(page, 'solo')
+      await nameSpace(page, 'Laura Coach')
+      await page.getByRole('button', { name: 'Continuar' }).click()
+      await createSpace(page)
+      await expect(page.getByText('Marca las tres para seguir.')).toBeVisible()
     },
   },
   {
-    stories: 'HU-007 · how do you work today',
+    stories: 'setup · invite your first client',
     path: '/app',
-    fixture: createStudioApiFixture,
-  },
-  {
-    stories: 'HU-007 · name your independent space',
-    path: '/app',
-    fixture: createStudioApiFixture,
+    fixture: newcomer,
     reveal: async (page) => {
-      await page.getByRole('button', { name: /Trabajo por mi cuenta/ }).click()
-      await expect(page.getByLabel('Nombre visible')).toBeVisible()
+      await chooseWork(page, 'solo')
+      await nameSpace(page, 'Laura Coach')
+      await presentYourself(page)
+      await createSpace(page)
+      await expect(page.getByLabel('Correo de tu cliente')).toBeVisible()
     },
   },
   {
-    // The team choice leads somewhere else entirely: a type selector, a radio
-    // group and a conditional field the independent form never renders.
-    stories: 'HU-007 · name your team space',
+    stories: 'setup · add your first coach',
     path: '/app',
-    fixture: createStudioApiFixture,
+    fixture: newcomer,
     reveal: async (page) => {
-      await page.getByRole('button', { name: /Tengo un equipo o centro/ }).click()
-      await expect(page.getByLabel('Nombre visible')).toBeVisible()
+      await chooseWork(page, 'team')
+      await nameSpace(page, 'Box Norte')
+      await presentYourself(page)
+      await createSpace(page)
+      await expect(page.getByLabel('Correo del coach')).toBeVisible()
     },
   },
   {
-    // Choosing an entity reveals a required field the natural-person path never
-    // shows, so this is a screen of its own rather than the same one toggled.
-    stories: 'HU-007 · name your team space for an entity',
+    stories: 'setup · waiting for a team, which has not arrived',
     path: '/app',
     fixture: createStudioApiFixture,
     reveal: async (page) => {
-      await page.getByRole('button', { name: /Tengo un equipo o centro/ }).click()
-      await page.getByRole('radio', { name: 'Entidad' }).click()
-      await expect(page.getByLabel('Nombre legal de la entidad')).toBeVisible()
-    },
-  },
-  {
-    stories: 'HU-007 · the space is ready',
-    path: '/app',
-    fixture: createStudioApiFixture,
-    reveal: async (page) => {
-      await page.getByRole('button', { name: /Trabajo por mi cuenta/ }).click()
-      await page.getByLabel('Nombre visible').fill('Estudio de Ada')
-      await page.getByRole('button', { name: 'Crear mi espacio' }).click()
-      await expect(
-        page.getByRole('heading', { level: 1, name: /Tu espacio está listo/ }),
-      ).toBeVisible()
-    },
-  },
-  {
-    stories: 'entry · waiting for an invitation',
-    path: '/app',
-    fixture: createStudioApiFixture,
-    reveal: async (page) => {
-      await page.getByRole('button', { name: /Esperar una invitación/ }).click()
+      await page.getByRole('button', { name: 'Me va a invitar un equipo' }).click()
+      await page.getByRole('button', { name: 'Ya acepté la invitación' }).click()
+      await expect(page.getByText('Todavía no estás en ningún equipo.')).toBeVisible()
     },
   },
   {
@@ -1004,6 +971,17 @@ export const SCREENS: Screen[] = [
     stories: 'invitation · activate the identity first',
     path: invitationWithToken,
     fixture: () => invitationFixture({ registrationIncomplete: true }),
+  },
+  {
+    // The attempt outlived its window. The form stays on screen with its submit
+    // disabled, so the person can read why nothing they type will be accepted.
+    stories: 'invitation · the activation window closed',
+    path: invitationWithToken,
+    fixture: () => invitationFixture({ registrationIncomplete: true, attemptExpired: true }),
+    settled: async (page) => {
+      await settledByHeading(page)
+      await expect(page.getByText('La activación venció')).toBeVisible()
+    },
   },
   {
     stories: 'HU-085 · the invitation is no longer available',
@@ -1099,6 +1077,40 @@ export const SCREENS: Screen[] = [
     path: workspace,
     fixture: memberOfTwo,
     settled: settledByToday,
+  },
+  {
+    // Before the first session: one thing to do, and what is already on its way.
+    stories: 'HU-081 · the first day of a space',
+    path: workspace,
+    fixture: () =>
+      createStudioApiFixture({
+        memberships: [{ ...activeMembership, type_code: 'professional_practice' }],
+        today: studioTodayEmpty,
+        setup: {
+          awaiting_activation: true,
+          first_day: true,
+          held_client_invitation: { contact_hint: 'c***@example.com' },
+        },
+      }),
+    settled: async (page) => {
+      await expect(page.getByText('Invitación lista para c***@example.com')).toBeVisible()
+    },
+  },
+  {
+    // The first session exists and Allfit One still reviews the space: the usual
+    // home, with what is on its way over it. Its one dialog is open here.
+    stories: 'HU-081 · leave the first invitation while the space is reviewed',
+    path: workspace,
+    fixture: () =>
+      createStudioApiFixture({
+        memberships: [{ ...activeMembership, type_code: 'professional_practice' }],
+        today: studioTodayEmpty,
+        setup: { awaiting_activation: true, first_day: false, held_client_invitation: null },
+      }),
+    reveal: async (page) => {
+      await page.getByRole('button', { name: 'Invitar', exact: true }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    },
   },
   {
     /*
@@ -4282,30 +4294,6 @@ export const SCREENS: Screen[] = [
     viewport: MOBILE,
     settled: async (page) => {
       await expect(page.getByLabel('Nombre')).toHaveValue('Allfit Gym')
-    },
-  },
-  {
-    // A gym has no transition out, so the type reads as a settled value with its
-    // reason — a different shape from the field below.
-    stories: 'HU-008 · a type that cannot change',
-    path: `${workspace}/organization/edit`,
-    fixture: () => createStudioApiFixture({ memberships: [activeMembership] }),
-    settled: async (page) => {
-      await expect(page.getByText('El tipo ya no se puede cambiar desde aquí')).toBeVisible()
-    },
-  },
-  {
-    // The one organization that can still become something else, so the only
-    // state in which the type is a control at all.
-    stories: 'HU-008 · a type that can still move',
-    path: `${workspace}/organization/edit`,
-    fixture: () =>
-      createStudioApiFixture({
-        memberships: [activeMembership],
-        organization: structuredClone(professionalPracticeOrganization),
-      }),
-    settled: async (page) => {
-      await expect(page.getByRole('combobox')).toBeVisible()
     },
   },
   {

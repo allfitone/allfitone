@@ -1,53 +1,54 @@
 /**
- * The open consent bar floats over the bottom edge, and the page gains room at
- * its end so nothing under the bar is out of reach. That room must not turn a
- * screen that fits the window into one that scrolls: the setup frame is already
- * at least as tall as the window, so room added below it was pure scroll, and
- * «Tu espacio está listo» scrolled into an empty band under its own panel.
+ * The open consent bar floats over the bottom edge, and the page gains room at its end
+ * so nothing under the bar is out of reach. The setup is exactly as tall as the window,
+ * so on a desktop that room comes from its column of questions and never from the page.
  */
 import { expect, test, type Page } from '@playwright/test'
 
-import { createStudioApiFixture, installStudioApiMock } from './studio-api-mock'
+import { chooseWork, nameSpace, newcomer, presentYourself } from './setup-steps'
+import { installStudioApiMock } from './studio-api-mock'
 
-// Tall enough that the ready step fits with the bar open over it.
-const ROOMY = { width: 1440, height: 1200 }
+async function openLongestQuestion(page: Page) {
+  await installStudioApiMock(page, newcomer(), { consent: 'undecided' })
+  await page.goto('/app')
+  await expect(page.getByText('Analítica opcional')).toBeVisible()
+  await chooseWork(page, 'solo')
+  await nameSpace(page, 'Laura Coach')
+  await presentYourself(page)
+}
 
-async function verticalScroll(page: Page): Promise<number> {
-  return page.evaluate(
+/** Whether the last way out of the question can be brought clear of the bar. */
+async function backClearsTheBar(page: Page): Promise<boolean> {
+  const back = page.getByRole('button', { name: 'Atrás' })
+  await page.locator('[data-setup-ask]').evaluate((ask) => {
+    ask.scrollTo({ top: ask.scrollHeight })
+    window.scrollTo({ top: document.documentElement.scrollHeight })
+  })
+  const [backBox, barBox] = await Promise.all([
+    back.boundingBox(),
+    page.locator('[data-analytics-panel]').boundingBox(),
+  ])
+  return Boolean(backBox && barBox && backBox.y + backBox.height <= barBox.y)
+}
+
+test('the open consent bar does not make the setup scroll on a desktop', async ({ page }) => {
+  await openLongestQuestion(page)
+
+  const spill = await page.evaluate(
     () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
   )
-}
-
-async function openReadyStep(page: Page) {
-  await page.setViewportSize(ROOMY)
-  await installStudioApiMock(page, createStudioApiFixture(), { consent: 'undecided' })
-  await page.goto('/app')
-  await page.getByRole('button', { name: /Trabajo por mi cuenta/ }).click()
-  await page.getByLabel('Nombre visible').fill('Estudio de Ada')
-  await page.getByRole('button', { name: 'Crear mi espacio' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: /Tu espacio está listo/ })).toBeVisible()
-  await expect(page.getByText('Analítica opcional')).toBeVisible()
-}
-
-test('the open consent bar does not make a setup step that fits scroll', async ({ page }) => {
-  await openReadyStep(page)
-
-  expect(await verticalScroll(page)).toBeLessThanOrEqual(0)
+  expect(spill).toBeLessThanOrEqual(0)
 })
 
-test('the setup step still ends clear of the open consent bar', async ({ page }) => {
-  await openReadyStep(page)
+for (const { name, viewport } of [
+  { name: 'a desktop', viewport: { width: 1440, height: 900 } },
+  { name: 'a short laptop', viewport: { width: 1280, height: 620 } },
+  { name: 'a phone', viewport: { width: 390, height: 844 } },
+]) {
+  test(`every answer stays within reach of the bar on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await openLongestQuestion(page)
 
-  const enter = page.getByRole('button', { name: 'Entrar al workspace' })
-  const bar = page.locator('[data-analytics-panel]')
-  const panel = page.locator('[data-slot="setup-panel"]')
-  const [panelBox, barBox, enterBox] = await Promise.all([
-    panel.boundingBox(),
-    bar.boundingBox(),
-    enter.boundingBox(),
-  ])
-  expect(panelBox && barBox && enterBox).toBeTruthy()
-  if (!panelBox || !barBox || !enterBox) return
-  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(barBox.y)
-  expect(enterBox.y + enterBox.height).toBeLessThanOrEqual(barBox.y)
-})
+    expect(await backClearsTheBar(page)).toBe(true)
+  })
+}
