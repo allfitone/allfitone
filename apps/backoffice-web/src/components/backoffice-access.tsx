@@ -14,7 +14,7 @@ import {
   AccessPanelTitle,
   AccessShell,
 } from '@allfitone/react/components/access-shell'
-import { Alert, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@allfitone/react/components/alert'
 import { Button } from '@allfitone/react/components/button'
 import {
   Card,
@@ -63,7 +63,6 @@ import {
   newBackofficeCommand,
   type BackofficeAuthenticationAttempt,
   type BackofficeCommand,
-  type BackofficeLogoutReason,
   type BackofficeSession,
 } from '@/lib/backoffice-api'
 import {
@@ -74,12 +73,19 @@ import {
   readBackofficeSessionActivity,
   sessionDeadline,
   writeBackofficeSessionActivity,
-  type BackofficeSessionEndReason,
+  type EndedBackofficeSession,
 } from '@/lib/session-activity'
+import {
+  closeAttemptDelays,
+  endedByInactivity,
+  sessionEndNotice,
+  takeSessionEnd,
+  type SessionEndNotice,
+} from '@/lib/session-end'
 
 type ViewState =
   | { kind: 'checking' }
-  | { kind: 'login'; notice?: 'expired' | 'disabled' }
+  | { kind: 'login'; unfinished: boolean; notice?: SessionEndNotice }
   | { kind: 'enrollment'; attempt: BackofficeAuthenticationAttempt }
   | { kind: 'challenge'; attempt: BackofficeAuthenticationAttempt }
   | { kind: 'reset' }
@@ -87,14 +93,10 @@ type ViewState =
   // A confirmed session is handed to Inicio, whose gate keeps it from then on.
   | { kind: 'entering' }
   | { kind: 'unavailable' }
-  | {
-      kind: 'recovery'
-      reason: BackofficeSessionEndReason
-      busy: boolean
-      retryable: boolean
-    }
+  // A session that ended without the API confirming it; the screen finishes it by itself.
+  | { kind: 'closing' }
 
-type RetryResolution = 'attempt-open' | 'expired' | 'recovery' | 'authenticated'
+type RetryResolution = 'attempt-open' | 'expired' | 'unavailable' | 'authenticated'
 
 const DATE_FORMAT = new Intl.DateTimeFormat('es-CO', {
   dateStyle: 'medium',
@@ -107,6 +109,9 @@ export function BackofficeAccess() {
   const surfaceRef = useRef<HTMLDivElement>(null)
   const immediateCoverRef = useRef<HTMLDivElement>(null)
   const lifecycleGenerationRef = useRef(0)
+  /** The ended session still open at the API: nobody signs in here until it is closed. */
+  const pendingCloseRef = useRef<EndedBackofficeSession | undefined>(undefined)
+  const noticeRef = useRef<SessionEndNotice | undefined>(undefined)
   const router = useRouter()
 
   const commit = useCallback((next: ViewState): void => {
@@ -119,23 +124,75 @@ export function BackofficeAccess() {
     immediateCoverRef.current?.removeAttribute('hidden')
   }, [])
 
+  const showSignIn = useCallback(
+    (fallback?: SessionEndNotice): void => {
+      if (pendingCloseRef.current) {
+        commit({ kind: 'login', unfinished: true })
+        return
+      }
+      const notice = noticeRef.current ?? fallback
+      noticeRef.current = undefined
+      commit({ kind: 'login', unfinished: false, ...(notice ? { notice } : {}) })
+    },
+    [commit],
+  )
+
+  const closePending = useCallback(async (): Promise<void> => {
+    const pending = pendingCloseRef.current
+    if (!pending) return
+    await backofficeApi.logout('recovery')
+    // Another tab may have opened a session meanwhile, and its record must stand.
+    if (pendingCloseRef.current !== pending) return
+    writeBackofficeSessionActivity({ ...pending, confirmedAt: Date.now() })
+    pendingCloseRef.current = undefined
+  }, [])
+
+  const finishClose = useCallback(
+    async (ended: EndedBackofficeSession): Promise<void> => {
+      const generation = ++lifecycleGenerationRef.current
+      pendingCloseRef.current = ended
+      coverImmediately()
+      commit({ kind: 'closing' })
+      for (const delay of closeAttemptDelays(ended)) {
+        await new Promise((resolve) => window.setTimeout(resolve, delay))
+        if (generation !== lifecycleGenerationRef.current) return
+        const closed = await closePending().then(
+          () => true,
+          () => false,
+        )
+        if (generation !== lifecycleGenerationRef.current) return
+        if (closed) break
+      }
+      showSignIn(sessionEndNotice(ended.reason, false))
+    },
+    [closePending, commit, coverImmediately, showSignIn],
+  )
+
   const acceptSession = useCallback(
-    (session: BackofficeSession): boolean => {
+    (session: BackofficeSession): void => {
       const activity = activeSessionActivity({
         inactivityExpiresAt: session.inactivity_expires_at,
         absoluteExpiresAt: session.absolute_expires_at,
       })
       if (!Number.isFinite(sessionDeadline(activity))) {
-        commit({ kind: 'recovery', reason: 'unknown', busy: false, retryable: true })
-        return false
+        // A session whose end cannot be told is not entered: it is closed.
+        const ended: EndedBackofficeSession = {
+          version: 1,
+          status: 'ended',
+          endedAt: Date.now(),
+          reason: 'unknown',
+        }
+        writeBackofficeSessionActivity(ended)
+        void finishClose(ended)
+        return
       }
+      noticeRef.current = undefined
       writeBackofficeSessionActivity(activity)
       commit({ kind: 'entering' })
       // Replaced, not pushed: Back from Inicio would only land here and be sent on again.
       router.replace('/panel')
-      return true
     },
-    [commit, router],
+    [commit, finishClose, router],
   )
 
   const commitAttempt = useCallback(
@@ -143,7 +200,7 @@ export function BackofficeAccess() {
       clearBackofficeSessionActivity()
       if (attempt.next === 'totp-enrollment') {
         if (!attempt.enrollment) {
-          commit({ kind: 'recovery', reason: 'unknown', busy: false, retryable: true })
+          showSignIn('expired')
           return
         }
         commit({ kind: 'enrollment', attempt })
@@ -151,12 +208,13 @@ export function BackofficeAccess() {
       }
       commit({ kind: 'challenge', attempt })
     },
-    [commit],
+    [commit, showSignIn],
   )
 
   const bootstrap = useCallback(
     async (useImmediateCover = false): Promise<void> => {
       const generation = ++lifecycleGenerationRef.current
+      pendingCloseRef.current = undefined
       if (useImmediateCover) coverImmediately()
       commit({ kind: 'checking' })
       const [sessionResult, attemptResult] = await Promise.allSettled([
@@ -166,85 +224,37 @@ export function BackofficeAccess() {
       if (generation !== lifecycleGenerationRef.current) return
 
       const stored = readBackofficeSessionActivity()
-      if (sessionResult.status === 'fulfilled') {
-        if (stored?.status === 'ended') {
-          commit({
-            kind: 'recovery',
-            reason: stored.reason,
-            busy: false,
-            retryable: false,
-          })
+      const closed = sessionResult.status === 'rejected' && isStatus(sessionResult.reason, 401)
+      if (stored?.status === 'ended') {
+        if (!closed) {
+          void finishClose(stored)
           return
         }
+        clearBackofficeSessionActivity()
+        showSignIn(sessionEndNotice(stored.reason, false))
+        return
+      }
+      if (sessionResult.status === 'fulfilled') {
         acceptSession(sessionResult.value)
         return
       }
-      if (!isStatus(sessionResult.reason, 401)) {
-        if (stored) {
-          commit({
-            kind: 'recovery',
-            reason: stored.status === 'ended' ? stored.reason : 'unknown',
-            busy: false,
-            retryable: true,
-          })
-        } else {
-          commit({ kind: 'unavailable' })
-        }
-        return
-      }
-      if (stored?.status === 'ended') {
-        clearBackofficeSessionActivity()
-        commit({ kind: 'login' })
+      if (!closed) {
+        commit({ kind: 'unavailable' })
         return
       }
       if (attemptResult.status === 'fulfilled') {
         commitAttempt(attemptResult.value)
         return
       }
-      if (isStatus(attemptResult.reason, 401)) {
+      if (stored) {
         clearBackofficeSessionActivity()
-        commit({ kind: 'login' })
+        showSignIn(endedByInactivity(stored) ? 'inactivity' : 'expired')
         return
       }
-      if (stored?.status === 'active') {
-        clearBackofficeSessionActivity()
-        commit({ kind: 'login', notice: 'expired' })
-      } else {
-        commit({ kind: 'unavailable' })
-      }
+      if (isStatus(attemptResult.reason, 401)) showSignIn()
+      else commit({ kind: 'unavailable' })
     },
-    [acceptSession, commit, commitAttempt, coverImmediately],
-  )
-
-  const completeLogout = useCallback(
-    async (reason: BackofficeLogoutReason): Promise<void> => {
-      const generation = ++lifecycleGenerationRef.current
-      const localReason = logoutLocalReason(reason)
-      coverImmediately()
-      writeBackofficeSessionActivity({
-        version: 1,
-        status: 'ended',
-        endedAt: Date.now(),
-        reason: localReason,
-      })
-      commit({ kind: 'recovery', reason: localReason, busy: true, retryable: false })
-      try {
-        await backofficeApi.logout(reason)
-        if (generation !== lifecycleGenerationRef.current) return
-        writeBackofficeSessionActivity({
-          version: 1,
-          status: 'ended',
-          endedAt: Date.now(),
-          reason: localReason,
-          confirmedAt: Date.now(),
-        })
-        commit({ kind: 'login' })
-      } catch {
-        if (generation !== lifecycleGenerationRef.current) return
-        commit({ kind: 'recovery', reason: localReason, busy: false, retryable: true })
-      }
-    },
-    [commit, coverImmediately],
+    [acceptSession, commit, commitAttempt, coverImmediately, finishClose, showSignIn],
   )
 
   useLayoutEffect(() => {
@@ -253,6 +263,7 @@ export function BackofficeAccess() {
   }, [view])
 
   useEffect(() => {
+    noticeRef.current ??= takeSessionEnd()
     void bootstrap()
     return () => {
       lifecycleGenerationRef.current += 1
@@ -264,13 +275,16 @@ export function BackofficeAccess() {
       if (event.key !== backofficeSessionStorageKey) return
       const stored = parseBackofficeSessionActivity(event.newValue)
       if (stored?.status === 'ended') {
-        lifecycleGenerationRef.current += 1
-        coverImmediately()
-        if (stored.confirmedAt !== undefined) {
-          commit({ kind: 'login' })
-        } else {
-          commit({ kind: 'recovery', reason: stored.reason, busy: false, retryable: true })
+        if (stored.confirmedAt === undefined) {
+          void finishClose(stored)
+          return
         }
+        // Already signed out here: the news is for the tabs still waiting on that close.
+        if (viewRef.current.kind === 'login' && !viewRef.current.unfinished) return
+        lifecycleGenerationRef.current += 1
+        pendingCloseRef.current = undefined
+        coverImmediately()
+        showSignIn(sessionEndNotice(stored.reason, true))
         return
       }
       // A session another tab opened is checked here, then handed to Inicio like ours.
@@ -280,13 +294,17 @@ export function BackofficeAccess() {
 
     window.addEventListener('storage', synchronize)
     return () => window.removeEventListener('storage', synchronize)
-  }, [bootstrap, commit, coverImmediately])
+  }, [bootstrap, coverImmediately, finishClose, showSignIn])
+
+  function retryClose(): void {
+    if (pendingCloseRef.current) void finishClose(pendingCloseRef.current)
+  }
 
   return (
     <>
       <div ref={immediateCoverRef} hidden data-backoffice-immediate-cover>
         <AccessFrame>
-          <CheckingPanel protecting />
+          <CheckingPanel />
         </AccessFrame>
       </div>
       <div ref={surfaceRef} data-backoffice-surface>
@@ -296,7 +314,10 @@ export function BackofficeAccess() {
           ) : view.kind === 'login' ? (
             <LoginPanel
               {...(view.notice ? { notice: view.notice } : {})}
+              unfinished={view.unfinished}
               onAttempt={commitAttempt}
+              onBeforeSignIn={closePending}
+              onRetryClose={retryClose}
               onReset={() => commit({ kind: 'reset' })}
             />
           ) : view.kind === 'enrollment' || view.kind === 'challenge' ? (
@@ -304,30 +325,22 @@ export function BackofficeAccess() {
               attempt={view.attempt}
               onAttempt={commitAttempt}
               onAuthenticated={acceptSession}
-              onExpired={() => commit({ kind: 'login', notice: 'expired' })}
-              onRecovery={() =>
-                commit({ kind: 'recovery', reason: 'unknown', busy: false, retryable: true })
-              }
+              onExpired={() => showSignIn('expired')}
+              onUnavailable={() => commit({ kind: 'unavailable' })}
             />
           ) : view.kind === 'reset' ? (
             <PasswordResetPanel
-              onCancel={() => commit({ kind: 'login' })}
+              onCancel={() => showSignIn()}
               onSent={() => commit({ kind: 'reset-sent' })}
             />
           ) : view.kind === 'reset-sent' ? (
-            <PasswordResetSentPanel onDone={() => commit({ kind: 'login' })} />
+            <PasswordResetSentPanel onDone={() => showSignIn()} />
           ) : view.kind === 'entering' ? (
             <EnteringPanel />
           ) : view.kind === 'unavailable' ? (
             <UnavailablePanel onRetry={() => void bootstrap()} />
           ) : (
-            <RecoveryPanel
-              busy={view.busy}
-              reason={view.reason}
-              retryable={view.retryable}
-              onComplete={() => void completeLogout('recovery')}
-              onRetry={() => void bootstrap(true)}
-            />
+            <ClosingPanel />
           )}
         </AccessFrame>
       </div>
@@ -374,33 +387,52 @@ function AccessFrame({ children }: { children: ReactNode }) {
   )
 }
 
-function CheckingPanel({ protecting = false }: { protecting?: boolean }) {
+function CheckingPanel() {
   return (
     <Panel
       eyebrow="Verificación de acceso"
-      title={protecting ? 'Protegiendo sesión.' : 'Comprobando sesión.'}
-      description={
-        protecting
-          ? 'El contenido interno permanece desmontado mientras aseguramos el cierre.'
-          : 'Estamos comprobando si este navegador conserva una sesión o un desafío pendiente.'
-      }
+      title="Comprobando sesión."
+      description="Estamos comprobando si este navegador conserva una sesión o un desafío pendiente."
     >
       <Alert icon={<Spinner label="Comprobando acceso" />} live="polite">
-        <AlertTitle>{protecting ? 'Contenido protegido' : 'Verificación en curso'}</AlertTitle>
+        <AlertTitle>Verificación en curso</AlertTitle>
         <AlertDescription>No cierres esta pestaña.</AlertDescription>
       </Alert>
     </Panel>
   )
 }
 
+/** Asks nothing: it stands only while the session that ended is closed. */
+function ClosingPanel() {
+  return (
+    <Panel title="Cerrando tu sesión.">
+      <Alert icon={<Spinner label="Cerrando sesión" />} live="polite">
+        <AlertTitle>No cierres esta pestaña.</AlertTitle>
+      </Alert>
+    </Panel>
+  )
+}
+
+const SESSION_END_REASON = {
+  inactivity: 'Tu sesión terminó por inactividad.',
+  elsewhere: 'Cerraste la sesión en otra pestaña.',
+} as const
+
 function LoginPanel({
   notice,
+  unfinished,
   onAttempt,
+  onBeforeSignIn,
   onReset,
+  onRetryClose,
 }: {
-  notice?: 'expired' | 'disabled'
+  notice?: SessionEndNotice
+  unfinished: boolean
   onAttempt: (attempt: BackofficeAuthenticationAttempt) => void
+  /** Closes the earlier session first; it rejects while that one is still open. */
+  onBeforeSignIn: () => Promise<void>
   onReset: () => void
+  onRetryClose: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -416,6 +448,7 @@ function LoginPanel({
     setBusy(true)
     setError(undefined)
     try {
+      await onBeforeSignIn()
       const attempt = await backofficeApi.password(email.trim(), password)
       onAttempt(attempt)
     } catch (caught) {
@@ -438,7 +471,26 @@ function LoginPanel({
   }
 
   return (
-    <Panel title="Identifica tu acceso.">
+    <Panel
+      title="Identifica tu acceso."
+      {...(notice && notice !== 'expired' ? { description: SESSION_END_REASON[notice] } : {})}
+    >
+      {unfinished ? (
+        <Alert live="polite" variant="warning">
+          <AlertTitle>No pudimos cerrar tu sesión anterior.</AlertTitle>
+          <AlertAction>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={onRetryClose}
+            >
+              Reintentar
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : null}
       {notice === 'expired' ? (
         <Alert live="polite" variant="warning">
           <AlertTitle>El acceso anterior terminó</AlertTitle>
@@ -503,13 +555,14 @@ function TotpPanel({
   onAttempt,
   onAuthenticated,
   onExpired,
-  onRecovery,
+  onUnavailable,
 }: {
   attempt: BackofficeAuthenticationAttempt
   onAttempt: (attempt: BackofficeAuthenticationAttempt) => void
-  onAuthenticated: (session: BackofficeSession) => boolean
+  onAuthenticated: (session: BackofficeSession) => void
   onExpired: () => void
-  onRecovery: () => void
+  /** Nothing answered: the screen checks the session again before the code is repeated. */
+  onUnavailable: () => void
 }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -538,8 +591,8 @@ function TotpPanel({
       return 'authenticated'
     } catch (sessionError) {
       if (!isStatus(sessionError, 401)) {
-        onRecovery()
-        return 'recovery'
+        onUnavailable()
+        return 'unavailable'
       }
     }
     try {
@@ -551,8 +604,8 @@ function TotpPanel({
         onExpired()
         return 'expired'
       }
-      onRecovery()
-      return 'recovery'
+      onUnavailable()
+      return 'unavailable'
     }
   }
 
@@ -582,7 +635,7 @@ function TotpPanel({
           setError('El código no fue válido. Usa el código actual de tu autenticador.')
         } catch (attemptError) {
           if (isStatus(attemptError, 401)) onExpired()
-          else onRecovery()
+          else onUnavailable()
         }
       } else if (caught instanceof BackofficeApiError && caught.status === 409) {
         pendingOperationRef.current = undefined
@@ -818,54 +871,6 @@ function EnteringPanel() {
   )
 }
 
-function RecoveryPanel({
-  busy,
-  reason,
-  retryable,
-  onComplete,
-  onRetry,
-}: {
-  busy: boolean
-  reason: BackofficeSessionEndReason
-  retryable: boolean
-  onComplete: () => void
-  onRetry: () => void
-}) {
-  return (
-    <Panel
-      eyebrow="Sesión protegida"
-      title="Tu sesión está protegida."
-      description={
-        reason === 'inactivity'
-          ? 'El tiempo de inactividad terminó. Completa el cierre antes de volver a autenticarte.'
-          : 'No mostraremos información interna hasta confirmar el estado seguro de la sesión.'
-      }
-    >
-      <Alert live="polite" variant="warning">
-        <AlertTitle>{busy ? 'Completando cierre' : 'Contenido interno desmontado'}</AlertTitle>
-        <AlertDescription>
-          {busy
-            ? 'Estamos revocando la sesión local y su vínculo externo.'
-            : 'Puedes completar el cierre o volver a comprobar el servicio.'}
-        </AlertDescription>
-      </Alert>
-      <AccessPanelAction>
-        <Button type="button" disabled={busy} onClick={onComplete}>
-          {busy ? <Spinner label="Completando cierre" /> : null}
-          {busy ? 'Completando…' : 'Completar cierre'}
-        </Button>
-      </AccessPanelAction>
-      {retryable ? (
-        <AccessPanelAction>
-          <Button type="button" variant="outline" disabled={busy} onClick={onRetry}>
-            Reintentar
-          </Button>
-        </AccessPanelAction>
-      ) : null}
-    </Panel>
-  )
-}
-
 function UnavailablePanel({ onRetry }: { onRetry: () => void }) {
   return (
     <Panel
@@ -876,8 +881,7 @@ function UnavailablePanel({ onRetry }: { onRetry: () => void }) {
       <Alert live="polite" variant="warning">
         <AlertTitle>El servicio no respondió</AlertTitle>
         <AlertDescription>
-          Comprueba que la API esté disponible y vuelve a intentarlo. No necesitas cerrar ninguna
-          sesión.
+          Comprueba que la API esté disponible y vuelve a intentarlo.
         </AlertDescription>
       </Alert>
       <AccessPanelAction>
@@ -941,11 +945,6 @@ function useRateLimit(): { remainingSeconds: number; start: (duration?: number) 
 
 function isStatus(error: unknown, status: number): boolean {
   return error instanceof BackofficeApiError && error.status === status
-}
-
-function logoutLocalReason(reason: BackofficeLogoutReason): BackofficeSessionEndReason {
-  if (reason === 'manual' || reason === 'inactivity') return reason
-  return 'unknown'
 }
 
 function formatDate(value: string): string {

@@ -95,6 +95,7 @@ export interface BackofficeCommand {
 }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+const LOGOUT_TIMEOUT_MS = 8_000
 
 export class BackofficeApiError extends Error {
   constructor(
@@ -143,6 +144,8 @@ export const backofficeApi = {
     requestVoid('/backoffice/v1/auth/logout', {
       method: 'POST',
       body: JSON.stringify({ reason }),
+      // A silent API must not hold the close: whoever asked for it retries instead.
+      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
     }),
 
   platformRoles: (cursor?: string, signal?: AbortSignal) =>
