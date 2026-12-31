@@ -4,27 +4,30 @@ const STORAGE_KEY = 'allfit-backoffice-session:v1'
 
 export type BackofficeSessionEndReason = 'manual' | 'inactivity' | 'unknown'
 
-export type BackofficeSessionActivity =
-  | {
-      version: 1
-      status: 'active'
-      lastVerifiedAt: number
-      inactivityExpiresAt: number
-      absoluteExpiresAt: number
-    }
-  | {
-      version: 1
-      status: 'ended'
-      endedAt: number
-      reason: BackofficeSessionEndReason
-      confirmedAt?: number
-    }
+export interface ActiveBackofficeSession {
+  version: 1
+  status: 'active'
+  lastVerifiedAt: number
+  inactivityExpiresAt: number
+  absoluteExpiresAt: number
+}
+
+export interface EndedBackofficeSession {
+  version: 1
+  status: 'ended'
+  endedAt: number
+  reason: BackofficeSessionEndReason
+  /** Absent until the API answers, which is what makes a close unfinished. */
+  confirmedAt?: number
+}
+
+export type BackofficeSessionActivity = ActiveBackofficeSession | EndedBackofficeSession
 
 export function activeSessionActivity(input: {
   inactivityExpiresAt: string
   absoluteExpiresAt: string
   verifiedAt?: number
-}): Extract<BackofficeSessionActivity, { status: 'active' }> {
+}): ActiveBackofficeSession {
   return {
     version: 1,
     status: 'active',
@@ -34,9 +37,7 @@ export function activeSessionActivity(input: {
   }
 }
 
-export function sessionDeadline(
-  record: Extract<BackofficeSessionActivity, { status: 'active' }>,
-): number {
+export function sessionDeadline(record: ActiveBackofficeSession): number {
   return Math.min(record.inactivityExpiresAt, record.absoluteExpiresAt)
 }
 

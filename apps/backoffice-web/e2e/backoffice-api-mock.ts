@@ -15,7 +15,8 @@ export interface BackofficeFixture {
   passwordOutcome?: 'challenge' | 'enrollment' | 'unauthenticated' | 'disabled' | 'rate-limited'
   totpOutcome?: 'success' | 'invalid' | 'network-lost-after-success' | 'rate-limited'
   invalidTotpCount?: number
-  logoutFails?: boolean
+  /** `true` loses one sign-out; `always` keeps losing them until a test clears it. */
+  logoutFails?: boolean | 'always'
   sessionUnavailable?: boolean
   platformAccess?: PlatformAccessFixture
   resultContracts?: ResultContractFixture
@@ -2432,7 +2433,7 @@ export async function mockBackofficeApi(
     }
     if (request.method === 'POST' && request.path === '/backoffice/v1/auth/logout') {
       if (fixture.logoutFails) {
-        fixture.logoutFails = false
+        if (fixture.logoutFails !== 'always') fixture.logoutFails = false
         await route.abort('failed')
         return
       }

@@ -11,8 +11,8 @@
  * learns the new deadline by asking.
  *
  * Ending unmounts the screen synchronously, before anything is awaited, and then hands
- * the browser to the access screen, which owns every recovery path: an end that the
- * API never confirmed is left in storage for it to finish.
+ * the browser to the access screen, which finishes by itself any end the API never
+ * confirmed and says why the operator is there.
  *
  * This is presentation, not authorization: the API re-resolves the session and the
  * duty on every request. What it protects is what is already on screen.
@@ -35,7 +35,14 @@ import {
   readBackofficeSessionActivity,
   sessionDeadline,
   writeBackofficeSessionActivity,
+  type BackofficeSessionEndReason,
 } from '@/lib/session-activity'
+import {
+  endedByInactivity,
+  rememberSessionEnd,
+  sessionEndNotice,
+  type SessionEndNotice,
+} from '@/lib/session-end'
 
 export function BackofficeSessionGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<BackofficeSession | null>(null)
@@ -43,8 +50,9 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
   const lastHeartbeatRef = useRef(0)
   const heartbeatInFlightRef = useRef(false)
 
-  const leave = useCallback((): void => {
+  const leave = useCallback((notice?: SessionEndNotice): void => {
     endingRef.current = true
+    rememberSessionEnd(notice)
     flushSync(() => setSession(null))
     window.location.assign('/')
   }, [])
@@ -52,14 +60,16 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
   // A 401 is the API saying the session is over; every other tab learns it from storage.
   const leaveEnded = useCallback((): void => {
     const now = Date.now()
+    const held = readBackofficeSessionActivity()
+    const reason = held?.status === 'active' && endedByInactivity(held) ? 'inactivity' : 'unknown'
     writeBackofficeSessionActivity({
       version: 1,
       status: 'ended',
       endedAt: now,
       confirmedAt: now,
-      reason: 'unknown',
+      reason,
     })
-    leave()
+    leave(sessionEndNotice(reason, false))
   }, [leave])
 
   const accept = useCallback(
@@ -80,13 +90,15 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
     [leave],
   )
 
-  const end = useCallback(async (reason: 'manual' | 'inactivity'): Promise<void> => {
+  const end = useCallback(async (reason: BackofficeSessionEndReason): Promise<void> => {
     if (endingRef.current) return
     endingRef.current = true
     writeBackofficeSessionActivity({ version: 1, status: 'ended', endedAt: Date.now(), reason })
+    rememberSessionEnd(sessionEndNotice(reason, false))
     flushSync(() => setSession(null))
     try {
-      await backofficeApi.logout(reason)
+      // The API knows a deadline only as inactivity; the twelve-hour limit is told apart here.
+      await backofficeApi.logout(reason === 'manual' ? 'manual' : 'inactivity')
       const now = Date.now()
       writeBackofficeSessionActivity({
         version: 1,
@@ -96,7 +108,7 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
         confirmedAt: now,
       })
     } catch {
-      // The unconfirmed end stays in storage; the access screen offers to complete it.
+      // The unconfirmed end stays in storage; the access screen completes it.
     } finally {
       window.location.assign('/')
     }
@@ -136,7 +148,7 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
       if (event.key !== backofficeSessionStorageKey) return
       const stored = parseBackofficeSessionActivity(event.newValue)
       if (stored?.status === 'ended') {
-        if (!endingRef.current) leave()
+        if (!endingRef.current) leave(sessionEndNotice(stored.reason, true))
         return
       }
       if (stored?.status !== 'active') return
@@ -171,17 +183,14 @@ export function BackofficeSessionGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session) return
-    const deadline = sessionDeadline(
-      activeSessionActivity({
-        inactivityExpiresAt: session.inactivity_expires_at,
-        absoluteExpiresAt: session.absolute_expires_at,
-      }),
-    )
+    const activity = activeSessionActivity({
+      inactivityExpiresAt: session.inactivity_expires_at,
+      absoluteExpiresAt: session.absolute_expires_at,
+    })
+    const deadline = sessionDeadline(activity)
+    const reason = endedByInactivity(activity, deadline) ? 'inactivity' : 'unknown'
     // Always through a timer, so ending never flushes a render from inside this effect.
-    const timeout = window.setTimeout(
-      () => void end('inactivity'),
-      Math.max(0, deadline - Date.now()),
-    )
+    const timeout = window.setTimeout(() => void end(reason), Math.max(0, deadline - Date.now()))
     return () => window.clearTimeout(timeout)
   }, [end, session])
 
