@@ -80,7 +80,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native'
 import { ApiError } from '../../../src/client'
 import type { MovementDetail, MuscleTerm } from '../../../src/client/content'
 import { createSpaceContentFlow } from '../../../src/client/content-transport'
-import { litSlugsFor } from '../../../src/client/exercise-catalogue'
+import { litSlugsFor, PICTURE_SOURCE } from '../../../src/client/exercise-catalogue'
 import { addsToRoutine, FROM_SESSION, offerExercisePick } from '../../../src/client/exercise-pick'
 import { INERT_SLUGS, type BodySide } from '../../../src/client/focus-form'
 import { BodyFigure, faceShowing } from '../../../src/components/body-figure'
@@ -88,9 +88,6 @@ import { useText } from '../../../src/i18n/use-text'
 import { RetryAlert } from '../../../src/components/retry-alert'
 import { useSessionEnded } from '../../../src/components/session-ended-frame'
 import { useRetry } from '../../../src/components/use-retry'
-
-/** Owed while the source is what it is. See the NOTICE beside the curation. */
-const PICTURE_SOURCE = 'ExerciseDB · provisional'
 
 /**
  * The wrapper draws `200 * scale` wide by `400 * scale` tall, and the illustration

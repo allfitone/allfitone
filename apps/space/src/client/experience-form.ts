@@ -9,15 +9,8 @@
  * **Three levels, and never `beginner`, `intermediate`, `advanced`.** HU-SP-012 asks
  * for simple terms, and the reason is behavioural rather than stylistic: "advanced"
  * makes people underrate themselves, pick below their real level, and get a plan that
- * bores them until they leave. So the words carry no rank and **el recorrido** carries
- * all of it: una escala vertical de tres paradas, de menos a más. Dice que hay una
- * escala sin colgarle a nadie una etiqueta de gimnasio.
- *
- * **El recorrido no se llena hasta la parada marcada.** Se probó —un nivel contiene a
- * los de abajo, así que encender el tramo recorrido parecía decir algo verdadero— y en
- * pantalla se leía como si la línea se moviera al elegir, que es exactamente lo que una
- * lista de opciones no debe hacer. Lo único que cambia al marcar es su círculo. El orden
- * vertical sigue siendo la escala, y eso no necesita que nada se pinte.
+ * bores them until they leave. So the words carry no rank and the order carries all of
+ * it: three cards, least to most, without hanging a gym label on anybody.
  *
  * **The chosen card says what changes.** A level that only highlights itself asks
  * someone to guess what they are choosing; naming the consequence is what lets them
@@ -97,24 +90,17 @@ export function chooseLevel(
   return level === current ? current : level
 }
 
-/** Una parada del recorrido, con todo lo que la pantalla necesita para dibujarla. */
-export interface LevelStop {
+/** One level and whether it is the answer, which is all a card needs to draw itself. */
+export interface LevelChoice {
   readonly entry: LevelDefinition
   readonly chosen: boolean
-  /** La última no tiene tramo: un hilo que sale de ella no llevaría a ninguna parte. */
-  readonly last: boolean
 }
 
-export function experienceStops(
+export function experienceChoices(
   chosen: TrainingExperience | undefined,
   text: ExperienceText,
-): readonly LevelStop[] {
-  const levels = experienceLevels(text)
-  return levels.map((entry, index) => ({
-    entry,
-    chosen: entry.level === chosen,
-    last: index === levels.length - 1,
-  }))
+): readonly LevelChoice[] {
+  return experienceLevels(text).map((entry) => ({ entry, chosen: entry.level === chosen }))
 }
 
 /** Whether the answer read back from the server is one this version can draw. */

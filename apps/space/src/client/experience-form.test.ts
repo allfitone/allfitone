@@ -5,7 +5,7 @@ import {
   canSubmitExperience,
   chooseLevel,
   experienceLevels,
-  experienceStops,
+  experienceChoices,
   levelDefinition,
   readLevel,
   TRAINING_EXPERIENCE,
@@ -72,8 +72,8 @@ describe('levelDefinition', () => {
 describe('the levels in English (TECH-44)', () => {
   test('T-SPC-UNIT-453 they keep the order and never use the gym vocabulary either', () => {
     expect(levelDefinition('some_practice', en)?.name).toBe('I have some practice')
-    const words = experienceStops(undefined, en)
-      .map((stop) => stop.entry.name.toLowerCase())
+    const words = experienceChoices(undefined, en)
+      .map((choice) => choice.entry.name.toLowerCase())
       .join(' ')
     for (const banned of ['beginner', 'intermediate', 'advanced']) {
       expect(words).not.toContain(banned)
@@ -97,35 +97,24 @@ describe('chooseLevel', () => {
   })
 })
 
-describe('experienceStops', () => {
-  test('marks the chosen stop and only the chosen stop', () => {
-    // La línea no cuenta nada: lo único que cambia al marcar es su círculo.
-    expect(experienceStops('some_practice', es).map((stop) => stop.chosen)).toEqual([
+describe('experienceChoices', () => {
+  test('marks the chosen level and only that one', () => {
+    expect(experienceChoices('some_practice', es).map((choice) => choice.chosen)).toEqual([
       false,
       true,
       false,
     ])
   })
 
-  test('draws the whole track cold while nothing is chosen, rather than hiding it', () => {
-    // La escala tiene que verse antes de contestar: si apareciera al elegir, sólo la
-    // vería quien ya decidió.
-    const stops = experienceStops(undefined, es)
+  test('offers the three unmarked while nothing is chosen, rather than hiding them', () => {
+    const choices = experienceChoices(undefined, es)
 
-    expect(stops).toHaveLength(3)
-    expect(stops.some((stop) => stop.chosen)).toBe(false)
+    expect(choices).toHaveLength(3)
+    expect(choices.some((choice) => choice.chosen)).toBe(false)
   })
 
-  test('marks only the last stop as last, so one thread never dangles', () => {
-    expect(experienceStops('experienced', es).map((stop) => stop.last)).toEqual([
-      false,
-      false,
-      true,
-    ])
-  })
-
-  test('answers a cold track for a code it cannot draw rather than throwing', () => {
-    expect(experienceStops('advanced' as never, es).every((stop) => !stop.chosen)).toBe(true)
+  test('answers nothing marked for a code it cannot draw rather than throwing', () => {
+    expect(experienceChoices('advanced' as never, es).every((choice) => !choice.chosen)).toBe(true)
   })
 })
 
