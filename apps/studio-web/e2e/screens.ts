@@ -4798,6 +4798,9 @@ export const SCREENS: Screen[] = [
     stories: 'HU-002 · the session was closed in another tab',
     path: workspace,
     fixture: withStalledVerification,
+    // The workspace is gone and the sign-in screen has not arrived: between them
+    // there is only the live region that says the session is being closed.
+    hasHeading: false,
     reveal: async (page) => {
       await page.evaluate((key) => {
         localStorage.setItem(
@@ -4819,6 +4822,7 @@ export const SCREENS: Screen[] = [
         )
         await expect(page.locator('[data-session-closing]')).toBeVisible({ timeout: 250 })
       }).toPass({ timeout: 10_000 })
+      await expect(page.getByRole('status')).toHaveText('Cerrando tu sesión…')
     },
   },
   {
