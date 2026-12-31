@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@allfitone/contracts": "workspace:*",
-    "@allfitone/react": "0.23.0",
+    "@allfitone/react": "0.24.0",
     "@allfitone/telemetry": "workspace:*",
     "@tanstack/react-query": "5.101.4",
     "date-fns": "^4.4.0",
