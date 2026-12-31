@@ -25,6 +25,13 @@ export function utcDay(iso: string): Date {
   return new Date(Date.UTC(year, month - 1, day))
 }
 
+/** The calendar date some days after another, or before it when they are negative. */
+export function plusDays(iso: string, days: number): string {
+  const at = utcDay(iso)
+  at.setUTCDate(at.getUTCDate() + days)
+  return at.toISOString().slice(0, 10)
+}
+
 /** The programme's weekday of a calendar date: Monday is 1 and Sunday 7. */
 export function programDayOn(iso: string): number {
   return ((utcDay(iso).getUTCDay() + 6) % 7) + 1

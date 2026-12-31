@@ -6,7 +6,7 @@
  * and to make every other one just as reachable.
  *
  * **Suggested is today's, or the next day's that is still pending.** The same rule
- * Hoy opens its carousel on, so the two screens never point at different days. A
+ * the carousel opens on, so the card in front is the one to reach for. A
  * session left behind earlier in the week keeps its place but is not suggested
  * again. It orients; it never decides.
  *
@@ -71,34 +71,6 @@ function stateOf(
   if (routine.hold) return routine.hold.state
   if (!anotherOpen && routine === suggested) return 'suggested'
   return routine.done ? 'done' : 'pending'
-}
-
-export type WeekPlanFailure = 'expired' | 'unassigned' | 'failed'
-
-/**
- * What a failed week read means to the tab.
- *
- * `unassigned` is not an error: somebody who follows no programme gets the catalogue,
- * **drawn in the tab**. It used to be answered by navigating there, and from inside a
- * tab that meant replacing the tab navigator's own entry on the root stack — the dock
- * disappeared and going back reported that no navigator would handle it.
- */
-export function weekPlanFailure(failure: string | undefined): WeekPlanFailure {
-  if (failure === 'unauthenticated') return 'expired'
-  if (failure === 'not-found') return 'unassigned'
-  return 'failed'
-}
-
-/** De lunes a domingo, como los cuenta el programa: 1 es lunes y 7 domingo. */
-/**
- * Qué día es hoy en el mismo sistema que usa el programa.
- *
- * `Date.getDay()` cuenta desde el domingo y el programa desde el lunes, y esa diferencia
- * de un día es la que pondría «HOY» en la tarjeta equivocada.
- */
-export function programDayOf(date: Date): number {
-  const sundayFirst = date.getDay()
-  return sundayFirst === 0 ? 7 : sundayFirst
 }
 
 /**

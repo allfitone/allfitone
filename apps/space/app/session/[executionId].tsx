@@ -168,6 +168,7 @@ import { useUnits } from '../../src/units/use-units'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
 import { closeSession, type Ending } from '../../src/client/session-close'
+import { askForWeek } from '../../src/client/train-visit'
 import {
   forgetSessionCopy,
   keepSessionCopy,
@@ -809,8 +810,13 @@ export default function Session() {
       .then((ending) => {
         closed()
         // Replaced, not pushed: the session is closed and there is no going back to it.
-        if (ending === 'abandoned') router.dismissTo('/today')
-        else router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
+        if (ending === 'abandoned') {
+          // Back to the week, where the day it leaves pending can be started again.
+          askForWeek()
+          router.dismissTo('/train')
+        } else {
+          router.replace({ pathname: '/session/share/[executionId]', params: { executionId } })
+        }
       })
       .catch(() => {
         setClosing(false)
@@ -837,7 +843,7 @@ export default function Session() {
           })
       : undefined
 
-  // Opened from a link there is nothing beneath it, and Hoy is where it waits.
+  // Opened from a link there is nothing beneath it, and Inicio says it is open.
   const minimize = () => (router.canGoBack() ? router.back() : router.replace('/today'))
 
   const revise = () => {
@@ -901,7 +907,7 @@ export default function Session() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
-        {/* Down, not back: the session is set aside, still open, and Hoy carries it. */}
+        {/* Down, not back: the session is set aside, still open, and the tabs carry it. */}
         {editing ? (
           <IconButton
             icon="close"

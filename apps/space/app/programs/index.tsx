@@ -3,16 +3,16 @@
  *
  * **Era otra pantalla y otra pregunta.** Preguntaba «¿cuántos días por semana puedes
  * entrenar?» y respondía con los tres programas de esa frecuencia, en fichas de texto.
- * Esa pregunta ya la contesta Hoy el primer día —sus tres tarjetas **son** las tres
+ * Esa pregunta ya la contesta Entrenamiento el primer día —sus tres tarjetas **son** las tres
  * frecuencias—, así que aquí sobraba: quien llega desde Entrenamiento no viene a elegir
  * una frecuencia, viene a ver qué hay.
  *
- * Ahora es la lista de Hoy sin plegar: el catálogo entero con la tarjeta que la persona
+ * Ahora es la lista de Entrenamiento sin plegar: el catálogo entero con la tarjeta que la persona
  * verá cada mañana si acepta, ordenado por correspondencia y con el sugerido delante.
  * Una lista que crece era lo único que había que mantener bien; dos listas con las
  * mismas tarjetas y distinto encabezado eran dos.
  *
- * Con flecha de volver, que es lo que distingue esta ruta de la lista de Hoy: se llega
+ * Con flecha de volver, que es lo que distingue esta ruta de la lista de Entrenamiento: se llega
  * desde algún sitio y se vuelve a él.
  */
 
@@ -134,7 +134,7 @@ export default function Programs() {
         ) : null}
 
         {/* Nunca se está obligado a elegir uno, y la otra salida lleva la misma forma
-            que en Hoy: la misma cosa dicha dos veces igual. */}
+            que en Entrenamiento: la misma cosa dicha dos veces igual. */}
         {catalogue ? (
           <OfferRow
             icon="create"

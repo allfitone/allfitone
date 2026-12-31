@@ -1,7 +1,7 @@
 /**
- * `FIN-2b`, `FIN-2c` y `FIN-2d` — la tarjeta del carrusel de Hoy.
+ * `FIN-2b`, `FIN-2c` y `FIN-2d` — la tarjeta del carrusel de Entrenamiento.
  *
- * **La misma tarjeta en dos sitios.** La dibuja Hoy, con sus botones vivos, y la dibuja
+ * **La misma tarjeta en dos sitios.** La dibuja Entrenamiento, con sus botones vivos, y la dibuja
  * la hoja de portada, apagada, para que elegir una portada sea verla donde va a estar.
  * Dos componentes parecidos habrían sido dos tarjetas que empiezan iguales y acaban
  * distintas, y la de la hoja dejaría de enseñar lo que promete.
@@ -28,7 +28,7 @@
  * piernas para una de pierna. Cuál, lo decide lo que la rutina trabaja.
  *
  * **Las cifras de la última vez sólo se dibujan si alguien las trae.** En la hoja son de
- * muestra y la hoja lo declara; en Hoy no hay ninguna, porque nada responde todavía el
+ * muestra y la hoja lo declara; en Entrenamiento no hay ninguna, porque nada responde todavía el
  * tonelaje ni los minutos de la última ejecución de una rutina. Inventarlas en la
  * pantalla de verdad sería lo contrario de lo que esta tarjeta hace.
  *
@@ -78,7 +78,7 @@ import { coverArt } from './routine-cover-art'
  *
  * Absolutas y no proporcionales: la del carrusel tiene ancho fijo porque la siguiente
  * tiene que asomar por el borde, y una previa que se estirase con la pantalla enseñaría
- * una tarjeta que Hoy no dibuja en ningún teléfono.
+ * una tarjeta que Entrenamiento no dibuja en ningún teléfono.
  */
 const CARD = 344
 /**

@@ -39,6 +39,7 @@ import { resumeImport } from '../../src/client/history-import-transport'
 import { takeSharedFile } from '../../src/client/shared-file'
 import { Tab, TabBar } from '../../src/components/tab-bar'
 import { TabScene } from '../../src/components/tab-entrance'
+import { TrainingDayProvider } from '../../src/components/training-day'
 import { useText } from '../../src/i18n/use-text'
 
 // The destinations in the bar's order, for the drop that is dragged between them.
@@ -77,48 +78,51 @@ export default function TabsLayout() {
   )
 
   return (
-    // The canvas behind the screens, so one arriving fades over it and not over white.
-    <Tabs style={{ flex: 1, backgroundColor: theme.color.background.canvas }}>
-      {/* Every screen stays mounted and dissolves in; see `TabScene`. */}
-      <TabSlot
-        detachInactiveScreens={false}
-        renderFn={(descriptor, { isFocused, loaded }) =>
-          loaded || isFocused || warm ? (
-            <TabScene key={descriptor.route.key} focused={isFocused}>
-              {descriptor.render()}
-            </TabScene>
-          ) : null
-        }
-      />
+    // Above the tabs: Inicio and Entrenamiento speak of the same day (see the provider).
+    <TrainingDayProvider>
+      {/* The canvas behind the screens, so one arriving fades over it and not over white. */}
+      <Tabs style={{ flex: 1, backgroundColor: theme.color.background.canvas }}>
+        {/* Every screen stays mounted and dissolves in; see `TabScene`. */}
+        <TabSlot
+          detachInactiveScreens={false}
+          renderFn={(descriptor, { isFocused, loaded }) =>
+            loaded || isFocused || warm ? (
+              <TabScene key={descriptor.route.key} focused={isFocused}>
+                {descriptor.render()}
+              </TabScene>
+            ) : null
+          }
+        />
 
-      <TabList asChild>
-        <TabBar
-          active={active}
-          count={PATHS.length}
-          onSelect={(index) => {
-            const next = PATHS[index]
-            if (next) router.navigate(next)
-          }}
-        >
-          <TabTrigger name="train" href="/train" asChild>
-            <Tab icon="training" label={tabs.train} active={path === '/train'} />
-          </TabTrigger>
-          {/* Cubiertos y no una cámara: Comida es dónde vive lo que registraste, y un
-              obturador prometía una foto que no es lo que abre. */}
-          <TabTrigger name="food" href="/food" asChild>
-            <Tab icon="nutrition" label={tabs.food} active={path === '/food'} />
-          </TabTrigger>
-          <TabTrigger name="today" href="/today" asChild>
-            <Tab icon="mark" label={tabs.today} active={path === '/today'} />
-          </TabTrigger>
-          <TabTrigger name="progress" href="/progress" asChild>
-            <Tab icon="progress" label={tabs.progress} active={path === '/progress'} />
-          </TabTrigger>
-          <TabTrigger name="profile" href="/profile" asChild>
-            <Tab icon="person" label={tabs.profile} active={path === '/profile'} />
-          </TabTrigger>
-        </TabBar>
-      </TabList>
-    </Tabs>
+        <TabList asChild>
+          <TabBar
+            active={active}
+            count={PATHS.length}
+            onSelect={(index) => {
+              const next = PATHS[index]
+              if (next) router.navigate(next)
+            }}
+          >
+            <TabTrigger name="train" href="/train" asChild>
+              <Tab icon="training" label={tabs.train} active={path === '/train'} />
+            </TabTrigger>
+            {/* Cubiertos y no una cámara: Comida es dónde vive lo que registraste, y un
+                obturador prometía una foto que no es lo que abre. */}
+            <TabTrigger name="food" href="/food" asChild>
+              <Tab icon="nutrition" label={tabs.food} active={path === '/food'} />
+            </TabTrigger>
+            <TabTrigger name="today" href="/today" asChild>
+              <Tab icon="mark" label={tabs.today} active={path === '/today'} />
+            </TabTrigger>
+            <TabTrigger name="progress" href="/progress" asChild>
+              <Tab icon="progress" label={tabs.progress} active={path === '/progress'} />
+            </TabTrigger>
+            <TabTrigger name="profile" href="/profile" asChild>
+              <Tab icon="person" label={tabs.profile} active={path === '/profile'} />
+            </TabTrigger>
+          </TabBar>
+        </TabList>
+      </Tabs>
+    </TrainingDayProvider>
   )
 }

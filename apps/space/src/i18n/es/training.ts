@@ -51,7 +51,6 @@ export const training = {
     },
   },
   library: {
-    days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
     yours: 'Tuyo',
     allfits: 'De Allfit One',
     from: (gym: string) => `De ${gym}`,
@@ -149,7 +148,7 @@ export const training = {
     adopt: 'Usar también su meta de nutrición',
     adoptNote: 'Reemplaza tu meta actual; la anterior queda en el historial',
     take: 'Tomar este programa',
-    takeNote: 'Se añade a tu agenda y lo empiezas desde Inicio.',
+    takeNote: 'Se añade a tu agenda y lo empiezas desde Entrenamiento.',
     /** The programme the person is already on: nothing to take, only to follow. */
     goTrain: 'Ir a Entrenamiento',
     takenNote: 'Ya estás en este programa. Lo encuentras en Entrenamiento.',
@@ -186,7 +185,9 @@ export const training = {
           'diciembre',
         ][month] ?? ''
       }`,
-    choosePlan: 'Empecemos por elegir tu plan',
+    /** The two parts of Inicio: what today holds, and the seven days around it. */
+    dayHeading: 'Hoy',
+    weekHeading: 'Tu semana',
     notices: 'Tus avisos',
     failure: {
       read: 'No pudimos cargar tu día. Inténtalo otra vez.',
@@ -197,12 +198,13 @@ export const training = {
     freeWeek: 'Semana libre',
     freeWeekNote: 'Tu programa no pide nada esta semana.',
     chooseProgram: 'Elige tu programa',
+    chooseFits: 'Los que encajan con lo que nos contaste',
     seeLess: 'Ver menos',
     seeAll: 'Ver todos',
     seeSuggested: 'Ver solo los sugeridos',
     seeAllPrograms: 'Ver todos los programas de Allfit One',
     catalogueExpanded: 'El catálogo completo, los que mejor encajan contigo primero.',
-    catalogueFolded: 'Todavía no tienes ninguno. Estos encajan con lo que nos contaste.',
+    catalogueFolded: 'Estos encajan con lo que nos contaste.',
     signIn: 'Iniciar sesión',
     loading: 'Cargando tu día…',
     free: 'Entrenamiento libre',
@@ -258,15 +260,14 @@ export const training = {
             }`
       }`,
     startsOn: (day: string) => `Empieza el ${day}`,
-    /** Who gave her the programme: «De Allfit Gym». */
-    from: (name: string) => `De ${name}`,
-    firstSession: 'Primera sesión',
+    firstSession: (title: string) => `Primera sesión: ${title}`,
     seeProgram: 'Ver el programa',
     doneToday: 'Hecha hoy',
     seeSummary: 'Ver resumen',
     /** Around the routine's name, which the screen draws stronger: «Sigue Glúteo B, el viernes 1». */
     next: (day: string) => ({ before: 'Sigue ', after: `, el ${day}` }),
     restToday: 'Hoy descansas',
+    tomorrow: 'Mañana',
     food: {
       /** What the figure is when there is no goal to measure it against. */
       today: 'Hoy',
@@ -317,8 +318,6 @@ export const training = {
       removeProgramDetail: 'Sale de tu biblioteca y de tu agenda',
     },
     current: 'En curso',
-    next: 'Sigue esta',
-    halfway: 'A medias',
     done: 'Hecha',
   },
   save: {
@@ -526,7 +525,7 @@ export const training = {
   card: {
     noExercisesYet: 'Todavía sin ejercicios',
     unnamed: 'Sin nombre',
-    preview: (name: string) => `Previsualización: así se verá ${name} en tu inicio`,
+    preview: (name: string) => `Previsualización: así se verá ${name} en Entrenamiento`,
     setsByMuscle: 'SERIES POR MÚSCULO',
     seeDetail: 'Ver el detalle',
     backToCover: 'Volver a la portada',

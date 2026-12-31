@@ -39,6 +39,7 @@ import { forgetPublishedRoutine, takePublishedRoutine } from '../client/routine-
 import { createQueue } from '../client/queue'
 import { saveFailure } from '../client/save-failure'
 import { deviceTimezone } from '../client/timezone'
+import { askForWeek } from '../client/train-visit'
 import {
   collapseBaseWeek,
   expandBaseWeek,
@@ -131,7 +132,7 @@ export function ProgramEditor({
   /**
    * Cómo se ven las rutinas de este programa.
    *
-   * Es del programa y no de cada rutina: Hoy abre con la semana en un carrusel, y seis
+   * Es del programa y no de cada rutina: Entrenamiento abre con la semana en un carrusel, y seis
    * rutinas eligiendo cada una lo suyo mezclarían figuras, iconos y fotografías en la
    * misma fila. Quien arma el programa es quien las ve juntas.
    */
@@ -466,11 +467,9 @@ export function ProgramEditor({
       // Taking it from here as well is what left an edit with two assignments, the
       // empty one in front, and both tabs reading a progress that never moved.
       await flow.publishProgram(identity.current, deviceTimezone())
-      // To Hoy, which is where every other act in the app lands and — the reason this
-      // read as a jolt — the tab already selected underneath. Going to Entrenar changed
-      // the screen *and* the tab in one frame, and a tab change does not animate by
-      // design, so half the motion was missing and the other half looked broken.
-      router.dismissTo('/today')
+      // To Entrenamiento, where the programme just published is now the week in front.
+      askForWeek()
+      router.dismissTo('/train')
     } catch (cause: unknown) {
       setFailure(saveFailure(cause, text.training.save))
     }
@@ -534,7 +533,7 @@ export function ProgramEditor({
   /**
    * Con qué rutina se enseña la previa.
    *
-   * La primera que el programa tenga asignada, porque es la que su Hoy va a abrir. Sin
+   * La primera que el programa tenga asignada, porque es la que Entrenamiento va a abrir. Sin
    * ninguna todavía, la tarjeta lleva el nombre del programa: enseña la forma y no
    * miente sobre un contenido que aún no existe.
    */

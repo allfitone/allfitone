@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { homeFood } from './home-food'
-import type { GoalTarget } from './nutrition'
+import { foodWeek, homeFood } from './home-food'
+import type { DailySummary, GoalTarget } from './nutrition'
 
 const exact: GoalTarget = {
   nutrient_code: 'energy',
@@ -63,5 +63,35 @@ describe('the food line of Inicio', () => {
       setGoal: false,
     })
     expect(homeFood(exact, 600, 'en')).toMatchObject({ figure: '1,800', line: 'Left for today' })
+  })
+})
+
+describe('the days of the week with food registered', () => {
+  const summary = (local_date: string, meal_count: number) =>
+    ({ local_date, meal_count }) as unknown as DailySummary
+
+  test('T-SPC-UNIT-1051 a day counts once it has a meal, and today is told apart', () => {
+    const week = foodWeek(
+      [
+        summary('2026-12-28', 2),
+        summary('2026-12-29', 0),
+        summary('2026-12-30', 1),
+        // Of the week before: it belongs to no bar of this one.
+        summary('2026-12-27', 3),
+      ],
+      '2026-12-30',
+    )
+
+    expect(week.count).toBe(2)
+    expect(week.days.map((one) => one.lit)).toEqual([true, false, true, false, false, false, false])
+    expect(week.days.map((one) => one.today)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
   })
 })

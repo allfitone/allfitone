@@ -7,11 +7,9 @@ import {
   firstCardShown,
   heldNotice,
   lastTimeShown,
-  programDayOf,
   startLabel,
   tonnageFigure,
   weekDays,
-  weekPlanFailure,
   type WeekPlan,
   type WeekRoutine,
 } from './week-plan'
@@ -214,28 +212,7 @@ describe('a session the gym holds back (HU-BO-016, HU-SP-083)', () => {
   })
 })
 
-describe('what a failed week read means', () => {
-  test('T-SP-WEEK-20 no programme is the catalogue, not a failure to report', () => {
-    expect(weekPlanFailure('not-found')).toBe('unassigned')
-  })
-
-  test('T-SP-WEEK-21 an expired session is its own answer, because signing in fixes it', () => {
-    expect(weekPlanFailure('unauthenticated')).toBe('expired')
-  })
-
-  test('T-SP-WEEK-22 anything else is a failure the person can retry', () => {
-    expect(weekPlanFailure('server-error')).toBe('failed')
-    expect(weekPlanFailure(undefined)).toBe('failed')
-  })
-})
-
-describe('el carrusel de Hoy', () => {
-  test('T-SPC-UNIT-80 el programa cuenta desde el lunes y JavaScript desde el domingo', () => {
-    // Un día de diferencia es «HOY» en la tarjeta equivocada.
-    expect(programDayOf(new Date('2026-08-31T12:00:00'))).toBe(1)
-    expect(programDayOf(new Date('2026-09-06T12:00:00'))).toBe(7)
-  })
-
+describe('el carrusel de la semana', () => {
   test('T-SPC-UNIT-81 el chip dice el día, y «HOY» cuando toca hoy', () => {
     expect(dayChip(3, 1, es)).toBe('MIÉRCOLES')
     expect(dayChip(1, 1, es)).toBe('HOY')

@@ -17,19 +17,6 @@ type LibraryWords = Dictionary['training']['library']
 export type RoutineFilter = 'all' | 'in-program' | 'standalone'
 
 /**
- * El día que el programa le puso a una sesión, en tres letras.
- *
- * **Del programa y no del calendario.** La materialización adelanta las sesiones de la
- * primera semana que caerían antes del día de la asignación, así que una sesión de lunes
- * tomada un jueves está agendada el jueves; leer el día de su fecha diría «Jue» de la
- * sesión que la persona puso en lunes. `program_day` es la ranura, que es lo que la
- * pantalla nombra.
- */
-export function dayName(programDay: number, text: LibraryWords): string {
-  return text.days[programDay - 1] ?? ''
-}
-
-/**
  * Qué es un programa, en una línea.
  *
  * `editable` es lo que distingue el propio del tomado de Allfit: uno bifurcado nunca

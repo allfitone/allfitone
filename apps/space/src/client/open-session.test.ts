@@ -59,9 +59,10 @@ describe('Inicio once the open session is left', () => {
   })
 
   test('T-SPC-UNIT-1037 the discard waits for no read that can refuse it', () => {
-    const screen = readFileSync(join(import.meta.dir, '../../app/(tabs)/today.tsx'), 'utf8')
-    const from = screen.indexOf('const discard = ')
-    const body = screen.slice(from, screen.indexOf('/** Empezar la rutina', from))
+    // The bar of the open session owns the discard; it lives in Entrenamiento (TECH-455).
+    const bar = readFileSync(join(import.meta.dir, '../components/in-progress-bar.tsx'), 'utf8')
+    const from = bar.indexOf('const discard = ')
+    const body = bar.slice(from, bar.indexOf('const keepTraining = ', from))
 
     expect(from).toBeGreaterThan(-1)
     expect(body).toContain('training.abandon(')
