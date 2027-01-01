@@ -127,14 +127,69 @@ test('groups the navigation by area and names the area over the title', async ({
   const header = page.locator('[data-backoffice-header]')
   await expect(header).toContainText('Seguridad y privacidad')
   await expect(header.getByRole('heading', { level: 1 })).toHaveText('Solicitudes de eliminación')
+})
 
-  // Fourteen entries and three labels have to fit above the operator's name.
-  const sidebar = page.locator('[data-backoffice-sidebar]')
-  const overflow = await sidebar.evaluate((element) => {
-    const content = element.querySelector('[data-slot="sidebar-content"]')
-    return content ? content.scrollHeight - content.clientHeight : -1
+function menu(page: Page) {
+  return page.locator('[data-backoffice-menu]')
+}
+
+function hiddenHeight(page: Page) {
+  return menu(page).evaluate((content) => content.scrollHeight - content.clientHeight)
+}
+
+// The laptops and the monitor the team works on, less what the browser itself takes.
+for (const [width, height] of [
+  [1905, 911],
+  [1440, 900],
+  [1440, 789],
+  [1366, 768],
+] as const) {
+  test(`the whole menu fits without scrolling at ${width} by ${height}`, async ({
+    context,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await mockBackofficeApi(context, createBackofficeFixture({ session: activeSession() }))
+    await page.goto('/erasure-requests')
+    await expect(menu(page).getByRole('link').last()).toBeInViewport({ ratio: 1 })
+    expect(await hiddenHeight(page)).toBe(0)
   })
-  expect(overflow).toBe(0)
+}
+
+test('a menu taller than its window scrolls to its last entry, open or folded', async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 560 })
+  await mockBackofficeApi(context, createBackofficeFixture({ session: activeSession() }))
+  await page.goto('/erasure-requests')
+  const last = menu(page).getByRole('link').last()
+
+  for (const folded of [false, true]) {
+    if (folded) await page.getByRole('button', { name: 'Abrir o cerrar navegación' }).click()
+    await expect(page.locator('[data-slot="sidebar"][data-state="collapsed"]')).toHaveCount(
+      folded ? 1 : 0,
+    )
+    await menu(page).evaluate((content) => content.scrollTo(0, 0))
+    await expect(last).not.toBeInViewport()
+    await menu(page).hover()
+    await page.mouse.wheel(0, 2_000)
+    await expect(last).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('a touch screen keeps entries a finger can hit', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1180, height: 820 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await mockBackofficeApi(context, createBackofficeFixture({ session: activeSession() }))
+  const page = await context.newPage()
+  await page.goto('http://127.0.0.1:3102/erasure-requests')
+  const box = await menu(page).getByRole('link').first().boundingBox()
+  expect(box?.height).toBeGreaterThanOrEqual(44)
+  await context.close()
 })
 
 test('a refused screen names the duty that opens it and where to ask', async ({
