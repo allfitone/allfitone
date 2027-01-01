@@ -15,25 +15,25 @@
  * into every component for its geometry.
  */
 
-import { Skeleton } from '@allfitone/react-native/skeleton'
 import { StyleSheet, View } from 'react-native'
 
 import { CARD_TALL } from './home-card'
+import { LoadingBlock } from './loading-block'
 
 /** Entrenamiento: the week's carousel card, the week's row and its three figures. */
 export function TrainLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label} style={styles.stack}>
-      <Skeleton shape="block" height={CARD_TALL} />
+      <LoadingBlock shape="block" height={CARD_TALL} />
       <View style={styles.between}>
-        <Skeleton width="36%" height={18} />
-        <Skeleton width={44} height={18} />
+        <LoadingBlock width="36%" height={18} />
+        <LoadingBlock width={44} height={18} />
       </View>
-      <Skeleton height={6} />
+      <LoadingBlock height={6} />
       <View style={styles.row}>
-        <Skeleton shape="block" height={84} style={styles.third} />
-        <Skeleton shape="block" height={84} style={styles.third} />
-        <Skeleton shape="block" height={84} style={styles.third} />
+        <LoadingBlock shape="block" height={84} style={styles.third} />
+        <LoadingBlock shape="block" height={84} style={styles.third} />
+        <LoadingBlock shape="block" height={84} style={styles.third} />
       </View>
     </View>
   )
@@ -49,7 +49,7 @@ export function CardLoading({
 }) {
   return (
     <View accessible accessibilityLabel={label}>
-      <Skeleton shape="block" height={height} />
+      <LoadingBlock shape="block" height={height} />
     </View>
   )
 }
@@ -63,10 +63,10 @@ export function ListLoading({ rows, label }: { readonly rows: number; readonly l
     >
       {Array.from({ length: rows }, (_, index) => (
         <View key={index} style={styles.listRow}>
-          <Skeleton shape="block" width={ROW_PREVIEW} height={ROW_PREVIEW} />
+          <LoadingBlock shape="block" width={ROW_PREVIEW} height={ROW_PREVIEW} />
           <View style={styles.grow}>
-            <Skeleton width="55%" height={16} />
-            <Skeleton width="35%" height={12} />
+            <LoadingBlock width="55%" height={16} />
+            <LoadingBlock width="35%" height={12} />
           </View>
         </View>
       ))}
@@ -78,13 +78,13 @@ export function ListLoading({ rows, label }: { readonly rows: number; readonly l
 export function FoodLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label} style={styles.stack}>
-      <Skeleton shape="block" height={170} />
+      <LoadingBlock shape="block" height={170} />
       <View style={styles.row}>
-        <Skeleton shape="block" height={110} style={styles.third} />
-        <Skeleton shape="block" height={110} style={styles.third} />
-        <Skeleton shape="block" height={110} style={styles.third} />
+        <LoadingBlock shape="block" height={110} style={styles.third} />
+        <LoadingBlock shape="block" height={110} style={styles.third} />
+        <LoadingBlock shape="block" height={110} style={styles.third} />
       </View>
-      <Skeleton shape="block" height={96} />
+      <LoadingBlock shape="block" height={96} />
     </View>
   )
 }
@@ -94,15 +94,15 @@ export function ProgramLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label} style={styles.stack}>
       <View style={styles.row}>
-        <Skeleton shape="block" height={48} style={styles.third} />
-        <Skeleton shape="block" height={48} style={styles.third} />
-        <Skeleton shape="block" height={48} style={styles.third} />
+        <LoadingBlock shape="block" height={48} style={styles.third} />
+        <LoadingBlock shape="block" height={48} style={styles.third} />
+        <LoadingBlock shape="block" height={48} style={styles.third} />
       </View>
-      <Skeleton height={14} />
-      <Skeleton width="80%" height={14} />
+      <LoadingBlock height={14} />
+      <LoadingBlock width="80%" height={14} />
       <View style={styles.row}>
-        <Skeleton shape="block" width={140} height={180} />
-        <Skeleton shape="block" width={140} height={180} />
+        <LoadingBlock shape="block" width={140} height={180} />
+        <LoadingBlock shape="block" width={140} height={180} />
       </View>
     </View>
   )
@@ -115,12 +115,12 @@ export function SessionLoading({ label }: { readonly label: string }) {
       {[0, 1].map((index) => (
         <View key={index} style={styles.exercise}>
           <View style={styles.exerciseHead}>
-            <Skeleton shape="block" width={44} height={44} />
-            <Skeleton width="60%" height={18} />
+            <LoadingBlock shape="block" width={44} height={44} />
+            <LoadingBlock width="60%" height={18} />
           </View>
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-          <Skeleton height={44} />
+          <LoadingBlock height={44} />
+          <LoadingBlock height={44} />
+          <LoadingBlock height={44} />
         </View>
       ))}
     </View>
@@ -131,7 +131,7 @@ export function SessionLoading({ label }: { readonly label: string }) {
 export function PlanCardLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label}>
-      <Skeleton shape="block" height={88} />
+      <LoadingBlock shape="block" height={88} />
     </View>
   )
 }

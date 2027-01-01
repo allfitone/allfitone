@@ -17,15 +17,12 @@ import { ThemeProvider, useTheme } from '@allfitone/react-native/theme'
 import { transparent, withAlpha } from '@allfitone/react-native/tokens'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Image } from 'expo-image'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated'
@@ -34,6 +31,7 @@ import teaserPhoto from '../../assets/images/pro-invite.webp'
 import { profileRowLook, type ProfileRowEnd } from '../client/profile'
 import { useText } from '../i18n/use-text'
 import { SectionLabel } from './pro-ui'
+import { useEndlessMotion } from './use-endless-motion'
 
 const SHINE_WIDTH = 90
 const PRO_CARD = ['#0E3B45', '#08141C'] as const
@@ -217,6 +215,11 @@ const TEASER_VEIL = ['#05090FFA', '#05090FD9', '#05090F33'] as const
 const TEASER_VEIL_STOPS = [0, 0.5, 1] as const
 /** Every few seconds, never on a loop the eye cannot leave. */
 const SHINE_EVERY_MS = 4200
+const crossThenWait = () =>
+  withSequence(
+    withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.cubic) }),
+    withDelay(SHINE_EVERY_MS, withTiming(0, { duration: 0 })),
+  )
 
 /**
  * On a free plan, under the plan card: the one door to what Pro opens. A photograph and
@@ -235,22 +238,8 @@ export function ProTeaser({ onPress }: { readonly onPress: () => void }) {
 function ProTeaserOnDark({ onPress }: { readonly onPress: () => void }) {
   const theme = useTheme()
   const teaser = useText().profile.teaser
-  const reduced = useReducedMotion()
   const [width, setWidth] = useState(0)
-  const shine = useSharedValue(0)
-
-  useEffect(() => {
-    if (reduced || width === 0) return
-    shine.set(
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.cubic) }),
-          withDelay(SHINE_EVERY_MS, withTiming(0, { duration: 0 })),
-        ),
-        -1,
-      ),
-    )
-  }, [reduced, width, shine])
+  const shine = useEndlessMotion(crossThenWait, { running: width > 0 })
 
   const sweep = useAnimatedStyle(() => ({
     transform: [{ translateX: -SHINE_WIDTH + shine.get() * (width + SHINE_WIDTH * 2) }],

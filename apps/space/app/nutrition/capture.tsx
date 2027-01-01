@@ -38,8 +38,6 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -72,6 +70,7 @@ import { FoodSearch, useFoodSearch } from '../../src/components/food-search'
 import { FoodRow, kcalOf, MealItemRow } from '../../src/components/meal-items'
 import { FIGURE_TRACKING, macroColor, MEAL_ICON } from '../../src/components/nutrition-ui'
 import { preparePhoto } from '../../src/components/prepare-photo'
+import { useEndlessMotion } from '../../src/components/use-endless-motion'
 import { useMealItems } from '../../src/components/use-meal-items'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { opens } from '../../src/client/plan'
@@ -562,6 +561,8 @@ function Corners({ top }: { readonly top: number }) {
   )
 }
 
+const sweepDown = () => withTiming(1, { duration: 1600, easing: Easing.bezier(0.77, 0, 0.175, 1) })
+
 /** R-F2: a line sweeping the photo while the model looks; the person can still leave. */
 function Recognising({
   onCancel,
@@ -573,17 +574,7 @@ function Recognising({
   const theme = useTheme()
   const { common, nutrition: text } = useText()
   const reduced = useReducedMotion()
-  const sweep = useSharedValue(0)
-  useEffect(() => {
-    if (reduced) return
-    sweep.set(
-      withRepeat(
-        withTiming(1, { duration: 1600, easing: Easing.bezier(0.77, 0, 0.175, 1) }),
-        -1,
-        true,
-      ),
-    )
-  }, [reduced, sweep])
+  const sweep = useEndlessMotion(sweepDown, { andBack: true })
   const line = useAnimatedStyle(() => ({ top: percent(18 + sweep.get() * 60) }))
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">

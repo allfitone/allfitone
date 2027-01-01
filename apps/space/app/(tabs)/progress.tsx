@@ -30,7 +30,7 @@ import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { noteForProgress } from '../../src/client/assistant-said'
 import type { BodyPhoto, BodyRecord } from '../../src/client/body'
@@ -71,6 +71,7 @@ import {
   SectionTitle,
   VolumeCard,
 } from '../../src/components/progress-ui'
+import { LoadingSpinner } from '../../src/components/loading-block'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
 import { useLocalDay } from '../../src/components/use-local-day'
@@ -269,7 +270,7 @@ export default function ProgressTab() {
                 />
               </>
             ) : failure ? null : (
-              <ActivityIndicator
+              <LoadingSpinner
                 accessibilityLabel={tab.loading}
                 color={theme.color.icon.accent}
                 style={styles.loading}
