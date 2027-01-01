@@ -9,6 +9,7 @@ export {
   type Silence,
   type Situation,
   type Step,
+  type Tried,
 } from './changes.js'
 export {
   BODY_AREAS,

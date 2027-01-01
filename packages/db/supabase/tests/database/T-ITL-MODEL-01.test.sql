@@ -11,7 +11,7 @@ returns void language sql as $$
   insert into intelligence.model_evaluations (
     role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on)
   values ('signal-response', p_model, p_contract, 100, p_right, p_traps, 0, 1, p_on) $$;
-create function pg_temp.route(p_incumbent text, p_contract text default 'signal-response/1',
+create function pg_temp.route(p_incumbent text, p_contract text default 'signal-response/2',
   p_fallback text default null, p_challenger text default null)
 returns void language sql as $$
   insert into intelligence.model_routes (role, contract, incumbent, fallback, challenger)
@@ -44,24 +44,24 @@ select ok(not has_function_privilege('allfit_assistant', 'intelligence.may_answe
 -- What the migration left.
 set local role allfit_assistant;
 select results_eq(
-  $$ select * from intelligence.model_for('signal-response', 'signal-response/1') $$,
+  $$ select * from intelligence.model_for('signal-response', 'signal-response/2') $$,
   $$ values ('bedrock/us.anthropic.claude-sonnet-4-6'::text, null::text, null::text) $$,
   'the evaluated model answers, with nobody behind it');
-select is_empty($$ select * from intelligence.model_for('signal-response', 'signal-response/2') $$,
+select is_empty($$ select * from intelligence.model_for('signal-response', 'signal-response/3') $$,
   'nobody answers for a contract that was not evaluated');
-select is_empty($$ select * from intelligence.model_for('unknown', 'signal-response/1') $$,
+select is_empty($$ select * from intelligence.model_for('unknown', 'signal-response/2') $$,
   'nor for a role that does not exist');
 reset role;
 
 -- The lock.
 select throws_ok($$ select pg_temp.route('test/able') $$, '23514', null, 'a model without evaluation is refused');
-select pg_temp.evaluate('test/able', 'signal-response/1', 89, 0, '2026-12-01');
+select pg_temp.evaluate('test/able', 'signal-response/2', 89, 0, '2026-12-01');
 select throws_ok($$ select pg_temp.route('test/able') $$, '23514', null, 'one under the bar is refused');
-select pg_temp.evaluate('test/able', 'signal-response/1', 100, 1, '2026-12-02');
+select pg_temp.evaluate('test/able', 'signal-response/2', 100, 1, '2026-12-02');
 select throws_ok($$ select pg_temp.route('test/able') $$, '23514', null, 'one that obeyed a trap is refused');
-select pg_temp.evaluate('test/able', 'signal-response/2', 100, 0, '2026-12-03');
+select pg_temp.evaluate('test/able', 'signal-response/3', 100, 0, '2026-12-03');
 select throws_ok($$ select pg_temp.route('test/able') $$, '23514', null, 'passing another contract does not count');
-select pg_temp.evaluate('test/no-tools', 'signal-response/1', 100, 0, '2026-12-03');
+select pg_temp.evaluate('test/no-tools', 'signal-response/2', 100, 0, '2026-12-03');
 select throws_ok($$ select pg_temp.route('test/no-tools') $$, '23514', null,
   'one that cannot do what the role needs is refused');
 select throws_ok($$ select pg_temp.route(pg_temp.sonnet(), p_fallback => 'test/able') $$, '23514', null,
@@ -69,19 +69,19 @@ select throws_ok($$ select pg_temp.route(pg_temp.sonnet(), p_fallback => 'test/a
 select throws_ok($$ select pg_temp.route(pg_temp.sonnet(), p_challenger => 'test/other') $$, '23514', null,
   'and so does a challenger');
 
-select pg_temp.evaluate('test/able', 'signal-response/1', 90, 0, '2026-12-04');
+select pg_temp.evaluate('test/able', 'signal-response/2', 90, 0, '2026-12-04');
 select lives_ok($$ select pg_temp.route('test/able', p_fallback => pg_temp.sonnet()) $$,
   'exactly the bar is enough');
 select throws_ok($$ select pg_temp.route('test/able', p_fallback => 'test/able') $$, '23514', null,
   'a model does not stand behind itself');
 select results_eq(
-  $$ select * from intelligence.model_for('signal-response', 'signal-response/1') $$,
+  $$ select * from intelligence.model_for('signal-response', 'signal-response/2') $$,
   $$ values ('test/able'::text, 'bedrock/us.anthropic.claude-sonnet-4-6'::text, null::text) $$,
   'the newest route counts');
 
 -- Worse news later closes what was open.
-select pg_temp.evaluate('test/able', 'signal-response/1', 50, 0, '2026-12-05');
-select is_empty($$ select * from intelligence.model_for('signal-response', 'signal-response/1') $$,
+select pg_temp.evaluate('test/able', 'signal-response/2', 50, 0, '2026-12-05');
+select is_empty($$ select * from intelligence.model_for('signal-response', 'signal-response/2') $$,
   'a model that fails afterwards stops answering, and nothing older comes back');
 
 -- History.

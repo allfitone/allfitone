@@ -22,6 +22,17 @@ export type Figures = Readonly<Record<FigureId, Figure>>
 
 export const count = (value: number, of: Counted): Figure => ({ kind: 'count', value, of })
 export const load = (value: number, unit: 'kg' | 'lb'): Figure => ({ kind: 'load', value, unit })
+export type LoadUnit = 'kg' | 'lb'
+const POUND_IN_KG = 0.45359237
+/** The finest a gym loads: past it is only what converting left behind. */
+const GRAIN = { kg: 0.25, lb: 0.5 } as const
+
+/** A load kept in kilograms, in the unit it is shown in. */
+export function loadIn(kilograms: number, unit: LoadUnit): Figure {
+  const value = unit === 'kg' ? kilograms : kilograms / POUND_IN_KG
+  return load(Math.round(value / GRAIN[unit]) * GRAIN[unit], unit)
+}
+
 export const nutrient = (value: number, unit: 'g' | 'kcal'): Figure => ({
   kind: 'nutrient',
   value,

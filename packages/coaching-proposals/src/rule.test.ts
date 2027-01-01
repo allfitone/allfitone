@@ -52,7 +52,14 @@ function problemsOf(way: Record<string, unknown>) {
   const base = materialFrom(stalled({ language: context.language, recipient: context.recipient }))
   if (!base) throw new Error('there is no material')
   const material: Material = { ...base, signal: context.signal.kind, situation: null }
-  const prepared = { material, ledger, offered: new Map(), silence: null, document: '' }
+  const prepared = {
+    material,
+    ledger,
+    offered: new Map(),
+    silence: null,
+    decided: [],
+    document: '',
+  }
   return check({ changes: [], message, for_person: null }, prepared).problems.filter(
     // An observation is the model's to write.
     (problem) => problem !== 'for-person-missing',

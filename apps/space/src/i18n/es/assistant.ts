@@ -473,7 +473,7 @@ export const assistant = {
       name: 'Lo que Spot sabe de ti',
       caption: 'Lo que contaste y lo que anotó',
     },
-    lead: 'Esto es todo lo que guardo o leo de ti. No hay nada más.',
+    lead: 'Esto es lo que contaste, lo que silenciaste y lo que te escribí. Solo lo uso si me autorizas, junto con tus entrenamientos, tus planes, tu nutrición, tus medidas y la foto de una comida, cuando me pides reconocerla.',
     since: (day: string) => `Desde el ${day}`,
     declared: {
       label: 'Lo que contaste',
@@ -488,10 +488,10 @@ export const assistant = {
       empty: 'No tienes molestias vigentes.',
     },
     mutes: {
-      label: 'Lo que callaste',
-      since: (day: string) => `Callado el ${day}`,
+      label: 'Lo que silenciaste',
+      since: (day: string) => `Silenciado el ${day}`,
       lift: 'Volver a avisarme',
-      empty: 'No has callado nada.',
+      empty: 'No has silenciado nada.',
       failed: 'No pude volver a encenderlo. Inténtalo otra vez.',
     },
     notes: {

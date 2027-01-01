@@ -206,14 +206,13 @@ describe('a run', () => {
     })
   })
 
-  test('T-ITL-WRITER-08 the model reads through the run, and a decision that nobody took is none', async () => {
+  test('T-ITL-WRITER-08 the model reads through the run, and what it may not read is not available', async () => {
     const { runs, model, vendor, kept } = scene(
       {},
       { read_adherence: { outcome: 'found', weeks: SIGNAL.weeks } },
     )
     model.willCall(
       { name: 'read_adherence', input: { weeks: 4 } },
-      { name: 'read_past_proposals', input: {} },
       { name: 'read_exercise_history', input: { weeks: 4 } },
     )
     model.willCall(DRAFT)
@@ -229,6 +228,48 @@ describe('a run', () => {
     const results = JSON.stringify(model.turnsSeen[1]?.turns.at(-1))
     expect(results).toContain('the last weeks together')
     expect(results).toContain('not available')
+  })
+
+  test('T-ITL-WRITER-11 what was turned down is not proposed again, and goes out as a notice', async () => {
+    const turnedDown = (reason: string, days_ago: number) => ({
+      ended: 'dismissed',
+      reason,
+      by_professional: true,
+      days_ago,
+      changes: [{ kind: 'target_load', from: 80, to: 75, entered: null, unit: 'kg' }],
+      outcome: null,
+    })
+    const lately = scene(
+      {},
+      { read_signal: { ...SIGNAL, earlier_proposals: [turnedDown('not_now', 10)] } },
+    )
+    const notice = '{person} no mejora en {m1} y el plan queda como está. Vale la pena mirarlo.'
+    lately.model.willCall({
+      name: 'answer',
+      input: { changes: [], message: notice, for_person: null },
+    })
+    expect(await createWriter(lately.runs, lately.vendor)()).toMatchObject({ left: 'notice' })
+    const shown = JSON.stringify(lately.model.turnsSeen[0]?.turns)
+    expect(shown).toContain('less load, turned down: not now')
+    expect(shown).toContain('dismissed-lately')
+
+    // By another week, only the kind somebody disagreed with is left out.
+    const disagreed = scene(
+      {},
+      { read_signal: { ...SIGNAL, earlier_proposals: [turnedDown('disagree', 30)] } },
+    )
+    disagreed.model.willCall({
+      name: 'answer',
+      input: {
+        changes: ['c1'],
+        message: '{person} no mejora en {m1}. Propongo {q1} repeticiones desde esta semana.',
+        for_person: 'Sumamos una repetición en {m1} para que vuelvas a avanzar.',
+      },
+    })
+    expect(await createWriter(disagreed.runs, disagreed.vendor)()).toMatchObject({
+      left: 'proposal',
+    })
+    expect(disagreed.ended[0]?.written?.changes).toEqual([{ kind: 'target_reps', to: 9 }])
   })
 
   test('T-ITL-WRITER-09 a run that is no longer ours, or a service that stops, writes nothing', async () => {

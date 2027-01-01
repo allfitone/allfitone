@@ -11,11 +11,10 @@ import { z } from 'zod'
 
 import type { Situation } from './changes.js'
 import { SIGNALS, type Material, type Row } from './document.js'
-import { count, date, load, nutrient, type Figure } from './figures.js'
+import { count, date, loadIn, nutrient, type LoadUnit } from './figures.js'
 import { BODY_AREAS, MUSCLES, type Muscle } from './guide.js'
 import type { Read } from './draft.js'
-
-type Unit = 'kg' | 'lb'
+import { decidedBefore, EarlierSchema, earlierRows, ToldSchema, toldRows } from './memory.js'
 
 const whole = z.number().int().nonnegative()
 const Week = z.object({ week: z.iso.date(), planned: whole, done: whole })
@@ -78,24 +77,18 @@ export const ContextSchema = z.object({
       }),
     )
     .optional(),
+  /** What this same reader was proposed and told of it, newest first. */
+  earlier_proposals: z.array(EarlierSchema).default([]),
+  already_told: z.array(ToldSchema).default([]),
   language: z.enum(['es', 'en']),
   mass_unit: z.enum(['kg', 'lb']),
 })
 export type Context = z.infer<typeof ContextSchema>
 
-const POUND_IN_KG = 0.45359237
-/** The finest a gym loads: past it is only what converting left behind. */
-const GRAIN = { kg: 0.25, lb: 0.5 } as const
-
-function inUnit(kilograms: number, unit: Unit): Figure {
-  const value = unit === 'kg' ? kilograms : kilograms / POUND_IN_KG
-  return load(Math.round(value / GRAIN[unit]) * GRAIN[unit], unit)
-}
-
 /** A week this far under the best counts as below it; less is an ordinary week. */
 const BELOW = 0.05
 
-function unitOf({ step, mass_unit }: Context): Unit {
+function unitOf({ step, mass_unit }: Context): LoadUnit {
   const planned = step?.load_unit
   return planned === 'kg' || planned === 'lb' ? planned : mass_unit
 }
@@ -122,7 +115,8 @@ export function materialFrom(context: Context): Material | null {
     recent: recentOf(context.weeks),
     profile: context.profile ? profileOf(context.profile) : null,
     discomforts: context.discomforts ?? null,
-    alreadyTold: [],
+    earlierProposals: earlierRows(context.earlier_proposals, unitOf(context), context.recipient),
+    alreadyTold: toldRows(context.already_told),
   }
 }
 
@@ -149,7 +143,7 @@ function situationOf(context: Context): Situation | null {
     weeksOfDrop: dropOf(context.weekly_top_sets).weeks,
     daysAway: context.longest_break_days ?? 0,
     daysSinceManualChange: step.changed_days_ago,
-    daysSinceDismissal: null,
+    ...decidedBefore(context.earlier_proposals),
     discomforts: (context.discomforts ?? []).map(({ area }) => area),
   }
 }
@@ -235,8 +229,8 @@ export function evidenceOf(context: Context): Row[] {
           figures: {
             weeks_without_improving: count(stuck, 'weeks'),
             ...(still
-              ? { load_all_those_weeks: inUnit(same, unit) }
-              : { latest_load: inUnit(latest, unit) }),
+              ? { load_all_those_weeks: loadIn(same, unit) }
+              : { latest_load: loadIn(latest, unit) }),
           },
         },
       ]
@@ -259,8 +253,8 @@ export function evidenceOf(context: Context): Row[] {
         {
           about: 'below the best',
           figures: {
-            best_load: inUnit(best.load_kg, unit),
-            latest_load: inUnit(latest.load_kg, unit),
+            best_load: loadIn(best.load_kg, unit),
+            latest_load: loadIn(latest.load_kg, unit),
             // With the same load, what fell is the repetitions.
             ...(best.load_kg === latest.load_kg
               ? {
@@ -300,9 +294,9 @@ export function evidenceOf(context: Context): Row[] {
         {
           about: 'new best',
           figures: {
-            new_best: inUnit(record.load_kg, unit),
+            new_best: loadIn(record.load_kg, unit),
             ...(before && before.load_kg < record.load_kg
-              ? { best_before: inUnit(before.load_kg, unit) }
+              ? { best_before: loadIn(before.load_kg, unit) }
               : {}),
             ...(before?.load_kg === record.load_kg
               ? {
@@ -400,11 +394,7 @@ const Answers = {
 } as const
 
 /** What a tool shows of the answer of its read; null is «not available». */
-export function rowsOf(
-  read: Exclude<Read, 'read_past_proposals'>,
-  answer: unknown,
-  context: Context,
-): readonly Row[] | null {
+export function rowsOf(read: Read, answer: unknown, context: Context): readonly Row[] | null {
   if (NOT_AVAILABLE.safeParse(answer).success) return null
   switch (read) {
     case 'read_adherence':
@@ -430,7 +420,7 @@ export function rowsOf(
         about: 'best set of one session',
         figures: {
           day: date(session.trained_on),
-          load: session.best_load_kg === null ? null : inUnit(session.best_load_kg, unit),
+          load: session.best_load_kg === null ? null : loadIn(session.best_load_kg, unit),
           repetitions: session.best_reps === null ? null : count(session.best_reps, 'reps'),
           effort: session.top_rpe === null ? null : count(session.top_rpe, 'effort'),
         },
