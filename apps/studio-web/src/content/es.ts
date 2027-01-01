@@ -307,7 +307,7 @@ export const es = {
     privacy: 'Privacidad',
     analytics: 'Analítica',
     analyticsPreferences: 'Preferencias de analítica',
-    rights: '© 2026 Allfit One',
+    rights: '© 2027 Allfit One',
   },
 }
 

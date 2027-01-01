@@ -299,6 +299,6 @@ export const en: Dictionary = {
     privacy: 'Privacy',
     analytics: 'Analytics',
     analyticsPreferences: 'Analytics preferences',
-    rights: '© 2026 Allfit One',
+    rights: '© 2027 Allfit One',
   },
 }

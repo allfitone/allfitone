@@ -345,7 +345,7 @@ export const en: Dictionary = {
     privacy: 'Privacy',
     analytics: 'Analytics',
     studio: 'Allfit Studio',
-    rights: '© 2026 Allfit One',
+    rights: '© 2027 Allfit One',
     newWindow: 'Opens in a new tab.',
   },
 }

@@ -357,7 +357,7 @@ export const es = {
     privacy: 'Privacidad',
     analytics: 'Analítica',
     studio: 'Allfit Studio',
-    rights: '© 2026 Allfit One',
+    rights: '© 2027 Allfit One',
     newWindow: 'Se abre en una pestaña nueva.',
   },
 }
