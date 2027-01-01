@@ -31,11 +31,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
@@ -52,6 +52,7 @@ import {
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { bottomClearance } from '../../src/client/dock'
+import { useFloatingBar } from '../../src/components/floating-bar'
 import { FIGURE_TRACKING, macroColor, MacroDots } from '../../src/components/nutrition-ui'
 import { MealItemRow } from '../../src/components/meal-items'
 import { SheetChoice } from '../../src/components/sheet-choice'
@@ -78,6 +79,7 @@ export default function CorrectMealScreen() {
   const theme = useTheme()
   const { nutrition: text, session } = useText()
   const insets = useSafeAreaInsets()
+  const floating = useFloatingBar()
   const timeZone = useMemo(() => deviceTimezone(), [])
   const flow = useMemo(() => createSpaceNutritionFlow(), [])
 
@@ -232,7 +234,9 @@ export default function CorrectMealScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.grow}
       >
-        <ScrollView
+        <Animated.ScrollView
+          onScroll={floating.onScroll}
+          scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           contentContainerStyle={styles.scroll}
@@ -268,6 +272,7 @@ export default function CorrectMealScreen() {
             />
 
             <View
+              onLayout={floating.onFirstText}
               style={[
                 styles.lockNote,
                 { backgroundColor: withAlpha(theme.color.background.canvas, 0.8) },
@@ -393,7 +398,7 @@ export default function CorrectMealScreen() {
               </View>
             </View>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
 
         {typing ? null : (
           <View
@@ -415,6 +420,7 @@ export default function CorrectMealScreen() {
           </View>
         )}
       </KeyboardAvoidingView>
+      {floating.bar}
       <View style={[styles.heroTop, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
         {close}
         <View
@@ -533,7 +539,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
-  heroBottom: { marginTop: 'auto', paddingHorizontal: 20, paddingBottom: 18, gap: 10 },
+  // More than what the body climbs over the photograph, or it cuts the last line.
+  heroBottom: { marginTop: 'auto', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
   total: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   totalNumber: { paddingRight: 4 },
   totalUnit: { paddingBottom: 10 },
