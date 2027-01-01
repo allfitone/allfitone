@@ -53,6 +53,7 @@ import {
 import { comparePeriods } from '../../src/client/progress-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { BodyFigure } from '../../src/components/body-figure'
+import { LoadingSpinner } from '../../src/components/loading-block'
 import { FIGURE_TRACKING } from '../../src/components/nutrition-ui'
 import {
   LoadsCard,
@@ -218,7 +219,13 @@ export default function ProgressScreen() {
           />
         ) : !open ? (
           <ProVeil kind={kind} today={today} onUpgrade={() => router.push('/pro/plans')} />
-        ) : null}
+        ) : failure ? null : (
+          <LoadingSpinner
+            accessibilityLabel={text.progress.tab.loading}
+            color={theme.color.icon.accent}
+            style={styles.loading}
+          />
+        )}
       </ScrollView>
       <Sheet visible={choosing} onDismiss={() => setChoosing(false)} title={words.chooseTitle}>
         <View style={styles.options}>
@@ -556,6 +563,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 48, gap: 16 },
   sections: { gap: 16 },
+  loading: { marginVertical: 32 },
   centered: { alignSelf: 'center' },
   card: { borderRadius: 24, borderWidth: 1, padding: 16, gap: 10 },
   muscles: { flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden' },
