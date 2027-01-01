@@ -34,11 +34,13 @@ import {
 } from 'react-native'
 import { SvgFemaleWrapper } from 'react-native-body-highlighter/dist/components/SvgFemaleWrapper'
 import { SvgMaleWrapper } from 'react-native-body-highlighter/dist/components/SvgMaleWrapper'
+import { G, Path } from 'react-native-svg'
 
 import { latestOf, shortDay, type BodyRecord } from '../../src/client/body'
 import { readBodyRecords, recordBodyMeasure } from '../../src/client/body-transport'
 import {
   figureSex,
+  headPaths,
   heightDeclaration,
   markOffset,
   offsetFor,
@@ -192,7 +194,12 @@ export default function HeightScreen() {
               scale={FIGURE_SCALE}
               border={theme.color.border.default}
             >
-              {null}
+              {/* Drawn as the wrapper draws its own outline, which stops at the ears. */}
+              <G stroke={theme.color.border.default} strokeWidth={2} fill="none">
+                {headPaths(sex).map((d) => (
+                  <Path key={d} d={d} vectorEffect="non-scaling-stroke" />
+                ))}
+              </G>
             </Outline>
           </View>
 
