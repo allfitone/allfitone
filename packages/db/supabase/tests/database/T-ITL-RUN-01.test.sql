@@ -144,7 +144,7 @@ begin
           set_config('app.actor_run_id', coalesce(run::text, ''), true),
           set_config('app.request_id', gen_random_uuid()::text, true), set_config('role', 'allfit_assistant', true);
 end $$;
-create function pg_temp.takes(n integer, contract text default 'signal-response/1') returns text language plpgsql as $$
+create function pg_temp.takes(n integer, contract text default 'signal-response/2') returns text language plpgsql as $$
 declare begun record;
 begin
   perform pg_temp.assistant(null);
@@ -179,9 +179,9 @@ declare mine record; answer jsonb;
 begin
   select * into mine from held where held.n = told.n;
   perform pg_temp.assistant(mine.run_id);
-  answer := intelligence.read_told(mine.run_id);
+  answer := intelligence.read_signal(mine.run_id);
   perform set_config('role', 'postgres', true);
-  return answer;
+  return jsonb_build_array(answer -> 'outcome', answer -> 'already_told', answer -> 'earlier_proposals');
 end $$;
 -- The service died: its lease ran out.
 create function pg_temp.dies(n integer) returns void language sql as $$
@@ -285,7 +285,7 @@ select isnt((select delivered_at from intelligence.signals where id = pg_temp.id
 -- An observation, and what was said before.
 select pg_temp.allows(3, 1, true, 'proposal', 1);
 select is(pg_temp.takes(4), 'proposal 1 ' || :'sonnet', 'T-ITL-RUN-33 the missed sessions are next');
-select is(pg_temp.told(4), jsonb_build_object('outcome', 'found', 'told', '[]'::jsonb, 'proposed', '[]'::jsonb),
+select is(pg_temp.told(4), '["found", [], []]'::jsonb,
   'T-ITL-RUN-34 what was proposed for a movement is not about these sessions');
 savepoint observation;
 select is(pg_temp.ends(4, 'answered', null, pg_temp.draft(:'down')), '22023', 'T-ITL-RUN-35 which change no load');
@@ -313,11 +313,8 @@ select is(pg_temp.takes(94), 'proposal 1 day-ceiling', 'T-ITL-RUN-41 nor does a 
 rollback to savepoint spent;
 
 select is(pg_temp.takes(5), 'proposal 1 ' || :'sonnet', 'T-ITL-RUN-42 her press fell too');
-select is(pg_temp.told(5), jsonb_build_object('outcome', 'found',
-    'told', jsonb_build_array(jsonb_build_object('kind', 'missed-sessions', 'day', (now() at time zone 'UTC')::date)),
-    'proposed', jsonb_build_array(jsonb_build_object('kind', 'stalled-progress', 'status', 'shadow', 'day', (now() at time zone 'UTC')::date,
-      'changes', '[{"kind": "target_load", "from": 80.000, "to": 75.000, "unit": "kg"}]'::jsonb))),
-  'T-ITL-RUN-43 it knows what this recipient was told and what was proposed for the movement');
+select is(pg_temp.told(5), '["found", [], []]'::jsonb,
+  'T-ITL-RUN-43 and remembers nothing of a proposal in shadow, which nobody could decide');
 
 savepoint leaving;
 set local session_replication_role = replica;
@@ -377,7 +374,7 @@ select is((select sum(cost_micro_usd)::integer from intelligence.run_steps where
 select is(pg_temp.ends(5, 'fallback', 'model-unavailable', pg_temp.draft('[]')), '42501', 'T-ITL-RUN-61 and nothing is told after');
 select is((select count(*)::integer from intelligence.notices), 1, 'T-ITL-RUN-62 Bea keeps hers');
 
-select is((select count(*)::integer from unnest(array['begin_run(text)', 'finish_run(uuid,uuid,text,text,jsonb)', 'read_told(uuid)',
+select is((select count(*)::integer from unnest(array['begin_run(text)', 'finish_run(uuid,uuid,text,text,jsonb)', 'read_signal(uuid)',
     'record_step(uuid,uuid,text,text,integer,text,jsonb,jsonb)']) as routine
   where has_function_privilege('allfit_api', 'intelligence.' || routine, 'execute')), 0, 'T-ITL-RUN-63 the API takes up no run');
 

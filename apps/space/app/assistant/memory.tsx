@@ -1,6 +1,11 @@
 /**
- * «Lo que Spot sabe de ti» (HU-SP-133): everything the assistant keeps or reads about
- * her, in one place, each thing with its date and with the way to correct or delete it.
+ * «Lo que Spot sabe de ti» (HU-SP-133): what she told it, what she muted and what it
+ * wrote for her, in one place, each thing with its date and with the way to correct or
+ * delete it.
+ *
+ * **It does not promise to be everything.** With her authorization the assistant also
+ * reads her workouts, plans, nutrition and measurements, which have screens of their own,
+ * so the lead names them as the consent does.
  *
  * **Each thing is corrected where it lives.** What she declared opens her fitness
  * profile and a discomfort its own screen, because the assistant reads them from there

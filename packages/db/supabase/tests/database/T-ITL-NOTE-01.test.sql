@@ -229,17 +229,18 @@ begin
 end $$;
 
 -- What a run being written for Bea would be shown of what she was told and what was proposed.
--- Run 70 is about her press, and run 71 about her training as a whole.
+-- Run 70 is about her press, 71 about the sessions she missed and 72 about the weeks she kept.
 create function pg_temp.shown(run integer default 70) returns jsonb language plpgsql as $$
 declare answer jsonb;
 begin
   perform set_config('app.actor_kind', 'assistant', true), set_config('app.actor_person_id', '', true),
           set_config('app.actor_run_id', pg_temp.id('008', run)::text, true),
           set_config('app.request_id', gen_random_uuid()::text, true), set_config('role', 'allfit_assistant', true);
-  answer := intelligence.read_told(pg_temp.id('008', run));
+  answer := intelligence.read_signal(pg_temp.id('008', run));
   perform set_config('role', 'postgres', true);
-  return jsonb_build_object('told', jsonb_array_length(answer -> 'told'),
-    'proposed', (select coalesce(jsonb_agg(proposal ->> 'status' order by proposal ->> 'status'), '[]') from jsonb_array_elements(answer -> 'proposed') as proposal));
+  return jsonb_build_object(
+    'told', (select coalesce(jsonb_agg(told -> 'days_ago'), '[]') from jsonb_array_elements(answer -> 'already_told') as told),
+    'proposed', (select coalesce(jsonb_agg(proposal ->> 'ended' order by proposal ->> 'ended'), '[]') from jsonb_array_elements(answer -> 'earlier_proposals') as proposal));
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -357,16 +358,19 @@ select is(array[pg_temp.notices(11, 1) -> 'notices', pg_temp.memory(1) -> 'mutes
 -- Deleting a note (OP-ITL-016)
 -- ---------------------------------------------------------------------------
 
--- Two runs that are being written for Bea, to see what each would be shown.
+-- Three runs that are being written for Bea, to see what each would be shown.
 set local session_replication_role = replica;
 insert into intelligence.signals (id, subject_person_id, kind, subject_kind, subject_id, rule_version, evidence)
 values (pg_temp.id('00f', 1), pg_temp.id('001', 2), 'stalled-progress', 'movement', pg_temp.id('006', 1), 1, '{}'),
-       (pg_temp.id('00f', 2), pg_temp.id('001', 2), 'missed-sessions', 'training', null, 1, '{}');
+       (pg_temp.id('00f', 2), pg_temp.id('001', 2), 'missed-sessions', 'training', null, 1, '{}'),
+       (pg_temp.id('00f', 3), pg_temp.id('001', 2), 'progress', 'training', null, 1, '{}');
 insert into intelligence.runs (id, capability, subject_person_id, contract, signal_id, asked_for, is_shadow)
 values (pg_temp.id('008', 70), 'signal-response', pg_temp.id('001', 2), 'signal-response/1', pg_temp.id('00f', 1), 'proposal', false),
-       (pg_temp.id('008', 71), 'signal-response', pg_temp.id('001', 2), 'signal-response/1', pg_temp.id('00f', 2), 'proposal', false);
+       (pg_temp.id('008', 71), 'signal-response', pg_temp.id('001', 2), 'signal-response/1', pg_temp.id('00f', 2), 'proposal', false),
+       (pg_temp.id('008', 72), 'signal-response', pg_temp.id('001', 2), 'signal-response/1', pg_temp.id('00f', 3), 'proposal', false);
 set local session_replication_role = origin;
-select is(pg_temp.shown(), '{"told": 5, "proposed": ["confirmed", "dismissed", "pending"]}'::jsonb,
+select is(array[pg_temp.shown(), pg_temp.shown(72)],
+  array['{"told": [], "proposed": ["confirmed", "dismissed"]}'::jsonb, '{"told": [31, 32, 33], "proposed": []}'],
   'T-ITL-NOTE-09 a run written for Bea is shown what she was told and what was proposed');
 select is(array[pg_temp.deletes(2, 4, 40), to_jsonb(pg_temp.outcome(40)), pg_temp.my_notes(2, 2, 5) -> 'notes',
                 pg_temp.holds(format('select count(*) from intelligence.runs where id = %L', pg_temp.id('008', 4))),
@@ -382,8 +386,8 @@ select is(array[pg_temp.deletes(2, 19, 42), pg_temp.deletes(2, 20, 43), pg_temp.
                 pg_temp.holds('select count(*) from intelligence.notices')],
   array['{"error": "P0002"}'::jsonb, '{"error": "P0002"}', '{"error": "P0002"}', '{"error": "P0002"}', '14'],
   'T-ITL-NOTE-RLS-07 she deletes only a note of her own: not one in shadow, somebody else''s, or what her coach was told about her');
-select is(array[pg_temp.deletes(2, 9, 46), pg_temp.deletes(2, 8, 47), pg_temp.deletes(2, 7, 48), pg_temp.deletes(2, 6, 49), pg_temp.shown() -> 'told'],
-  array['{"replayed": false}'::jsonb, '{"replayed": false}', '{"replayed": false}', '{"replayed": false}', '4'],
+select is(array[pg_temp.deletes(2, 9, 46), pg_temp.deletes(2, 8, 47), pg_temp.deletes(2, 7, 48), pg_temp.deletes(2, 6, 49), pg_temp.shown(72) -> 'told'],
+  array['{"replayed": false}'::jsonb, '{"replayed": false}', '{"replayed": false}', '{"replayed": false}', '[35, 37, 38]'],
   'T-ITL-NOTE-INT-06 what she deleted is not shown to the next run');
 
 -- ---------------------------------------------------------------------------
@@ -472,7 +476,7 @@ select is(array[pg_temp.forgets(2, 3, 63), pg_temp.forgets(1, 9, 64), pg_temp.fo
   array['{"error": "55000", "detail": "pending"}'::jsonb, '{"error": "P0002"}', '{"error": "P0002"}', '{"error": "P0002"}', '2'],
   'T-ITL-NOTE-RLS-14 one that waits is decided first, and what was written for her coach is not hers to forget');
 select is(array[pg_temp.memory(2) -> 'proposals', pg_temp.shown() -> 'proposed', pg_temp.shown(71) -> 'proposed'],
-  array['["3 stalled-progress pending", "1 stalled-progress confirmed emptied"]'::jsonb, '["pending"]', '[]'],
+  array['["3 stalled-progress pending", "1 stalled-progress confirmed emptied"]'::jsonb, '[]', '[]'],
   'T-ITL-NOTE-INT-07 she still sees that she applied a change, and no run is shown what she forgot: not one about her press, nor one about no movement');
 
 -- What no door would write is refused by the table too.

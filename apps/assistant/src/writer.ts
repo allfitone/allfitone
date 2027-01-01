@@ -103,8 +103,6 @@ export function createWriter(runs: Runs, vendor: Vendor | null, signal?: AbortSi
   function readerFor(run: Run, context: Context): Reader {
     return {
       async read(name, input) {
-        // Nobody decides a proposal yet, so there is no decision to tell.
-        if (name === 'read_past_proposals') return []
         if (name === 'read_exercise_history' && context.signal.about !== 'movement') return null
         return rowsOf(name, await runs.read(run, name, input), context)
       },
