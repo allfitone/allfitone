@@ -96,7 +96,7 @@ describe('her discomforts and what she muted', () => {
 
   test('T-SPC-UNIT-926 a muted kind reads with its name and since when', () => {
     expect(muteRows([{ signal_kind: 'nutrition-gap', muted_at: at(12, 3) }], es.text)).toEqual([
-      { kind: 'nutrition-gap', name: 'Nutrición', since: 'Callado el 3 dic' },
+      { kind: 'nutrition-gap', name: 'Nutrición', since: 'Silenciado el 3 dic' },
     ])
   })
 })
@@ -210,5 +210,35 @@ describe('what the assistant wrote to her', () => {
       name: 'Propuesta sin contenido',
       caption: 'La aplicaste el 5 dic',
     })
+  })
+})
+
+describe('what the screen says it holds (TECH-463)', () => {
+  const spanish = textFor('es').assistant
+  const english = textFor('en').assistant
+
+  /** What the newest consent says the assistant uses, one by one, and the photo of a meal. */
+  const used = ({ consent }: typeof spanish, photo: string) => {
+    const newest = Object.keys(consent.texts).sort().at(-1) ?? ''
+    const body = consent.texts[newest]?.sections[0]?.body.toLowerCase() ?? ''
+    expect(body).toContain(photo)
+    // The last of the list is what she told the app, and the screen shows that itself.
+    return [...(body.split('.')[0]?.split(', ').slice(0, -1) ?? []), photo]
+  }
+
+  test('T-SPC-UNIT-1060 it names all the consent says it uses, in both languages', () => {
+    const inSpanish = used(spanish, 'foto de una comida')
+    expect(inSpanish).toContain('tus medidas')
+    for (const data of inSpanish) expect(spanish.memory.lead).toContain(data)
+    const inEnglish = used(english, 'photo of a meal')
+    expect(inEnglish).toContain('your measurements')
+    for (const data of inEnglish) expect(english.memory.lead).toContain(data)
+  })
+
+  test('T-SPC-UNIT-1061 it says it takes her authorization, and never that there is no more', () => {
+    expect(spanish.memory.lead).toContain('si me autorizas')
+    expect(spanish.memory.lead).not.toMatch(/todo|nada más/)
+    expect(english.memory.lead).toContain('if you authorize me')
+    expect(english.memory.lead).not.toMatch(/everything|nothing else/)
   })
 })
