@@ -742,7 +742,8 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.35 },
   chart: { gap: 6 },
   curve: { height: CURVE_HEIGHT },
-  rise: { position: 'absolute', left: 0, top: 0 },
+  // Above the chart's first line, which ran through the caption.
+  rise: { position: 'absolute', left: 0, top: -8, gap: 4 },
   loadTag: { position: 'absolute' },
   locked: { position: 'absolute', left: 0, top: 0 },
   mealVisual: { height: 150, borderRadius: 18, overflow: 'hidden' },

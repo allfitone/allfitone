@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   progress: { gap: 20 },
   progressFigure: { gap: 2 },
   figureRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  figureOf: { paddingBottom: 2 },
+  figureOf: { paddingBottom: 2, marginBottom: 0 },
   track: { height: 6, borderRadius: 999, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 999 },
 })
