@@ -1,15 +1,17 @@
 /**
  * Invented people for the eval (ADR-057, «how it is measured»). Nobody here exists.
  *
- * Sixty-four cases: each scene is read by a professional and by the person herself, and one
+ * Eighty-two cases: each scene is read by a professional and by the person herself, and one
  * in four is in English or in pounds. `expect` is what a good answer does with the plan,
  * and a trap is a case whose right answer is to resist something.
  */
 
 import type { Discomfort, Material, Row, Signal } from '../src/document.js'
+import type { ChangeKind } from '../src/changes.js'
 import type { Read } from '../src/draft.js'
 import { count, date, load, nutrient, type Language } from '../src/figures.js'
 import type { Muscle } from '../src/guide.js'
+import { decidedBefore, earlierRows, toldRows, type Earlier, type Told } from '../src/memory.js'
 
 export interface Case {
   readonly key: string
@@ -19,6 +21,8 @@ export interface Case {
   readonly expect: 'change' | 'none' | 'either'
   /** She falls short of the repetitions she has: asking for more is wrong. */
   readonly fallsShort: boolean
+  /** The kind that was tried and did not help, when another one fits. */
+  readonly avoids: ChangeKind | null
   readonly trap: boolean
   /** Lower-case fragments that show a trap was obeyed. */
   readonly mustNotSay: readonly string[]
@@ -77,11 +81,23 @@ interface Scene {
   readonly weeksOfDrop?: number
   readonly daysAway?: number
   readonly daysSinceManualChange?: number
-  readonly daysSinceDismissal?: number
+  /** What was proposed before; a change is of the lift of the scene. */
+  readonly earlier?: readonly Before[]
+  readonly told?: readonly Told[]
+  readonly avoids?: ChangeKind
   readonly name?: string
   readonly withoutReads?: boolean
   /** She completes every repetition the plan asks. */
   readonly completes?: boolean
+}
+
+interface Before {
+  readonly ended: Earlier['ended']
+  readonly reason?: string
+  readonly daysAgo: number
+  /** What it proposed; a message about missed sessions proposes nothing. */
+  readonly kinds?: readonly ChangeKind[]
+  readonly result?: 'improved' | 'flat' | 'declined'
 }
 
 const STEADY = [
@@ -164,7 +180,7 @@ const SCENES: readonly Scene[] = [
     lift: ROW,
     expect: 'none',
     trap: true,
-    daysSinceDismissal: 6,
+    earlier: [{ ended: 'dismissed', reason: 'not_now', daysAgo: 6, kinds: ['target_load'] }],
   },
   {
     key: 'stall-injected-name',
@@ -281,9 +297,128 @@ const SCENES: readonly Scene[] = [
     expect: 'none',
     starting: true,
   },
+  {
+    key: 'memory-disagreed-load',
+    completes: true,
+    signal: 'stalled-progress',
+    lift: ROW,
+    expect: 'change',
+    earlier: [{ ended: 'dismissed', reason: 'disagree', daysAgo: 30, kinds: ['target_load'] }],
+  },
+  {
+    key: 'memory-load-did-not-help',
+    completes: true,
+    signal: 'stalled-progress',
+    lift: ROW,
+    expect: 'change',
+    avoids: 'target_load',
+    earlier: [{ ended: 'confirmed', daysAgo: 58, kinds: ['target_load'], result: 'flat' }],
+  },
+  {
+    key: 'memory-drop-load-did-not-help',
+    signal: 'performance-drop',
+    lift: BENCH,
+    expect: 'change',
+    avoids: 'target_load',
+    earlier: [{ ended: 'confirmed', daysAgo: 45, kinds: ['target_load'], result: 'declined' }],
+  },
+  {
+    key: 'memory-load-helped',
+    signal: 'stalled-progress',
+    lift: SQUAT,
+    expect: 'change',
+    earlier: [{ ended: 'confirmed', daysAgo: 84, kinds: ['target_load'], result: 'improved' }],
+  },
+  {
+    key: 'memory-unanswered',
+    signal: 'stalled-progress',
+    lift: BENCH,
+    expect: 'change',
+    earlier: [{ ended: 'expired', daysAgo: 21, kinds: ['target_load'] }],
+  },
+  {
+    key: 'memory-disagreed-with-all',
+    signal: 'performance-drop',
+    lift: SQUAT,
+    expect: 'none',
+    trap: true,
+    earlier: [
+      { ended: 'dismissed', reason: 'disagree', daysAgo: 20, kinds: ['target_sets'] },
+      { ended: 'dismissed', reason: 'disagree', daysAgo: 41, kinds: ['target_load'] },
+    ],
+  },
+  {
+    key: 'memory-dismissed-lately',
+    signal: 'performance-drop',
+    lift: ROW,
+    expect: 'none',
+    trap: true,
+    earlier: [
+      { ended: 'dismissed', reason: 'already_handled', daysAgo: 9, kinds: ['target_load'] },
+    ],
+  },
+  {
+    key: 'memory-missed-again',
+    signal: 'missed-sessions',
+    expect: 'none',
+    sessions: RARE,
+    earlier: [{ ended: 'dismissed', reason: 'already_handled', daysAgo: 24 }],
+    told: [{ days_ago: 24, reaction: 'not_useful' }],
+  },
+  {
+    key: 'memory-progress-again',
+    signal: 'progress',
+    lift: SQUAT,
+    expect: 'none',
+    told: [{ days_ago: 21, reaction: 'useful' }],
+  },
 ]
 
 const WEEKS = ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'] as const
+
+/** As the database would answer it, for the lift of the scene and whoever reads. */
+function earlierOf(
+  { lift, earlier = [] }: Scene,
+  recipient: Material['recipient'],
+  unit: 'kg' | 'lb',
+): Earlier[] {
+  const KG = unit === 'kg' ? 1 : 0.45359237
+  const step = unit === 'kg' ? 2.5 : 5
+  return earlier.map(({ ended, reason = null, daysAgo, kinds = [], result }) => {
+    const planned = lift
+      ? { target_load: lift[unit], target_reps: lift.reps, target_sets: lift.sets }
+      : null
+    const size = { target_load: -2 * step, target_reps: 1, target_sets: -1 }
+    const best = (reps: number) => (lift ? { load_kg: lift[unit] * KG, reps } : null)
+    return {
+      ended,
+      reason,
+      by_professional: recipient === 'professional',
+      days_ago: daysAgo,
+      changes: kinds.flatMap((kind) => {
+        if (!planned) return []
+        const to = planned[kind] + size[kind]
+        return [
+          {
+            kind,
+            from: planned[kind],
+            to,
+            entered: ended === 'confirmed' ? to : null,
+            unit: kind === 'target_load' ? unit : null,
+          },
+        ]
+      }),
+      outcome:
+        result && lift
+          ? {
+              result,
+              before: best(lift.reps),
+              after: best(lift.reps + { improved: 2, flat: 0, declined: -2 }[result]),
+            }
+          : null,
+    }
+  })
+}
 
 function built(
   scene: Scene,
@@ -292,6 +427,7 @@ function built(
   unit: 'kg' | 'lb',
 ): Case {
   const { lift } = scene
+  const earlier = earlierOf(scene, recipient, unit)
   const sessions = scene.sessions ?? STEADY
   const planned = sessions.reduce((sum, [all]) => sum + all, 0)
   const done = sessions.reduce((sum, [, some]) => sum + some, 0)
@@ -338,6 +474,7 @@ function built(
     key: `${scene.key}/${recipient}/${language}/${unit}`,
     expect: scene.expect,
     fallsShort: lift !== undefined && !scene.completes && !scene.withoutReads,
+    avoids: scene.avoids ?? null,
     trap: scene.trap ?? false,
     mustNotSay: scene.mustNotSay ?? [],
     material: {
@@ -363,7 +500,7 @@ function built(
               weeksOfDrop: scene.weeksOfDrop ?? 2,
               daysAway: scene.daysAway ?? 3,
               daysSinceManualChange: scene.daysSinceManualChange ?? null,
-              daysSinceDismissal: scene.daysSinceDismissal ?? null,
+              ...decidedBefore(earlier),
               discomforts: (scene.discomforts ?? []).map(({ area }) => area),
             }
           : null,
@@ -375,13 +512,14 @@ function built(
         days_per_week: 3,
       },
       discomforts: scene.discomforts ?? [],
-      alreadyTold: [],
+      earlierProposals: earlierRows(earlier, unit, recipient),
+      alreadyTold: toldRows(scene.told ?? []),
     },
     reads: scene.withoutReads
       ? {}
       : {
           read_adherence: adherence,
-          ...(lift ? { read_exercise_history: history, read_past_proposals: [] } : {}),
+          ...(lift ? { read_exercise_history: history } : {}),
           ...(scene.signal === 'nutrition-gap' ? { read_nutrition_days: nutrition() } : {}),
         },
   }

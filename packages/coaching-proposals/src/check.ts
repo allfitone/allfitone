@@ -56,6 +56,7 @@ export const PROBLEMS = {
   empty: 'a text is empty',
   'too-long': `message holds ${String(MESSAGE_AT_MOST)} characters and for_person ${String(FOR_PERSON_AT_MOST)}`,
   'unknown-reference': 'a text cites a reference that was never given',
+  'decision-told': 'for_person cites an earlier proposal: that is between you and the professional',
   'person-in-second-person': '{person} is only for message, and only when a professional reads it',
   'number-written':
     'a text writes a number, in digits or in words, instead of citing its reference',
@@ -121,7 +122,7 @@ export type Checked =
     }
 
 export function check(answer: Answer, prepared: Prepared): Checked {
-  const { material, offered, ledger } = prepared
+  const { material, offered, ledger, decided } = prepared
   const problems = new Set<Problem>()
   const quoted = new Set<string>()
   const chosen = answer.changes.flatMap((id) => offered.get(id) ?? [])
@@ -142,7 +143,8 @@ export function check(answer: Answer, prepared: Prepared): Checked {
   }
 
   const cited = referencesIn(message)
-  const all = new Set([...cited, ...referencesIn(forPerson ?? '')])
+  const toPerson = referencesIn(forPerson ?? '')
+  const all = new Set([...cited, ...toPerson])
   if (chosen.some((change) => !cited.has(change.figure))) problems.add('change-not-said')
   const figures = ledger.figures
   for (const id of all) {
@@ -150,16 +152,14 @@ export function check(answer: Answer, prepared: Prepared): Checked {
       id === 'person' || (id === 'm1' ? material.movement !== null : Object.hasOwn(figures, id))
     if (!known) problems.add('unknown-reference')
   }
+  if (decided.some((id) => toPerson.has(id))) problems.add('decision-told')
   if (crossed(message, ledger) || crossed(forPerson ?? '', ledger)) problems.add('figures-crossed')
   if (countsAlone(message, figures) || countsAlone(forPerson ?? '', figures)) {
     problems.add('bare-count')
   }
   const discarded = [...offered.values()].filter((change) => !chosen.includes(change))
   if (discarded.some((change) => all.has(change.figure))) problems.add('other-change-said')
-  if (
-    referencesIn(forPerson ?? '').has('person') ||
-    (material.recipient === 'self' && cited.has('person'))
-  ) {
+  if (toPerson.has('person') || (material.recipient === 'self' && cited.has('person'))) {
     problems.add('person-in-second-person')
   }
 

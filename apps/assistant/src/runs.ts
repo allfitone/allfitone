@@ -52,7 +52,7 @@ export interface Runs {
   begin(contract: string): Promise<Run | null>
   read(
     run: Run,
-    what: 'read_signal' | Exclude<Read, 'read_past_proposals'>,
+    what: 'read_signal' | Read,
     input?: Readonly<Record<string, number>>,
   ): Promise<unknown>
   keepContext(run: Run, content: object, ms: number): Promise<void>

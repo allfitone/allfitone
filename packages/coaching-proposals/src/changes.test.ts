@@ -21,6 +21,8 @@ const stalled = (changes: Partial<Situation> = {}): Situation => ({
   daysAway: 3,
   daysSinceManualChange: null,
   daysSinceDismissal: null,
+  turnedDown: [],
+  tried: {},
   discomforts: [],
   ...changes,
 })
@@ -107,6 +109,25 @@ describe('what the adjustment guide admits (ADR-057)', () => {
     ]) {
       expect(silenceOf(situation)).toBeNull()
     }
+  })
+
+  test('T-CPR-UNIT-42 a kind of change somebody disagreed with is not offered', () => {
+    expect(allowedChanges(stalled({ turnedDown: ['target_load'] }))).toEqual([reps(9), reps(10)])
+    expect(allowedChanges(dropped({ turnedDown: ['target_sets'] }))).toEqual([load(75), load(72.5)])
+    const all = dropped({ turnedDown: ['target_load', 'target_sets'] })
+    expect([silenceOf(all), allowedChanges(all)]).toEqual(['turned-down', []])
+    expect(problemWith([load(75)], stalled({ turnedDown: ['target_load'] }))).toBe(
+      'outside-the-guide',
+    )
+    // One that leaves nothing by itself is not somebody's decision.
+    const bare = { ...BENCH, load: null, reps: null }
+    expect(silenceOf(stalled({ step: bare, turnedDown: ['target_load'] }))).toBe('nothing-fits')
+  })
+
+  test('T-CPR-UNIT-43 how it went the last time takes nothing off the list', () => {
+    expect(allowedChanges(stalled({ tried: { target_load: 'did not help' } }))).toEqual(
+      allowedChanges(stalled()),
+    )
   })
 
   test('T-CPR-UNIT-08 a draft is held to the list', () => {
