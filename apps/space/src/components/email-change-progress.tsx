@@ -15,42 +15,24 @@ import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
-import { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import Animated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import Svg, { Circle } from 'react-native-svg'
 
 import { emailChangeSteps, type StepState } from '../client/fitness-profile'
 import { useText } from '../i18n/use-text'
+import { useEndlessMotion } from './use-endless-motion'
 
 const RING = 132
 const STROKE = 3
 const RADIUS = (RING - STROKE) / 2
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const ARC = 0.3
+const oneTurn = () => withTiming(1, { duration: 1400, easing: Easing.linear })
 
 export function Ring({ done }: { readonly done: boolean }) {
   const theme = useTheme()
-  const reduceMotion = useReducedMotion()
-  const turn = useSharedValue(0)
-
-  useEffect(() => {
-    if (done || reduceMotion) {
-      cancelAnimation(turn)
-      return
-    }
-    turn.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.linear }), -1, false))
-    return () => cancelAnimation(turn)
-  }, [done, reduceMotion, turn])
-
+  const turn = useEndlessMotion(oneTurn, { running: !done })
   const spinning = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }] }))
   const accent = theme.color.icon.accent
 

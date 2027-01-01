@@ -11,20 +11,19 @@ import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
 import { Image } from 'expo-image'
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 
 import type { MealType, NutrientCode, NutritionMeal, Totals } from '../client/nutrition'
 import { useText } from '../i18n/use-text'
+import { useEndlessMotion } from './use-endless-motion'
 import { useMealPhoto } from './use-meal-photo'
 
 type Theme = ReturnType<typeof useTheme>
@@ -321,6 +320,7 @@ export function CardGlow({
 }
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
+const waveOut = () => withTiming(1, { duration: 1800, easing: EASE_OUT })
 
 /**
  * The «+» of the next meal, inviting the tap (R-0): a fixed accent ring around it, and a
@@ -336,11 +336,7 @@ export function PulsingPlus({
 }) {
   const theme = useTheme()
   const reduced = useReducedMotion()
-  const wave = useSharedValue(0)
-  useEffect(() => {
-    if (reduced) return
-    wave.set(withRepeat(withTiming(1, { duration: 1800, easing: EASE_OUT }), -1, false))
-  }, [reduced, wave])
+  const wave = useEndlessMotion(waveOut)
   const leaving = useAnimatedStyle(() => ({
     opacity: 0.6 * (1 - wave.get()),
     transform: [{ scale: 1 + wave.get() * 0.45 }],

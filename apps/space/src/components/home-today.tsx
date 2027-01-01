@@ -16,7 +16,6 @@
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { FoundationIcon, type IconName } from '@allfitone/react-native/icons'
 import { ProgressRing } from '@allfitone/react-native/progress-ring'
-import { Skeleton } from '@allfitone/react-native/skeleton'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { Image } from 'expo-image'
@@ -28,6 +27,7 @@ import type { HomeWeek } from '../client/home-day'
 import { openCaption, type HomeLine } from '../client/home-line'
 import { startLabel } from '../client/week-plan'
 import { useLocale, useText } from '../i18n/use-text'
+import { LoadingBlock } from './loading-block'
 import { useNow } from './use-now'
 import { WeekBar } from './week-bar'
 
@@ -253,10 +253,10 @@ export function FoodLine({
 export function LineLoading({ label }: { readonly label: string }) {
   return (
     <View accessible accessibilityLabel={label} style={styles.line}>
-      <Skeleton shape="block" width={MARK} height={MARK} />
+      <LoadingBlock shape="block" width={MARK} height={MARK} />
       <View style={styles.loadingText}>
-        <Skeleton width="70%" height={16} />
-        <Skeleton width="45%" height={12} />
+        <LoadingBlock width="70%" height={16} />
+        <LoadingBlock width="45%" height={12} />
       </View>
     </View>
   )

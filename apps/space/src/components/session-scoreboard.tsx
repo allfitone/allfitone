@@ -25,12 +25,12 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated'
 
 import { clockParts } from '../client/session-form'
 
+import { useEndlessMotion } from './use-endless-motion'
 import { useNow } from './use-now'
 import { useLocale, useText } from '../i18n/use-text'
 import { useUnits } from '../units/use-units'
@@ -38,6 +38,7 @@ import { massIn } from '../units/units'
 import { volumeFigure } from '../client/history'
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
+const rippleOut = () => withTiming(1, { duration: 1800, easing: EASE_OUT })
 
 export function SessionScoreboard({
   startedAt,
@@ -66,11 +67,7 @@ export function SessionScoreboard({
   }, [share, reduced, fill])
   const filled = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.get() }] }))
 
-  const ripple = useSharedValue(0)
-  useEffect(() => {
-    if (reduced) return
-    ripple.set(withRepeat(withTiming(1, { duration: 1800, easing: EASE_OUT }), -1, false))
-  }, [reduced, ripple])
+  const ripple = useEndlessMotion(rippleOut)
   const halo = useAnimatedStyle(() => ({
     opacity: 0.55 * (1 - ripple.get()),
     transform: [{ scale: 1 + ripple.get() * 1.6 }],
