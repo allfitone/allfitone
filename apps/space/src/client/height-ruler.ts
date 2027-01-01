@@ -9,8 +9,9 @@
  * onboarding wheel already taught.
  *
  * **The outline is the library's, not a drawing of ours.** It is the same front outline
- * the muscle figure uses, so the crown is not at the top of its box: `HEAD_TOP` is where
- * it sits, measured from the library paths, and the test pins it.
+ * the muscle figure uses, and it stops at the ears: the head and the hair are parts of
+ * their own, which `headPaths` brings. The crown is not at the top of the box either:
+ * `HEAD_TOP` is where the hair ends, measured from the library paths.
  *
  * The ruler's offset and the value it reads are one function and its inverse, so a
  * resting scroll can never disagree with what is saved. Units and conversion are
@@ -18,13 +19,16 @@
  * the unit shown.
  */
 
+import { bodyFemaleFront } from 'react-native-body-highlighter/dist/assets/bodyFemaleFront'
+import { bodyFront } from 'react-native-body-highlighter/dist/assets/bodyFront'
+
 import type { BodyDeclaration } from './body'
 import { displayIn, formatInches, SCALES, type LengthUnit } from './measures-form'
 
 export type FigureSex = 'male' | 'female'
 
 /** Where the crown sits, as a share of the wrapper's box height. Measured, not chosen. */
-export const HEAD_TOP: Readonly<Record<FigureSex, number>> = { female: 0.0835, male: 0.1152 }
+export const HEAD_TOP: Readonly<Record<FigureSex, number>> = { female: 0.026, male: 0.0666 }
 
 /** Points between two ticks: one centimetre, or one inch. */
 export const TICK_GAP = 8
@@ -32,6 +36,14 @@ export const TICK_GAP = 8
 /** Only a declared male body draws the male outline; declining is not a third body. */
 export function figureSex(sex: string | null | undefined): FigureSex {
   return sex === 'male' ? 'male' : 'female'
+}
+
+/** The head and the hair, seen from the front, as the paths that draw them. */
+export function headPaths(sex: FigureSex): readonly string[] {
+  const parts = sex === 'male' ? bodyFront : bodyFemaleFront
+  return parts
+    .filter(({ slug }) => slug === 'head' || slug === 'hair')
+    .flatMap(({ path }) => path?.common ?? [])
 }
 
 /** How far down the figure's box the mark sits, in points. */

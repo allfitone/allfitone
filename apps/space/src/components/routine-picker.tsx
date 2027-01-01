@@ -159,7 +159,7 @@ function Ring({
 
 const styles = StyleSheet.create({
   // Even on both sides so the figure stays centred in its ring.
-  figure: { paddingVertical: 4, paddingHorizontal: 3 },
+  figure: { paddingBottom: 4, marginBottom: 0, paddingHorizontal: 3 },
   segments: { flexDirection: 'row', gap: 6 },
   segment: { flex: 1, alignItems: 'center', gap: 6 },
   bar: { height: 8, borderRadius: 4, alignSelf: 'stretch' },

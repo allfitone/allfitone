@@ -51,13 +51,7 @@ import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import Animated, {
-  Extrapolation,
-  interpolate,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ApiError } from '../../src/client'
@@ -74,10 +68,13 @@ import {
 import { readExerciseLibrary } from '../../src/client/exercise-library'
 import { FROM_PROGRAM } from '../../src/client/exercise-pick'
 import { createSpaceContentFlow } from '../../src/client/content-transport'
+import { useFloatingBar } from '../../src/components/floating-bar'
 import { ProgramLoading } from '../../src/components/loading-shapes'
 import { zoneLabel } from '../../src/components/program-card'
 import { DayCard, ExerciseCard, Figure } from '../../src/components/program-detail'
-import { programNutritionCopy } from '../../src/client/program-nutrition'
+import type { Goals } from '../../src/client/nutrition'
+import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
+import { programNutritionCopy, replacesGoal } from '../../src/client/program-nutrition'
 import { ProgramNutritionCard } from '../../src/components/program-nutrition-card'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -85,8 +82,6 @@ import { useUnits } from '../../src/units/use-units'
 
 /** Lo que ocupa la fotografía del programa. La del lienzo, sobre un alto de 844. */
 const HERO = 252
-/** The cap is whole this far before the photograph's foot reaches the clock. */
-const CAP_LEAD = 40
 // The anchored footer stands on the safe area: on Android that is the whole navigation
 // bar, and a fixed padding left the caption underneath it. The same lift as other footers.
 const FOOTER_LIFT = 14
@@ -192,23 +187,26 @@ export default function ProgramVersion() {
   const taken = detail?.in_force === true
   const adopting = nutrition !== null && !taken
 
-  const scrolled = useSharedValue(0)
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scrolled.set(event.contentOffset.y)
-  })
-  const capStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrolled.get(),
-      [HERO / 2 - insets.top, HERO - insets.top - CAP_LEAD],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
-  }))
+  const floating = useFloatingBar()
+
+  // Only to say whether a goal of hers is replaced, so a failed read says nothing.
+  const [goals, setGoals] = useState<Goals | undefined>(undefined)
+  useEffect(() => {
+    if (!adopting) return undefined
+    let active = true
+    createSpaceNutritionFlow()
+      .readGoals()
+      .then((read) => active && setGoals(read))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [adopting])
 
   return (
     <Screen edges={[]} style={styles.bare}>
       <Animated.ScrollView
-        onScroll={onScroll}
+        onScroll={floating.onScroll}
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.content,
@@ -236,7 +234,7 @@ export default function ProgramVersion() {
           ) : null}
 
           {detail ? (
-            <View style={styles.heading}>
+            <View style={styles.heading} onLayout={floating.onFirstText}>
               <Text role="eyebrow" size="2xs" color="accent">
                 {programEyebrow(detail, words)}
               </Text>
@@ -368,16 +366,7 @@ export default function ProgramVersion() {
         ) : null}
       </Animated.ScrollView>
 
-      {/* Under the clock once the photograph has scrolled away: the copy passed behind the
-          time and the battery (TECH-376). Clear while the photograph is still there. */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.cap,
-          { height: insets.top, backgroundColor: theme.color.background.canvas },
-          capStyle,
-        ]}
-      />
+      {floating.bar}
 
       {/* **Fuera del desplazamiento.** Dentro del héroe se iba con la fotografía, y en
           un programa de doce semanas salir exigía subir hasta arriba del todo. Va
@@ -413,9 +402,11 @@ export default function ProgramVersion() {
               ]}
             >
               <Switch label={words.adopt} value={adoptNutrition} onChange={setAdoptNutrition} />
-              <Text role="body" size="xs" color="muted">
-                {words.adoptNote}
-              </Text>
+              {replacesGoal(goals) ? (
+                <Text role="body" size="xs" color="muted">
+                  {words.adoptNote}
+                </Text>
+              ) : null}
             </View>
           ) : null}
           {taken ? (
@@ -459,7 +450,6 @@ const styles = StyleSheet.create({
   // Redondo, que es como vuelve atrás el resto de la aplicación. El lienzo lo dibuja
   // con esquina blanda, pero dos formas para el mismo gesto son dos gestos.
   back: { position: 'absolute', left: GUTTER },
-  cap: { position: 'absolute', top: 0, left: 0, right: 0 },
   heading: { gap: 4, paddingHorizontal: GUTTER, paddingBottom: 18 },
   figures: { flexDirection: 'row', gap: 22 },
   zones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

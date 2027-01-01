@@ -5,12 +5,15 @@
  */
 
 import { describe, expect, test } from 'bun:test'
+import { bodyFemaleFront } from 'react-native-body-highlighter/dist/assets/bodyFemaleFront'
+import { bodyFront } from 'react-native-body-highlighter/dist/assets/bodyFront'
 
 import { displayIn, SCALES, toCanonical } from './measures-form'
 import {
   HEAD_TOP,
   TICK_GAP,
   figureSex,
+  headPaths,
   heightDeclaration,
   markOffset,
   offsetFor,
@@ -28,11 +31,23 @@ describe('the figure beside the ruler', () => {
   })
 
   test('T-SPC-UNIT-826 the mark sits on the crown of the outline that is drawn', () => {
-    // Measured from the library outlines: the crown is not at the top of the box.
-    expect(HEAD_TOP.female).toBeCloseTo(0.0835, 3)
-    expect(HEAD_TOP.male).toBeCloseTo(0.1152, 3)
-    expect(markOffset('female', 400)).toBeCloseTo(33.4, 1)
-    expect(markOffset('male', 400)).toBeCloseTo(46.08, 1)
+    // Measured from the library's hair, the highest thing it draws: the outline of the body
+    // stops at the ears, and the mark used to cross the figure there.
+    expect(HEAD_TOP.female).toBeCloseTo(0.026, 3)
+    expect(HEAD_TOP.male).toBeCloseTo(0.0666, 3)
+    expect(markOffset('female', 400)).toBeCloseTo(10.4, 1)
+    expect(markOffset('male', 400)).toBeCloseTo(26.64, 1)
+  })
+
+  test('T-SPC-UNIT-1062 the figure brings a head and its hair, which the outline leaves out', () => {
+    for (const sex of ['female', 'male'] as const) {
+      const parts = sex === 'male' ? bodyFront : bodyFemaleFront
+      for (const slug of ['head', 'hair']) {
+        const drawn = parts.find((part) => part.slug === slug)?.path?.common ?? []
+        expect(drawn.length).toBeGreaterThan(0)
+        expect(headPaths(sex)).toEqual(expect.arrayContaining([...drawn]))
+      }
+    }
   })
 })
 

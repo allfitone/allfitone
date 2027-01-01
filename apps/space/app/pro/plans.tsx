@@ -24,7 +24,7 @@ import { Text } from '@allfitone/react-native/text'
 import { ThemeProvider } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { Image, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Image, Linking, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -48,6 +48,7 @@ import {
 import { LEGAL_URLS } from '../../src/client/legal'
 import { deviceStore, loadOffer, type StoreOffer } from '../../src/client/pro-store'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
+import { useFloatingBar } from '../../src/components/floating-bar'
 import { StatusBarOverPhoto } from '../../src/components/over-photo'
 import { ComparisonTable, UnlockCarousel } from '../../src/components/plan-comparison'
 import { useProPurchase } from '../../src/components/use-pro-purchase'
@@ -90,6 +91,7 @@ export function ProPlans({
   const [failure, setFailure] = useState<'unavailable' | 'notOnSale' | undefined>(undefined)
   const { attempt, retrying, retry, settled } = useRetry()
   const [footer, setFooter] = useState(0)
+  const floating = useFloatingBar()
   const purchase = useProPurchase(flow, () => router.replace('/pro'))
 
   useFocusEffect(
@@ -141,7 +143,9 @@ export function ProPlans({
 
   return (
     <Screen edges={[]} padded={false} ambient={false}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={floating.onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: FOOTER_HEIGHT + insets.bottom + 12 }}
         showsVerticalScrollIndicator={false}
       >
@@ -153,7 +157,7 @@ export function ProPlans({
             accessible={false}
           />
           <Scrim height={HERO_HEIGHT + insets.top} coverage={1} onset={0.25} />
-          <View style={styles.heroCopy}>
+          <View style={styles.heroCopy} onLayout={floating.onFirstText}>
             {/* Solid, not tonal: a tonal seal disappears into the photo behind it. */}
             <Badge label={words.seal} tone="accent" style={styles.seal} />
             <View accessible accessibilityRole="header" accessibilityLabel={words.headline}>
@@ -216,8 +220,9 @@ export function ProPlans({
             </Note>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
+      {floating.bar}
       <IconButton
         icon="close"
         accessibilityLabel={words.close}

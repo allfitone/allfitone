@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import { textFor } from '../i18n'
-import { programNutritionCopy } from './program-nutrition'
+import type { Goals } from './nutrition'
+import { programNutritionCopy, replacesGoal } from './program-nutrition'
 
 const es = textFor('es').training.nutrition
 const en = textFor('en').training.nutrition
@@ -69,6 +70,18 @@ describe("the programme's nutrition, as the detail says it", () => {
     expect(
       programNutritionCopy({ ...nutrition, goal_code: 'lose_weight' }, 1, 'es', es).purpose,
     ).toBe('Para perder grasa con 1 día por semana')
+  })
+})
+
+describe('what taking the goal of a programme replaces (TECH-464)', () => {
+  const goal = { goal_version_id: 'one' } as unknown as NonNullable<Goals['active']>
+
+  test('T-SPC-UNIT-1063 it replaces a goal only when she has one in force', () => {
+    expect(replacesGoal({ active: goal, proposals: [] })).toBe(true)
+    expect(replacesGoal({ active: null, proposals: [] })).toBe(false)
+    // One that somebody proposed is not hers yet.
+    expect(replacesGoal({ active: null, proposals: [goal] })).toBe(false)
+    expect(replacesGoal(undefined)).toBe(false)
   })
 })
 
