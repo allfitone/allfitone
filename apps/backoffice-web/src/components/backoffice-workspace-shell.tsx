@@ -128,7 +128,7 @@ function BackofficeSidebar({
           )}
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent data-backoffice-menu>
         {BACKOFFICE_AREAS.map((area) => (
           <SidebarGroup key={area} data-backoffice-area={area}>
             {!railed ? <SidebarGroupLabel>{actorModeLabel(area)}</SidebarGroupLabel> : null}
@@ -137,6 +137,7 @@ function BackofficeSidebar({
                 {routesInArea(area).map((route) => (
                   <SidebarMenuItem key={route.href}>
                     <SidebarMenuButton
+                      data-backoffice-entry
                       isActive={route === current}
                       tooltip={route.title}
                       render={<Link href={route.href} onClick={closeMobileNavigation} />}
@@ -152,7 +153,9 @@ function BackofficeSidebar({
         ))}
       </SidebarContent>
       <SidebarFooter>
-        {!railed ? <SidebarGroupLabel>{operatorName}</SidebarGroupLabel> : null}
+        {!railed ? (
+          <SidebarGroupLabel data-backoffice-operator>{operatorName}</SidebarGroupLabel>
+        ) : null}
         <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
           Cerrar sesión
         </Button>

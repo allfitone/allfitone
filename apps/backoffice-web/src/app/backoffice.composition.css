@@ -361,9 +361,38 @@
   padding-block: 2px;
 }
 
-/* A group's label is a heading, not a control: it does not need a target's height. */
-[data-backoffice-area] > [data-sidebar='group-label'] {
+/* A label is a heading, not a control: it does not need a target's height. */
+[data-backoffice-area] > [data-sidebar='group-label'],
+[data-backoffice-operator] {
   min-height: 32px;
+}
+
+/* The Design System sizes an entry for a finger. With a mouse, the whole menu in sight
+   is worth more: entries close up, and close up again in a window too low for them. */
+@media (pointer: fine) {
+  [data-backoffice-entry] {
+    min-height: 36px;
+  }
+}
+
+@media (pointer: fine) and (max-height: 899px) {
+  [data-backoffice-entry] {
+    min-height: 28px;
+    padding-block: 4px;
+  }
+}
+
+/* A menu that still does not fit says so with a bar, and the folded one scrolls too:
+   it used to cut its last entries off, out of anybody's reach. */
+[data-backoffice-menu] {
+  overflow-y: auto;
+  color-scheme: dark;
+  scrollbar-width: thin;
+}
+
+/* The bar would take a fifth of the folded menu from its icons. */
+[data-collapsible='icon'] [data-backoffice-menu] {
+  scrollbar-width: none;
 }
 
 [data-backoffice-brand] {
