@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 
-import { comparisonRows, limitOf, openTo, opens, saidOf, upgradeCopy, visibleFrom } from './plan'
+import {
+  comparisonRows,
+  limitOf,
+  openTo,
+  opens,
+  saidOf,
+  saleLines,
+  upgradeCopy,
+  visibleFrom,
+} from './plan'
 import type { ProFeature } from './pro'
 import { textFor } from '../i18n'
 
@@ -125,5 +134,34 @@ describe('a function the server refused', () => {
     expect(openTo(saidOf(PRO, CODE), refusal)).toBe(true)
     // A refusal under a plan that says open stands: the server knows what the phone has not heard.
     expect(openTo(saidOf(PRO, CODE), { under: true })).toBe(false)
+  })
+})
+
+describe('the price of Pro with large text (TECH-465)', () => {
+  const PRICE = '$ 39.900/mes'
+  /** How Android hands over its own step of 1.3, which it keeps in 32 bits. */
+  const ANDROID_LARGE = 1.2999999523162842
+  const RENEWAL = 'Se renueva cada mes hasta que lo canceles en Google Play.'
+
+  test('T-SPC-UNIT-1066 the price leaves the button when its one line would cut it', () => {
+    expect(saleLines(PRICE, RENEWAL, 1, es)).toEqual({
+      label: 'Hazte Pro · $ 39.900/mes',
+      note: RENEWAL,
+    })
+    for (const fontScale of [ANDROID_LARGE, 1.3, 2]) {
+      expect(saleLines(PRICE, RENEWAL, fontScale, es)).toEqual({
+        label: 'Hazte Pro',
+        note: `${PRICE}. ${RENEWAL}`,
+      })
+    }
+  })
+
+  test('T-SPC-UNIT-1067 with no price from the store, nothing is said of it at any size', () => {
+    for (const fontScale of [1, 2]) {
+      expect(saleLines(undefined, RENEWAL, fontScale, es)).toEqual({
+        label: 'Hazte Pro',
+        note: RENEWAL,
+      })
+    }
   })
 })
