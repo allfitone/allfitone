@@ -10,6 +10,7 @@
     "infra/scripts"
   ],
   "overrides": {
+    "decode-uri-component": "0.5.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native-svg": "15.15.4",
@@ -32,6 +33,7 @@
     "check:api-boundaries": "node scripts/check-api-boundaries.mjs",
     "check:db-policy": "node scripts/check-db-policy.mjs",
     "check:node-entrypoints": "node scripts/check-node-entrypoints.mjs",
+    "check:packages": "node scripts/check-vulnerable-packages.mjs",
     "check:openapi": "redocly lint packages/contracts/openapi/allfit-v1.openapi.yaml",
     "generate:contracts": "bun run --cwd packages/contracts generate",
     "check:contracts": "bun run --cwd packages/contracts check:generated",

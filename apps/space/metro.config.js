@@ -26,4 +26,16 @@ config.resolver.nodeModulesPaths = [
 // resolution path — which breaks React and any library holding module state.
 config.resolver.disableHierarchicalLookup = true
 
+// query-string 7, which Expo Router reads links with, requires the decoder as a
+// function; the release that no longer hangs on a malformed link is an ES module.
+const linkDecoder = path.resolve(projectRoot, 'shims/decode-uri-component.js')
+const resolveRequest = config.resolver.resolveRequest
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'decode-uri-component' && context.originModulePath !== linkDecoder) {
+    return { type: 'sourceFile', filePath: linkDecoder }
+  }
+  return (resolveRequest ?? context.resolveRequest)(context, moduleName, platform)
+}
+
 module.exports = config

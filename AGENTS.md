@@ -611,6 +611,12 @@ Every pull request must pass:
 4. Integration tests against Supabase local — RLS, INT, IDEM, API
 5. Build of affected deployables
 6. Coverage report (informational until the ratchet is set)
+7. No new critical or high advisory, when it changes packages
+
+GitHub's alerts do not read `bun.lock`, so `scripts/check-vulnerable-packages.mjs`
+is the only place they show. It also runs every morning on `main`. When no release
+fixes a package, accept it in `scripts/accepted-vulnerable-packages.json` with the
+reason it reaches nobody.
 
 Turborepo runs only what the change affects. Do not add steps that always run
 everything.
