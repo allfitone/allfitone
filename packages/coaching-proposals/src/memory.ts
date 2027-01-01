@@ -101,7 +101,10 @@ const since = (days: number): Readonly<Record<string, Figure>> =>
 
 function endedOf({ ended, reason, changes }: Earlier, asTheirs: boolean): string {
   if (ended === 'expired') return 'left unanswered'
-  if (ended === 'dismissed') return `turned down${REASONS[reason ?? ''] ?? ''}`
+  if (ended === 'dismissed') {
+    const never = changes.length === 0 ? ' and never sent' : ''
+    return `turned down${never}${REASONS[reason ?? ''] ?? ''}`
+  }
   const adjusted = changes.some(({ to, entered }) => entered !== null && entered !== to)
   return `accepted${asTheirs ? ' by their professional' : ''}${adjusted ? ' with another value' : ''}`
 }
@@ -151,7 +154,7 @@ export const toldRows = (told: readonly Told[]): Row[] =>
   told.map(({ days_ago, reaction }) => ({
     about:
       reaction === null
-        ? 'told'
-        : `told, and it was ${reaction === 'useful' ? 'useful' : 'not useful'}`,
+        ? 'the reader was told'
+        : `the reader was told, and said it was ${reaction === 'useful' ? 'useful' : 'not useful'}`,
     figures: since(days_ago),
   }))

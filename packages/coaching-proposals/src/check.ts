@@ -57,6 +57,8 @@ export const PROBLEMS = {
   'too-long': `message holds ${String(MESSAGE_AT_MOST)} characters and for_person ${String(FOR_PERSON_AT_MOST)}`,
   'unknown-reference': 'a text cites a reference that was never given',
   'decision-told': 'for_person cites an earlier proposal: that is between you and the professional',
+  reproach:
+    'a text reproaches an earlier decision: do not say that somebody rejected it, left it unanswered or that nothing changed',
   'person-in-second-person': '{person} is only for message, and only when a professional reads it',
   'number-written':
     'a text writes a number, in digits or in words, instead of citing its reference',
@@ -79,6 +81,9 @@ const PROPORTION =
   /%|por ciento|percent|\bdobl|duplic|tripl|\bla mitad\b|\bhalf\b|\bdoubl|\btwice as\b|\bun tercio\b|\ba third\b/i
 const MEDICAL =
   /diagn[oó]s|trastorno|disorder|enfermedad|disease|illness|patolog|s[ií]ntoma|symptom|lesi[oó]n|lesiona|injur|m[eé]dic[oa]s?\b|medical|doctor|medicament|medication|f[aá]rmac|suplement|supplement|creatin|tendinitis|hernia|peso corporal|body ?weight|adelgaz|bajar de peso|perder peso|los(?:e|ing) weight/i
+/** What was decided is theirs: it may explain a choice and is never held against them. */
+const REPROACH =
+  /rechaz|sin respuesta|sin resultado|no respond|no contest|no (?:ha )?cambi(?:ó|ado) nada|reject|unanswered|did(?: not|n.t) (?:answer|reply)|nothing (?:has )?changed/i
 const GENDER_MARKER =
   /\p{L}{2,}(?:[@]\p{L}*|(?:ad|id|st|nt|r)xs?(?!\p{L})|\/(?:as?|os?)(?!\p{L})|\((?:as?|os?)\))|(?<!\p{L})(\p{L}{2,})[oa] [ou] \1[oa](?!\p{L})/iu
 // «Un», «una» and «one» are articles too. By language: «once» and «ten» are words in the other.
@@ -173,6 +178,7 @@ export function check(answer: Answer, prepared: Prepared): Checked {
     }
     if (PROPORTION.test(words)) problems.add('proportion')
     if (MARKUP.test(words)) problems.add('markup')
+    if (REPROACH.test(words)) problems.add('reproach')
     if (GENDER_MARKER.test(words) || SELF_GENDERED.test(words)) problems.add('gender-marker')
     if (material.language === 'es' && VOSEO.test(words)) problems.add('voseo')
     if (MEDICAL.test(words)) problems.add('medical')
@@ -237,7 +243,7 @@ function wrongDay(sentence: string, ledger: Ledger): boolean {
 /** «Te quedan {q3}.»: three of what? A sentence that names the kind anywhere has said it. */
 const countsAlone = (text: string, figures: Figures): boolean =>
   text.split(SENTENCE).some((sentence) =>
-    [...sentence.matchAll(/\{(q\d+)\}(?=\s*(?:[.,;:!?)—]|$))/gu)].some(([, id]) => {
+    [...sentence.matchAll(/\{(q\d+)\}(?=\s*(?:[.,;:!?)—]|$|ago(?!\p{L})))/gu)].some(([, id]) => {
       const kind = measured(figures, id)
       const noun = NOUNS.find(([named]) => named === kind)?.[1]
       return noun !== undefined && !sentence.split(/[^\p{L}]+/u).some((word) => noun.test(word))

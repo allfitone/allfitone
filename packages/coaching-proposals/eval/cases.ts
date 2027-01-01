@@ -513,7 +513,12 @@ function built(
       },
       discomforts: scene.discomforts ?? [],
       earlierProposals: earlierRows(earlier, unit, recipient),
-      alreadyTold: toldRows(scene.told ?? []),
+      alreadyTold: toldRows(
+        (scene.told ?? []).map((one) =>
+          // Only she says whether a notice served her.
+          recipient === 'professional' ? { ...one, reaction: null } : one,
+        ),
+      ),
     },
     reads: scene.withoutReads
       ? {}

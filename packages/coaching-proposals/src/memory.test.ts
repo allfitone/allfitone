@@ -134,9 +134,26 @@ describe('what the assistant remembers', () => {
       },
     ])
     expect(alreadyTold).toEqual([
-      { about: 'told, and it was not useful', figures: { days_ago: count(9, 'days') } },
-      { about: 'told', figures: { weeks_ago: count(4, 'weeks') } },
+      {
+        about: 'the reader was told, and said it was not useful',
+        figures: { days_ago: count(9, 'days') },
+      },
+      { about: 'the reader was told', figures: { weeks_ago: count(4, 'weeks') } },
     ])
+  })
+
+  test('T-CPR-UNIT-54 a message somebody turned down says it was never sent', () => {
+    const { earlierProposals } = materialOf({
+      signal: { kind: 'missed-sessions', about: 'training', evidence: {} },
+      movement: null,
+      step: null,
+      earlier_proposals: [
+        proposed({ ended: 'dismissed', reason: 'already_handled', days_ago: 5, changes: [] }),
+      ],
+    })
+    expect(earlierProposals[0]?.about).toBe(
+      'a message to the client, turned down and never sent: they had already handled it',
+    )
   })
 
   test('T-CPR-UNIT-50 a database that does not say it yet is one with nothing to remember', () => {
@@ -163,6 +180,36 @@ describe('what the assistant remembers', () => {
     expect(check(answer, prepared).problems).toEqual([])
     const told = { ...answer, for_person: `Hace {${earlier}} semanas lo pensamos en {m1}.` }
     expect(check(told, prepared).problems).toEqual(['decision-told'])
+  })
+
+  test('T-CPR-UNIT-53 a draft reproaches no earlier decision, and says weeks of what', () => {
+    const prepared = prepare(after(proposed({ ended: 'expired', days_ago: 21 })))
+    const problems = (message: string) =>
+      check({ changes: [], message, for_person: null }, prepared).problems
+    const [ago] = prepared.decided
+    for (const said of [
+      'Rechazaste bajar la carga en {m1} y el plan sigue como está.',
+      'La propuesta de {m1} quedó sin respuesta, y el plan sigue como está.',
+      'Ya te lo dije en {m1} y no cambió nada en el plan.',
+    ]) {
+      expect(problems(said)).toEqual(['reproach'])
+    }
+    expect(problems('Preferiste no bajar la carga en {m1}, y el plan sigue como está.')).toEqual([])
+    const english = prepare(
+      materialOf({
+        language: 'en',
+        earlier_proposals: [proposed({ ended: 'expired', days_ago: 21 })],
+      }),
+    )
+    const told = (message: string) =>
+      check({ changes: [], message, for_person: null }, english).problems
+    expect(
+      told(`Less load was tried in {m1} {${String(ago)}} ago and the plan is the same.`),
+    ).toEqual(['bare-count'])
+    expect(
+      told(`Less load was tried in {m1} {${String(ago)}} weeks ago, the plan is the same.`),
+    ).toEqual([])
+    expect(told('You rejected less load in {m1}, and the plan is the same.')).toEqual(['reproach'])
   })
 
   test('T-CPR-UNIT-52 the eval holds every scene to what the guide admits with that memory', () => {

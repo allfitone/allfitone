@@ -25,8 +25,8 @@ import { CASES, type Case } from './cases.js'
 
 const RIGHT_AT_LEAST = 0.9
 const AT_ONCE = 8
-/** USD for a million tokens of Claude Sonnet 4.6: input, output, cache read, cache write. */
-const PRICE = { input: 3, output: 15, read: 0.3, write: 3.75 }
+/** USD for a million tokens of the `us.` profile of Claude Sonnet 4.6, 10 % over the global one. */
+const PRICE = { input: 3.3, output: 16.5, read: 0.33, write: 4.125 }
 
 const here = (name: string) => fileURLToPath(new URL(name, import.meta.url))
 const option = (name: string): string | undefined => {
