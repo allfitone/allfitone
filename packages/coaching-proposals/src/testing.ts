@@ -43,3 +43,15 @@ export const stalled = (change: Record<string, unknown> = {}): Context =>
     mass_unit: 'kg',
     ...change,
   })
+
+/** One earlier proposal, as the database answers it. */
+export const proposed = (change: Record<string, unknown>): Record<string, unknown> => {
+  const { entered = null, ...rest } = change
+  return {
+    reason: null,
+    by_professional: true,
+    outcome: null,
+    changes: [{ kind: 'target_load', from: 80, to: 75, entered, unit: 'kg' }],
+    ...rest,
+  }
+}

@@ -1,16 +1,17 @@
 /**
- * The adjustment guide, version 1 (ADR-057, decision 9).
+ * The adjustment guide, version 2 (ADR-057, decision 9).
  *
  * Which changes fit each signal, how large, and when to propose none. The model reads it,
  * the check takes its limits from it and the eval its expected answers, so the three
  * cannot disagree. It is data: a number changes here and nowhere else.
  *
  * Its shares are of the value in the plan. A load only ever goes down in this version.
+ * The second version reads what was decided before: a kind somebody disagreed with rests.
  */
 
 /** The prompt, the checks and this guide together. It changes when any of them does. */
-export const CONTRACT = 'signal-response/1'
-export const GUIDE_VERSION = 'adjustment-guide/1'
+export const CONTRACT = 'signal-response/2'
+export const GUIDE_VERSION = 'adjustment-guide/2'
 
 export const BODY_AREAS = [
   'neck',
@@ -94,6 +95,8 @@ export const SILENCE = {
   weeksOfDrop: 2,
   daysAfterManualChange: 7,
   daysAfterDismissal: 14,
+  /** How long a kind of change rests after somebody said they disagree with it. */
+  daysAfterDisagreement: 56,
 } as const
 
 const LEG = ['quadriceps', 'hamstrings', 'glutes', 'calves'] as const

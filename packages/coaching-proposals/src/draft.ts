@@ -49,10 +49,6 @@ export const READS = {
     description: "The totals of each day logged beside the person's own goal.",
     input: z.object({ days: z.number().int().min(1).max(14) }),
   },
-  read_past_proposals: {
-    description: 'Earlier proposals about this movement, what was decided and how it went after.',
-    input: z.object({}),
-  },
 } as const
 export type Read = keyof typeof READS
 
