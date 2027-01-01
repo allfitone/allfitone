@@ -448,7 +448,7 @@ export const assistant: Dictionary['assistant'] = {
       name: 'What Spot knows about you',
       caption: 'What you told us and what it noted',
     },
-    lead: "This is everything I keep or read about you. There's nothing else.",
+    lead: 'This is what you told us, what you muted and what I wrote for you. I only use it if you authorize me, together with your workouts, your plans, your nutrition, your measurements and the photo of a meal, when you ask to recognize it.',
     since: (day) => `Since ${day}`,
     declared: {
       label: 'What you told us',

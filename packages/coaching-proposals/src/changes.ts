@@ -43,11 +43,16 @@ export interface Situation {
   readonly daysAway: number
   readonly daysSinceManualChange: number | null
   readonly daysSinceDismissal: number | null
+  /** Kinds somebody disagreed with lately: they are not offered again for a while. */
+  readonly turnedDown: readonly ChangeKind[]
+  /** How each kind went the last time it was accepted. The model weighs it; no rule does. */
+  readonly tried: Readonly<Partial<Record<ChangeKind, Tried>>>
   /** What she declared and is in force. A null area is one she did not name. */
   readonly discomforts: readonly (BodyArea | null)[]
 }
 
 export type ChangeKind = 'target_load' | 'target_reps' | 'target_sets'
+export type Tried = 'helped' | 'did not help'
 
 export interface Change {
   readonly kind: ChangeKind
@@ -62,6 +67,7 @@ export type Silence =
   | 'back-from-a-break'
   | 'changed-by-hand'
   | 'dismissed-lately'
+  | 'turned-down'
   | 'nothing-fits'
 
 const within = (days: number | null, most: number): boolean => days !== null && days <= most
@@ -83,13 +89,18 @@ export function silenceOf(situation: Situation): Silence | null {
     if (situation.daysAway >= SILENCE.daysAway) return 'back-from-a-break'
     if (situation.weeksOfDrop < SILENCE.weeksOfDrop) return 'single-drop'
   }
-  return admitted(situation).length === 0 ? 'nothing-fits' : null
+  const fitting = admitted(situation)
+  if (fitting.length === 0) return 'nothing-fits'
+  return offeredOf(fitting, situation).length === 0 ? 'turned-down' : null
 }
 
 /** Every change the guide admits, each on its own; none when it says to stay silent. */
 export function allowedChanges(situation: Situation): readonly Change[] {
-  return silenceOf(situation) === null ? admitted(situation) : []
+  return silenceOf(situation) === null ? offeredOf(admitted(situation), situation) : []
 }
+
+const offeredOf = (changes: readonly Change[], { turnedDown }: Situation): readonly Change[] =>
+  changes.filter((change) => !turnedDown.includes(change.kind))
 
 export type ChangeProblem = 'no-change' | 'too-many-changes' | 'repeated-kind' | 'outside-the-guide'
 

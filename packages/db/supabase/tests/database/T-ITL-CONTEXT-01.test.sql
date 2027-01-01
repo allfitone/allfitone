@@ -5,7 +5,7 @@
 -- already closed, so the day the suite runs does not matter.
 begin;
 
-select plan(41);
+select plan(57);
 grant usage on schema extensions to allfit_assistant;
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
@@ -283,6 +283,123 @@ select is((select jsonb_agg(jsonb_build_array(seen -> 'best_load_kg', seen -> 'b
 select is(pg_temp.asks(5, 'read_movement_history($, 12)'), '{"outcome": "not_available"}', 'T-ITL-CONTEXT-40 a signal about no movement has none');
 select ok(not has_function_privilege('allfit_assistant', 'intelligence.read_exercise_history(uuid, uuid, integer)', 'execute'),
   'T-ITL-CONTEXT-41 and no run asks for another movement');
+
+-- ---------------------------------------------------------------------------
+-- What it already proposed and told about the same thing (TECH-461)
+-- ---------------------------------------------------------------------------
+
+-- `coach` is the membership it was written for; none is herself. It was decided `days` ago.
+create function pg_temp.proposed(n integer, who integer, coach integer, ended text, days integer, why text default null,
+  movement integer default 1, entered numeric default null, went text default null, went_figures jsonb default null)
+returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  insert into intelligence.runs (id, capability, subject_person_id, contract)
+  values (pg_temp.id('016', n), 'signal-response', pg_temp.id('001', who), 'signal-response/1');
+  insert into intelligence.proposals (id, run_id, subject_person_id, relationship_id, recipient_membership_id, signal_kind,
+    movement_id, change, assignment_id, status, language, message, for_person, figures, created_at, settled_at, reason,
+    outcome, outcome_measured_at, outcome_figures)
+  values (pg_temp.id('017', n), pg_temp.id('016', n), pg_temp.id('001', who),
+    case when coach is not null then pg_temp.id('004', 1) end, pg_temp.id('003', coach),
+    case when movement is null then 'missed-sessions' else 'performance-drop' end, pg_temp.id('006', movement),
+    case when movement is null then 'observation' when coach is not null then 'prescription' else 'routine' end,
+    case when movement is not null then pg_temp.id('009', who) end, ended, 'es', 'Unas palabras.',
+    case when coach is not null then 'Otras palabras.' end, '{}', now() - make_interval(days => coalesce(days, 0) + 1),
+    case when days is not null then now() - make_interval(days => days) end, why,
+    went, case when went is not null then now() end, went_figures);
+  insert into intelligence.proposal_changes (proposal_id, subject_person_id, kind, planned_step_id, from_value, to_value, unit, confirmed_value)
+  select pg_temp.id('017', n), pg_temp.id('001', who), 'target_load', pg_temp.id('007', 3), 80, 75, 'kg',
+         case when ended = 'confirmed' then coalesce(entered, 75) end
+  where movement is not null;
+  set local session_replication_role = origin;
+end $$;
+create function pg_temp.noted(n integer, who integer, coach integer, days integer, reaction text default null,
+  movement integer default 1, shadow boolean default false, kind text default 'stalled-progress')
+returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  insert into intelligence.runs (id, capability, subject_person_id, contract)
+  values (pg_temp.id('016', n), 'signal-response', pg_temp.id('001', who), 'signal-response/1');
+  insert into intelligence.notices (run_id, subject_person_id, relationship_id, recipient_membership_id, signal_kind,
+    movement_id, written_by, language, message, figures, is_shadow, created_at, reaction, reacted_at)
+  values (pg_temp.id('016', n), pg_temp.id('001', who), case when coach is not null then pg_temp.id('004', 1) end,
+    pg_temp.id('003', coach), kind, pg_temp.id('006', movement), 'rule', 'es', 'Un aviso.', '{}', shadow,
+    now() - make_interval(days => days), reaction, case when reaction is not null then now() end);
+  set local session_replication_role = origin;
+end $$;
+
+select is(jsonb_build_array(pg_temp.reads(1) -> 'earlier_proposals', pg_temp.reads(1) -> 'already_told'), '[[], []]',
+  'T-ITL-CONTEXT-42 with nothing said before, both lists are empty and not absent');
+
+savepoint remembering;
+select pg_temp.proposed(1, 1, 11, 'dismissed', 6, 'disagree');
+select is(pg_temp.reads(1) -> 'earlier_proposals',
+  '[{"ended": "dismissed", "reason": "disagree", "by_professional": true, "days_ago": 6, "outcome": null,
+     "changes": [{"kind": "target_load", "from": 80, "to": 75, "entered": null, "unit": "kg"}]}]',
+  'T-ITL-CONTEXT-43 her coach''s run knows what he turned down, why and when, though another signal asked');
+select is(pg_temp.reads(2) -> 'earlier_proposals', '[]', 'T-ITL-CONTEXT-44 and hers does not: what he turned down is his');
+select ok(pg_temp.reads(1)::text !~* 'palabras', 'T-ITL-CONTEXT-45 the words of a proposal stay where they were');
+
+select pg_temp.proposed(2, 1, 11, 'confirmed', 40, null, 1, 77.5, 'flat', jsonb_build_object(
+  'before', jsonb_build_object('e1rm_kg', 101.33, 'load_kg', 80, 'reps', 8, 'session_id',
+    (select min(id::text) from execution.executed_sessions where person_id = pg_temp.id('001', 1))),
+  'after', jsonb_build_object('e1rm_kg', 98.67, 'load_kg', 80, 'reps', 7, 'session_id',
+    (select max(id::text) from execution.executed_sessions where person_id = pg_temp.id('001', 1)))));
+select is(pg_temp.reads(1) -> 'earlier_proposals' -> 1,
+  '{"ended": "confirmed", "reason": null, "by_professional": true, "days_ago": 40,
+    "changes": [{"kind": "target_load", "from": 80, "to": 75, "entered": 77.5, "unit": "kg"}],
+    "outcome": {"result": "flat", "before": {"load_kg": 80, "reps": 8}, "after": {"load_kg": 80, "reps": 7}}}',
+  'T-ITL-CONTEXT-46 newest first, with what entered the plan and how it went');
+select is((select jsonb_agg(one -> 'ended') from jsonb_array_elements(pg_temp.reads(2) -> 'earlier_proposals') as one), '["confirmed"]',
+  'T-ITL-CONTEXT-47 a change her coach confirmed is in her memory too');
+
+savepoint hidden_since;
+select pg_temp.share('prior_training_history');
+set local session_replication_role = replica;
+insert into privacy.session_visibility_denials (id, person_id, executed_session_id, relationship_id, status, denied_at)
+select pg_temp.id('018', 1), pg_temp.id('001', 1), min(id::text)::uuid, pg_temp.id('004', 1), 'active', now()
+from execution.executed_sessions where person_id = pg_temp.id('001', 1);
+-- The signal can be told again, so that only what the memory shows is at stake.
+update intelligence.signals set evidence = '{}' where id = pg_temp.id('011', 1);
+set local session_replication_role = origin;
+select is(intelligence.earlier_proposals(pg_temp.id('001', 1), pg_temp.id('004', 1), pg_temp.id('003', 11), known, now()) -> 1 -> 'outcome',
+  '{"result": "flat", "before": null, "after": null}', 'T-ITL-CONTEXT-48 a session she hid since leaves the word and takes its figures')
+from intelligence.signals as known where known.id = pg_temp.id('011', 1);
+rollback to savepoint hidden_since;
+
+select pg_temp.proposed(3, 1, 11, 'pending', null), pg_temp.proposed(4, 1, 11, 'shadow', null),
+       pg_temp.proposed(5, 1, 11, 'superseded', 3, 'plan_changed'), pg_temp.proposed(6, 1, 11, 'cancelled', 3, 'assignment_ended'),
+       pg_temp.proposed(7, 1, 11, 'dismissed', 2, 'not_now', 2), pg_temp.proposed(8, 1, 11, 'dismissed', 2, 'not_now', null),
+       pg_temp.proposed(9, 1, 12, 'dismissed', 2, 'disagree'), pg_temp.proposed(10, 2, null, 'dismissed', 2, 'disagree'),
+       pg_temp.proposed(11, 1, 11, 'dismissed', 200, 'disagree');
+select is((select jsonb_agg(one -> 'days_ago') from jsonb_array_elements(pg_temp.reads(1) -> 'earlier_proposals') as one), '[6, 40]',
+  'T-ITL-CONTEXT-49 only what he decided, about this movement, in the last six months');
+select is((select jsonb_agg(one -> 'reason') from jsonb_array_elements(pg_temp.reads(3) -> 'earlier_proposals') as one), '["disagree"]',
+  'T-ITL-CONTEXT-50 who trains alone has her own, and nobody else''s');
+
+select pg_temp.proposed(n, 1, 11, 'expired', n) from generate_series(21, 26) as n;
+select is((select jsonb_agg(one -> 'days_ago') from jsonb_array_elements(pg_temp.reads(1) -> 'earlier_proposals') as one), '[6, 21, 22, 23, 24]',
+  'T-ITL-CONTEXT-51 five at most, the latest, and what nobody answered counts');
+
+set local session_replication_role = replica;
+update intelligence.proposals set message = null, for_person = null, figures = null, movement_id = null, outcome_figures = null
+where subject_person_id = pg_temp.id('001', 1) and status not in ('pending', 'shadow');
+set local session_replication_role = origin;
+select is(pg_temp.reads(1) -> 'earlier_proposals', '[]', 'T-ITL-CONTEXT-52 what was emptied with her consent is not remembered');
+rollback to savepoint remembering;
+
+select pg_temp.noted(31, 1, 11, 20), pg_temp.noted(32, 1, null, 9, 'not_useful'), pg_temp.noted(33, 1, null, 30, 'useful'),
+       pg_temp.noted(34, 1, null, 4, null, 2), pg_temp.noted(35, 1, null, 4, null, 1, true), pg_temp.noted(36, 2, null, 4),
+       pg_temp.noted(37, 1, null, 4, null, 1, false, 'progress'), pg_temp.noted(38, 1, null, 200);
+select is(pg_temp.reads(1) -> 'already_told', '[{"days_ago": 20, "reaction": null}]', 'T-ITL-CONTEXT-53 what it told her coach of this');
+select is(pg_temp.reads(2) -> 'already_told', '[{"days_ago": 9, "reaction": "not_useful"}, {"days_ago": 30, "reaction": "useful"}]',
+  'T-ITL-CONTEXT-54 what it told her of this same thing, and whether it served');
+select ok(pg_temp.reads(2)::text !~* 'un aviso', 'T-ITL-CONTEXT-55 and never its words');
+select is(pg_temp.reads(4), '{"outcome": "not_available"}', 'T-ITL-CONTEXT-56 whoever does not attend her gets no memory of her');
+select ok(not has_function_privilege('allfit_assistant', 'intelligence.earlier_proposals(uuid, uuid, uuid, intelligence.signals, timestamptz)', 'execute')
+      and not has_function_privilege('allfit_assistant', 'intelligence.already_told(uuid, uuid, uuid, intelligence.signals, timestamptz)', 'execute')
+      and not has_function_privilege('allfit_api', 'intelligence.earlier_proposals(uuid, uuid, uuid, intelligence.signals, timestamptz)', 'execute'),
+  'T-ITL-CONTEXT-57 nobody reads it but through a run');
 
 -- ---------------------------------------------------------------------------
 -- Its limits, and the run

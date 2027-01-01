@@ -48,6 +48,8 @@ export interface Material {
   /** What she declared, as the codes of her profile; null when it is not shared. */
   readonly profile: Readonly<Record<string, string | number | readonly string[]>> | null
   readonly discomforts: readonly Discomfort[] | null
+  /** What this same reader was proposed about the same matter, newest first. */
+  readonly earlierProposals: readonly Row[]
   readonly alreadyTold: readonly Row[]
 }
 
@@ -61,6 +63,8 @@ export interface Prepared {
   readonly ledger: Ledger
   readonly offered: ReadonlyMap<string, Offered>
   readonly silence: Silence | null
+  /** The figures of what was decided before. Between whoever decides and the assistant. */
+  readonly decided: readonly FigureId[]
   /** What travels, as JSON. */
   readonly document: string
 }
@@ -124,9 +128,31 @@ export function prepare(material: Material): Prepared {
       id,
       kind: change.kind,
       to: shown(reference, figure),
+      last_time: situation?.tried[change.kind] ?? null,
     }
   })
   const silence = situation ? silenceOf(situation) : null
+
+  const planStep = step
+    ? shownRows(
+        [
+          {
+            about: 'what the plan asks now',
+            figures: {
+              sets: step.sets === null ? null : count(step.sets, 'sets'),
+              reps: step.reps === null ? null : count(step.reps, 'reps'),
+              load: step.load && asFigure({ kind: 'target_load', to: step.load.value }),
+            },
+          },
+        ],
+        ledger,
+      )[0]
+    : null
+  const evidence = shownRows(material.evidence, ledger)
+  const recent = shownRows(material.recent, ledger)
+  const before = new Set(Object.keys(ledger.figures))
+  const earlier = shownRows(material.earlierProposals, ledger)
+  const decided = (Object.keys(ledger.figures) as FigureId[]).filter((id) => !before.has(id))
 
   const document = {
     signal: material.signal,
@@ -135,28 +161,22 @@ export function prepare(material: Material): Prepared {
     has_a_professional: material.accompanied,
     for_person: forPersonRule(material),
     movement: material.movement === null ? null : { reference: '{m1}', name: material.movement },
-    plan_step: step
-      ? shownRows(
-          [
-            {
-              about: 'what the plan asks now',
-              figures: {
-                sets: step.sets === null ? null : count(step.sets, 'sets'),
-                reps: step.reps === null ? null : count(step.reps, 'reps'),
-                load: step.load && asFigure({ kind: 'target_load', to: step.load.value }),
-              },
-            },
-          ],
-          ledger,
-        )[0]
-      : null,
+    plan_step: planStep,
     changes_you_may_choose: choices,
     why_no_change: silence,
-    evidence: shownRows(material.evidence, ledger),
-    recent_weeks: shownRows(material.recent, ledger),
+    evidence,
+    recent_weeks: recent,
     profile: material.profile,
     discomforts: material.discomforts,
+    earlier_proposals: earlier,
     already_told: shownRows(material.alreadyTold, ledger),
   }
-  return { material, ledger, offered, silence, document: JSON.stringify(document, null, 1) }
+  return {
+    material,
+    ledger,
+    offered,
+    silence,
+    decided,
+    document: JSON.stringify(document, null, 1),
+  }
 }

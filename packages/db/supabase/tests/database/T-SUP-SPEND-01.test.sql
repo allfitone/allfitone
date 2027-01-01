@@ -123,6 +123,7 @@ select is(pg_temp.read_it() #>> '{ceilings,2,usd_a_day}', '2.50', 'T-SUP-SPEND-1
 -- What the scope opens
 -- ---------------------------------------------------------------------------
 
+select pg_temp.first()::integer as first_of_month \gset
 create function pg_temp.lines_seen() returns integer language sql as $$ select count(*)::integer from intelligence.spend_days $$;
 grant execute on function pg_temp.lines_seen() to allfit_owner;
 set local role allfit_owner;
@@ -130,7 +131,8 @@ select is(pg_temp.lines_seen(), 0, 'T-SUP-SPEND-13 without the scope the table s
 select access_control.open_contract_scope('assistant_figures', pg_temp.id(3));
 select is(pg_temp.lines_seen(), 0, 'T-SUP-SPEND-14 nor with the scope of the figures');
 select access_control.open_contract_scope('assistant_spend', pg_temp.id(3));
-select is(pg_temp.lines_seen(), 9, 'T-SUP-SPEND-15 its own scope reads it');
+-- On the first of a month its first day is today: two of the lines are one.
+select is(pg_temp.lines_seen(), 9 - :first_of_month, 'T-SUP-SPEND-15 its own scope reads it');
 select throws_ok($$ insert into intelligence.spend_days (day, role, model, requests, cost_micro_usd)
   values ('2020-01-01', 'signal-response', 'test/other', 1, 1) $$, '42501', null, 'T-SUP-SPEND-16 and writes nothing');
 reset role;

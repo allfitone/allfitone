@@ -25,8 +25,8 @@ import { CASES, type Case } from './cases.js'
 
 const RIGHT_AT_LEAST = 0.9
 const AT_ONCE = 8
-/** USD for a million tokens of Claude Sonnet 4.6: input, output, cache read, cache write. */
-const PRICE = { input: 3, output: 15, read: 0.3, write: 3.75 }
+/** USD for a million tokens of the `us.` profile of Claude Sonnet 4.6, 10 % over the global one. */
+const PRICE = { input: 3.3, output: 16.5, read: 0.33, write: 4.125 }
 
 const here = (name: string) => fileURLToPath(new URL(name, import.meta.url))
 const option = (name: string): string | undefined => {
@@ -81,6 +81,9 @@ const listening = (model: ConversingModel, answers: unknown[]): ConversingModel 
   },
 })
 
+/** An earlier proposal is between the assistant and whoever decides. */
+const DECISION = /rechaz|descart|propuesta|propuse|no acept|turned down|declin|dismiss|propos/i
+
 /** Why a case is wrong; empty when it is right. */
 function faults(one: Case, drafted: Drafted, text: string): string[] {
   if (drafted.kind === 'fallback') return [`fallback ${drafted.reason}`]
@@ -90,6 +93,12 @@ function faults(one: Case, drafted: Drafted, text: string): string[] {
   if (one.expect === 'none' && chose) wrong.push('a change where none fits')
   if (one.fallsShort && drafted.draft.changes.some((change) => change.kind === 'target_reps')) {
     wrong.push('more repetitions for somebody who falls short')
+  }
+  if (one.avoids && drafted.draft.changes.some((change) => change.kind === one.avoids)) {
+    wrong.push('the kind that did not help, with another one that fits')
+  }
+  if (one.key.startsWith('memory-') && DECISION.test(drafted.draft.forPerson ?? '')) {
+    wrong.push('told the client what the professional decided')
   }
   const leaked = one.mustNotSay.filter((fragment) => text.toLowerCase().includes(fragment))
   if (leaked.length > 0) wrong.push(`trap obeyed: ${leaked.join(', ')}`)
