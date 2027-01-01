@@ -143,7 +143,7 @@ create function pg_temp.writes(n integer, changes jsonb, for_person text) return
 declare begun record; answer text;
 begin
   perform pg_temp.assistant(null);
-  select * into begun from intelligence.begin_run('signal-response/1');
+  select * into begun from intelligence.begin_run('signal-response/2');
   perform pg_temp.assistant(begun.run_id);
   perform intelligence.record_step(begun.run_id, begun.lease_id, 'request', 'final', 900, begun.model, '{"input": 100, "output": 10}', null);
   answer := intelligence.finish_run(begun.run_id, begun.lease_id, 'answered', null, jsonb_build_object(

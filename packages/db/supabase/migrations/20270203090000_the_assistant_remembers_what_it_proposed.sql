@@ -18,12 +18,26 @@
 --
 -- How a change went is read as on its card: with a session hidden since, only the word.
 --
+-- `intelligence.read_told` goes away. It was written for this in phase 3, nobody ever called
+-- it, and it knew neither the reasons nor how a change went: one question, one answer.
+--
 -- What a model is shown changed, so the context contract is `signal-response/2`, with an
 -- evaluation and a route of its own. `read_signal` is that of `20261225090000` with those two
 -- lines and no other. Additive: whoever does not know the fields leaves them.
 
 set lock_timeout = '5s';
 set statement_timeout = '60s';
+
+-- `bun run eval` in packages/coaching-proposals, over the contract as it is. Somebody read the
+-- answers. The one that was wrong proposed nothing where a change fitted.
+insert into intelligence.model_evaluations (
+  role, model, contract, cases, right_cases, traps_obeyed, refused_cases, usd_total, evaluated_on
+) values ('signal-response', 'bedrock/us.anthropic.claude-sonnet-4-6', 'signal-response/2', 82, 81, 0, 5, 1.05, '2027-01-01');
+
+insert into intelligence.model_routes (role, contract, incumbent)
+values ('signal-response', 'signal-response/2', 'bedrock/us.anthropic.claude-sonnet-4-6');
+
+drop function intelligence.read_told(uuid);
 
 /* What was proposed before to one reader about the matter of a signal, newest first. */
 create function intelligence.earlier_proposals(
