@@ -72,7 +72,9 @@ import { useFloatingBar } from '../../src/components/floating-bar'
 import { ProgramLoading } from '../../src/components/loading-shapes'
 import { zoneLabel } from '../../src/components/program-card'
 import { DayCard, ExerciseCard, Figure } from '../../src/components/program-detail'
-import { programNutritionCopy } from '../../src/client/program-nutrition'
+import type { Goals } from '../../src/client/nutrition'
+import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
+import { programNutritionCopy, replacesGoal } from '../../src/client/program-nutrition'
 import { ProgramNutritionCard } from '../../src/components/program-nutrition-card'
 import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useLocale, useText } from '../../src/i18n/use-text'
@@ -186,6 +188,20 @@ export default function ProgramVersion() {
   const adopting = nutrition !== null && !taken
 
   const floating = useFloatingBar()
+
+  // Only to say whether a goal of hers is replaced, so a failed read says nothing.
+  const [goals, setGoals] = useState<Goals | undefined>(undefined)
+  useEffect(() => {
+    if (!adopting) return undefined
+    let active = true
+    createSpaceNutritionFlow()
+      .readGoals()
+      .then((read) => active && setGoals(read))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [adopting])
 
   return (
     <Screen edges={[]} style={styles.bare}>
@@ -386,9 +402,11 @@ export default function ProgramVersion() {
               ]}
             >
               <Switch label={words.adopt} value={adoptNutrition} onChange={setAdoptNutrition} />
-              <Text role="body" size="xs" color="muted">
-                {words.adoptNote}
-              </Text>
+              {replacesGoal(goals) ? (
+                <Text role="body" size="xs" color="muted">
+                  {words.adoptNote}
+                </Text>
+              ) : null}
             </View>
           ) : null}
           {taken ? (

@@ -6,6 +6,7 @@
  * energy each carries, which is what their rings draw.
  */
 
+import type { Goals } from './nutrition'
 import type { ProgramDetail } from './programs'
 import { intlLocale, type Dictionary, type Locale } from '../i18n'
 
@@ -28,6 +29,11 @@ export interface ProgramNutritionCopy {
     /** Of the energy's midpoint, 0 to 1. */
     readonly share: number
   }[]
+}
+
+/** Whether taking the programme's goal leaves one of hers behind. Not known yet is no. */
+export function replacesGoal(goals: Goals | undefined): boolean {
+  return Boolean(goals?.active)
 }
 
 export function programNutritionCopy(
