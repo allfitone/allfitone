@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { textFor } from '../i18n'
 import type { ProStatus, SubscriptionSource } from './pro'
-import { initialsOf, paymentsCaption, planCaption, profileRowLook } from './profile'
+import { paymentsCaption, planCaption, profileRowLook } from './profile'
 
 const subscription: SubscriptionSource = {
   kind: 'subscription',
@@ -32,13 +32,6 @@ const status = (over: Partial<ProStatus>): ProStatus => ({
 })
 
 describe('what the profile says', () => {
-  test('T-SPC-UNIT-296 the avatar shows the initials of the name the person gave', () => {
-    expect(initialsOf('Walberto')).toBe('W')
-    expect(initialsOf('  ana   maría ')).toBe('AM')
-    expect(initialsOf('Juan Pablo Andrés')).toBe('JP')
-    expect(initialsOf('')).toBe(undefined)
-  })
-
   test('T-SPC-UNIT-297 the plan row says which plan and who pays for it', () => {
     expect(
       planCaption(status({ effective_source: 'organization', is_pro: true, sources: [gym] }), es),

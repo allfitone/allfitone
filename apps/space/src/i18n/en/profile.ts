@@ -2,7 +2,6 @@ import type { Dictionary } from '../es'
 
 export const profile: Dictionary['profile'] = {
   title: 'Profile',
-  fitnessIdActive: 'Fitness ID active',
   signedOutLocally:
     "We signed you out on this phone. We couldn't reach the server, so sign out again once you're online.",
   badge: { soon: 'Soon', active: 'Active' },

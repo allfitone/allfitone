@@ -11372,6 +11372,48 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /space/v1/fitness-id:
+    get:
+      tags: [Space Execution]
+      operationId: getMyFitnessId
+      x-allfit-operation: OP-EXE-033
+      x-allfit-cache: no-store
+      summary: What I have trained, all of it, in one read
+      description: >-
+        HU-SP-137. The sum of the caller's whole history: how many sessions and where they
+        came from, since when, how often lately, and where each exercise began and has got
+        to. Only finished sessions that were not annulled count, as in the history.
+
+
+        **No plan shortens it.** The limit on how far back a session can be opened does not
+        apply here: these are her own figures, on the free plan too. Who she is comes from
+        `GET /space/v1/me` and what she trains for from `GET /space/v1/profile`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: timezone
+          in: query
+          required: true
+          description: The day of her first session and the last eight weeks are read in it.
+          schema:
+            $ref: '#/components/schemas/IanaTimeZone'
+      responses:
+        '200':
+          description: Her training, added up; zeros and an empty list before the first session
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceFitnessId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /space/v1/executions/{executionId}:
     get:
       tags: [Space Execution]
@@ -35740,6 +35782,71 @@ components:
           items:
             type: [number, 'null']
             minimum: 0
+    SpaceFitnessId:
+      type: object
+      additionalProperties: false
+      required: [sessions, training_since, sessions_per_week, sets, marks]
+      properties:
+        sessions:
+          type: object
+          additionalProperties: false
+          required: [total, imported, recorded]
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            imported:
+              description: Brought from another app, whichever it was.
+              type: integer
+              minimum: 0
+            recorded:
+              type: integer
+              minimum: 0
+        training_since:
+          description: The day of her first session; null before it.
+          type: [string, 'null']
+          format: date
+        sessions_per_week:
+          description: >-
+            Over the last eight weeks, or over the ones there have been since her first
+            session when they are fewer. Null before it.
+          type: [number, 'null']
+          minimum: 0
+        sets:
+          description: Every set in those sessions, warm-ups included.
+          type: integer
+          minimum: 0
+        marks:
+          description: Every exercise she has weighed, heaviest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/SpaceFitnessIdMark'
+    SpaceFitnessIdMark:
+      type: object
+      additionalProperties: false
+      required: [movement_id, name, first_kg, best_kg, sessions]
+      properties:
+        movement_id:
+          description: >-
+            Null for an exercise brought from another app and matched to no movement. Its
+            `name` is then the one that app gave it.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        name:
+          type: string
+        first_kg:
+          description: The heaviest work set of the first session that weighed it.
+          type: number
+          exclusiveMinimum: 0
+        best_kg:
+          description: The heaviest work set of all.
+          type: number
+          exclusiveMinimum: 0
+        sessions:
+          description: How many sessions weighed it, which is what the two loads come from.
+          type: integer
+          minimum: 1
     BodyPhotoCreate:
       type: object
       additionalProperties: false

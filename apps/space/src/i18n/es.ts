@@ -19,6 +19,7 @@ import { common } from './es/common'
 import { corrections } from './es/corrections'
 import { erasure } from './es/erasure'
 import { fitness } from './es/fitness'
+import { fitnessId } from './es/fitness-id'
 import { gyms } from './es/gyms'
 import { health } from './es/health'
 import { identity } from './es/identity'
@@ -45,6 +46,7 @@ export const es = {
   corrections,
   erasure,
   fitness,
+  fitnessId,
   gyms,
   health,
   identity,

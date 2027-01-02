@@ -1063,6 +1063,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/space/v1/fitness-id',
+      operationId: 'getMyFitnessId',
+      allfitOperation: 'OP-EXE-033',
+      responses: ['200', '400', '401', '403'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
       path: '/space/v1/health-context',
       operationId: 'listSpaceHealthContext',
       allfitOperation: 'OP-IDN-049',

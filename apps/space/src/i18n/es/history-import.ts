@@ -10,7 +10,7 @@ const KEEPS =
 
 export const historyImport = {
   /** The row on Perfil. */
-  entry: { title: 'Importar historial', caption: 'Trae tus entrenamientos de Hevy' },
+  entry: { title: 'Importar historial', caption: 'Trae lo que ya registraste' },
   title: 'Importar historial',
   /** What the three-part bar says aloud: file, importing, done. */
   stage: (current: number) => `Paso ${String(current)} de 3`,

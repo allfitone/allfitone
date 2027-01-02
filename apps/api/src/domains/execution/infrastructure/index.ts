@@ -46,6 +46,7 @@ import type {
   InvalidationPreview,
   HistoryRowPage,
   SummaryRow,
+  TrainingSummary,
   WeekSummary,
 } from '../domain/index.js'
 
@@ -353,6 +354,18 @@ export function createExecutionDatabase(): ExecutionDatabase {
         `
         if (!row) throw new Error('PostgreSQL did not compare the periods')
         return row.comparison
+      }),
+
+    // Her own figures: nobody else's data, so no access is recorded.
+    readTrainingSummary: (input) =>
+      transact(sql, input.personId, input.requestId, async (transaction) => {
+        const [row] = await transaction<{ summary: TrainingSummary }[]>`
+          select execution.read_training_summary(
+            ${input.personId}::uuid, ${input.timezone}
+          ) as summary
+        `
+        if (!row) throw new Error('PostgreSQL did not add up the training')
+        return row.summary
       }),
 
     // Her own proposals: nobody else's data, so no access is recorded.

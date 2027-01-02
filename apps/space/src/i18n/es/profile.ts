@@ -1,7 +1,6 @@
 /** The profile tab (`PF-1`): its rows, the plan card, and signing out. */
 export const profile = {
   title: 'Perfil',
-  fitnessIdActive: 'Fitness ID activo',
   signedOutLocally:
     'Cerramos sesión en este teléfono. No pudimos avisarle al servidor, así que hazlo otra vez cuando tengas conexión.',
   badge: { soon: 'Pronto', active: 'Activo' },

@@ -30,6 +30,7 @@ export type HistoryItem = AllfitV1Schemas['SpaceHistoryItem']
 export type HistoryPage = AllfitV1Schemas['SpaceHistoryPage']
 export type HistoryMonth = AllfitV1Schemas['SpaceHistoryMonth']
 export type PeriodComparison = AllfitV1Schemas['SpacePeriodComparison']
+export type TrainingSummary = AllfitV1Schemas['SpaceFitnessId']
 /** A history row as PostgreSQL answers it: the thumbnail's key, never its address. */
 export type HistoryRow = Omit<HistoryItem, 'thumbnail_url'> & {
   thumbnail_object_key: string | null
@@ -179,6 +180,12 @@ export interface ExecutionDatabase {
     program: string | null
     requestId: string
   }): Promise<PeriodComparison>
+  /** `OP-EXE-033`. Her whole history on any plan; zeros before the first session. */
+  readTrainingSummary(input: {
+    personId: string
+    timezone: string
+    requestId: string
+  }): Promise<TrainingSummary>
   /** `OP-EXE-020`. Hers, soonest to expire first. */
   listCorrectionProposals(input: CorrectionQuery): Promise<CorrectionPage<CorrectionProposal>>
   /** `OP-EXE-013`. Settled, cancelled or past its thirty days is 55000 naming the state. */

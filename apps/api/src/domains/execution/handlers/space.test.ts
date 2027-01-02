@@ -14,6 +14,7 @@ import type {
   HistoryMonth,
   HistoryPage,
   PeriodComparison,
+  TrainingSummary,
 } from '../domain/index.js'
 import { spaceExecutionRoutes } from './space.js'
 
@@ -251,6 +252,7 @@ function harness(overrides?: Partial<SpaceExecutionService>, actorFails = false)
     listHistory: async () => historyPage,
     readHistoryMonth: async () => historyMonth,
     comparePeriods: async () => comparison,
+    readTrainingSummary: async () => trainingSummary,
     readFinished: async () => finished,
     revise: async () => ({ id: EXECUTION_ID, revision_number: 5, result_count: 12 }),
     annul: async () => ({ id: EXECUTION_ID, annulled_at: '2026-10-01T12:00:00.000Z' }),
@@ -304,6 +306,23 @@ const start = {
   timezone: 'America/Bogota',
   requested_level: 'detailed',
   capture_source: 'manual',
+}
+
+const trainingSummary: TrainingSummary = {
+  sessions: { total: 206, imported: 184, recorded: 22 },
+  training_since: '2025-08-04',
+  sessions_per_week: 2.8,
+  sets: 3914,
+  marks: [
+    {
+      movement_id: '019ef600-0000-7000-8000-0000000000a1',
+      name: 'Hip thrust con barra',
+      first_kg: 90,
+      best_kg: 130,
+      sessions: 118,
+    },
+    { movement_id: null, name: 'Hack Squat (Machine)', first_kg: 60, best_kg: 100, sessions: 31 },
+  ],
 }
 
 const comparison: PeriodComparison = {
@@ -956,6 +975,40 @@ describe('a finished session: its detail, corrections, annulment and repeat', ()
     )
 
     expect(response.status).toBe(409)
+  })
+})
+
+describe('GET /space/v1/fitness-id', () => {
+  test('T-EXE-API-54 answers the whole history with the person and the zone', async () => {
+    let asked: unknown
+    const watching = harness({
+      readTrainingSummary: async (input) => {
+        asked = { personId: input.personId, timezone: input.timezone }
+        return trainingSummary
+      },
+    })
+    const response = await watching.request('/space/v1/fitness-id?timezone=America/Bogota', {
+      headers: authorized,
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual(trainingSummary)
+    expect(asked).toEqual({ personId: PERSON_ID, timezone: 'America/Bogota' })
+  })
+
+  test('T-EXE-API-55 refuses a missing zone, a missing token and an unfinished registration', async () => {
+    const noZone = await harness().request('/space/v1/fitness-id', { headers: authorized })
+    expect(noZone.status).toBe(400)
+
+    const nobody = await harness().request('/space/v1/fitness-id?timezone=America/Bogota')
+    expect(nobody.status).toBe(401)
+
+    const unfinished = await harness(undefined, true).request(
+      '/space/v1/fitness-id?timezone=America/Bogota',
+      { headers: authorized },
+    )
+    expect(unfinished.status).toBe(403)
   })
 })
 
