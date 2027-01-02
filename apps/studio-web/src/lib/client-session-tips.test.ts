@@ -41,4 +41,14 @@ describe('what was advised in a session, read by her coach', () => {
     )
     expect(tipAnswer(plain)).toBeNull()
   })
+
+  test('T-STU-UNIT-TIP-03 what was aimed at before the first set, and the good news after one', () => {
+    const light = { ...plain, load_value: 20, target_reps: null }
+    const aim = { ...light, kind: 'aim' as const, after_set: 0, achieved_reps: null }
+    expect(tipMoment(aim)).toBe('Press de banca · al empezar')
+    expect(tipLine(aim)).toBe('Spot sugirió hacer una repetición más que la última vez con 20 kg.')
+    expect(tipLine({ ...light, kind: 'improved', after_set: 1, achieved_reps: 11 })).toBe(
+      'Hizo 11 repeticiones con 20 kg. Spot le dijo que mejoró frente a la última vez.',
+    )
+  })
 })
