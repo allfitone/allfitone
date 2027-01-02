@@ -22,6 +22,8 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
+
 export type LegalHold = AllfitV1Schemas['LegalHold']
 export type LegalHoldPage = AllfitV1Schemas['LegalHoldPage']
 export type LegalHoldState = AllfitV1Schemas['LegalHoldState']
@@ -213,8 +215,7 @@ export function holdsEmptyMessage(state: LegalHoldState): string {
 
 export function holdMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Tu sesión no tiene vigente el deber manage_privacy_requests. Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Tu sesión no tiene vigente el deber «${dutyLabel('manage_privacy_requests')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     'separation-of-duties':
       'Pediste o aprobaste un acceso excepcional a los datos de esta persona, así que no puedes decidir qué se conserva de ella. Pídeselo a alguien del equipo que no haya participado.',
     conflict:

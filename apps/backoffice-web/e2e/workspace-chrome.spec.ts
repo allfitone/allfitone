@@ -192,6 +192,40 @@ test('a touch screen keeps entries a finger can hit', async ({ browser }) => {
   await context.close()
 })
 
+/*
+ * Folded, the button kept its words in a column of icons and showed «rrar sesión».
+ * Below 1100px the menu folds on load, so a tablet met it that way every time.
+ */
+test('the folded menu signs out with an icon that fits it and says what it does', async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockBackofficeApi(context, createBackofficeFixture({ session: activeSession() }))
+  await page.goto('/team')
+  const signOut = page.getByRole('button', { name: 'Cerrar sesión' })
+  await expect(signOut).toHaveText('Cerrar sesión')
+  await expect(signOut.locator('svg')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Abrir o cerrar navegación' }).click()
+  await expect(signOut.locator('svg')).toBeVisible()
+
+  // Polled: the menu slides to its folded width.
+  const entry = menu(page).getByRole('link').last()
+  await expect
+    .poll(async () => {
+      const [button, icon] = [await signOut.boundingBox(), await entry.boundingBox()]
+      return button && icon ? [button.x - icon.x, button.width - icon.width].map(Math.round) : null
+    }, 'the button shares the column of the entries above it')
+    .toEqual([0, 0])
+  expect((await signOut.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+
+  await signOut.hover()
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText('Cerrar sesión')
+  await signOut.click()
+  await expect(page.getByRole('heading', { name: 'Identifica tu acceso.' })).toBeVisible()
+})
+
 test('a refused screen names the duty that opens it and where to ask', async ({
   context,
   page,

@@ -8,6 +8,7 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import { usd } from './assistant-runs'
+import { dutyLabel } from './platform-access'
 import { figure } from './signal-census'
 
 export type AssistantSpend = AllfitV1Schemas['AssistantSpend']
@@ -96,7 +97,7 @@ export function ceilingRows(spend: AssistantSpend): CeilingRow[] {
 
 export function spendMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden: 'Ver el gasto pide el deber «view_platform_metrics».',
+    forbidden: `Ver el gasto pide el deber «${dutyLabel('view_platform_metrics')}».`,
     'network-unavailable': 'No hay conexión con el API.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
   }

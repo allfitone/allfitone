@@ -78,7 +78,7 @@ describe('what Spot spends (HU-BO-041)', () => {
   })
 
   test('T-BO-UNIT-SPEND-06 a failure is said in words', () => {
-    expect(spendMessage('forbidden')).toContain('view_platform_metrics')
+    expect(spendMessage('forbidden')).toContain('«Ver métricas de plataforma»')
     expect(spendMessage('anything')).toBe('No se pudo leer el gasto.')
   })
 })

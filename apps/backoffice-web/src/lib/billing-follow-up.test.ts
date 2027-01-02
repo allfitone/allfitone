@@ -94,7 +94,7 @@ describe('the charges to follow up (HU-BO-005, HU-BO-020)', () => {
   })
 
   test('a refusal names the duty it needs', () => {
-    expect(followUpMessage('forbidden')).toContain('view_billing_metadata')
+    expect(followUpMessage('forbidden')).toContain('«Ver metadatos de cobro»')
     expect(followUpMessage('anything')).toBe('No se pudo leer la lista de seguimiento.')
   })
 })

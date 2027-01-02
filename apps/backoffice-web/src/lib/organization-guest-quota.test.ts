@@ -217,7 +217,7 @@ describe('what a gym may fill, as the panel says it', () => {
   })
 
   test('a refusal names the duty that is missing, which creates no gym', () => {
-    expect(quotaMessage('forbidden')).toContain('manage_platform_commercial')
+    expect(quotaMessage('forbidden')).toContain('«Administrar lo comercial de la plataforma»')
     expect(quotaMessage('conflict')).toContain('ya no opera')
     expect(quotaMessage('network-unavailable')).toContain('El cupo no cambió')
     expect(quotaMessage('unknown')).toBe('No se pudo fijar el cupo.')

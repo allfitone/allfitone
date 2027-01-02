@@ -137,7 +137,7 @@ describe('what the runs cost', () => {
 
 describe('when the screen cannot be read', () => {
   test('a refusal names the duty that opens it', () => {
-    expect(runsMessage('forbidden')).toContain('view_platform_metrics')
+    expect(runsMessage('forbidden')).toContain('«Ver métricas de plataforma»')
     expect(runsMessage('anything-else')).toBe('No se pudieron leer las ejecuciones.')
   })
 })

@@ -343,7 +343,9 @@ test('without the commercial duty the screen says which duty it needs', async ({
 
   await page.goto('/plans')
 
-  await expect(page.locator('[data-plans-failure]')).toContainText('manage_platform_commercial')
+  await expect(page.locator('[data-plans-failure]')).toContainText(
+    '«Administrar lo comercial de la plataforma»',
+  )
   await expect(page.locator('[data-plans-create]')).toHaveCount(0)
 })
 

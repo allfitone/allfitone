@@ -14,7 +14,7 @@
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import { personFileHref } from './person-file'
-import { formatInstant } from './platform-access'
+import { dutyLabel, formatInstant } from './platform-access'
 
 export type BillingFollowUp = AllfitV1Schemas['SupportBillingFollowUp']
 export type BillingFollowUpItem = AllfitV1Schemas['SupportBillingFollowUpItem']
@@ -75,8 +75,7 @@ export function followUpSummary(followUp: BillingFollowUp): string {
 
 export function followUpMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Esta lista nombra a quien paga, así que pide el deber «view_billing_metadata». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Esta lista nombra a quien paga, así que pide el deber «${dutyLabel('view_billing_metadata')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     'invalid-request': 'La referencia del caso va como CASE-2026-001, o se deja vacía.',
     'validation-failed': 'Falta una referencia de caso válida, como CASE-2026-001.',
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',
