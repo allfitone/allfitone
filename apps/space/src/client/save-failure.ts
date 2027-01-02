@@ -14,6 +14,7 @@
 
 import type { Dictionary } from '../i18n'
 import { ApiError } from './api-error'
+import { isProgrammeLimit } from './programme-change'
 
 type SaveWords = Dictionary['training']['save']
 
@@ -24,6 +25,8 @@ export function saveFailure(cause: unknown, text: SaveWords): string {
   if (cause.failure === 'not-found') return text.gone
   if (cause.failure === 'invalid-request') return text.refused
   if (cause.failure === 'validation-failed') return text.refused
+  // The draft was saved before this refusal, so the work is there and the wifi is fine.
+  if (cause.failure === 'plan-limit' && isProgrammeLimit(cause.feature)) return text.programmeLimit
   return text.offline
 }
 

@@ -19,6 +19,7 @@ import {
   type ProgramCover,
   type ProgramDetail,
   type ProgramFlow,
+  type SavedProgram,
 } from './programs'
 import { authenticated } from './session'
 
@@ -40,6 +41,10 @@ export function createSpaceProgramFlow(): ProgramFlow {
       readMyPrograms: () =>
         authenticated((token) =>
           authorizedGet<readonly MyProgram[]>('/space/v1/programs/mine', token),
+        ),
+      readSavedPrograms: () =>
+        authenticated((token) =>
+          authorizedGet<readonly SavedProgram[]>('/space/v1/programs/saved', token),
         ),
       reorder: (command, assignmentIds) =>
         authenticated((token) =>

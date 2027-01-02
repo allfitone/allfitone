@@ -195,12 +195,12 @@ export function createSpaceContentFlow(): ContentFlow {
             etag,
           ),
         ),
-      publishProgram: (command, programId, etag, timezone) =>
+      publishProgram: (command, programId, etag, timezone, publication) =>
         authenticated((token) =>
           authorizedPost<ProgramVersion>(
             `/space/v1/programs/${programId}/versions?timezone=${encodeURIComponent(timezone)}`,
             command,
-            undefined,
+            publication,
             token,
             etag,
           ),

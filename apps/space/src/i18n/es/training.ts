@@ -80,6 +80,8 @@ export const training = {
     removal: {
       kept: 'Lo que ya entrenaste se conserva.',
       leaves: 'Se va de tu biblioteca y de tu agenda.',
+      /** One she does not follow: nothing leaves the schedule, and no routine goes with it. */
+      saved: 'Se va de tu biblioteca. Sus rutinas se quedan.',
       goingOne: (routine: string) => `Se elimina también «${routine}».`,
       goingMany: (count: number) => `Se eliminan también sus ${String(count)} rutinas.`,
       stayingOne: (routine: string) => `«${routine}» se queda, porque está en otro programa.`,
@@ -327,6 +329,10 @@ export const training = {
     segmentsLabel: 'Qué parte de tu biblioteca ver',
     filters: { all: 'Todas', 'in-program': 'En programa', standalone: 'Sueltas' },
     otherPrograms: 'Tus otros programas',
+    savedPrograms: 'Programas guardados',
+    savedNote: 'No los estás siguiendo. Toca uno para retomarlo.',
+    openSaved: (title: string) => `Abrir ${title}`,
+    savedDraft: 'Borrador',
     trainProgram: (title: string) => `Entrenar ${title}`,
     more: (title: string) => `Más opciones de ${title}`,
     newRoutine: 'Crear rutina',
@@ -348,6 +354,7 @@ export const training = {
       duplicateProgram: 'Duplicar programa',
       removeProgram: 'Eliminar programa',
       removeProgramDetail: 'Sale de tu biblioteca y de tu agenda',
+      removeSavedDetail: 'Sale de tu biblioteca',
     },
     current: 'En curso',
     done: 'Hecha',
@@ -358,6 +365,7 @@ export const training = {
     stale: 'Se guardó desde otro sitio. Ciérralo y vuelve a abrirlo.',
     refused: 'El servidor rechazó el guardado. Es un fallo nuestro, no tuyo.',
     gone: 'Esto ya no existe. Puede que se haya descartado desde otro sitio.',
+    programmeLimit: 'Tu plan no deja seguir otro programa. Este quedó guardado como borrador.',
     discardFailed: 'No pudimos descartar la rutina. Inténtalo otra vez.',
     lastRoutineOf: (program: string) =>
       `«${program}» no puede quedarse sin rutinas. Añádele otra antes de descartar esta.`,
@@ -617,6 +625,9 @@ export const training = {
     included: 'Rutinas que incluye',
     noneIncluded: 'Todavía no hay ninguna rutina en la semana.',
     save: 'Guardar programa',
+    /** Before she builds it: what saving will do when her plan has no place left. */
+    planFull: (limit: number, leaving: string) =>
+      `Tu plan permite ${limit === 1 ? 'un programa' : `${String(limit)} programas`} a la vez. Al guardar este, sale ${leaving}.`,
     keepTitle: '¿Guardas este programa?',
     whatOn: (day: string) => `Qué toca el ${day}`,
     whatOnThatDay: 'Qué toca ese día',

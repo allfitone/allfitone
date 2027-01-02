@@ -40,6 +40,14 @@ describe('why a save did not land', () => {
     )
   })
 
+  test.each([
+    [es, 'Tu plan no deja seguir otro programa. Este quedó guardado como borrador.'],
+    [en, 'Your plan doesn’t let you follow another program. This one is saved as a draft.'],
+  ])('T-SPC-UNIT-1074 a full plan is said as the cause, and where the work is', (words, said) => {
+    // It read «Revisa tu conexión», and the programme was in no list (TECH-429).
+    expect(saveFailure(new ApiError('plan-limit', 'active_personal_programs'), words)).toBe(said)
+  })
+
   test('T-SP-FAIL-05 and anything that is not an answer at all is the connection', () => {
     expect(saveFailure(new TypeError('Network request failed'), es)).toBe(es.offline)
     expect(saveFailure(new ApiError('unavailable'), es)).toBe(es.offline)

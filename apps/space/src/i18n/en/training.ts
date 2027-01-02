@@ -70,6 +70,7 @@ export const training: Dictionary['training'] = {
     removal: {
       kept: 'What you already trained is kept.',
       leaves: 'It leaves your library and your schedule.',
+      saved: 'It leaves your library. Its routines stay.',
       goingOne: (routine) => `“${routine}” is deleted too.`,
       goingMany: (count) => `Its ${String(count)} routines are deleted too.`,
       stayingOne: (routine) => `“${routine}” stays, because it is in another program.`,
@@ -294,6 +295,10 @@ export const training: Dictionary['training'] = {
     segmentsLabel: 'Which part of your library to see',
     filters: { all: 'All', 'in-program': 'In a program', standalone: 'Standalone' },
     otherPrograms: 'Your other programs',
+    savedPrograms: 'Saved programs',
+    savedNote: 'You’re not following these. Tap one to pick it up again.',
+    openSaved: (title: string) => `Open ${title}`,
+    savedDraft: 'Draft',
     trainProgram: (title) => `Train ${title}`,
     more: (title) => `More options for ${title}`,
     newRoutine: 'Create routine',
@@ -315,6 +320,7 @@ export const training: Dictionary['training'] = {
       duplicateProgram: 'Duplicate program',
       removeProgram: 'Delete program',
       removeProgramDetail: 'It leaves your library and your schedule',
+      removeSavedDetail: 'It leaves your library',
     },
     current: 'In progress',
     done: 'Done',
@@ -325,6 +331,8 @@ export const training: Dictionary['training'] = {
     stale: 'It was saved somewhere else. Close it and open it again.',
     refused: 'The server refused the save. That is our fault, not yours.',
     gone: 'This no longer exists. It may have been discarded somewhere else.',
+    programmeLimit:
+      'Your plan doesn’t let you follow another program. This one is saved as a draft.',
     discardFailed: "We couldn't discard the routine. Please try again.",
     lastRoutineOf: (program) =>
       `“${program}” can't be left without routines. Add another one before discarding this one.`,
@@ -581,6 +589,8 @@ export const training: Dictionary['training'] = {
     included: 'Routines it includes',
     noneIncluded: 'There are no routines in the week yet.',
     save: 'Save program',
+    planFull: (limit: number, leaving: string) =>
+      `Your plan allows ${limit === 1 ? 'one program' : `${String(limit)} programs`} at a time. When you save this one, ${leaving} leaves.`,
     keepTitle: 'Keep this program?',
     whatOn: (day) => `What's on ${day}`,
     whatOnThatDay: "What's on that day",
