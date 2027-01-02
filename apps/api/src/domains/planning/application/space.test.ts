@@ -112,62 +112,31 @@ describe('readWeekPlan', () => {
   })
 })
 
-describe('publishAndRestate', () => {
-  const command = {
-    personId: 'p',
-    programId: 'g',
-    expectedEtag: 'etag',
-    timezone: 'America/Bogota',
-    idempotencyKey: 'key',
-    commandId: 'command',
-    requestHash: Buffer.from('hash'),
-  }
-
-  /** Records what each command was called with; nothing else here is exercised. */
-  function publisher(restated: string | null) {
-    const calls: string[] = []
-    const taken: { timezone: string }[] = []
-    const database = {
-      publishMyProgram: async () => {
-        calls.push('publish')
-        return { id: VERSION_ID } as never
-      },
-      restateMyProgramAssignment: async () => {
-        calls.push('restate')
-        return restated
-      },
-      selfAssignProgram: async (input: { timezone: string }) => {
-        calls.push('take')
-        taken.push(input)
-        return {} as never
-      },
-    } as unknown as SpacePlanningDatabase
-    return {
-      service: createSpacePlanningService(database, 'https://media.test/catalog'),
-      calls,
-      taken,
+describe('readMySavedPrograms', () => {
+  test('T-PLN-UNIT-23 says where the cover is served from, and says nothing for one without it', async () => {
+    const saved = {
+      program_id: '019f3000-0000-7000-8000-000000000005',
+      program_version_id: VERSION_ID,
+      title: 'Torso y pierna',
+      weeks: 8,
+      days_per_week: 4,
+      editable: true,
+      cover_object_key: 'programs/p5/male/abc.webp',
     }
-  }
+    const reader = createSpacePlanningService(
+      {
+        readMySavedPrograms: async () => [saved, { ...saved, cover_object_key: null }],
+      } as unknown as SpacePlanningDatabase,
+      'https://media.test/catalog',
+    )
 
-  test('takes the programme when nothing was following it, so publishing is not invisible', async () => {
-    const first = publisher(null)
+    const answered = await reader.readMySavedPrograms({ personId: 'p', requestId: 'r' })
 
-    await first.service.publishAndRestate(command)
-
-    expect(first.calls).toEqual(['publish', 'restate', 'take'])
-    expect(first.taken[0]?.timezone).toBe('America/Bogota')
-  })
-
-  test('leaves the agenda alone when the restate moved it, rather than assigning twice', async () => {
-    // The defect: the editor took the programme after every publication, so editing one
-    // already followed produced a second assignment starting today with nothing trained.
-    // It sorted in front, and both tabs read a progress that never moved while the
-    // sessions being trained counted on the other one.
-    const again = publisher(ASSIGNMENT_ID)
-
-    await again.service.publishAndRestate(command)
-
-    expect(again.calls).toEqual(['publish', 'restate'])
+    expect(answered.map((program) => program.cover_url)).toEqual([
+      'https://media.test/catalog/programs/p5/male/abc.webp',
+      null,
+    ])
+    expect(answered[0]).not.toHaveProperty('cover_object_key')
   })
 })
 

@@ -7290,6 +7290,18 @@ export type Database = {
           weeks: number
         }[]
       }
+      read_my_saved_programs: {
+        Args: { p_person_id: string }
+        Returns: {
+          cover_object_key: string
+          days_per_week: number
+          editable: boolean
+          program_id: string
+          program_version_id: string
+          title: string
+          weeks: number
+        }[]
+      }
       read_my_session_template_draft: {
         Args: { p_person_id: string; p_template_id: string }
         Returns: Json

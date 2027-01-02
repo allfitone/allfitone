@@ -16,10 +16,10 @@ import type { AllfitV1Schemas } from '@allfitone/contracts'
 
 import type {
   MyProgram as ProgramAssignmentSummary,
+  SavedProgram,
   ProgramAssignment,
   ProgramDetail,
   MyRoutine,
-  ProgramVersion,
   SpacePlanningDatabase,
   TodaySession,
 } from '../domain/space.js'
@@ -55,10 +55,12 @@ export interface SpacePlanningService {
     personId: string
     requestId: string
   }): Promise<readonly ProgramAssignmentSummary[]>
+  /** The programmes of hers that she does not follow, drafts included (TECH-429). */
+  readMySavedPrograms(input: {
+    personId: string
+    requestId: string
+  }): Promise<readonly SavedProgram[]>
   readMyProgramDraft: SpacePlanningDatabase['readMyProgramDraft']
-  publishAndRestate(
-    input: Parameters<SpacePlanningDatabase['publishMyProgram']>[0] & { timezone: string },
-  ): Promise<ProgramVersion>
   setMyProgramCover: SpacePlanningDatabase['setMyProgramCover']
   readMyContent(
     input: Parameters<SpacePlanningDatabase['readMyContent']>[0],
@@ -162,6 +164,13 @@ export function createSpacePlanningService(
         cover_url: mediaAddress(cover_object_key),
       }))
     },
+    async readMySavedPrograms(input) {
+      const saved = await database.readMySavedPrograms(input)
+      return saved.map(({ cover_object_key, ...rest }) => ({
+        ...rest,
+        cover_url: mediaAddress(cover_object_key),
+      }))
+    },
     readMySessionTemplateDraft: (input) => database.readMySessionTemplateDraft(input),
     discardMySessionTemplate: (input) => database.discardMySessionTemplate(input),
     duplicateMySessionTemplate: (input) => database.duplicateMySessionTemplate(input),
@@ -171,49 +180,6 @@ export function createSpacePlanningService(
     readMyUnpublishedProgram: (input) => database.readMyUnpublishedProgram(input),
     readMyProgramDraft: (input) => database.readMyProgramDraft(input),
 
-    /**
-     * Publishing an edit and moving the agenda onto it are one act, not two.
-     *
-     * Left apart, editing a programme you are following would change nothing you
-     * train until you took it again — and taking it again would leave a second
-     * assignment that nothing can remove, and restart the week from today.
-     *
-     * **Which of the two happens is the server's decision, not the client's.** The
-     * editor used to publish and then take the programme unconditionally, which was
-     * right while publishing did nothing to the agenda; once the restate arrived it
-     * meant an edit produced a duplicate assignment that started today with nothing
-     * trained, went to the front of the order, and left the two tabs reading zero
-     * while the sessions being trained counted on the other one. Only the restate
-     * knows whether an agenda was there to move, so only it can say.
-     */
-    async publishAndRestate(input) {
-      const version = await database.publishMyProgram(input)
-      // The same key for all three, deliberately. Idempotency is unique per operation
-      // code, so each receipt is its own — and reusing the key is what makes a
-      // retried publish restate, or take, exactly once.
-      const restated = await database.restateMyProgramAssignment({
-        personId: input.personId,
-        programVersionId: version.id,
-        idempotencyKey: input.idempotencyKey,
-        commandId: input.commandId,
-        requestHash: input.requestHash,
-      })
-      if (restated === null) {
-        // Publishing it is not having it: the catalogue reads global content and the
-        // selector reads assignments, so a programme just written would be invisible.
-        await database.selfAssignProgram({
-          personId: input.personId,
-          programVersionId: version.id,
-          timezone: input.timezone,
-          // A programme of the person's own has no reference goal to adopt.
-          adoptNutrition: false,
-          idempotencyKey: input.idempotencyKey,
-          commandId: input.commandId,
-          requestHash: input.requestHash,
-        })
-      }
-      return version
-    },
     async readMyContent(input) {
       const mine = await database.readMyContent(input)
       return mine.map(({ cover_object_key, ...rest }) => ({

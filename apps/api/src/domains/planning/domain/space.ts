@@ -27,6 +27,11 @@ export interface StoredMyProgram extends Omit<MyProgram, 'cover_url'> {
   readonly cover_object_key: string | null
 }
 
+export type SavedProgram = AllfitV1Schemas['SpaceSavedProgram']
+export interface StoredSavedProgram extends Omit<SavedProgram, 'cover_url'> {
+  readonly cover_object_key: string | null
+}
+
 /** La misma regla en el catálogo: la portada se elige en la base, se compone fuera. */
 export interface StoredProgramSummary extends Omit<ProgramSummary, 'cover_url'> {
   readonly cover_object_key: string | null
@@ -110,6 +115,11 @@ export interface SpacePlanningDatabase {
     personId: string
     requestId: string
   }): Promise<readonly StoredMyProgram[]>
+  /** Hers and not followed, drafts included: what `readMyPrograms` cannot list. */
+  readMySavedPrograms(input: {
+    personId: string
+    requestId: string
+  }): Promise<readonly StoredSavedProgram[]>
   readMyContent(input: { personId: string; requestId: string }): Promise<readonly StoredMyRoutine[]>
   /** Cómo se ven las rutinas de un programa. Surte efecto al momento y no publica nada. */
   setMyProgramCover(
@@ -149,8 +159,20 @@ export interface SpacePlanningDatabase {
       content: ProgramDraftContent
     },
   ): Promise<ProgramDraft>
+  /**
+   * Publishes, and moves the agenda already on the programme onto what was published.
+   * With none to move and `start`, she follows it from today. All of it or none of it.
+   */
   publishMyProgram(
-    input: OwnContentCommand & { personId: string; programId: string; expectedEtag: string },
+    input: OwnContentCommand & {
+      personId: string
+      programId: string
+      expectedEtag: string
+      timezone: string
+      start: boolean
+      /** The programme this one takes the place of when it starts, by its assignment. */
+      replacesAssignmentId?: string
+    },
   ): Promise<ProgramVersion>
   /** Null when the routine is somebody else's, discarded, or never existed. */
   readMySessionTemplateDraft(input: {
@@ -205,14 +227,6 @@ export interface SpacePlanningDatabase {
     programId: string
     requestId: string
   }): Promise<ProgramDraft | null>
-  /** The assignment moved onto the version, or null when the programme is not followed. */
-  restateMyProgramAssignment(input: {
-    personId: string
-    programVersionId: string
-    idempotencyKey: string
-    commandId: string
-    requestHash: Buffer
-  }): Promise<string | null>
   selfAssignProgram(input: {
     personId: string
     programVersionId: string

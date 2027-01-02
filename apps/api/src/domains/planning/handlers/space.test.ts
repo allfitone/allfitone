@@ -19,6 +19,7 @@ import type {
   ProgramDetail,
   ProgramDraft,
   ProgramSummary,
+  SavedProgram,
   SessionTemplate,
   SessionTemplateDraft,
   WeekPlan,
@@ -298,6 +299,22 @@ const endlessCatalogueProgram: ProgramSummary = { ...catalogueProgram, weeks: nu
 const endlessDetail: ProgramDetail = { ...detail, weeks: null }
 const endlessMyProgram: MyProgram = { ...myProgram, weeks: null }
 
+const savedProgram: SavedProgram = {
+  program_id: PROGRAM_ID,
+  program_version_id: VERSION_ID,
+  title: 'Torso y pierna',
+  weeks: 8,
+  days_per_week: 4,
+  editable: true,
+  cover_url: null,
+}
+const savedDraft: SavedProgram = {
+  ...savedProgram,
+  program_version_id: null,
+  weeks: null,
+  days_per_week: 0,
+}
+
 /**
  * What Execution answers for the week. Its two session counts are person-wide — every
  * programme at once — which is exactly why `/today` must not use them: the screen names
@@ -341,7 +358,7 @@ function harness(overrides?: {
     readWeekProgress: async () => ({ sessions_planned: 1, sessions_completed: 0 }),
     readMyPrograms: async () => [myProgram],
     readMyProgramDraft: async () => programDraft,
-    publishAndRestate: async () => ({}) as never,
+    readMySavedPrograms: async () => [savedProgram, savedDraft],
     readMyContent: async () => [myRoutine],
     setMyProgramCover: async () => ({ program_id: PROGRAM_ID, cover: { kind: 'muscles' } }),
     reorderMyPrograms: async () => [myProgram],
@@ -406,7 +423,7 @@ describe('the Space planning surface honours the contract', () => {
         operation.path.startsWith('/space/v1/week-plan') ||
         operation.path.startsWith('/space/v1/session-templates'),
     )
-    expect(declared).toHaveLength(21)
+    expect(declared).toHaveLength(22)
     expect(declared.map((operation) => operation.allfitOperation).sort()).toEqual([
       'OP-PLN-001',
       'OP-PLN-002',
@@ -445,6 +462,8 @@ describe('the Space planning surface honours the contract', () => {
       'OP-PLN-035',
       // Duplicating one's own routine, which Pro opens.
       'OP-PLN-036',
+      // What she wrote and does not follow, so a programme left behind can be taken again.
+      'OP-PLN-038',
     ])
   })
 })
@@ -848,6 +867,26 @@ describe('GET /space/v1/programs/mine', () => {
   })
 })
 
+describe('GET /space/v1/programs/saved', () => {
+  const saved = (app: Hono, headers?: Record<string, string>) =>
+    app.request('/space/v1/programs/saved', headers ? { headers } : {})
+
+  test('T-PLN-API-199 answers what she wrote and does not follow, drafts included', async () => {
+    const response = await saved(harness(), authorized)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const body = (await response.json()) as SavedProgram[]
+    expect(body).toEqual([savedProgram, savedDraft])
+    for (const program of body) assertMatchesContract('SpaceSavedProgram', program)
+  })
+
+  test('T-PLN-API-200 refuses without a session, and an account without its Fitness ID', async () => {
+    expect((await saved(harness())).status).toBe(401)
+    expect((await saved(harness(unregistered), authorized)).status).toBe(403)
+  })
+})
+
 describe('PUT /space/v1/programs/mine/order', () => {
   const order = (body: unknown, headers: Record<string, string> = commanded) =>
     harness().request('/space/v1/programs/mine/order', {
@@ -1009,7 +1048,7 @@ describe('the six that make content mine', () => {
     let seen: string | undefined
     const app = harness({
       service: {
-        publishAndRestate: async (input) => {
+        publishMyProgram: async (input) => {
           seen = input.timezone
           return {} as never
         },
@@ -1023,6 +1062,65 @@ describe('the six that make content mine', () => {
 
     expect(response.status).toBe(201)
     expect(seen).toBe('America/Bogota')
+  })
+
+  const publish = (body: string | undefined, service: Partial<SpacePlanningService> = {}) =>
+    harness({ service }).request(
+      `/space/v1/programs/${PROGRAM_ID}/versions?timezone=America%2FBogota`,
+      { method: 'POST', headers: commandedEtag, ...(body === undefined ? {} : { body }) },
+    )
+
+  test.each([
+    ['no body, as an app before it sends', undefined, { start: true }],
+    ['an empty one', '{}', { start: true }],
+    ['an edit that starts nothing', '{"start":false}', { start: false }],
+    [
+      'one that takes the place of another',
+      JSON.stringify({ replaces_assignment_id: ASSIGNMENT_ID }),
+      { start: true, replacesAssignmentId: ASSIGNMENT_ID },
+    ],
+  ])('T-PLN-API-196 publishes with %s', async (_what, body, expected) => {
+    let seen: object = {}
+    const response = await publish(body, {
+      publishMyProgram: async ({ start, replacesAssignmentId }) => {
+        seen = { start, ...(replacesAssignmentId ? { replacesAssignmentId } : {}) }
+        return {} as never
+      },
+    })
+
+    expect(response.status).toBe(201)
+    expect(seen).toEqual(expected)
+  })
+
+  test.each([
+    ['it is not JSON', '{"start":'],
+    ['it is null', 'null'],
+    ['start is not a boolean', '{"start":"no"}'],
+    ['it names no programme to replace', '{"replaces_assignment_id":"another"}'],
+    [
+      'it replaces one without starting this one',
+      JSON.stringify({ start: false, replaces_assignment_id: ASSIGNMENT_ID }),
+    ],
+    ['it carries anything else', '{"starts_on":"2020-01-01"}'],
+  ])('T-PLN-API-197 refuses a publication when %s', async (_why, body) => {
+    expect((await publish(body)).status).toBe(400)
+  })
+
+  test('T-PLN-API-198 says which limit of the plan refused the publication', async () => {
+    const response = await publish(undefined, {
+      publishMyProgram: async () => {
+        throw Object.assign(new Error('refused'), {
+          code: 'AF402',
+          detail: 'active_personal_programs',
+        })
+      },
+    })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({
+      type: expect.stringContaining('plan-limit-reached'),
+      feature: 'active_personal_programs',
+    })
   })
 
   test('T-PLN-API-099 refuses an account that has not activated its Fitness ID', async () => {

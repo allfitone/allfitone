@@ -14,6 +14,7 @@ import type { VerifiedToken } from '@allfitone/auth-provider'
 import { Hono, type Context } from 'hono'
 
 import { fail, failPlanLimit, planLimitFeature } from '../../../platform/http/index.js'
+import { exactObject } from '../../../platform/http/space-requests.js'
 import {
   SpaceActorError,
   spaceActorResolver,
@@ -415,7 +416,10 @@ export function spacePlanningRoutes(
 
     const programId = c.req.param('programId')
     const expectedEtag = c.req.header('if-match')
-    const command = commandContext(c, undefined)
+    const body = await readOptionalJson(c)
+    const publication = readPublication(body)
+    const command = commandContext(c, body)
+    if (!publication) return fail(c, 'invalid-request')
     // Always sent, because only the server knows whether this publication has to
     // start an assignment, and a start needs the zone today is asked in.
     const timezone = (c.req.query('timezone') ?? '').trim()
@@ -426,11 +430,12 @@ export function spacePlanningRoutes(
       const personId = await actors().personFor(token.subject)
       // Publishing an edit moves the agenda onto it in the same act. Apart, editing
       // a programme you follow would change nothing you train.
-      const version = await planning().publishAndRestate({
+      const version = await planning().publishMyProgram({
         personId,
         programId,
         expectedEtag,
         timezone,
+        ...publication,
         ...command,
       })
       return c.json(version, 201)
@@ -476,6 +481,24 @@ export function spacePlanningRoutes(
         requestId: c.req.header('x-request-id') ?? '',
       })
       return c.json(mine, 200)
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
+  routes.get('/programs/saved', async (c) => {
+    c.header('Cache-Control', 'no-store')
+
+    const token = await verified(c, verify)
+    if (!token) return fail(c, 'unauthenticated')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const saved = await planning().readMySavedPrograms({
+        personId,
+        requestId: c.req.header('x-request-id') ?? '',
+      })
+      return c.json(saved, 200)
     } catch (cause) {
       return failure(c, cause)
     }
@@ -651,6 +674,17 @@ async function readJson(c: Context): Promise<unknown> {
   }
 }
 
+/** A body the contract does not require: undefined when absent, null when it is not JSON. */
+async function readOptionalJson(c: Context): Promise<unknown> {
+  const sent = await c.req.text()
+  if (sent === '') return undefined
+  try {
+    return JSON.parse(sent)
+  } catch {
+    return null
+  }
+}
+
 const CHOICE_KEYS = new Set([
   'program_version_id',
   'timezone',
@@ -693,6 +727,26 @@ function readChoice(body: unknown): ProgramChoice | undefined {
     adoptNutrition: adopt === true,
     ...(replaces === undefined ? {} : { replacesAssignmentId: replaces }),
   }
+}
+
+type Publication = Pick<
+  Parameters<SpacePlanningService['publishMyProgram']>[0],
+  'start' | 'replacesAssignmentId'
+>
+
+/**
+ * Nothing is the publication an app before TECH-429 sends, and it starts the programme.
+ * Naming one to replace without starting this one would only take a programme from her.
+ */
+function readPublication(body: unknown): Publication | undefined {
+  if (body === undefined) return { start: true }
+  const sent = exactObject(body, [], ['start', 'replaces_assignment_id'])
+  if (!sent) return undefined
+  const { start = true, replaces_assignment_id: replaces } = sent
+  if (typeof start !== 'boolean') return undefined
+  if (replaces === undefined) return { start }
+  if (!start || typeof replaces !== 'string' || !UUID_V7.test(replaces)) return undefined
+  return { start, replacesAssignmentId: replaces }
 }
 
 /**

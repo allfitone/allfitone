@@ -168,6 +168,95 @@ describe('Taking a programme', () => {
   })
 })
 
+describe('Publishing a programme', () => {
+  const MOVED = '019d0000-0000-7000-8000-000000000011'
+  const LEAVING = '019d0000-0000-7000-8000-000000000012'
+  const COMMANDS = {
+    publish: 'publish_my_program',
+    restate: 'restate_my_program_assignment',
+    take: 'self_assign_program',
+  }
+
+  /** Each command sent, every value they carried and how many transactions it took. */
+  const publishing = async (
+    sends: { start: boolean; replacesAssignmentId?: string },
+    answers: { moved?: string; refusal?: Error } = {},
+  ) => {
+    const commands: string[] = []
+    const carried: unknown[] = []
+    let transactions = 0
+    const client = Object.assign(
+      (text: TemplateStringsArray, ...values: unknown[]) => {
+        const command = Object.entries(COMMANDS).find(([, name]) => text.join('').includes(name))
+        carried.push(...values)
+        if (command) commands.push(command[0])
+        if (command?.[0] === 'take' && answers.refusal) return Promise.reject(answers.refusal)
+        return Promise.resolve([
+          {
+            version: { id: stored.program_version_id },
+            assignment: answers.moved ?? null,
+            assignment_id: week.assignment_id,
+          },
+        ])
+      },
+      {
+        begin: (operation: (transaction: unknown) => Promise<unknown>) => {
+          transactions += 1
+          return operation(client)
+        },
+        end: () => Promise.resolve(),
+      },
+    )
+    await setDatabase(client as unknown as ReturnType<typeof postgres>)
+    const outcome = await createSpacePlanningDatabase()
+      .publishMyProgram({
+        personId: PERSON_ID,
+        programId: '019d0000-0000-7000-8000-000000000005',
+        expectedEtag: 'etag',
+        timezone: 'America/Bogota',
+        idempotencyKey: 'f3c1f2f0-0000-4000-8000-000000000002',
+        commandId: '019d0000-0000-7000-8000-000000000905',
+        requestHash: Buffer.from('hash'),
+        ...sends,
+      })
+      .then(
+        (version) => version.id,
+        (cause: unknown) => cause,
+      )
+    return { commands, carried, transactions, outcome }
+  }
+
+  test('T-PLN-UNIT-24 starts what nothing was following, in the act that publishes it', async () => {
+    // Apart, a plan that refused the start left it published and in no list (TECH-429).
+    const first = await publishing({ start: true })
+    expect(first.commands).toEqual(['publish', 'restate', 'take'])
+    expect(first.transactions).toBe(1)
+    expect(first.carried).toContain('America/Bogota')
+    expect(first.outcome).toBe(stored.program_version_id)
+  })
+
+  test('T-PLN-UNIT-25 a plan that refuses the start refuses the publication with it', async () => {
+    const refusal = Object.assign(new Error('active_personal_programs'), { code: 'AF402' })
+    expect((await publishing({ start: true }, { refusal })).outcome).toBe(refusal)
+  })
+
+  test('T-PLN-UNIT-26 leaves the agenda alone when the publication moved it', async () => {
+    // Taking it as well left an edit with two assignments, the empty one in front.
+    const again = await publishing({ start: true }, { moved: MOVED })
+    expect(again.commands).toEqual(['publish', 'restate'])
+  })
+
+  test('T-PLN-UNIT-27 publishes without starting when it is told not to', async () => {
+    expect((await publishing({ start: false })).commands).toEqual(['publish', 'restate'])
+  })
+
+  test('T-PLN-UNIT-28 starts in place of the one she leaves, when she names it', async () => {
+    const change = await publishing({ start: true, replacesAssignmentId: LEAVING })
+    expect(change.commands).toEqual(['publish', 'restate', 'take'])
+    expect(change.carried).toContain(LEAVING)
+  })
+})
+
 describe('The programme detail as the database answers it', () => {
   test('T-PLN-UNIT-18 a database one migration behind answers a programme nobody manages', async () => {
     await setDatabase(answering([stored]))
