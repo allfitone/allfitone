@@ -213,7 +213,7 @@ describe('the lines of the table', () => {
 
 describe('when the screen cannot be read', () => {
   test('a refusal names the duty that opens it', () => {
-    expect(figuresMessage('forbidden')).toContain('view_platform_metrics')
+    expect(figuresMessage('forbidden')).toContain('«Ver métricas de plataforma»')
     expect(figuresMessage('network-unavailable')).toBe('No hay conexión con el API.')
     expect(figuresMessage('anything-else')).toBe('No se pudieron leer las cifras.')
   })

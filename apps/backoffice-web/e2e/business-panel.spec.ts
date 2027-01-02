@@ -141,7 +141,9 @@ test('without the metrics duty the figures are refused, and what needs attention
 
   await page.goto('/panel')
 
-  await expect(page.locator('[data-business-refused]')).toContainText('view_platform_metrics')
+  await expect(page.locator('[data-business-refused]')).toContainText(
+    '«Ver métricas de plataforma»',
+  )
   await expect(page.locator('[data-business-panel]')).toHaveCount(0)
   await expect(page.locator('[data-attention-panel]')).toBeVisible()
 })

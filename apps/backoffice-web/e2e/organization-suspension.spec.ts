@@ -141,7 +141,7 @@ test('without the lifecycle duty the panel says which duty it needs', async ({ c
   await suspend(page)
 
   await expect(page.locator('[data-suspension-failure]')).toContainText(
-    'manage_organization_lifecycle',
+    '«Administrar el ciclo de vida de gimnasios»',
   )
   // The file itself is still open: a refused command is not a refused read.
   await expect(page.getByRole('heading', { name: record.organization.display_name })).toBeVisible()

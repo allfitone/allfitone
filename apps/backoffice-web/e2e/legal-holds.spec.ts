@@ -226,7 +226,9 @@ test('a refused read names the duty it needs, not a failure', async ({ context, 
   )
   await page.goto(HOLDS)
 
-  await expect(page.locator('[data-legal-holds-failure]')).toContainText('manage_privacy_requests')
+  await expect(page.locator('[data-legal-holds-failure]')).toContainText(
+    '«Gestionar solicitudes de privacidad»',
+  )
   await expect(page.locator('[data-legal-hold-row]')).toHaveCount(0)
 })
 
@@ -260,5 +262,5 @@ test('the separation refusal says why this officer, and not the duty', async ({
   // Said inside the dialog the officer is looking at, not behind it.
   const failure = form.locator('[data-legal-hold-failure]')
   await expect(failure).toContainText('acceso excepcional')
-  await expect(failure).not.toContainText('manage_privacy_requests')
+  await expect(failure).not.toContainText('«Gestionar solicitudes de privacidad»')
 })

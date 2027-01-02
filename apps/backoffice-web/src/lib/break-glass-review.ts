@@ -22,6 +22,8 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
+
 export type BreakGlassReview = AllfitV1Schemas['BreakGlassReview']
 export type BreakGlassReviewOutcome = AllfitV1Schemas['BreakGlassReviewOutcome']
 
@@ -137,8 +139,7 @@ export function backlogSentence(reviews: readonly BreakGlassReview[]): string {
 
 export function reviewMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Revisar un caso pide el deber «audit_break_glass», y además independencia: no revisa quien lo pidió, quien lo aprobó ni la persona cuyos datos se leyeron.',
+    forbidden: `Revisar un caso pide el deber «${dutyLabel('audit_break_glass')}», y además independencia: no revisa quien lo pidió, quien lo aprobó ni la persona cuyos datos se leyeron.`,
     conflict: 'Este caso ya fue revisado. Una revisión es definitiva y no se reescribe.',
     'not-found': 'Ese caso no existe.',
     'validation-failed': 'El resultado de una revisión es justificado, no justificado o incidente.',

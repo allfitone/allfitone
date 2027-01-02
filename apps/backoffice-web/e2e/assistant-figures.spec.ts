@@ -126,7 +126,7 @@ test('without the duty the door says which one opens it', async ({ context, page
   )
 
   await page.goto('/figures')
-  await expect(page.locator('[data-screen-refusal]')).toContainText('view_platform_metrics')
+  await expect(page.locator('[data-screen-refusal]')).toContainText('«Ver métricas de plataforma»')
 })
 
 test('the bill says what Spot cost this month, by function and model, and what may stop it', async ({

@@ -20,6 +20,7 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
 import { formatAmount } from './platform-plans'
 
 export type SupportBusinessPanel = AllfitV1Schemas['SupportBusinessPanel']
@@ -224,8 +225,7 @@ function formatDay(value: string | null | undefined): string {
 
 export function businessMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Ver cómo va el negocio pide el deber «view_platform_metrics». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Ver cómo va el negocio pide el deber «${dutyLabel('view_platform_metrics')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
     'network-unavailable': 'No hay conexión con el API.',

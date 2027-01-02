@@ -269,7 +269,7 @@ describe('erasure request presentation rules', () => {
   })
 
   test('a refusal explains the duty rather than reporting a failure', () => {
-    expect(erasureMessage('forbidden')).toContain('manage_privacy_requests')
+    expect(erasureMessage('forbidden')).toContain('«Gestionar solicitudes de privacidad»')
     expect(erasureMessage('network-unavailable')).toContain('conexión')
     expect(erasureMessage('anything-else')).toBe('No se pudo leer el seguimiento.')
   })

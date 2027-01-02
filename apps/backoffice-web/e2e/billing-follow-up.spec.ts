@@ -105,5 +105,5 @@ test('without the billing duty the screen names the duty it needs', async ({ con
 
   await page.goto(`/people/billing?case_reference=${CASE}`)
 
-  await expect(page.getByText('view_billing_metadata').first()).toBeVisible()
+  await expect(page.getByText('«Ver metadatos de cobro»').first()).toBeVisible()
 })

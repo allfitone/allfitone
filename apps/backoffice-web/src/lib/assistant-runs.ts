@@ -8,6 +8,7 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
 import { figure, share } from './signal-census'
 
 export type AssistantRuns = AllfitV1Schemas['AssistantRuns']
@@ -141,8 +142,7 @@ export function runsHeadline(runs: AssistantRuns): {
 
 export function runsMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Ver las ejecuciones pide el deber «view_platform_metrics». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Ver las ejecuciones pide el deber «${dutyLabel('view_platform_metrics')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     'network-unavailable': 'No hay conexión con el API.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
   }

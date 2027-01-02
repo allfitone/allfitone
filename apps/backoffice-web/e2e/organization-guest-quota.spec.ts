@@ -186,7 +186,9 @@ test('without the commercial duty the panel says which one is missing', async ({
   await page.getByLabel('Referencia del acuerdo').fill('CONTRATO-2026-014')
   await page.locator('[data-quota-save]').click()
 
-  await expect(page.locator('[data-quota-failure]')).toContainText('manage_platform_commercial')
+  await expect(page.locator('[data-quota-failure]')).toContainText(
+    '«Administrar lo comercial de la plataforma»',
+  )
   // The file itself is still open: a refused command is not a refused read.
   await expect(page.getByRole('heading', { name: record.organization.display_name })).toBeVisible()
 })

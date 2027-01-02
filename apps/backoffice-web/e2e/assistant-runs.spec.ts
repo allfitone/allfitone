@@ -107,5 +107,5 @@ test('without the duty the door says which one opens it', async ({ context, page
   )
 
   await page.goto('/runs')
-  await expect(page.locator('[data-screen-refusal]')).toContainText('view_platform_metrics')
+  await expect(page.locator('[data-screen-refusal]')).toContainText('«Ver métricas de plataforma»')
 })

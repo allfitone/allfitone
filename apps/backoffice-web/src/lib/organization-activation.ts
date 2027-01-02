@@ -15,7 +15,7 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
-import { formatInstant } from './platform-access'
+import { dutyLabel, formatInstant } from './platform-access'
 
 export type OrganizationActivation = AllfitV1Schemas['OrganizationActivation']
 
@@ -43,8 +43,7 @@ export function activationState(activation: OrganizationActivation): string {
 
 export function activationMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Activar un gimnasio pide el deber «manage_organization_lifecycle». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Activar un gimnasio pide el deber «${dutyLabel('manage_organization_lifecycle')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     'not-found': 'Ese gimnasio no existe.',
     'invalid-request': 'La petición no llevaba lo necesario para identificar la orden.',
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',

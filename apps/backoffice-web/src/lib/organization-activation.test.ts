@@ -39,7 +39,7 @@ describe('activating a gym created in Studio (TECH-403)', () => {
   })
 
   test('a refusal explains the duty, and a lost connection says nothing changed', () => {
-    expect(activationMessage('forbidden')).toContain('manage_organization_lifecycle')
+    expect(activationMessage('forbidden')).toContain('«Administrar el ciclo de vida de gimnasios»')
     expect(activationMessage('network-unavailable')).toContain('no cambió')
     expect(activationMessage('something-new')).not.toBe('')
   })

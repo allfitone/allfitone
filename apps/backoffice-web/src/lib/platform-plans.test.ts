@@ -217,7 +217,9 @@ describe('platform plan presentation', () => {
     expect(planCommandMessage('propose', 'conflict')).toContain('no cambia nada')
     expect(planCommandMessage('publish', 'conflict')).toContain('ya no está abierta')
     expect(planCommandMessage('publish', 'forbidden')).toContain('una propuesta tuya')
-    expect(planCommandMessage('propose', 'forbidden')).toContain('manage_platform_commercial')
+    expect(planCommandMessage('propose', 'forbidden')).toContain(
+      '«Administrar lo comercial de la plataforma»',
+    )
     expect(planCommandMessage('propose', 'validation-failed')).toContain('cada función')
     expect(planCommandMessage('withdraw', 'teapot')).toBe('No se pudo completar la acción.')
     expect(planOutcomeMessage('publish', plan())).toContain('conserva la suya')
