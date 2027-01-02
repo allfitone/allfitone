@@ -233,6 +233,17 @@ describe('the training line of Inicio', () => {
     expect(line({ kind: 'free' })).toMatchObject({ mark: 'rest', title: 'Semana libre' })
   })
 
+  test('T-SPC-UNIT-1071 a programme that is over is said by its name, with the way on', () => {
+    expect(line({ kind: 'finished' })).toMatchObject({
+      mark: 'finished',
+      title: 'Terminaste Glúteo y pierna',
+      caption: 'Repítelo o elige otro',
+      tone: 'plain',
+      opens: { kind: 'training' },
+      action: null,
+    })
+  })
+
   test('T-SPC-UNIT-1048 while the day is on its way there is no line to draw', () => {
     expect(line({ kind: 'loading' })).toBeUndefined()
   })

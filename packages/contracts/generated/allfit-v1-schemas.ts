@@ -19241,6 +19241,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'starts_on',
       'sessions_done',
       'sessions_planned',
+      'finished',
       'cover_url',
       'routine_cover',
       'managed_by',
@@ -19318,6 +19319,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       sessions_planned: {
         type: 'integer',
         minimum: 0,
+      },
+      finished: {
+        $ref: '#/components/schemas/SpaceProgramFinished',
       },
       managed_by: {
         oneOf: [
@@ -20603,6 +20607,15 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         description:
           "Also publish the programme's nutrition goal as the person's own (OP-NUT-007), in the same command. Ignored when the programme has none for this person.",
       },
+      replaces_assignment_id: {
+        allOf: [
+          {
+            $ref: '#/components/schemas/UuidV7',
+          },
+        ],
+        description:
+          "The programme of her own this one takes the place of, by its assignment. Both happen in the same transaction or neither does. What she trained stays in her history; the sessions she did not train leave her calendar. A gym's programme cannot be replaced from here.",
+      },
       timezone: {
         type: 'string',
         minLength: 1,
@@ -20823,6 +20836,11 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
           "The same photograph the catalogue listed this programme with, so opening it is not meeting a different programme. It is the set of whoever is asking, resolved by `planning.cover_for`, which is why the answer is cacheable per set and never per version: the version is frozen, the cover hangs off the programme, and a cache keyed only by version id would serve one person the other's picture. Null for a programme with no artwork.",
       },
     },
+  },
+  SpaceProgramFinished: {
+    type: 'boolean',
+    description:
+      "Whether the programme is over: it has an end, and neither this week nor a later one keeps a session to train. A free week in the middle is not over, and a programme without an end never is. A finished programme takes no place in the plan's limit and can be taken again.",
   },
   SpaceProgramNutrition: {
     type: 'object',
@@ -22436,6 +22454,7 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       'week_starts_on',
       'sessions',
       'next_session',
+      'finished',
     ],
     description:
       'A person with no programme gets a 404 rather than an object full of nulls the screen would have to interpret.',
@@ -22477,6 +22496,9 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         ],
         description:
           "The first session of this programme after today, which is what Inicio names on a rest day, after today's session is done, and before a programme has started. It may fall in a later week than `sessions` covers. Null when the programme asks for nothing more.",
+      },
+      finished: {
+        $ref: '#/components/schemas/SpaceProgramFinished',
       },
     },
   },

@@ -96,6 +96,8 @@ interface WeekPlanRow {
   program_title: string
   program_week: number
   week_starts_on: Date | string
+  /** Absent while the database is one migration behind, which never says one is over. */
+  finished?: boolean
   sessions: WeekSessionRow[] | null
   // Absent while the database is one migration behind the API: it reads as nothing next.
   next_session?: WeekPlan['next_session']
@@ -106,8 +108,9 @@ type WeekSession = WeekPlan['sessions'][number]
 /** A session as the database answers it, which one migration behind does not say its day. */
 type WeekSessionRow = Omit<WeekSession, 'scheduled_on'> & { scheduled_on?: string }
 
-interface MyProgramRow extends Omit<StoredMyProgram, 'starts_on'> {
+interface MyProgramRow extends Omit<StoredMyProgram, 'starts_on' | 'finished'> {
   starts_on: Date | string
+  finished?: boolean
 }
 
 interface ProfileRow {
@@ -181,6 +184,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
           program_title: row.program_title,
           program_week: row.program_week,
           week_starts_on: monday,
+          finished: row.finished ?? false,
           sessions: (row.sessions ?? []).map((session) => ({
             ...session,
             // An older database does not say it: the day the programme wrote stands.
@@ -195,7 +199,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         const rows = await transaction<MyProgramRow[]>`
           select * from planning.read_my_programs(${input.personId}::uuid)
         `
-        return rows.map((row) => ({ ...row, starts_on: date(row.starts_on) }))
+        return rows.map(myProgram)
       }),
 
     readMyContent: (input) =>
@@ -400,7 +404,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         const rows = await transaction<MyProgramRow[]>`
           select * from planning.read_my_programs(${input.personId}::uuid)
         `
-        return rows.map((row) => ({ ...row, starts_on: date(row.starts_on) }))
+        return rows.map(myProgram)
       }),
 
     readTodaySession: (input) =>
@@ -424,11 +428,16 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
 
     selfAssignProgram: (input) =>
       transact(sql, input.personId, '', async (transaction) => {
+        // Named only when something is replaced: a database one migration behind has no such
+        // argument, and taking a programme must keep working against it.
+        const replaces = input.replacesAssignmentId
+          ? transaction`, ${input.replacesAssignmentId}::uuid`
+          : transaction``
         const [chosen] = await transaction<{ assignment_id: string }[]>`
           select planning.self_assign_program(
             ${input.personId}::uuid, ${input.programVersionId}::uuid, ${input.timezone},
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash},
-            ${input.adoptNutrition}
+            ${input.adoptNutrition}${replaces}
           ) as assignment_id
         `
         if (!chosen) throw new Error('PostgreSQL did not assign the program')
@@ -442,6 +451,10 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         return assignment(row)
       }),
   }
+}
+
+function myProgram(row: MyProgramRow): StoredMyProgram {
+  return { ...row, starts_on: date(row.starts_on), finished: row.finished ?? false }
 }
 
 function summary(row: CatalogueRow): StoredProgramSummary {

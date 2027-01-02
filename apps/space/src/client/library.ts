@@ -40,6 +40,22 @@ export function programCaption(program: MyProgram, text: LibraryWords, week?: nu
   return parts.join(' · ')
 }
 
+/**
+ * What she did of a programme that is over: «8 semanas · 22 de 24 sesiones».
+ *
+ * Every session done is said as an achievement and not as a fraction, and none done is
+ * left out: a zero under a finished programme would only be a reproach.
+ */
+export function finishedFigures(program: MyProgram, text: Dictionary['training']): string {
+  const { sessions_done: done, sessions_planned: planned, weeks } = program
+  const words = text.today.finished
+  const parts = [
+    weeks === null ? null : text.library.weeks(weeks),
+    done === 0 ? null : done >= planned ? words.all(done) : words.some(done, planned),
+  ]
+  return parts.filter((part): part is string => part !== null).join(' · ')
+}
+
 export interface Shelf {
   /** The programme her week is read from. */
   readonly current: MyProgram | undefined

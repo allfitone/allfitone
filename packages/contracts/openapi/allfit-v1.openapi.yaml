@@ -10042,6 +10042,17 @@ paths:
         **A programme already in force is refused with 409**, rather than given a second
         copy and a second calendar of the same sessions. The detail says so beforehand
         with `in_force`.
+
+
+        **A programme that is over can be taken again.** It starts over on the same copy,
+        from today, and what was trained the first time stays in the history.
+
+
+        **`replaces_assignment_id` changes one programme for another in a single step**,
+        and asks nothing of the plan's limit: there are as many as before. Without it, a
+        programme beyond the limit answers `plan-limit-reached` with
+        `active_personal_programs`. A programme that is not hers, or that a gym manages,
+        is refused with 403 and nothing changes.
       security:
         - bearerAuth: []
       parameters:
@@ -25174,7 +25185,7 @@ components:
       additionalProperties: false
       required:
         [assignment_id, program_version_id, program_title, program_week, week_starts_on, sessions,
-         next_session]
+         next_session, finished]
       description: >-
         A person with no programme gets a 404 rather than an object full of nulls the
         screen would have to interpret.
@@ -25206,6 +25217,15 @@ components:
             on a rest day, after today's session is done, and before a programme has
             started. It may fall in a later week than `sessions` covers. Null when the
             programme asks for nothing more.
+        finished:
+          $ref: '#/components/schemas/SpaceProgramFinished'
+    SpaceProgramFinished:
+      type: boolean
+      description: >-
+        Whether the programme is over: it has an end, and neither this week nor a later
+        one keeps a session to train. A free week in the middle is not over, and a
+        programme without an end never is. A finished programme takes no place in the
+        plan's limit and can be taken again.
     SpaceNextSession:
       type: object
       additionalProperties: false
@@ -25870,7 +25890,7 @@ components:
       additionalProperties: false
       required:
         [assignment_id, program_version_id, program_id, editable, title, weeks, days_per_week, starts_on,
-         sessions_done, sessions_planned, cover_url, routine_cover, managed_by]
+         sessions_done, sessions_planned, finished, cover_url, routine_cover, managed_by]
       properties:
         assignment_id:
           $ref: '#/components/schemas/UuidV7'
@@ -25941,6 +25961,8 @@ components:
         sessions_planned:
           type: integer
           minimum: 0
+        finished:
+          $ref: '#/components/schemas/SpaceProgramFinished'
         managed_by:
           oneOf:
             - type: string
@@ -26226,6 +26248,14 @@ components:
           description: >-
             Also publish the programme's nutrition goal as the person's own (OP-NUT-007),
             in the same command. Ignored when the programme has none for this person.
+        replaces_assignment_id:
+          allOf:
+            - $ref: '#/components/schemas/UuidV7'
+          description: >-
+            The programme of her own this one takes the place of, by its assignment. Both
+            happen in the same transaction or neither does. What she trained stays in her
+            history; the sessions she did not train leave her calendar. A gym's programme
+            cannot be replaced from here.
         timezone:
           type: string
           minLength: 1

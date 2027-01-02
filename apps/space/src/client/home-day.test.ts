@@ -62,6 +62,7 @@ function plan(sessions: WeekRoutine[], next: WeekPlan['next_session'] = NEXT): W
     program_title: 'Glúteo y pierna',
     program_week: 1,
     week_starts_on: MONDAY,
+    finished: false,
     sessions,
     next_session: next,
   }
@@ -174,16 +175,31 @@ describe('what Inicio says about today', () => {
 
   test('T-SPC-UNIT-961 a week with nothing in it and nothing ahead is a free week', () => {
     expect(day({ plan: plan([], null) }).kind).toBe('free')
-    // The week had its sessions and the programme is over: a rest day with nothing to name.
+    // The last week is still open: a rest day with nothing to name.
     expect(day({ plan: plan([monday({ done: true })], null) })).toEqual({
       kind: 'rest',
       next: null,
     })
   })
 
+  test('T-SPC-UNIT-1070 a programme that is over is not a free week, and what she trained today comes first', () => {
+    const over = { ...plan([], null), finished: true }
+    expect(day({ plan: over })).toEqual({ kind: 'finished' })
+    // Finished on Monday of this same week: the week keeps its cards and is over just the same.
+    const thisWeek = { ...plan([monday({ done: true })], null), finished: true }
+    expect(day({ plan: thisWeek })).toEqual({ kind: 'finished' })
+    // The day she closes the last one, Inicio reports that session.
+    const last = { ...plan([closedToday()], null), finished: true }
+    expect(day({ plan: last, trained: [trained()] }).kind).toBe('done')
+    expect(day({ plan: over, trained: undefined }).kind).toBe('loading')
+  })
+
   test('T-SPC-UNIT-962 a server one release behind names nothing next and breaks nothing', () => {
     const { next_session: _absent, ...old } = plan([friday()])
     expect(day({ plan: old as WeekPlan })).toEqual({ kind: 'rest', next: null })
+    // Nor does it say that a programme is over: the week reads as a free one, as it did.
+    const { finished: _unsaid, ...older } = plan([], null)
+    expect(day({ plan: older as WeekPlan }).kind).toBe('free')
   })
 
   test('T-SPC-UNIT-963 today done with the history still on its way waits, and falls back to the week', () => {

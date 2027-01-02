@@ -152,6 +152,23 @@ export const training = {
     /** The programme the person is already on: nothing to take, only to follow. */
     goTrain: 'Ir a Entrenamiento',
     takenNote: 'Ya estás en este programa. Lo encuentras en Entrenamiento.',
+    /** Her own programme once it is over: the same footer offers to start it again. */
+    repeat: 'Repetir este programa',
+    repeatNote: 'Ya lo terminaste. Empieza otra vez desde la semana 1.',
+  },
+  /** Taking a programme while another of her own is in progress. */
+  change: {
+    title: '¿Lo cambias?',
+    leaves: 'Sale',
+    enters: 'Entra',
+    /** «7 de 24 sesiones»; a programme without an end has no total to count against. */
+    progress: (done: number, planned: number | null) =>
+      planned === null
+        ? plural(done, 'sesión hecha', 'sesiones hechas')
+        : `${String(done)} de ${String(planned)} sesiones`,
+    kept: 'Lo que ya entrenaste se queda en tu historial.',
+    confirm: 'Cambiar de programa',
+    both: 'Llevar los dos',
   },
   programs: {
     title: 'Programas de Allfit One',
@@ -197,6 +214,21 @@ export const training = {
     },
     freeWeek: 'Semana libre',
     freeWeekNote: 'Tu programa no pide nada esta semana.',
+    /** The programme is over: what Inicio and Entrenamiento say, and what follows. */
+    finished: {
+      line: (title: string) => `Terminaste ${title}`,
+      lineNext: 'Repítelo o elige otro',
+      badge: 'Programa terminado',
+      /** Every session done, or how many of them. */
+      all: (count: number) =>
+        count === 1 ? 'Completaste la sesión' : `Completaste las ${String(count)} sesiones`,
+      some: (done: number, planned: number) => `${String(done)} de ${String(planned)} sesiones`,
+      chooseAnother: 'Elegir otro',
+      repeat: 'Repetir',
+      repeatNamed: (title: string) => `Repetir ${title}`,
+      /** Beside its name in «Tus otros programas». */
+      caption: 'Terminado',
+    },
     chooseProgram: 'Elige tu programa',
     chooseFits: 'Los que encajan con lo que nos contaste',
     seeLess: 'Ver menos',

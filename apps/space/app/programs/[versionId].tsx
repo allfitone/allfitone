@@ -36,6 +36,10 @@
  * **It also opens the programme she already follows.** Inicio shows one that has not
  * started with «Ver el programa», and that one may be a gym's or her own. The heading
  * says whose it is and the footer leads to Entrenamiento: there is nothing to take.
+ *
+ * **Taking one while she follows another asks first** (TECH-428): change it, or follow
+ * both when her plan has room. Her own programme once it is over is taken again from
+ * here, which is where «Repetir» leads.
  */
 
 import { Badge } from '@allfitone/react-native/badge'
@@ -44,9 +48,11 @@ import { Scrim } from '@allfitone/react-native/gradient'
 import { IconButton } from '@allfitone/react-native/icon-button'
 import { InlineAlert } from '@allfitone/react-native/inline-alert'
 import { Screen } from '@allfitone/react-native/screen'
+import { Sheet } from '@allfitone/react-native/sheet'
 import { Switch } from '@allfitone/react-native/switch'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
+import { semanticMotion } from '@allfitone/react-native/tokens'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -58,7 +64,12 @@ import { ApiError } from '../../src/client'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { askForWeek } from '../../src/client/train-visit'
-import type { ProgramDetail } from '../../src/client/programs'
+import {
+  canFollowBoth,
+  isProgrammeLimit,
+  programmeInTheWay,
+} from '../../src/client/programme-change'
+import type { MyProgram, ProgramDetail } from '../../src/client/programs'
 import {
   programEyebrow,
   sessionMinutes,
@@ -76,7 +87,8 @@ import type { Goals } from '../../src/client/nutrition'
 import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { programNutritionCopy, replacesGoal } from '../../src/client/program-nutrition'
 import { ProgramNutritionCard } from '../../src/components/program-nutrition-card'
-import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
+import { ProgrammeChangeBody } from '../../src/components/program-sheets'
+import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -108,6 +120,9 @@ export default function ProgramVersion() {
   /** La demostración de cada movimiento, por identificador. Del catálogo, no del programa. */
   const [previews, setPreviews] = useState<ReadonlyMap<string, string | null>>(new Map())
   const [choosing, setChoosing] = useState(false)
+  /** Her programmes, which say whether this one is over and which one it would replace. */
+  const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
+  const [leaving, setLeaving] = useState<MyProgram | undefined>(undefined)
   const [adoptNutrition, setAdoptNutrition] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [failure, setFailure] = useState<'expired' | 'read' | 'gone' | 'choose' | undefined>(
@@ -125,6 +140,11 @@ export default function ProgramVersion() {
         if (!active) return
         setPreviews(new Map(library.movements.map((one) => [one.id, one.demo_url])))
       })
+      .catch(() => undefined)
+
+    void flow
+      .readMyPrograms()
+      .then((list) => active && setMine(list))
       .catch(() => undefined)
 
     flow
@@ -150,7 +170,27 @@ export default function ProgramVersion() {
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
 
-  const take = async () => {
+  const readMine = async (): Promise<readonly MyProgram[]> => {
+    const list = await flow.readMyPrograms().catch(() => undefined)
+    if (list) setMine(list)
+    return list ?? []
+  }
+
+  const press = async () => {
+    setChoosing(true)
+    const other = programmeInTheWay(mine ?? (await readMine()))
+    setChoosing(false)
+    if (other) setLeaving(other)
+    else await take()
+  }
+
+  /** After the sheet has left: iOS leaves a closing modal over the one that follows it. */
+  const answer = (replaced: MyProgram | undefined) => {
+    setLeaving(undefined)
+    setTimeout(() => void take(replaced), semanticMotion.exit.duration + 60)
+  }
+
+  const take = async (replaced?: MyProgram) => {
     if (!detail) return
     setChoosing(true)
     setFailure(undefined)
@@ -159,10 +199,18 @@ export default function ProgramVersion() {
         program_version_id: detail.program_version_id,
         timezone: deviceTimezone(),
         adopt_nutrition: detail.nutrition !== null && adoptNutrition,
+        ...(replaced ? { replaces_assignment_id: replaced.assignment_id } : {}),
       })
       askForWeek()
       router.dismissTo('/train')
     } catch (cause: unknown) {
+      // The place was taken meanwhile: the question answers it, and Pro does not.
+      const limited = isProgrammeLimit(refusedFeature(cause))
+      const other = limited ? programmeInTheWay(await readMine()) : undefined
+      if (other) {
+        setLeaving(other)
+        return
+      }
       if (upgrade.handled(cause)) return
       // Taken meanwhile, from another screen: the footer says so instead of an error.
       if (cause instanceof ApiError && cause.failure === 'conflict') {
@@ -185,6 +233,9 @@ export default function ProgramVersion() {
   const shown = days[Math.min(openDay, Math.max(0, days.length - 1))]
   // A programme the person is already on has nothing to take or adopt (TECH-382).
   const taken = detail?.in_force === true
+  const over = mine?.some(
+    (one) => one.finished && one.program_version_id === detail?.program_version_id,
+  )
   const adopting = nutrition !== null && !taken
 
   const floating = useFloatingBar()
@@ -420,18 +471,43 @@ export default function ProgramVersion() {
             />
           ) : (
             <Button
-              label={words.take}
+              label={over ? words.repeat : words.take}
               icon="check"
               loading={choosing}
               disabled={sessionExpired}
-              onPress={() => void take()}
+              onPress={() => void press()}
             />
           )}
           <Text role="body" size="sm" color="muted" align="center">
-            {taken ? words.takenNote : words.takeNote}
+            {taken ? words.takenNote : over ? words.repeatNote : words.takeNote}
           </Text>
         </View>
       ) : null}
+      <Sheet
+        visible={leaving !== undefined}
+        onDismiss={() => setLeaving(undefined)}
+        title={text.training.change.title}
+      >
+        {leaving && detail ? (
+          <ProgrammeChangeBody
+            leaving={leaving}
+            entering={{
+              title: detail.title,
+              caption: [
+                detail.weeks === null
+                  ? text.training.catalogue.noEndDate
+                  : text.training.catalogue.weeks(detail.weeks),
+                text.training.catalogue.days(detail.days_per_week),
+              ].join(' · '),
+              coverUrl: detail.cover_url,
+            }}
+            room={canFollowBoth(mine ?? [leaving], features)}
+            onChange={() => answer(leaving)}
+            onBoth={() => answer(undefined)}
+            onCancel={() => setLeaving(undefined)}
+          />
+        ) : null}
+      </Sheet>
       {upgrade.sheet}
     </Screen>
   )

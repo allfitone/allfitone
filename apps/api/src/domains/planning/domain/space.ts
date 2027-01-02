@@ -219,6 +219,8 @@ export interface SpacePlanningDatabase {
     timezone: string
     /** Also publish the programme's nutrition goal as the person's own (OP-NUT-007). */
     adoptNutrition: boolean
+    /** The programme this one takes the place of, by its assignment. One more when absent. */
+    replacesAssignmentId?: string
     idempotencyKey: string
     commandId: string
     requestHash: Buffer

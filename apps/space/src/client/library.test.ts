@@ -12,6 +12,7 @@ import {
   discardWarning,
   emptyReason,
   filteredRoutines,
+  finishedFigures,
   programCaption,
   removalWarning,
   routineCounts,
@@ -66,9 +67,22 @@ function program(overrides: Partial<MyProgram> = {}): MyProgram {
     sessions_done: 3,
     sessions_planned: 24,
     managed_by: null,
+    finished: false,
     ...overrides,
   }
 }
+
+describe('what she did of a programme that is over', () => {
+  test.each([
+    ['every session is an achievement', 24, 12, '12 semanas · Completaste las 24 sesiones'],
+    ['some of them is a figure', 22, 12, '12 semanas · 22 de 24 sesiones'],
+    ['none is left out', 0, 12, '12 semanas'],
+    ['without a number of weeks', 22, null, '22 de 24 sesiones'],
+  ])('T-SPC-UNIT-1072 %s', (_case, done, weeks, said) => {
+    const over = program({ sessions_done: done, sessions_planned: 24, weeks, finished: true })
+    expect(finishedFigures(over, textFor('es').training)).toBe(said)
+  })
+})
 
 describe('whereUsed', () => {
   test('names the one programme a routine is in', () => {

@@ -6722,6 +6722,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      archive_my_program: {
+        Args: {
+          p_person_id: string
+          p_program_id: string
+          p_with_routines: boolean
+        }
+        Returns: undefined
+      }
       assert_deprecate_content: {
         Args: { p_organization_id: string; p_person_id: string }
         Returns: string
@@ -6973,6 +6981,7 @@ export type Database = {
         Args: { p_assignment_id: string; p_step_id: string; p_target: Json }
         Returns: Json
       }
+      end_assignment: { Args: { p_assignment_id: string }; Returns: undefined }
       erase_person: { Args: { p_person_id: string }; Returns: undefined }
       fork_program_version: {
         Args: { p_person_id: string; p_program_version_id: string }
@@ -6986,6 +6995,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      is_assignment_finished: {
+        Args: { p_assignment_id: string }
+        Returns: boolean
+      }
       is_managed: { Args: { p_assignment_id: string }; Returns: boolean }
       is_own_plan: {
         Args: {
@@ -6998,6 +7011,15 @@ export type Database = {
       is_program_in_force: {
         Args: { p_person_id: string; p_program_version_id: string }
         Returns: boolean
+      }
+      is_same_program: {
+        Args: { p_asked_version_id: string; p_taken_version_id: string }
+        Returns: boolean
+      }
+      is_untouched_copy: { Args: { p_program_id: string }; Returns: boolean }
+      leave_program: {
+        Args: { p_assignment_id: string; p_person_id: string }
+        Returns: undefined
       }
       list_programs: {
         Args: {
@@ -7256,6 +7278,7 @@ export type Database = {
           cover_object_key: string
           days_per_week: number
           editable: boolean
+          finished: boolean
           managed_by: string
           program_id: string
           program_version_id: string
@@ -7357,6 +7380,7 @@ export type Database = {
         Args: { p_person_id: string; p_timezone: string }
         Returns: {
           assignment_id: string
+          finished: boolean
           next_session: Json
           program_title: string
           program_version_id: string
@@ -7549,6 +7573,7 @@ export type Database = {
           p_idempotency_key: string
           p_person_id: string
           p_program_version_id: string
+          p_replaces_assignment_id?: string
           p_request_hash: string
           p_timezone: string
         }

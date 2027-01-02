@@ -54,8 +54,8 @@ export interface ProgramFlow {
 }
 
 export function createProgramFlow(dependencies: ProgramFlowDependencies): ProgramFlow {
-  // Per program version: pressing one card and then another is two intentions and
-  // must not share a key, while pressing the same card twice is one.
+  // Per choice: another programme, or the same one in place of another, is a second
+  // intention and must not share a key, while pressing the same button twice is one.
   const pending = new Map<string, CommandHeaders>()
 
   return {
@@ -73,13 +73,14 @@ export function createProgramFlow(dependencies: ProgramFlowDependencies): Progra
     readDetail: (programVersionId) => dependencies.transport.readDetail(programVersionId),
 
     async choose(choice) {
-      let command = pending.get(choice.program_version_id)
+      const intention = JSON.stringify(choice)
+      let command = pending.get(intention)
       if (!command) {
         command = dependencies.newCommand()
-        pending.set(choice.program_version_id, command)
+        pending.set(intention, command)
       }
       const assignment = await dependencies.transport.choose(command, choice)
-      pending.delete(choice.program_version_id)
+      pending.delete(intention)
       return assignment
     },
   }

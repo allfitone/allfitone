@@ -19,7 +19,7 @@
 --   · Ending the relationship detaches what it managed: paused, not deleted.
 begin;
 
-select plan(79);
+select plan(80);
 
 insert into identity.people (id, given_name, family_name, status)
 values
@@ -749,6 +749,16 @@ select is(
      '019f3900-0000-7000-8000-000000000001', '019f3900-0000-7000-8000-000000000352')),
   'Bloque B',
   'T-PLN-RELASSIGN-RLS-34 while the other gym''s program is still hers to open');
+
+-- Her own programme is over, so taking it again is refused for what it would take out.
+update planning.planned_sessions set status = 'completed'
+where assignment_id = '019f3900-0000-7000-8000-000000000901';
+select throws_ok(
+  format($q$select planning.self_assign_program('019f3900-0000-7000-8000-000000000001',
+     '019f3900-0000-7000-8000-000000000382', 'America/Bogota', gen_random_uuid(),
+     extensions.uuid_generate_v7(), extensions.gen_random_bytes(32), false, %L)$q$, :'gym_b'::jsonb->>'id'),
+  '42501', 'the programme to replace is not this person''s',
+  'T-PLN-RELASSIGN-RLS-38 a change of her own never takes a gym''s programme out');
 
 select * from finish();
 rollback;

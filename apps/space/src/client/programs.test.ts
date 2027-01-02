@@ -121,6 +121,28 @@ describe('choose', () => {
     expect(chosen[0]?.key).not.toBe(chosen[1]?.key)
   })
 
+  test('T-SPC-UNIT-1073 taking one in place of another is not a retry of taking it as one more', async () => {
+    // The first was refused by the plan; the change that follows has to be read as its own.
+    const keys: string[] = []
+    const { flow } = harness({
+      choose: async (command, choice) => {
+        keys.push(command.idempotencyKey)
+        if (!choice.replaces_assignment_id) throw new Error('plan-limit-reached')
+        return assignment
+      },
+    })
+    const choice = {
+      program_version_id: VERSION_ID,
+      timezone: 'America/Bogota',
+      adopt_nutrition: false,
+    }
+
+    await expect(flow.choose(choice)).rejects.toThrow('plan-limit-reached')
+    await flow.choose({ ...choice, replaces_assignment_id: 'the-one-that-leaves' })
+
+    expect(keys[0]).not.toBe(keys[1])
+  })
+
   test('releases the key once the choice succeeded', async () => {
     const { flow, chosen } = harness()
     const choice = {
