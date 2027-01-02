@@ -4411,6 +4411,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/fitness-id': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What I have trained, all of it, in one read
+     * @description HU-SP-137. The sum of the caller's whole history: how many sessions and where they came from, since when, how often lately, and where each exercise began and has got to. Only finished sessions that were not annulled count, as in the history.
+     *
+     *     **No plan shortens it.** The limit on how far back a session can be opened does not apply here: these are her own figures, on the free plan too. Who she is comes from `GET /space/v1/me` and what she trains for from `GET /space/v1/profile`.
+     */
+    get: operations['getMyFitnessId']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/executions/{executionId}': {
     parameters: {
       query?: never
@@ -14767,6 +14789,36 @@ export interface components {
       change_kg: number | null
       /** @description The movement's best in every period, oldest first; null where it was not trained. */
       bests: (number | null)[]
+    }
+    SpaceFitnessId: {
+      sessions: {
+        total: number
+        /** @description Brought from another app, whichever it was. */
+        imported: number
+        recorded: number
+      }
+      /**
+       * Format: date
+       * @description The day of her first session; null before it.
+       */
+      training_since: string | null
+      /** @description Over the last eight weeks, or over the ones there have been since her first session when they are fewer. Null before it. */
+      sessions_per_week: number | null
+      /** @description Every set in those sessions, warm-ups included. */
+      sets: number
+      /** @description Every exercise she has weighed, heaviest first. */
+      marks: components['schemas']['SpaceFitnessIdMark'][]
+    }
+    SpaceFitnessIdMark: {
+      /** @description Null for an exercise brought from another app and matched to no movement. Its `name` is then the one that app gave it. */
+      movement_id: components['schemas']['Uuid'] | null
+      name: string
+      /** @description The heaviest work set of the first session that weighed it. */
+      first_kg: number
+      /** @description The heaviest work set of all. */
+      best_kg: number
+      /** @description How many sessions weighed it, which is what the two loads come from. */
+      sessions: number
     }
     BodyPhotoCreate: {
       /** Format: date */
@@ -25159,6 +25211,33 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SpacePeriodComparison']
+        }
+      }
+      400: components['responses']['BadRequest']
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+    }
+  }
+  getMyFitnessId: {
+    parameters: {
+      query: {
+        /** @description The day of her first session and the last eight weeks are read in it. */
+        timezone: components['schemas']['IanaTimeZone']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Her training, added up; zeros and an empty list before the first session */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceFitnessId']
         }
       }
       400: components['responses']['BadRequest']

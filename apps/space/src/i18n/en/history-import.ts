@@ -4,7 +4,7 @@ const KEEPS =
   'What you trained in Allfit Space does not change. You can import the same file again whenever you want.'
 
 export const historyImport: Dictionary['historyImport'] = {
-  entry: { title: 'Import history', caption: 'Bring your workouts from Hevy' },
+  entry: { title: 'Import history', caption: 'Bring what you already logged' },
   title: 'Import history',
   stage: (current) => `Step ${String(current)} of 3`,
   intro: 'Bring your workouts from Hevy and keep tracking your progress without starting over.',

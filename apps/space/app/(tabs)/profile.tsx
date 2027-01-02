@@ -1,8 +1,8 @@
 /**
  * `PF-1` · Perfil — the index of the person's account, and `HU-SP-003`'s way out.
  *
- * The screen is a table of contents: who is signed in, the plan they are on, and then
- * the account in five groups — the person, their account and access, their gyms,
+ * The screen is a table of contents: her Fitness ID card, which opens «Mi Fitness ID»,
+ * the plan they are on, and then the account in five groups — the person, their account and access, their gyms,
  * privacy, and plan and payments. The account sits right after the person because it is
  * where they change who they are and how they sign in. Each row carries the one fact that
  * tells somebody whether to open it.
@@ -10,7 +10,7 @@
  * **Only what exists opens.** A part of the account with no screen yet is still listed,
  * so the shape of the account is visible, but marked «Pronto» and not pressable: a
  * chevron that leads nowhere is a broken promise. Today every row has its screen.
- * Facts come only from what the API answers — the name from the training profile, the
+ * Facts come only from what the API answers — who she is from `GET /me`, the
  * plan and the gyms from `GET /pro` — and where there is no fact, the row says what it
  * holds instead of inventing one.
  *
@@ -21,14 +21,11 @@
  */
 
 import { AssistantMark } from '@allfitone/react-native/assistant-mark'
-import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
 import { ContentRow } from '@allfitone/react-native/content-row'
-import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Screen } from '@allfitone/react-native/screen'
 import { Sheet } from '@allfitone/react-native/sheet'
 import { Text } from '@allfitone/react-native/text'
-import { useTheme } from '@allfitone/react-native/theme'
 import Constants from 'expo-constants'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
@@ -36,22 +33,28 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { consentStanding, type AssistantConsent } from '../../src/client/assistant'
 import { assistant } from '../../src/client/assistant-transport'
-import { createSpaceExecutionFlow } from '../../src/client/execution-transport'
 import { forgetExerciseLibrary } from '../../src/client/exercise-library'
-import { foundingMemberLabel } from '../../src/client/fitness-profile'
+import type { TrainingSummary } from '../../src/client/fitness-id'
+import { readTrainingSummary } from '../../src/client/fitness-id-transport'
+import type { SpaceIdentity } from '../../src/client/fitness-profile'
 import { openAlone } from '../../src/client/navigation'
 import { readIdentity } from '../../src/client/profile-transport'
 import { gymsAnswer, sourceLine, type ProStatus } from '../../src/client/pro'
 import { createSpaceProFlow } from '../../src/client/pro-transport'
-import { initialsOf, paymentsCaption, planCaption } from '../../src/client/profile'
+import { paymentsCaption, planCaption } from '../../src/client/profile'
 import type { SignOutFlow, SignOutOutcome } from '../../src/client/sign-out'
 import { createSpaceSignOutFlow } from '../../src/client/sign-out-transport'
 import { latestOf, massTenths, tenths } from '../../src/client/body'
 import { readBodyRecords } from '../../src/client/body-transport'
 import { deviceTimezone } from '../../src/client/timezone'
+import { FitnessIdCard } from '../../src/components/fitness-id-ui'
 import { PlanCard, ProfileGroup, ProfileRow, ProTeaser } from '../../src/components/profile-ui'
 import { DOCK_HEIGHT } from '../../src/components/tab-bar'
-import { ListLoading, PlanCardLoading } from '../../src/components/loading-shapes'
+import {
+  IdentityCardLoading,
+  ListLoading,
+  PlanCardLoading,
+} from '../../src/components/loading-shapes'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
@@ -59,9 +62,9 @@ import { useUnits } from '../../src/units/use-units'
 type OpenWorkout = Extract<SignOutOutcome, { readonly executionId: string }>
 
 export interface ProfileSources {
-  readonly readName: () => Promise<string>
-  /** The badge already worded; undefined for somebody who holds no number. */
-  readonly readFounding: () => Promise<string | undefined>
+  readonly readIdentity: () => Promise<SpaceIdentity>
+  /** Only asked for when the card has no founding number to say under her name. */
+  readonly readTraining: () => Promise<TrainingSummary>
   readonly readPlan: () => Promise<ProStatus>
   /** The latest weight in kilos; undefined when none was ever recorded. */
   readonly readWeight: () => Promise<number | undefined>
@@ -72,13 +75,10 @@ export interface ProfileSources {
 
 export default function ProfileRoute() {
   const sources = useMemo<ProfileSources>(() => {
-    const training = createSpaceExecutionFlow()
     const pro = createSpaceProFlow()
     return {
-      readName: () =>
-        training.readToday(deviceTimezone()).then((today) => today.profile.given_name),
-      readFounding: () =>
-        readIdentity().then((identity) => foundingMemberLabel(identity.founding_member_number)),
+      readIdentity,
+      readTraining: () => readTrainingSummary(deviceTimezone()),
       readPlan: () => pro.read(),
       readWeight: () =>
         readBodyRecords().then((records) => {
@@ -95,13 +95,13 @@ export default function ProfileRoute() {
 /** The screen itself, given where its facts come from: the route passes the real ones. */
 export function ProfileScreen({ sources }: { readonly sources: ProfileSources }) {
   const router = useRouter()
-  const theme = useTheme()
   const text = useText()
   const locale = useLocale()
   const { mass } = useUnits()
   const t = text.profile
-  const [name, setName] = useState('')
-  const [founding, setFounding] = useState<string | undefined>(undefined)
+  // As the plan below: `undefined` while it loads, `null` when the first read failed.
+  const [identity, setIdentity] = useState<SpaceIdentity | null | undefined>(undefined)
+  const [training, setTraining] = useState<TrainingSummary | undefined>(undefined)
   // `undefined` while it loads; `null` when the first read failed, drawn as before: no card.
   const [plan, setPlan] = useState<ProStatus | null | undefined>(undefined)
   const [weight, setWeight] = useState<number | undefined>(undefined)
@@ -117,8 +117,18 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
     useCallback(() => {
       let active = true
       const reads = [
-        sources.readName().then((read) => active && setName(read)),
-        sources.readFounding().then((read) => active && setFounding(read)),
+        sources.readIdentity().then(
+          async (read) => {
+            if (active) setIdentity(read)
+            if (read.founding_member_number !== null) return
+            const added = await sources.readTraining()
+            if (active) setTraining(added)
+          },
+          (cause: unknown) => {
+            if (active) setIdentity((held) => held ?? null)
+            throw cause
+          },
+        ),
         sources.readPlan().then(
           (read) => active && setPlan(read),
           (cause: unknown) => {
@@ -181,7 +191,6 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
     }
   }
 
-  const initials = initialsOf(name)
   const gyms = gymsAnswer(plan)
 
   const gymRows = () => {
@@ -223,45 +232,15 @@ export function ProfileScreen({ sources }: { readonly sources: ProfileSources })
           <RetryAlert message={t.readFailed} onRetry={retry} retrying={retrying} />
         ) : null}
 
-        <View style={styles.who}>
-          <View
-            style={[
-              styles.avatar,
-              {
-                backgroundColor: theme.color.accent.tonal,
-                borderColor: theme.color.accent.tonalBorder,
-              },
-            ]}
-          >
-            {initials ? (
-              <Text role="display" size="2xl">
-                {initials}
-              </Text>
-            ) : (
-              <FoundationIcon
-                name="person"
-                size="lg"
-                color={theme.color.icon.secondary}
-                decorative
-              />
-            )}
-          </View>
-          <View style={styles.grow}>
-            {name ? (
-              <Text role="control" size="lg">
-                {name}
-              </Text>
-            ) : null}
-            <Text role="body" size="xs" color="secondary">
-              {t.fitnessIdActive}
-            </Text>
-            {founding ? (
-              <View style={styles.founding}>
-                <Badge label={founding} tone="accent" />
-              </View>
-            ) : null}
-          </View>
-        </View>
+        {identity ? (
+          <FitnessIdCard
+            identity={identity}
+            training={training}
+            onPress={() => router.push('/fitness-id')}
+          />
+        ) : identity === undefined ? (
+          <IdentityCardLoading label={text.fitnessId.loading} />
+        ) : null}
 
         {plan ? (
           <PlanCard
@@ -443,16 +422,5 @@ const styles = StyleSheet.create({
   leave: { minHeight: 52 },
   header: { paddingTop: 6, paddingBottom: 12 },
   content: { gap: 18, paddingTop: 4, paddingBottom: DOCK_HEIGHT + 40 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grow: { flex: 1, gap: 3 },
-  founding: { alignSelf: 'flex-start', marginTop: 5 },
   sheetBody: { gap: 12 },
 })

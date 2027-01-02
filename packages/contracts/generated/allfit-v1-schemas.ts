@@ -18793,6 +18793,93 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceFitnessId: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['sessions', 'training_since', 'sessions_per_week', 'sets', 'marks'],
+    properties: {
+      sessions: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['total', 'imported', 'recorded'],
+        properties: {
+          total: {
+            type: 'integer',
+            minimum: 0,
+          },
+          imported: {
+            description: 'Brought from another app, whichever it was.',
+            type: 'integer',
+            minimum: 0,
+          },
+          recorded: {
+            type: 'integer',
+            minimum: 0,
+          },
+        },
+      },
+      training_since: {
+        description: 'The day of her first session; null before it.',
+        type: ['string', 'null'],
+        format: 'date',
+      },
+      sessions_per_week: {
+        description:
+          'Over the last eight weeks, or over the ones there have been since her first session when they are fewer. Null before it.',
+        type: ['number', 'null'],
+        minimum: 0,
+      },
+      sets: {
+        description: 'Every set in those sessions, warm-ups included.',
+        type: 'integer',
+        minimum: 0,
+      },
+      marks: {
+        description: 'Every exercise she has weighed, heaviest first.',
+        type: 'array',
+        items: {
+          $ref: '#/components/schemas/SpaceFitnessIdMark',
+        },
+      },
+    },
+  },
+  SpaceFitnessIdMark: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['movement_id', 'name', 'first_kg', 'best_kg', 'sessions'],
+    properties: {
+      movement_id: {
+        description:
+          'Null for an exercise brought from another app and matched to no movement. Its `name` is then the one that app gave it.',
+        oneOf: [
+          {
+            $ref: '#/components/schemas/Uuid',
+          },
+          {
+            type: 'null',
+          },
+        ],
+      },
+      name: {
+        type: 'string',
+      },
+      first_kg: {
+        description: 'The heaviest work set of the first session that weighed it.',
+        type: 'number',
+        exclusiveMinimum: 0,
+      },
+      best_kg: {
+        description: 'The heaviest work set of all.',
+        type: 'number',
+        exclusiveMinimum: 0,
+      },
+      sessions: {
+        description: 'How many sessions weighed it, which is what the two loads come from.',
+        type: 'integer',
+        minimum: 1,
+      },
+    },
+  },
   SpaceFitnessProfile: {
     type: 'object',
     additionalProperties: false,

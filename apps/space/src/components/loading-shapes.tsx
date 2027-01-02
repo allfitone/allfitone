@@ -15,7 +15,7 @@
  * into every component for its geometry.
  */
 
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { CARD_TALL } from './home-card'
 import { LoadingBlock } from './loading-block'
@@ -127,6 +127,16 @@ export function SessionLoading({ label }: { readonly label: string }) {
   )
 }
 
+/** The Fitness ID card, which keeps a bank card's proportion at any width. */
+export function IdentityCardLoading({ label }: { readonly label: string }) {
+  const { width } = useWindowDimensions()
+  return (
+    <View accessible accessibilityLabel={label}>
+      <LoadingBlock shape="block" height={Math.round((width - SCREEN_GUTTERS) / CARD_RATIO)} />
+    </View>
+  )
+}
+
 /** Perfil's plan card, before the plan is known. */
 export function PlanCardLoading({ label }: { readonly label: string }) {
   return (
@@ -135,6 +145,9 @@ export function PlanCardLoading({ label }: { readonly label: string }) {
     </View>
   )
 }
+
+const SCREEN_GUTTERS = 40
+const CARD_RATIO = 1.586
 
 /** The Design System's row: a 56-point picture inside 14 points of padding. */
 const ROW_PREVIEW = 56

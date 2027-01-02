@@ -5,6 +5,7 @@
  * recorded, close it, or leave it; and read back what was trained, one session's summary
  * or the history and its months (`OP-EXE-014`, `OP-EXE-022`). A finished session is read
  * set by set, corrected, annulled or repeated (`OP-EXE-023`, `007`, `009`, `024`, `025`).
+ * Her Fitness ID adds up all of it, on any plan (`OP-EXE-033`).
  * The corrections a professional proposed to her are listed and decided here, by her
  * alone (`OP-EXE-020`, `OP-EXE-013`).
  *
@@ -242,6 +243,29 @@ export function spaceExecutionRoutes(
         requestId: c.req.header('x-request-id') ?? '',
       })
       return c.json(comparison, 200)
+    } catch (cause) {
+      return failure(c, cause)
+    }
+  })
+
+  // `OP-EXE-033`.
+  routes.get('/fitness-id', async (c) => {
+    c.header('Cache-Control', 'no-store')
+
+    const token = await verified(c, verify)
+    if (!token) return fail(c, 'unauthenticated')
+
+    const timezone = readTimezone(c)
+    if (!timezone) return fail(c, 'invalid-request')
+
+    try {
+      const personId = await actors().personFor(token.subject)
+      const summary = await execution().readTrainingSummary({
+        personId,
+        timezone,
+        requestId: c.req.header('x-request-id') ?? '',
+      })
+      return c.json(summary, 200)
     } catch (cause) {
       return failure(c, cause)
     }

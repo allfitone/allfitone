@@ -46,6 +46,7 @@ export interface SpaceExecutionService {
   listHistory(input: HistoryQuery): Promise<HistoryPage>
   readHistoryMonth: ExecutionDatabase['readHistoryMonth']
   comparePeriods: ExecutionDatabase['comparePeriods']
+  readTrainingSummary: ExecutionDatabase['readTrainingSummary']
   readFinished: ExecutionDatabase['readFinished']
   revise: ExecutionDatabase['revise']
   annul: ExecutionDatabase['annul']
@@ -95,6 +96,7 @@ export function createSpaceExecutionService(
     },
     readHistoryMonth: (input) => database.readHistoryMonth(input),
     comparePeriods: (input) => database.comparePeriods(input),
+    readTrainingSummary: (input) => database.readTrainingSummary(input),
     readFinished: (input) => database.readFinished(input),
     revise: (input) => database.revise(input),
     annul: (input) => database.annul(input),

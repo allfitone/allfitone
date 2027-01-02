@@ -12,16 +12,6 @@ import { gymsOf, storeName, subscriptionOf, type ProStatus } from './pro'
 
 type ProfileText = Dictionary['profile']
 
-/** Up to two initials, from the name the person gave; none when there is no name. */
-export function initialsOf(name: string): string | undefined {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return undefined
-  return words
-    .slice(0, 2)
-    .map((word) => word.slice(0, 1).toUpperCase())
-    .join('')
-}
-
 /** The plan row's caption: which plan, and who pays for it. */
 export function planCaption(status: ProStatus, text: ProfileText): string {
   const subscription = subscriptionOf(status)

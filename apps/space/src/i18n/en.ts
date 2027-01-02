@@ -14,6 +14,7 @@ import { common } from './en/common'
 import { corrections } from './en/corrections'
 import { erasure } from './en/erasure'
 import { fitness } from './en/fitness'
+import { fitnessId } from './en/fitness-id'
 import { gyms } from './en/gyms'
 import { health } from './en/health'
 import { identity } from './en/identity'
@@ -40,6 +41,7 @@ export const en: Dictionary = {
   corrections,
   erasure,
   fitness,
+  fitnessId,
   gyms,
   health,
   identity,
