@@ -12,12 +12,18 @@
 import { Badge } from '@allfitone/react-native/badge'
 import { PageDots } from '@allfitone/react-native/page-dots'
 import { FoundationIcon } from '@allfitone/react-native/icons'
-import { Text } from '@allfitone/react-native/text'
+import { Text, type TextProps } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
 import { withAlpha } from '@allfitone/react-native/tokens'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native'
+import {
+  Image,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ImageSourcePropType,
+} from 'react-native'
 import Animated, {
   Easing,
   FadeIn,
@@ -38,6 +44,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets'
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg'
 
+import { isLargeText, LARGE_TEXT_SCALE } from '../client/large-text'
 import type { ComparisonRow } from '../client/plan'
 import { intlLocale, type Locale } from '../i18n'
 import { useLocale, useText } from '../i18n/use-text'
@@ -191,6 +198,14 @@ const heat = (theme: ReturnType<typeof useTheme>, level: number) =>
 const monthLabels = (months: readonly string[], first: number) =>
   months.slice(first, 10).map((month) => month.toUpperCase())
 
+/**
+ * A word of a drawing. The drawing keeps its size, so its words stop growing where they
+ * still fit it: what the card says is in its title and its text, which do grow.
+ */
+function DrawnText(props: TextProps) {
+  return <Text maxFontSizeMultiplier={LARGE_TEXT_SCALE} {...props} />
+}
+
 function HistoryVisual({ on, free }: { readonly on: boolean; readonly free: boolean }) {
   const theme = useTheme()
   const text = useText()
@@ -200,12 +215,12 @@ function HistoryVisual({ on, free }: { readonly on: boolean; readonly free: bool
   return (
     <View style={styles.historyVisual}>
       <View style={styles.historyCount}>
-        <Text role="poster" size="4xl" color={free ? 'primary' : 'accent'}>
+        <DrawnText role="poster" size="4xl" color={free ? 'primary' : 'accent'}>
           {free ? '12' : '86'}
-        </Text>
-        <Text role="control" size="xs" color="secondary" style={styles.historyUnit}>
+        </DrawnText>
+        <DrawnText role="control" size="xs" color="secondary" style={styles.historyUnit}>
           {free ? words.sessionsOf : words.sessionsAll}
-        </Text>
+        </DrawnText>
       </View>
       <View style={styles.heatmap}>
         {DAYS.map((week, index) => (
@@ -228,23 +243,23 @@ function HistoryVisual({ on, free }: { readonly on: boolean; readonly free: bool
                 },
               ]}
             />
-            <Text role="control" size="2xs" color="accent" uppercase style={styles.lastMonth}>
+            <DrawnText role="control" size="2xs" color="accent" uppercase style={styles.lastMonth}>
               {words.lastMonth}
-            </Text>
+            </DrawnText>
             <Badge label={words.kept} variant="quiet" style={styles.kept} />
           </>
         ) : null}
       </View>
       <View style={styles.heatMonths}>
         {labels.map((month, index) => (
-          <Text
+          <DrawnText
             key={month}
             role="control"
             size="2xs"
             color={index === labels.length - 1 ? 'accent' : 'muted'}
           >
             {month}
-          </Text>
+          </DrawnText>
         ))}
       </View>
     </View>
@@ -326,6 +341,7 @@ function AnalysisVisual({ on, free }: { readonly on: boolean; readonly free: boo
   const words = text.plans.carousel
   const locale = useLocale()
   const { mass } = useUnits()
+  const large = isLargeText(useWindowDimensions().fontScale)
   const labels = monthLabels(text.common.months, 4)
   const draw = useEntrance(on, 1300)
   const stroke = useAnimatedProps(() => ({ strokeDashoffset: CURVE_LENGTH * (1 - draw.get()) }))
@@ -395,35 +411,40 @@ function AnalysisVisual({ on, free }: { readonly on: boolean; readonly free: boo
         ) : (
           <>
             <View style={styles.rise}>
-              <Text role="poster" size="3xl" color="accent">
+              <DrawnText role="poster" size="3xl" color="accent">
                 {`+${massLabel(12.5, mass, locale)}`}
-              </Text>
-              <Text role="control" size="2xs" color="secondary">
+              </DrawnText>
+              <DrawnText role="control" size="2xs" color="secondary">
                 {words.squatMonth}
-              </Text>
+              </DrawnText>
             </View>
-            <Badge
-              label={massLabel(80, mass, locale)}
-              style={[styles.loadTag, { left: september[0] - 26, top: september[1] + 10 }]}
-            />
-            <Badge
-              label={massLabel(92.5, mass, locale)}
-              tone="accent"
-              style={[styles.loadTag, { left: october[0] - 92, top: october[1] - 12 }]}
-            />
+            {/* They grow with the text and the curve does not, so they covered the caption. */}
+            {large ? null : (
+              <>
+                <Badge
+                  label={massLabel(80, mass, locale)}
+                  style={[styles.loadTag, { left: september[0] - 26, top: september[1] + 10 }]}
+                />
+                <Badge
+                  label={massLabel(92.5, mass, locale)}
+                  tone="accent"
+                  style={[styles.loadTag, { left: october[0] - 92, top: october[1] - 12 }]}
+                />
+              </>
+            )}
           </>
         )}
       </View>
       <View style={styles.heatMonths}>
         {labels.map((month, index) => (
-          <Text
+          <DrawnText
             key={month}
             role="control"
             size="2xs"
             color={index === labels.length - 1 && !free ? 'accent' : 'muted'}
           >
             {month}
-          </Text>
+          </DrawnText>
         ))}
       </View>
     </View>
@@ -512,16 +533,16 @@ function BodyVisual({ on, free }: { readonly on: boolean; readonly free: boolean
               free && code !== 'weight' ? styles.dim : null,
             ]}
           >
-            <Text role="control" size="sm">
+            <DrawnText role="control" size="sm">
               {name}
-            </Text>
+            </DrawnText>
             <View style={styles.inline}>
-              <Text role="body" size="xs" color="secondary">
+              <DrawnText role="body" size="xs" color="secondary">
                 {change}
-              </Text>
-              <Text role="data" size="lg" color="accent">
+              </DrawnText>
+              <DrawnText role="data" size="lg" color="accent">
                 {delta}
-              </Text>
+              </DrawnText>
             </View>
           </Animated.View>
         ) : (
@@ -590,13 +611,13 @@ function LimitsVisual({ on, free }: { readonly on: boolean; readonly free: boole
         ] as const
       ).map(([name, count]) => (
         <View key={name} style={styles.limitRow}>
-          <Text role="control" size="sm" color="secondary">
+          <DrawnText role="control" size="sm" color="secondary" style={styles.limitName}>
             {name}
-          </Text>
+          </DrawnText>
           <View style={styles.inline}>
-            <Text role="data" size="3xl" color="muted">
+            <DrawnText role="data" size="3xl" color="muted">
               {count}
-            </Text>
+            </DrawnText>
             <FoundationIcon
               name="forward"
               size="sm"
@@ -604,9 +625,9 @@ function LimitsVisual({ on, free }: { readonly on: boolean; readonly free: boole
               decorative
             />
             <Animated.View style={free ? styles.dim : infinity}>
-              <Text role="data" size="4xl" color="accent">
+              <DrawnText role="data" size="4xl" color="accent">
                 ∞
-              </Text>
+              </DrawnText>
             </Animated.View>
           </View>
         </View>
@@ -617,7 +638,11 @@ function LimitsVisual({ on, free }: { readonly on: boolean; readonly free: boole
 
 // ———————————————————————————————————————— the table
 
-/** Side by side, the selected plan's column lit; rows arrive in a cascade. */
+/**
+ * Side by side, the selected plan's column lit; rows arrive in a cascade. With large text
+ * each row puts its name over the two plans, which share the width: in the narrow columns
+ * the words broke anywhere.
+ */
 export function ComparisonTable({
   rows,
   selected,
@@ -627,6 +652,8 @@ export function ComparisonTable({
 }) {
   const theme = useTheme()
   const text = useText().plans
+  const large = isLargeText(useWindowDimensions().fontScale)
+  const cell = large ? styles.halfCell : styles.valueCell
   const lit = (plan: PlanChoice) =>
     selected === plan
       ? {
@@ -641,14 +668,14 @@ export function ComparisonTable({
         {text.carousel.sideBySide}
       </Text>
       <View>
-        <View style={[styles.column, styles.freeColumn, lit('free')]} />
-        <View style={[styles.column, styles.proColumn, lit('pro')]} />
+        <View style={[styles.column, large ? styles.freeHalf : styles.freeColumn, lit('free')]} />
+        <View style={[styles.column, large ? styles.proHalf : styles.proColumn, lit('pro')]} />
         <View style={styles.headerRow}>
-          <View style={styles.labelCell} />
-          <Text role="control" size="sm" color="secondary" align="center" style={styles.valueCell}>
+          {large ? null : <View style={styles.labelCell} />}
+          <Text role="control" size="sm" color="secondary" align="center" style={cell}>
             {text.free}
           </Text>
-          <View style={[styles.valueCell, styles.proHead]}>
+          <View style={[cell, styles.proHead]}>
             <FoundationIcon name="favourite" size="xs" color={theme.color.icon.accent} decorative />
             <Text role="control" size="sm" color="accent">
               Pro
@@ -661,7 +688,11 @@ export function ComparisonTable({
             entering={FadeIn.delay(index * 60)
               .duration(360)
               .reduceMotion(ReduceMotion.System)}
-            style={[styles.row, index > 0 ? { borderTopColor: theme.color.border.subtle } : null]}
+            style={[
+              styles.row,
+              large ? styles.rowStacked : null,
+              index > 0 ? { borderTopColor: theme.color.border.subtle } : null,
+            ]}
             accessible
             accessibilityLabel={text.carousel.rowLabel(
               row.label,
@@ -669,11 +700,11 @@ export function ComparisonTable({
               row.pro === true ? text.included : row.pro,
             )}
           >
-            <Text role="control" size="sm" style={styles.labelCell}>
+            <Text role="control" size="sm" style={large ? styles.labelOver : styles.labelCell}>
               {row.label}
             </Text>
-            <Cell value={row.free} pro={false} />
-            <Cell value={row.pro} pro />
+            <Cell value={row.free} pro={false} style={cell} />
+            <Cell value={row.pro} pro style={cell} />
           </Animated.View>
         ))}
       </View>
@@ -681,11 +712,19 @@ export function ComparisonTable({
   )
 }
 
-function Cell({ value, pro }: { readonly value: string | true; readonly pro: boolean }) {
+function Cell({
+  value,
+  pro,
+  style,
+}: {
+  readonly value: string | true
+  readonly pro: boolean
+  readonly style: (typeof styles)['valueCell' | 'halfCell']
+}) {
   const theme = useTheme()
   if (value === true) {
     return (
-      <View style={styles.valueCell}>
+      <View style={style}>
         <FoundationIcon
           name={pro ? 'success' : 'check'}
           size="md"
@@ -701,7 +740,7 @@ function Cell({ value, pro }: { readonly value: string | true; readonly pro: boo
       size="xs"
       color={pro ? 'accent' : 'secondary'}
       align="center"
-      style={styles.valueCell}
+      style={style}
     >
       {value}
     </Text>
@@ -710,7 +749,13 @@ function Cell({ value, pro }: { readonly value: string | true; readonly pro: boo
 
 const styles = StyleSheet.create({
   carousel: { gap: 14 },
-  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    columnGap: 8,
+  },
   carouselHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -756,7 +801,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 8,
   },
-  chips: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', gap: 6 },
+  chips: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
   bodyVisual: { gap: 8 },
   bodyRow: {
     height: 40,
@@ -781,7 +834,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   limits: { gap: 14 },
-  limitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  limitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  limitName: { flexShrink: 1 },
   table: { gap: 14 },
   column: {
     position: 'absolute',
@@ -793,6 +847,8 @@ const styles = StyleSheet.create({
   },
   freeColumn: { right: 100 },
   proColumn: { right: 0 },
+  freeHalf: { right: '50%', width: '50%' },
+  proHalf: { right: 0, width: '50%' },
   headerRow: { flexDirection: 'row', alignItems: 'center', height: 52 },
   proHead: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
   row: {
@@ -804,4 +860,8 @@ const styles = StyleSheet.create({
   },
   labelCell: { flex: 1, paddingRight: 8 },
   valueCell: { width: 100, paddingHorizontal: 6, alignItems: 'center' },
+  rowStacked: { flexWrap: 'wrap', paddingVertical: 12 },
+  // Over the free plan alone: the lit column of Pro has nothing but its own words.
+  labelOver: { width: '100%', paddingRight: '50%', paddingBottom: 6 },
+  halfCell: { width: '50%', paddingHorizontal: 8, alignItems: 'center' },
 })

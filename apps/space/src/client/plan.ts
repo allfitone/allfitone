@@ -9,6 +9,7 @@
  */
 
 import type { Dictionary } from '../i18n'
+import { isLargeText } from './large-text'
 import type { ProFeature } from './pro'
 
 const find = (features: readonly ProFeature[], code: string) =>
@@ -176,4 +177,18 @@ export function comparisonRows(
     free: cell(free, text.cells),
     pro: cell(pro, text.cells),
   }))
+}
+
+/** What the button and the line under it say of Pro; `price` only when the store sells it. */
+export function saleLines(
+  price: string | undefined,
+  renewal: string,
+  fontScale: number,
+  { compare }: PlansText,
+): { readonly label: string; readonly note: string } {
+  if (price === undefined) return { label: compare.becomePro, note: renewal }
+  // The button has one line and cuts what does not fit, and a price must be read whole.
+  return isLargeText(fontScale)
+    ? { label: compare.becomePro, note: `${price}. ${renewal}` }
+    : { label: compare.becomeProAt(price), note: renewal }
 }

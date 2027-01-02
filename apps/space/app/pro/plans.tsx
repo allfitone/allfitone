@@ -21,7 +21,7 @@ import { Scrim, Veil } from '@allfitone/react-native/gradient'
 import { Note } from '@allfitone/react-native/note'
 import { Screen } from '@allfitone/react-native/screen'
 import { Text } from '@allfitone/react-native/text'
-import { ThemeProvider } from '@allfitone/react-native/theme'
+import { ThemeProvider, useTheme } from '@allfitone/react-native/theme'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { Image, Linking, StyleSheet, View, useWindowDimensions } from 'react-native'
@@ -34,7 +34,8 @@ import cover1 from '../../assets/images/plans/cover-1.webp'
 import cover2 from '../../assets/images/plans/cover-2.webp'
 import cover3 from '../../assets/images/plans/cover-3.webp'
 import meal from '../../assets/images/plans/meal-scan.webp'
-import { comparisonRows } from '../../src/client/plan'
+import { isLargeText } from '../../src/client/large-text'
+import { comparisonRows, saleLines } from '../../src/client/plan'
 import {
   freePlanOf,
   gymsOf,
@@ -57,7 +58,9 @@ import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
 
 const HERO_HEIGHT = 430
+/** What the footer takes with the usual text; it is measured, and larger text takes more. */
 const FOOTER_HEIGHT = 176
+const CLOSE_TOP = 6
 const COVERS = [cover0, cover1, cover2, cover3]
 
 export default function ProPlansRoute() {
@@ -82,7 +85,8 @@ export function ProPlans({
 }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
+  const theme = useTheme()
   const text = useText()
   const words = text.plans.compare
   const [status, setStatus] = useState<ProStatus | undefined>(undefined)
@@ -125,31 +129,67 @@ export function ProPlans({
   const paying = status ? subscriptionOf(status) : undefined
   const [gym] = status && status.effective_source === 'organization' ? gymsOf(status) : []
   const canBuy = Boolean(offer && status && !paying && !gym)
+  const sale = saleLines(
+    offer ? `${offer.displayPrice}${period ? (words.per[period] ?? '') : ''}` : undefined,
+    words.renewsUntil(
+      period ? words.renews[period] : undefined,
+      words.store[deviceStore] ?? words.theStore,
+    ),
+    fontScale,
+    text.plans,
+  )
   const label = paying
     ? words.alreadyPro
     : gym
       ? words.proWithGym(gym.organization_name)
-      : offer
-        ? words.becomeProAt(`${offer.displayPrice}${period ? (words.per[period] ?? '') : ''}`)
-        : words.becomePro
-  const note = paying
-    ? words.renewsAlone
-    : gym
-      ? words.whileWithGym
-      : words.renewsUntil(
-          period ? words.renews[period] : undefined,
-          words.store[deviceStore] ?? words.theStore,
-        )
+      : sale.label
+  const note = paying ? words.renewsAlone : gym ? words.whileWithGym : sale.note
+  const large = isLargeText(fontScale)
+  const links = (
+    <View style={styles.links}>
+      <Button
+        label={words.restore}
+        variant="ghost"
+        size="sm"
+        disabled={purchase.busy}
+        onPress={() => void purchase.restore()}
+      />
+      <Button
+        label={words.terms}
+        variant="ghost"
+        size="sm"
+        onPress={() => void Linking.openURL(LEGAL_URLS.terms)}
+      />
+      <Button
+        label={words.privacy}
+        variant="ghost"
+        size="sm"
+        onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}
+      />
+    </View>
+  )
 
   return (
     <Screen edges={[]} padded={false} ambient={false}>
       <Animated.ScrollView
         onScroll={floating.onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: FOOTER_HEIGHT + insets.bottom + 12 }}
+        contentContainerStyle={{
+          paddingBottom: Math.max(FOOTER_HEIGHT + insets.bottom, footer) + 12,
+        }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.hero, { height: HERO_HEIGHT + insets.top }]}>
+        {/* At least as tall as the photograph: with large text the copy climbed under the
+            button that closes. */}
+        <View
+          style={[
+            styles.hero,
+            {
+              minHeight: HERO_HEIGHT + insets.top,
+              paddingTop: insets.top + CLOSE_TOP + theme.touchTarget + CLOSE_TOP,
+            },
+          ]}
+        >
           <Image
             source={hero}
             style={[styles.photo, { width, height: HERO_HEIGHT + insets.top }]}
@@ -219,6 +259,9 @@ export function ProPlans({
               {words.gymIncludes}
             </Note>
           )}
+
+          {/* Each on its own line, they took half of a small screen from the page. */}
+          {large ? links : null}
         </View>
       </Animated.ScrollView>
 
@@ -227,7 +270,7 @@ export function ProPlans({
         icon="close"
         accessibilityLabel={words.close}
         onPress={() => router.back()}
-        style={[styles.close, { top: insets.top + 6 }]}
+        style={[styles.close, { top: insets.top + CLOSE_TOP }]}
       />
 
       <View
@@ -250,27 +293,7 @@ export function ProPlans({
         <Text role="body" size="xs" color="muted" align="center">
           {note}
         </Text>
-        <View style={styles.links}>
-          <Button
-            label={words.restore}
-            variant="ghost"
-            size="sm"
-            disabled={purchase.busy}
-            onPress={() => void purchase.restore()}
-          />
-          <Button
-            label={words.terms}
-            variant="ghost"
-            size="sm"
-            onPress={() => void Linking.openURL(LEGAL_URLS.terms)}
-          />
-          <Button
-            label={words.privacy}
-            variant="ghost"
-            size="sm"
-            onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}
-          />
-        </View>
+        {large ? null : links}
       </View>
     </Screen>
   )
@@ -294,5 +317,10 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     gap: 10,
   },
-  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 })
