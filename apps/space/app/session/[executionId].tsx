@@ -123,6 +123,8 @@ import {
   withSetKind,
   withTick,
   withSetRpe,
+  lacksLastTime,
+  withLastTime,
   type WorkingExercise,
   type WorkingSet,
 } from '../../src/client/session-form'
@@ -167,6 +169,7 @@ import type { MassUnit } from '../../src/units/units'
 import { useUnits } from '../../src/units/use-units'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useRetry } from '../../src/components/use-retry'
+import { createSavedRead, type SavedRead } from '../../src/client/saved-read'
 import { closeSession, type Ending } from '../../src/client/session-close'
 import { askForWeek } from '../../src/client/train-visit'
 import {
@@ -362,8 +365,12 @@ export default function Session() {
   /** Each exercise's last rest, by its key, and which of them is the one counting. */
   const rests = useRef(new Map<string, { at: number; planned: number; taken?: number }>())
   const restingFor = useRef<string | undefined>(undefined)
-  /** The exercises the advice was read for: one added later needs another read. */
-  const advisedFor = useRef<string | undefined>(undefined)
+  /** What the server knows of each exercise: one added later needs another read. */
+  const reads = useRef<{ readonly tips: SavedRead; readonly lastTime: SavedRead } | undefined>(
+    undefined,
+  )
+  const reading = useRef({ unit, locale })
+  reading.current = { unit, locale }
 
   const [dragging, setDragging] = useState(false)
   /** Set for the moment a deleted exercise's gap closes; see `REFLOW`. */
@@ -473,32 +480,37 @@ export default function Session() {
       // Saved now, not at the first tick: the list is the session's, and it survives.
       setExercises(next)
       save(next)
+      // Sent at once: «Anterior» waits for it. A failed try is tried again on its own.
+      sync.current?.flush().catch(() => undefined)
       // Open the first one added: it is the one somebody is about to do.
       const first = next[exercises.length]
       if (first) setOpenKey(keyOf(first))
     }, [exercises, save]),
   )
 
-  // Read as it opens, and again once an exercise added since is on the server. A failed read
-  // costs the advice and nothing else; the next save asks again.
-  const trained = exercises.map((exercise) => exercise.movementId ?? '').join()
   useEffect(() => {
-    if (!loaded || editing || saving !== 'saved' || trained === '') return
-    if (advisedFor.current === trained) return
-    let active = true
-    advisedFor.current = trained
-    assistant.sessionTips(executionId).then(
-      (context) => {
-        if (active) setAdvising(context)
-      },
-      () => {
-        advisedFor.current = undefined
-      },
+    if (editing) return
+    const tipsRead = createSavedRead(() => assistant.sessionTips(executionId), setAdvising)
+    const lastTime = createSavedRead(
+      () => flow.readExecution(executionId),
+      (current) => setExercises((list) => withLastTime(list, current, reading.current)),
     )
+    reads.current = { tips: tipsRead, lastTime }
     return () => {
-      active = false
+      tipsRead.stop()
+      lastTime.stop()
     }
-  }, [loaded, editing, saving, trained, executionId])
+  }, [flow, editing, executionId])
+
+  // Read as it opens, and again once an exercise added since is on the server. A failed read
+  // costs the advice or «Anterior» and nothing else; the next save asks again.
+  const trained = exercises.map((exercise) => exercise.movementId ?? '').join()
+  const lacking = lacksLastTime(exercises)
+  useEffect(() => {
+    if (!loaded || saving !== 'saved') return
+    reads.current?.tips.saved(trained)
+    if (lacking) reads.current?.lastTime.saved(trained)
+  }, [loaded, saving, trained, lacking, editing, executionId])
 
   /** Works out what to say of a done set, over what was said of it and not answered. */
   const advise = (
