@@ -350,7 +350,7 @@ test('the duty that opens the card does not open her money, and the panel says w
   await expect(page.getByRole('heading', { name: SUPPORT_SUBJECT_NAME, level: 2 })).toBeVisible()
   await page.getByRole('tab', { name: 'Pagos' }).click()
   const refused = page.locator('[data-payments-refused]')
-  await expect(refused).toContainText('view_billing_metadata')
+  await expect(refused).toContainText('«Ver metadatos de cobro»')
   await expect(refused).toContainText('distinto del que abre su ficha')
 })
 

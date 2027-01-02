@@ -43,6 +43,7 @@ export interface WorkingSet {
   readonly previous: string
   /** That weight alone, for filling the set when it is ticked empty. */
   readonly previousLoad?: string | undefined
+  readonly previousReps?: number | undefined
   /** What the routine asks of this set, whatever was typed over it; absent asks nothing. */
   readonly targetReps?: number | undefined
   /** The load it asks for, as the field shows it. */
@@ -56,6 +57,11 @@ export interface WorkingSet {
   /** The load as the server recorded it, sent back as is while `load` still shows it. */
   readonly loadOrigin?: { readonly value: number; readonly unit: MassUnit } | undefined
 }
+
+/** What one set was last time, written as its row shows it. */
+export type LastTime = Pick<WorkingSet, 'previous' | 'previousLoad' | 'previousReps'>
+
+const NO_LAST_TIME: LastTime = { previous: '—' }
 
 /** How a working state is opened: names, and the unit and locale it reads in. */
 export interface OpeningOptions {
@@ -144,16 +150,20 @@ export interface WorkingExercise {
   readonly supersetGroup?: number
   /** Seconds to rest after its sets: today's, copied from the routine (ADR-035). */
   readonly restSeconds?: number
+  /** Its sets of last time, in order; absent until the server was asked for them. */
+  readonly lastTime?: readonly LastTime[] | undefined
+}
+
+interface PreviousSet {
+  readonly load_value: number | null
+  readonly load_unit_code?: string | null
+  readonly achieved_reps: number | null
 }
 
 /** A routine step or a session exercise: whatever carries a target and a history. */
 interface Source {
   readonly target: unknown
-  readonly previous?: readonly {
-    load_value: number | null
-    load_unit_code?: string | null
-    achieved_reps: number | null
-  }[]
+  readonly previous?: readonly PreviousSet[]
   readonly sets?: readonly {
     kind: SetKind
     target_reps: number | null
@@ -195,23 +205,27 @@ function askedLoad(
  * back 2.2 times too heavy (TECH-397); a server older than that sends none, and then it
  * is kilograms, as it always was.
  */
-function previousUnitOf(step: Source, index: number): MassUnit {
-  const code = step.previous?.[index]?.load_unit_code
+function previousUnitOf({ load_unit_code: code }: PreviousSet): MassUnit {
   return isMassUnit(code) ? code : 'kg'
 }
 
-function previousLoadOf(step: Source, index: number, unit: MassUnit): string | undefined {
-  const load = step.previous?.[index]?.load_value
-  return typeof load === 'number' ? loadInput(load, previousUnitOf(step, index), unit) : undefined
-}
-
-/** "60 kg × 12", or an em dash when the movement has no history. */
-function previousLabel(step: Source, index: number, reading: Reading): string {
-  const entry = step.previous?.[index]
-  if (!entry || entry.load_value === null || entry.achieved_reps === null) return '—'
-  const kilograms = kilogramsFrom(entry.load_value, previousUnitOf(step, index))
+/** "60 kg × 12", or an em dash for a set with no load or no repetitions. */
+function previousLabel(entry: PreviousSet, reading: Reading): string {
+  if (entry.load_value === null || entry.achieved_reps === null) return NO_LAST_TIME.previous
+  const kilograms = kilogramsFrom(entry.load_value, previousUnitOf(entry))
   const load = massLabel(kilograms, reading.unit, reading.locale)
   return `${load} × ${String(entry.achieved_reps)}`
+}
+
+function lastTimeOf(source: Source, reading: Reading): readonly LastTime[] {
+  return (source.previous ?? []).map((entry) => ({
+    previous: previousLabel(entry, reading),
+    previousLoad:
+      entry.load_value === null
+        ? undefined
+        : loadInput(entry.load_value, previousUnitOf(entry), reading.unit),
+    previousReps: entry.achieved_reps ?? undefined,
+  }))
 }
 
 /**
@@ -261,6 +275,7 @@ export function workingStateFrom(
       position: step.position,
       movementId: step.movement_id,
       movement: step.movement ?? unnamed,
+      lastTime: lastTimeOf(step, reading),
       sets,
     }
   })
@@ -287,7 +302,7 @@ export function workingStateFrom(
               ? String(recorded.achieved_reps)
               : '',
           done: recorded !== undefined,
-          previous: '—',
+          ...NO_LAST_TIME,
           kind: kindOf(recorded?.kind) ?? 'normal',
           rpe: rpeOf(recorded),
         })
@@ -315,6 +330,7 @@ function rowsFor(
   const reps = targetReps(source)
   const prescribed = source.sets ?? []
   const rows = Math.max(prescribed.length || targetSets(source), done.length)
+  const lastTime = lastTimeOf(source, reading)
   const sets: WorkingSet[] = []
   for (let index = 0; index < rows; index += 1) {
     const recorded = done[index]
@@ -333,8 +349,7 @@ function rowsFor(
             ? ''
             : String(askedReps),
       done: recorded !== undefined,
-      previous: previousLabel(source, index, reading),
-      previousLoad: previousLoadOf(source, index, reading.unit),
+      ...(lastTime[index] ?? NO_LAST_TIME),
       kind: kindOf(recorded?.kind) ?? asked?.kind ?? 'normal',
       rpe: rpeOf(recorded),
     })
@@ -383,6 +398,7 @@ function fromList(
       plannedStepId: listed.planned_step_id,
       ...(listed.superset_group === null ? {} : { supersetGroup: listed.superset_group }),
       ...(listed.rest_seconds === null ? {} : { restSeconds: listed.rest_seconds }),
+      lastTime: lastTimeOf(listed, reading),
       sets,
     }
   })
@@ -517,7 +533,7 @@ export function withAddedExercises(
         load: '',
         reps: '',
         done: false,
-        previous: '—',
+        ...NO_LAST_TIME,
         kind: 'normal' as const,
       })),
     }))
@@ -526,6 +542,35 @@ export function withAddedExercises(
     ...exercise,
     sets: exercise.sets.map((set) => ({ ...set, order: (order += 1) })),
   }))
+}
+
+/** Whether an exercise still waits for its last time: one added since the session opened. */
+export function lacksLastTime(exercises: readonly WorkingExercise[]): boolean {
+  return exercises.some((exercise) => exercise.movementId !== null && !exercise.lastTime)
+}
+
+/**
+ * Fills the last time of the exercises that lack it from the session as the server has it.
+ *
+ * Nothing else changes: what was typed or ticked while the answer came is hers, and an
+ * exercise the server does not list yet goes on waiting.
+ */
+export function withLastTime(
+  exercises: readonly WorkingExercise[],
+  execution: Execution,
+  reading: Reading,
+): readonly WorkingExercise[] {
+  return exercises.map((exercise) => {
+    if (exercise.lastTime || exercise.movementId === null) return exercise
+    const listed = execution.exercises.find((one) => one.movement_id === exercise.movementId)
+    if (!listed) return exercise
+    const lastTime = lastTimeOf(listed, reading)
+    return {
+      ...exercise,
+      lastTime,
+      sets: exercise.sets.map((set, index) => ({ ...set, ...(lastTime[index] ?? NO_LAST_TIME) })),
+    }
+  })
 }
 
 function orderOf(left: unknown, right: unknown): number {
@@ -580,7 +625,7 @@ export function withExtraSet(
               load: last?.load ?? '',
               reps: last?.reps ?? '',
               done: false,
-              previous: '—',
+              ...(exercise.lastTime?.[exercise.sets.length] ?? NO_LAST_TIME),
               targetReps: last?.kind === 'warmup' ? undefined : last?.targetReps,
               targetLoad: last?.kind === 'warmup' ? undefined : last?.targetLoad,
               kind: last === undefined || last.kind === 'warmup' ? ('normal' as const) : last.kind,

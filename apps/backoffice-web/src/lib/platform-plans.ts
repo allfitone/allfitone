@@ -12,6 +12,8 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
+
 export type PlatformPlanCatalogue = AllfitV1Schemas['PlatformPlanCatalogue']
 export type PlatformPlan = AllfitV1Schemas['PlatformPlan']
 export type PlatformPlanVersion = AllfitV1Schemas['PlatformPlanVersion']
@@ -271,8 +273,7 @@ export function featureLimits(
 
 export function plansMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Los planes de Allfit One piden el deber «manage_platform_commercial». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Los planes de Allfit One piden el deber «${dutyLabel('manage_platform_commercial')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     unauthenticated: 'Tu sesión terminó. Vuelve a iniciar sesión.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
     'network-unavailable': 'No hay conexión con el API.',

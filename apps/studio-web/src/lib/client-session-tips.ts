@@ -23,6 +23,8 @@ export function tipLine(tip: ClientSessionTip): string {
     lower: `${done(tip, load)} Spot sugirió bajar a ${suggested}.`,
     hold: `${done(tip, load)} Spot sugirió quedarse en ${load}.`,
     rest: `${done(tip, load)} Había descansado poco: Spot sugirió descansar lo que pide la rutina y repetir con ${load}.`,
+    aim: `Spot sugirió hacer una repetición más que la última vez con ${load}.`,
+    improved: `${done(tip, load)} Spot le dijo que mejoró frente a la última vez.`,
     record: `${done(tip, load)} Spot le avisó que estaba cerca de su mejor serie con esa carga.`,
   }
   return said[tip.kind]

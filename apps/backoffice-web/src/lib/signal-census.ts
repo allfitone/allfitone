@@ -8,6 +8,8 @@
 
 import type { AllfitV1Schemas } from '@allfitone/contracts'
 
+import { dutyLabel } from './platform-access'
+
 export type SignalCensus = AllfitV1Schemas['SignalCensus']
 export type SignalCensusDay = AllfitV1Schemas['SignalCensusDay']
 export type SignalCensusRule = AllfitV1Schemas['SignalCensusRule']
@@ -135,8 +137,7 @@ export function censusHeadline(census: SignalCensus): {
 
 export function censusMessage(code: string): string {
   const messages: Record<string, string> = {
-    forbidden:
-      'Ver las señales pide el deber «view_platform_metrics». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.',
+    forbidden: `Ver las señales pide el deber «${dutyLabel('view_platform_metrics')}». Los deberes llegan con el rol de administrador: si se negó, tu rol ya no está vigente y otro administrador debe otorgártelo de nuevo.`,
     'network-unavailable': 'No hay conexión con el API.',
     'upstream-unavailable': 'El servicio no respondió. Reintenta en un momento.',
   }

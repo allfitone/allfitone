@@ -128,7 +128,7 @@ test('without the auditing duty the queue says which duty it needs', async ({ co
 
   await page.goto('/break-glass?tab=review')
 
-  await expect(page.locator('[data-review-refused]')).toContainText('audit_break_glass')
+  await expect(page.locator('[data-review-refused]')).toContainText('«Auditar acceso excepcional»')
   await expect(page.locator('[data-review-refused]')).toContainText('quien lo aprobó')
   await expect(page.locator('[data-review-queue]')).toHaveCount(0)
 })

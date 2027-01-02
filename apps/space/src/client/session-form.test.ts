@@ -23,8 +23,10 @@ import {
   setsProgress,
   totalVolumeKg,
   unsentSets,
+  lacksLastTime,
   withAddedExercises,
   withExtraSet,
+  withLastTime,
   withoutSet,
   withoutStray,
   workingStateFrom,
@@ -402,6 +404,64 @@ describe('exercises added while the session runs', () => {
     ])
 
     expect(next).toHaveLength(2)
+  })
+
+  test('T-SPC-UNIT-1110 gets its last time once the server has it, and keeps what was typed', () => {
+    const before = withAddedExercises(workingStateFrom(execution()), [
+      { id: ADDED, name: 'Press cerrado' },
+    ])
+    expect(lacksLastTime(before)).toBe(true)
+    const typed = withTick(
+      before.map((one) =>
+        one.movementId === ADDED
+          ? { ...one, sets: one.sets.map((set, row) => (row === 0 ? { ...set, reps: '11' } : set)) }
+          : one,
+      ),
+      3,
+      8,
+    )
+    const saved = execution({
+      exercises: [
+        exercise(1, MOVEMENT, 'Press de banca'),
+        exercise(3, ADDED, 'Press cerrado', {
+          previous: [10, 8, 7, 6].map((achieved_reps) => ({
+            load_value: 20,
+            load_unit_code: 'kg',
+            achieved_reps,
+          })),
+        }),
+      ],
+    })
+    const after = withLastTime(typed, saved, { unit: 'kg', locale: 'es' })
+
+    expect(after[2]?.sets.map((set) => set.previous)).toEqual([
+      '20 kg × 10',
+      '20 kg × 8',
+      '20 kg × 7',
+    ])
+    expect(after[2]?.sets[0]).toMatchObject({ reps: '11', done: true, previousReps: 10 })
+    expect(after[2]?.sets[1]).toMatchObject({ previousLoad: '20', previousReps: 8, done: false })
+    expect(lacksLastTime(after)).toBe(false)
+    // The exercises that already had theirs are the very same.
+    expect(after[0]).toBe(typed[0])
+    // And the fourth set she adds finds the fourth of last time; a fifth has none.
+    const four = withExtraSet(after, 3)
+    expect(four[2]?.sets[3]).toMatchObject({ previous: '20 kg × 6', previousReps: 6 })
+    expect(withExtraSet(four, 3)[2]?.sets[4]?.previous).toBe('—')
+  })
+
+  test('T-SPC-UNIT-1111 one the server does not list yet goes on waiting, and a first time does not', () => {
+    const added = withAddedExercises([], [{ id: ADDED, name: 'Press cerrado' }])
+    const reading = { unit: 'kg', locale: 'es' } as const
+    const without = withLastTime(added, execution(), reading)
+    expect(lacksLastTime(without)).toBe(true)
+    const first = withLastTime(
+      added,
+      execution({ exercises: [exercise(1, ADDED, 'Press cerrado')] }),
+      reading,
+    )
+    expect(first[0]?.sets.map((set) => set.previous)).toEqual(['—', '—', '—'])
+    expect(lacksLastTime(first)).toBe(false)
   })
 
   test('T-SPC-UNIT-92 comes back from its recorded sets, named by the library', () => {

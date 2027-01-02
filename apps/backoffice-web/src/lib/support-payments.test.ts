@@ -195,7 +195,7 @@ describe('what a person pays, as the panel says it', () => {
   })
 
   test('a refusal names the duty that is missing, which is not the card’s one', () => {
-    expect(paymentsMessage('forbidden')).toContain('view_billing_metadata')
+    expect(paymentsMessage('forbidden')).toContain('«Ver metadatos de cobro»')
     expect(paymentsMessage('forbidden')).toContain('distinto del que abre su ficha')
     expect(paymentsMessage('unknown')).toBe('No se pudo leer lo que paga esta persona.')
   })

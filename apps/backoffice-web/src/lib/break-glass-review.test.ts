@@ -130,7 +130,7 @@ describe('break-glass review queue presentation', () => {
   })
 
   test('a refusal names the duty and the independence, which are two different reasons', () => {
-    expect(reviewMessage('forbidden')).toContain('audit_break_glass')
+    expect(reviewMessage('forbidden')).toContain('«Auditar acceso excepcional»')
     expect(reviewMessage('forbidden')).toContain('quien lo aprobó')
     expect(reviewMessage('conflict')).toContain('definitiva')
     expect(reviewMessage('anything-else')).toBe('No se pudo registrar la revisión.')

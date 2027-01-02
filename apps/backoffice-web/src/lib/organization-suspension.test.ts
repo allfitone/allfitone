@@ -155,7 +155,7 @@ describe('organization suspension presentation', () => {
   })
 
   test('a refusal names the duty, and a conflict names the states that do not qualify', () => {
-    expect(suspensionMessage('forbidden')).toContain('manage_organization_lifecycle')
+    expect(suspensionMessage('forbidden')).toContain('«Administrar el ciclo de vida de gimnasios»')
     expect(suspensionMessage('conflict')).toContain('sin reclamar, cancelado o cerrado')
     expect(suspensionMessage('anything-else')).toBe('No se pudo cambiar el estado del gimnasio.')
   })

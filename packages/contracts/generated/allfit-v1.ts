@@ -14055,10 +14055,10 @@ export interface components {
       | 'nutrition-gap'
       | 'plan-ending'
     /**
-     * @description `start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer before repeating it, and `record` when a best set is within reach.
+     * @description `start` as an exercise begins, `raise`, `hold` or `lower` the load, `rest` longer before repeating it, `aim` at one repetition more than last time as an exercise begins, and `improved` after a set over last time's. `record`, when a best set was within reach, is no longer said and stays in the sessions that had it.
      * @enum {string}
      */
-    SessionTipKind: 'start' | 'raise' | 'hold' | 'lower' | 'rest' | 'record'
+    SessionTipKind: 'start' | 'raise' | 'hold' | 'lower' | 'rest' | 'record' | 'aim' | 'improved'
     /** @description One thing the assistant said during a session. */
     SessionTip: {
       movement_id: components['schemas']['Uuid']

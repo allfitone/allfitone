@@ -362,7 +362,7 @@ test('a separation conflict is explained as itself, not as a refusal', async ({
   // Said inside the dialog the officer is looking at, not behind it.
   const failure = form.locator('[data-legal-hold-failure]')
   await expect(failure).toContainText('acceso excepcional')
-  await expect(failure).not.toContainText('manage_privacy_requests')
+  await expect(failure).not.toContainText('«Gestionar solicitudes de privacidad»')
 })
 
 test('explains a refused read as the duty it needs, not as a failure', async ({
@@ -379,6 +379,8 @@ test('explains a refused read as the duty it needs, not as a failure', async ({
 
   await page.goto(PATH)
 
-  await expect(page.locator('[data-erasure-failure]')).toContainText('manage_privacy_requests')
+  await expect(page.locator('[data-erasure-failure]')).toContainText(
+    '«Gestionar solicitudes de privacidad»',
+  )
   await expect(page.getByRole('table', { name: 'Solicitudes de eliminación' })).toHaveCount(0)
 })

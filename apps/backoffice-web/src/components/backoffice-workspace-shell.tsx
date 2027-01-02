@@ -153,12 +153,20 @@ function BackofficeSidebar({
         ))}
       </SidebarContent>
       <SidebarFooter>
-        {!railed ? (
-          <SidebarGroupLabel data-backoffice-operator>{operatorName}</SidebarGroupLabel>
-        ) : null}
-        <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
-          Cerrar sesión
-        </Button>
+        {railed ? (
+          // The folded menu is a column of icons: words alone were cut at both sides.
+          <SidebarMenuButton tooltip="Cerrar sesión" onClick={onSignOut}>
+            <FoundationIcon name="locked" />
+            <span>Cerrar sesión</span>
+          </SidebarMenuButton>
+        ) : (
+          <>
+            <SidebarGroupLabel data-backoffice-operator>{operatorName}</SidebarGroupLabel>
+            <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
+              Cerrar sesión
+            </Button>
+          </>
+        )}
       </SidebarFooter>
     </Sidebar>
   )

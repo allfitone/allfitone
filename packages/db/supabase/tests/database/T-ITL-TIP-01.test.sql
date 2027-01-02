@@ -5,7 +5,7 @@
 -- gym's plan, and yesterday's session is over. Bea trains alone, in kilograms and in pounds.
 begin;
 
-select plan(39);
+select plan(41);
 
 create function pg_temp.id(family text, n integer) returns uuid language sql immutable as $$
   select ('019f7d00-0000-7000-8000-' || family || lpad(n::text, 9, '0'))::uuid $$;
@@ -188,6 +188,17 @@ select is(array[
     pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"raise","suggested_load_value":null,"answer":null}')), 9) ->> 'error',
     pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"hold"}')), 10) ->> 'error'],
   array['23514', '23514', '23514', '23514'], 'T-ITL-TIP-30 lowering goes down, raising goes up, and holding moves nothing');
+
+select is(pg_temp.keeps(1, 1, jsonb_build_array(
+    pg_temp.tip('{"kind":"aim","after_set":0,"suggested_load_value":null,"target_reps":null,"achieved_reps":null,"answer":null}'),
+    pg_temp.tip('{"kind":"improved","after_set":1,"suggested_load_value":null,"target_reps":null,"achieved_reps":11,"answer":null}')), 13),
+  '{"replayed":false}'::jsonb, 'T-ITL-TIP-40 what to aim for before a set, and the good news after it, are kept');
+select is(array[
+    pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"aim"}')), 14) ->> 'error',
+    pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"improved"}')), 15) ->> 'error',
+    pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"improved","suggested_load_value":null}')), 16) ->> 'error',
+    pg_temp.keeps(1, 1, jsonb_build_array(pg_temp.tip('{"kind":"faster","suggested_load_value":null,"answer":null}')), 17) ->> 'error'],
+  array['23514', '23514', '23514', '23514'], 'T-ITL-TIP-41 neither moves a load or takes an answer, and no other kind is');
 
 -- ---------------------------------------------------------------------------
 -- What her coach reads (OP-ITL-032)
