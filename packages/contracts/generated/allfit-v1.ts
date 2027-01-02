@@ -4061,6 +4061,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/space/v1/programs/saved': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The programmes of mine that I do not follow
+     * @description HU-SP-040. `OP-PLN-020` starts from assignments, so a programme the person wrote and then left — or one their plan refused to start — was in no list and could not be opened again. This answers everything of theirs without an assignment in force: published ones, with the version to take (`OP-PLN-011`), and drafts, which have none yet and are opened in the editor. The last one touched comes first. Nothing here is somebody else's, and nothing removed comes back.
+     */
+    get: operations['listMySavedPrograms']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/space/v1/programs/unpublished': {
     parameters: {
       query?: never
@@ -4165,6 +4185,10 @@ export interface paths {
      * @description Its sessions point at the person\u2019s own routines. Publishing a new version does not change anybody who already took the programme: they keep the plan they took.
      *
      *     **Publishing leaves the author following what they published, and only once.** If they already follow this programme, the agenda they are on moves onto the new version (`OP-PLN-027`): the week number does not restart and what was trained keeps its credit. If they do not follow it yet \u2014 the first publication of a programme just written \u2014 it is taken from today (`OP-PLN-011`). The server decides which, because a client that guesses creates a second assignment that nothing can remove.
+     *
+     *     **All of it or none of it.** When the plan does not let them follow one more, this answers `plan-limit-reached` naming `active_personal_programs` and nothing is published: the draft stays as it was, with the same etag. With `replaces_assignment_id` the new programme takes the place of one they follow, in the same act and by the same rules as `OP-PLN-011`.
+     *
+     *     With `start: false` it only publishes. An edit of a programme they do not follow is saved without taking anything from the one they do.
      */
     post: operations['publishMyProgram']
     delete?: never
@@ -9859,6 +9883,29 @@ export interface components {
       finished: components['schemas']['SpaceProgramFinished']
       /** @description The organization that gave it and manages it, by its display name. Null for a programme she took herself. A managed programme is never editable here. */
       managed_by: string | null
+    }
+    SpaceSavedProgram: {
+      program_id: components['schemas']['UuidV7']
+      /** @description The last version published, which is the one to take. Null for a draft that was never published: there is nothing to take yet, only to keep writing. */
+      program_version_id: components['schemas']['UuidV7'] | null
+      title: string
+      /** @description How long it lasts. Null when it has no end date, or no session yet. */
+      weeks: number | null
+      /** @description Zero only for a draft whose week is still empty. */
+      days_per_week: number
+      /** @description Whether the editor can open it, by the same rule as `SpaceMyProgram`. */
+      editable: boolean
+      /** @description Where its artwork is served from. Null for one that has none. */
+      cover_url: string | null
+    }
+    SpaceProgramPublication: {
+      /**
+       * @description Whether publishing also starts it, when the person does not follow it yet. An agenda already on it moves to the new version either way.
+       * @default true
+       */
+      start: boolean
+      /** @description The assignment of the person's own programme this one takes the place of. Only with `start`, and only used when publishing starts it. */
+      replaces_assignment_id?: components['schemas']['UuidV7']
     }
     SpaceExecution: {
       executed_session_id: components['schemas']['UuidV7']
@@ -24596,6 +24643,30 @@ export interface operations {
       422: components['responses']['ValidationFailed']
     }
   }
+  listMySavedPrograms: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The person's programmes that are not being followed */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SpaceSavedProgram'][]
+        }
+      }
+      401: components['responses']['Unauthenticated']
+      403: components['responses']['Forbidden']
+      503: components['responses']['UpstreamUnavailable']
+    }
+  }
   readMyUnpublishedProgram: {
     parameters: {
       query?: never
@@ -24745,7 +24816,11 @@ export interface operations {
       }
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['SpaceProgramPublication']
+      }
+    }
     responses: {
       /** @description The published version */
       201: {

@@ -20,12 +20,15 @@ export type ProgramStep = AllfitV1Schemas['SpaceProgramStep']
 export type WeekPlan = AllfitV1Schemas['SpaceWeekPlan']
 export type WeekRoutine = AllfitV1Schemas['SpaceWeekRoutine']
 export type MyProgram = AllfitV1Schemas['SpaceMyProgram']
+/** One she wrote and does not follow; without a version it is a draft. */
+export type SavedProgram = AllfitV1Schemas['SpaceSavedProgram']
 export type ProgramCover = AllfitV1Schemas['SpaceProgramCover']
 type RoutineCover = AllfitV1Schemas['RoutineCover']
 
 export interface ProgramTransport {
   readWeekPlan(timezone: string): Promise<WeekPlan>
   readMyPrograms(): Promise<readonly MyProgram[]>
+  readSavedPrograms(): Promise<readonly SavedProgram[]>
   reorder(command: CommandHeaders, assignmentIds: readonly string[]): Promise<readonly MyProgram[]>
   setCover(
     command: CommandHeaders,
@@ -45,6 +48,8 @@ export interface ProgramFlowDependencies {
 export interface ProgramFlow {
   readWeekPlan(timezone: string): Promise<WeekPlan>
   readMyPrograms(): Promise<readonly MyProgram[]>
+  /** Hers and not followed, which `readMyPrograms` cannot list: it starts from assignments. */
+  readSavedPrograms(): Promise<readonly SavedProgram[]>
   reorder(assignmentIds: readonly string[]): Promise<readonly MyProgram[]>
   /** Cómo se ven las rutinas de este programa. Surte efecto al momento; no publica. */
   setCover(programId: string, cover: RoutineCover | null): Promise<ProgramCover>
@@ -61,6 +66,7 @@ export function createProgramFlow(dependencies: ProgramFlowDependencies): Progra
   return {
     readWeekPlan: (timezone) => dependencies.transport.readWeekPlan(timezone),
     readMyPrograms: () => dependencies.transport.readMyPrograms(),
+    readSavedPrograms: () => dependencies.transport.readSavedPrograms(),
     // A new command every time: it is the order as it now stands, not a retry of
     // the previous one.
     reorder: (assignmentIds) =>

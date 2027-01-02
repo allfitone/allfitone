@@ -34,6 +34,7 @@ export type Program = AllfitV1Schemas['Program']
 export type ProgramDraft = AllfitV1Schemas['ProgramDraft']
 export type ProgramDraftContent = AllfitV1Schemas['ProgramDraftContent']
 export type ProgramVersion = AllfitV1Schemas['ProgramVersion']
+export type ProgramPublication = AllfitV1Schemas['SpaceProgramPublication']
 
 /** One day of `PR-1`'s base week: a weekday, and the routine on it or nothing. */
 export interface BaseWeekDay {
@@ -88,6 +89,7 @@ export interface ContentTransport {
     programId: string,
     etag: string,
     timezone: string,
+    publication: ProgramPublication,
   ): Promise<ProgramVersion>
 }
 
@@ -141,8 +143,15 @@ export interface ContentFlow {
   duplicateTemplate(templateId: string): Promise<SessionTemplate>
   createProgram(title: string): Promise<Program>
   saveProgramDraft(programId: string, content: ProgramDraftContent): Promise<ProgramDraft>
-  /** Publishing leaves the author following it; the server takes or restates, never both. */
-  publishProgram(programId: string, timezone: string): Promise<ProgramVersion>
+  /**
+   * Publishes it, and the agenda already on it moves onto the new version. With none to
+   * move she starts following it in the same act, unless `start` is false.
+   */
+  publishProgram(
+    programId: string,
+    timezone: string,
+    publication: ProgramPublication,
+  ): Promise<ProgramVersion>
   /**
    * Moves a programme onto the version of a routine just published, on every day it is on.
    * `versions` are all the ones the routine has had: a programme may hold any of them.
@@ -311,13 +320,15 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
       return draft
     },
 
-    async publishProgram(programId, timezone) {
-      const key = `publish-program:${programId}:${etagOf(programId)}`
+    async publishProgram(programId, timezone, publication) {
+      // Starting beside another or in its place is another intention, and another key.
+      const key = `publish-program:${programId}:${etagOf(programId)}:${JSON.stringify(publication)}`
       const version = await dependencies.transport.publishProgram(
         once(key),
         programId,
         etagOf(programId),
         timezone,
+        publication,
       )
       creating.delete(key)
       return version
@@ -333,7 +344,8 @@ export function createContentFlow(dependencies: ContentFlowDependencies): Conten
             : session,
         ),
       })
-      await flow.publishProgram(programId, timezone)
+      // Changing a routine never starts a programme she does not follow.
+      await flow.publishProgram(programId, timezone, { start: false })
     },
   }
   return flow

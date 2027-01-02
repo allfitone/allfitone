@@ -8,7 +8,7 @@
  */
 
 import type { Dictionary } from '../i18n'
-import type { MyProgram } from './programs'
+import type { MyProgram, SavedProgram } from './programs'
 import type { MyRoutine } from './content'
 
 type LibraryWords = Dictionary['training']['library']
@@ -83,6 +83,19 @@ export function shelfOf(
     startsOn: current && current.starts_on > todayIso ? current.starts_on : null,
     others: programmes.filter((one) => one !== current),
   }
+}
+
+/**
+ * The ones she saved, without those the other list still has.
+ *
+ * The two lists are read apart and one arrives first. Right after a change, the programme
+ * that left was drawn in course and saved at the same time (TECH-429).
+ */
+export function savedApart(
+  saved: readonly SavedProgram[],
+  followed: readonly MyProgram[],
+): readonly SavedProgram[] {
+  return saved.filter((one) => !followed.some((mine) => mine.program_id === one.program_id))
 }
 
 /**
@@ -225,10 +238,11 @@ export function routinesLostWith(
  * cumple asusta; prometer más miente.
  */
 export function removalWarning(
-  program: MyProgram,
+  program: MyProgram | SavedProgram,
   routines: readonly MyRoutine[],
   text: LibraryWords,
 ): string {
+  if (!isFollowed(program)) return `${text.removal.saved} ${text.removal.kept}`
   const { going, staying } = routinesLostWith(program, routines)
   const kept = text.removal.kept
   const leaves = text.removal.leaves
@@ -252,6 +266,15 @@ export function removalWarning(
         : text.removal.stayingMany(staying.length)
 
   return [leaves, alsoGoing, alsoStaying, kept].filter((part) => part !== '').join(' ')
+}
+
+/**
+ * Whether she follows it. One she saved has no assignment, so removing it takes nothing
+ * from her schedule — and her routines only name programmes she follows, so which ones
+ * are left without any cannot be told and none of them goes (TECH-429).
+ */
+export function isFollowed(program: MyProgram | SavedProgram): program is MyProgram {
+  return 'assignment_id' in program
 }
 
 /**

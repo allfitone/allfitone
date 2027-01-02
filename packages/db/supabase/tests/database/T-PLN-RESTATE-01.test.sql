@@ -8,7 +8,7 @@
 -- Monday and B on Wednesday; `A2` is a second version of A; «1A/1B» is a cycle of two weeks.
 begin;
 
-select plan(12);
+select plan(15);
 
 insert into identity.people (id, given_name, family_name)
 values ('019efa00-0000-7000-8000-000000000001', 'Quien', 'Edita');
@@ -185,6 +185,37 @@ from (values
    'a cycle of two weeks is edited in the week it is in')
 ) as edit(place, before, attempts, after, weeks, expected, says)
 order by edit.place;
+
+-- ---------------------------------------------------------------------------
+-- A programme taken twice: the run that ended is over, whatever comes first in her order
+-- ---------------------------------------------------------------------------
+
+select (planning.create_my_program(access_control.person(), 'Otra vuelta',
+  gen_random_uuid(), extensions.uuid_generate_v7(), decode(repeat('0d', 32), 'hex'))).program->>'id' as twice \gset
+select pg_temp.publish_program(:'twice'::uuid, 'Otra vuelta', '1A 3B', null) as first_version \gset
+
+insert into planning.program_assignments (id, person_id, program_version_id, lifecycle, starts_on, timezone, display_order)
+values ('019efa00-0000-7000-8000-0000000000e1', access_control.person(), :'first_version'::uuid, 'ended',
+        current_date - 70, 'America/Bogota', 1);
+
+create function pg_temp.edit_twice(p_title text, p_program uuid) returns uuid language sql as $fn$
+  select planning.restate_my_program_assignment(access_control.person(),
+    pg_temp.publish_program(p_program, p_title, '1A 3B 5C', null),
+    gen_random_uuid(), extensions.uuid_generate_v7(), decode(repeat('0e', 32), 'hex'))
+$fn$;
+
+select is(pg_temp.edit_twice('Sin seguirlo', :'twice'::uuid), null,
+  'T-PLN-RESTATE-13 a programme she no longer follows has no agenda to move');
+select is(
+  (select count(*)::integer from planning.planned_sessions
+   where assignment_id = '019efa00-0000-7000-8000-0000000000e1'),
+  0, 'T-PLN-RESTATE-14 and the run that ended is asked for nothing again');
+
+insert into planning.program_assignments (id, person_id, program_version_id, lifecycle, starts_on, timezone, display_order)
+values ('019efa00-0000-7000-8000-0000000000e2', access_control.person(), :'first_version'::uuid, 'personal',
+        current_date, 'America/Bogota', 2);
+select is(pg_temp.edit_twice('Editado', :'twice'::uuid), '019efa00-0000-7000-8000-0000000000e2'::uuid,
+  'T-PLN-RESTATE-15 repeated, the edit goes to the run in course and not to the one that ended');
 
 select * from finish();
 rollback;

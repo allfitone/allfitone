@@ -20877,6 +20877,23 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
       },
     },
   },
+  SpaceProgramPublication: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      start: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Whether publishing also starts it, when the person does not follow it yet. An agenda already on it moves to the new version either way.',
+      },
+      replaces_assignment_id: {
+        $ref: '#/components/schemas/UuidV7',
+        description:
+          "The assignment of the person's own programme this one takes the place of. Only with `start`, and only used when publishing starts it.",
+      },
+    },
+  },
   SpaceProgramRemoval: {
     type: 'object',
     additionalProperties: false,
@@ -21642,6 +21659,72 @@ export const allfitV1ContractSchemas: Record<string, unknown> = {
         ],
         description:
           "Load moved, always in kilograms. **The database converts**, joining `load_unit_code` to the catalogue's canonical factor, so a session logged in pounds and one logged in kilos add up. Null for a routine that is not strength work: there is no tonnage to report, and zero would invent one.",
+      },
+    },
+  },
+  SpaceSavedProgram: {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'program_id',
+      'program_version_id',
+      'title',
+      'weeks',
+      'days_per_week',
+      'editable',
+      'cover_url',
+    ],
+    properties: {
+      program_id: {
+        $ref: '#/components/schemas/UuidV7',
+      },
+      program_version_id: {
+        oneOf: [
+          {
+            $ref: '#/components/schemas/UuidV7',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description:
+          'The last version published, which is the one to take. Null for a draft that was never published: there is nothing to take yet, only to keep writing.',
+      },
+      title: {
+        type: 'string',
+      },
+      weeks: {
+        oneOf: [
+          {
+            type: 'integer',
+            minimum: 1,
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'How long it lasts. Null when it has no end date, or no session yet.',
+      },
+      days_per_week: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Zero only for a draft whose week is still empty.',
+      },
+      editable: {
+        type: 'boolean',
+        description: 'Whether the editor can open it, by the same rule as `SpaceMyProgram`.',
+      },
+      cover_url: {
+        oneOf: [
+          {
+            type: 'string',
+            format: 'uri',
+          },
+          {
+            type: 'null',
+          },
+        ],
+        description: 'Where its artwork is served from. Null for one that has none.',
       },
     },
   },

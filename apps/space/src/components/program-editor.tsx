@@ -14,6 +14,10 @@
  * The notice at the bottom is the promise `PR-1` makes in its own words: editing this
  * does not touch anybody who already started it. That is not a hope about the code —
  * `self_assign_program` forks the version, so a later version is a different object.
+ *
+ * **Saving a new one starts it, so it asks like taking one does** (TECH-429). A full plan
+ * is said before she builds the week, and whatever she answers, or the plan refuses, the
+ * draft is already saved. Saving an edit starts nothing and never asks.
  */
 
 import { Button } from '@allfitone/react-native/button'
@@ -36,6 +40,9 @@ import { ApiError } from '../../src/client'
 import { RoutineMark } from './routine-mark'
 import { createSpaceContentFlow } from '../client/content-transport'
 import { forgetPublishedRoutine, takePublishedRoutine } from '../client/routine-handoff'
+import { limitOf } from '../client/plan'
+import { canFollowBoth, programmeInTheWay } from '../client/programme-change'
+import type { MyProgram } from '../client/programs'
 import { createQueue } from '../client/queue'
 import { saveFailure } from '../client/save-failure'
 import { deviceTimezone } from '../client/timezone'
@@ -54,9 +61,11 @@ import {
 import { routineOfVersion } from '../client/library'
 import { ScreenHeader } from './screen-header'
 import { readMuscleTerms } from '../client/exercise-library'
-import { DayRoutinesBody, FirstRoutineBody } from './program-sheets'
+import { DayRoutinesBody, FirstRoutineBody, ProgrammeChangeBody } from './program-sheets'
 import { useText } from '../i18n/use-text'
 import { RetryAlert } from './retry-alert'
+import { usePlan } from './upgrade-sheet'
+import { useProgrammeChange } from './use-programme-change'
 import { useRetry } from './use-retry'
 
 /** El lado del azulejo mediano del sistema de diseño. El arte dibuja dentro de él. */
@@ -454,25 +463,36 @@ export function ProgramEditor({
     schedule(title, week, next)
   }
 
-  const publish = async () => {
-    if (!publishable) return
+  const publish = async (replaced: MyProgram | undefined) => {
+    if (!identity.current) return
+    setFailure(undefined)
+    // The server decides what publishing does to the agenda: one already on it moves onto
+    // the new version, and a new programme starts today. Taking it from here as well is
+    // what left an edit with two assignments, the empty one in front.
+    await flow.publishProgram(identity.current, deviceTimezone(), {
+      start: !editing,
+      ...(replaced ? { replaces_assignment_id: replaced.assignment_id } : {}),
+    })
+    // To Entrenamiento, where the programme just published is now the week in front.
+    askForWeek()
+    router.dismissTo('/train')
+  }
+
+  const unpublished = (cause: unknown) => setFailure(saveFailure(cause, text.training.save))
+
+  const change = useProgrammeChange({ start: publish, failed: unpublished })
+  const features = usePlan()
+  const inTheWay = editing ? undefined : programmeInTheWay(change.mine ?? [])
+  const planFull = inTheWay !== undefined && !canFollowBoth(change.mine ?? [], features)
+
+  const save = async () => {
+    if (!publishable || change.busy) return
     if (pending.current) clearTimeout(pending.current)
-    try {
-      // Stay put when the draft did not land. Leaving took the failure message with it,
-      // so a save that never happened looked exactly like one that did.
-      const stored = await persist(title, week, weeks)
-      if (!stored || !identity.current) return
-      // Publishing leaves this programme followed, and the server decides how: the
-      // agenda already on it moves onto the new version, or it is taken from today.
-      // Taking it from here as well is what left an edit with two assignments, the
-      // empty one in front, and both tabs reading a progress that never moved.
-      await flow.publishProgram(identity.current, deviceTimezone())
-      // To Entrenamiento, where the programme just published is now the week in front.
-      askForWeek()
-      router.dismissTo('/train')
-    } catch (cause: unknown) {
-      setFailure(saveFailure(cause, text.training.save))
-    }
+    // Stay put when the draft did not land. Leaving took the failure message with it,
+    // so a save that never happened looked exactly like one that did.
+    if (!(await persist(title, week, weeks))) return
+    if (editing) await publish(undefined).catch(unpublished)
+    else await change.ask()
   }
 
   /**
@@ -503,7 +523,8 @@ export function ProgramEditor({
 
   const subtitle = () => {
     if (saving) return words.status.saving
-    if (failure) return words.status.unsaved
+    // A new one the plan refused is saved all the same, as the draft it still is.
+    if (failure && (editing || !saved)) return words.status.unsaved
     // «Draft» would be a lie on a programme that is published and deliberately
     // not being written to until the tick.
     if (editing) return saved ? words.status.published : words.status.changed
@@ -538,6 +559,8 @@ export function ProgramEditor({
    * miente sobre un contenido que aún no existe.
    */
 
+  // A day opened over a question that is still leaving is the day.
+  const asked = choosing === undefined ? change.leaving : undefined
   const chosenDay = choosing === undefined ? undefined : words.days[choosing - 1]
 
   return (
@@ -587,6 +610,13 @@ export function ProgramEditor({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Before the week, because it is what she would want to know before building it. */}
+        {planFull ? (
+          <Note size="md" boxed>
+            {words.planFull(limitOf(features, 'active_personal_programs') ?? 1, inTheWay.title)}
+          </Note>
+        ) : null}
+
         <DurationCard weeks={weeks} onChange={repeat} />
 
         <View style={styles.section}>
@@ -705,7 +735,13 @@ export function ProgramEditor({
           but «Listo» on a screen that has been saving a draft all along says nothing
           about the one press that turns it into weeks of training. */}
       <View style={styles.anchor}>
-        <Button label={words.save} icon="check" disabled={!publishable} onPress={publish} />
+        <Button
+          label={words.save}
+          icon="check"
+          loading={change.busy}
+          disabled={!publishable}
+          onPress={() => void save()}
+        />
       </View>
 
       {/* One sheet, not two. A `Sheet` is a real `Modal` that stays mounted through its
@@ -713,25 +749,46 @@ export function ProgramEditor({
           still dismissing — which iOS refuses, leaving nothing on screen and an
           invisible layer eating every touch. */}
       <Sheet
-        visible={choosing !== undefined || discarding || leaving}
+        visible={choosing !== undefined || discarding || leaving || change.asking}
         // Los dos cuerpos del día lo llevan dentro, debajo del chip.
         hideTitle={choosing !== undefined}
         onDismiss={() => {
           setChoosing(undefined)
           setDiscarding(false)
           setLeaving(false)
+          if (change.asking) change.cancel()
         }}
         title={
-          discarding
-            ? text.training.routine.sheets.discarding
-            : leaving
-              ? words.keepTitle
-              : chosenDay
-                ? words.whatOn(chosenDay.name)
-                : words.whatOnThatDay
+          asked
+            ? text.training.change.title
+            : discarding
+              ? text.training.routine.sheets.discarding
+              : leaving
+                ? words.keepTitle
+                : chosenDay
+                  ? words.whatOn(chosenDay.name)
+                  : words.whatOnThatDay
         }
       >
-        {leaving ? (
+        {asked ? (
+          <ProgrammeChangeBody
+            leaving={asked}
+            entering={{
+              title: title.trim(),
+              caption: programLoad(
+                weeks,
+                { daysPerWeek: summary.daysPerWeek, sessions: null },
+                text.training.load,
+              ),
+              // Nothing published has a cover yet.
+              coverUrl: null,
+            }}
+            room={canFollowBoth(change.mine ?? [asked], features)}
+            onChange={() => change.answer(asked)}
+            onBoth={() => change.answer(undefined)}
+            onCancel={change.cancel}
+          />
+        ) : leaving ? (
           <View style={styles.sheetBody}>
             <Text role="body" size="md" color="secondary">
               {words.leaving}

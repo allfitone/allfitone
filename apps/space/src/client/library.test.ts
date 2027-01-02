@@ -20,6 +20,7 @@ import {
   routineOfVersion,
   routinesLostWith,
   routinesNamed,
+  savedApart,
   shelfOf,
   showsOlderVersion,
   whereUsed,
@@ -27,7 +28,7 @@ import {
 } from './library'
 import { textFor } from '../i18n'
 import type { MyRoutine } from './content'
-import type { MyProgram } from './programs'
+import type { MyProgram, SavedProgram } from './programs'
 
 const es = textFor('es').training.library
 const en = textFor('en').training.library
@@ -48,6 +49,19 @@ function routine(overrides: Partial<MyRoutine> = {}): MyRoutine {
     exercise_count: 3,
     set_count: 13,
     has_unpublished_changes: false,
+    ...overrides,
+  }
+}
+
+function saved(overrides: Partial<SavedProgram> = {}): SavedProgram {
+  return {
+    program_id: 'p1',
+    program_version_id: 'pv1',
+    title: 'Torso y pierna',
+    weeks: 8,
+    days_per_week: 4,
+    editable: true,
+    cover_url: null,
     ...overrides,
   }
 }
@@ -114,6 +128,14 @@ describe('whereUsed', () => {
 
   test('says so out loud when a routine is in none, rather than leaving a hole', () => {
     expect(whereUsed(routine(), es)).toEqual({ text: 'Sin programa', loose: true })
+  })
+})
+
+describe('savedApart', () => {
+  test('T-SPC-UNIT-1077 a programme is followed or saved, never both while one list is old', () => {
+    const draft = saved({ program_id: 'p2', program_version_id: null })
+    expect(savedApart([saved(), draft], [program()])).toEqual([draft])
+    expect(savedApart([saved(), draft], [])).toEqual([saved(), draft])
   })
 })
 
@@ -291,6 +313,12 @@ describe('eliminar un programa', () => {
   test('sin rutinas propias dice lo que se va y lo que se queda', () => {
     expect(removalWarning(mine, [], es)).toBe(
       'Se va de tu biblioteca y de tu agenda. Lo que ya entrenaste se conserva.',
+    )
+  })
+
+  test('T-SPC-UNIT-1076 one she does not follow takes nothing from her schedule, and no routine', () => {
+    expect(removalWarning(saved(), [inside('Empujar', [here])], es)).toBe(
+      'Se va de tu biblioteca. Sus rutinas se quedan. Lo que ya entrenaste se conserva.',
     )
   })
 

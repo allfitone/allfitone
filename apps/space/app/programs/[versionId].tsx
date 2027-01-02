@@ -52,7 +52,6 @@ import { Sheet } from '@allfitone/react-native/sheet'
 import { Switch } from '@allfitone/react-native/switch'
 import { Text } from '@allfitone/react-native/text'
 import { useTheme } from '@allfitone/react-native/theme'
-import { semanticMotion } from '@allfitone/react-native/tokens'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -64,11 +63,7 @@ import { ApiError } from '../../src/client'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { deviceTimezone } from '../../src/client/timezone'
 import { askForWeek } from '../../src/client/train-visit'
-import {
-  canFollowBoth,
-  isProgrammeLimit,
-  programmeInTheWay,
-} from '../../src/client/programme-change'
+import { canFollowBoth } from '../../src/client/programme-change'
 import type { MyProgram, ProgramDetail } from '../../src/client/programs'
 import {
   programEyebrow,
@@ -88,7 +83,8 @@ import { createSpaceNutritionFlow } from '../../src/client/nutrition-transport'
 import { programNutritionCopy, replacesGoal } from '../../src/client/program-nutrition'
 import { ProgramNutritionCard } from '../../src/components/program-nutrition-card'
 import { ProgrammeChangeBody } from '../../src/components/program-sheets'
-import { refusedFeature, usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
+import { usePlan, useUpgradeSheet } from '../../src/components/upgrade-sheet'
+import { useProgrammeChange } from '../../src/components/use-programme-change'
 import { useLocale, useText } from '../../src/i18n/use-text'
 import { useUnits } from '../../src/units/use-units'
 
@@ -119,10 +115,6 @@ export default function ProgramVersion() {
   const [openDay, setOpenDay] = useState(0)
   /** La demostración de cada movimiento, por identificador. Del catálogo, no del programa. */
   const [previews, setPreviews] = useState<ReadonlyMap<string, string | null>>(new Map())
-  const [choosing, setChoosing] = useState(false)
-  /** Her programmes, which say whether this one is over and which one it would replace. */
-  const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
-  const [leaving, setLeaving] = useState<MyProgram | undefined>(undefined)
   const [adoptNutrition, setAdoptNutrition] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [failure, setFailure] = useState<'expired' | 'read' | 'gone' | 'choose' | undefined>(
@@ -140,11 +132,6 @@ export default function ProgramVersion() {
         if (!active) return
         setPreviews(new Map(library.movements.map((one) => [one.id, one.demo_url])))
       })
-      .catch(() => undefined)
-
-    void flow
-      .readMyPrograms()
-      .then((list) => active && setMine(list))
       .catch(() => undefined)
 
     flow
@@ -170,61 +157,35 @@ export default function ProgramVersion() {
   const features = usePlan()
   const upgrade = useUpgradeSheet(features)
 
-  const readMine = async (): Promise<readonly MyProgram[]> => {
-    const list = await flow.readMyPrograms().catch(() => undefined)
-    if (list) setMine(list)
-    return list ?? []
-  }
-
-  const press = async () => {
-    setChoosing(true)
-    const other = programmeInTheWay(mine ?? (await readMine()))
-    setChoosing(false)
-    if (other) setLeaving(other)
-    else await take()
-  }
-
-  /** After the sheet has left: iOS leaves a closing modal over the one that follows it. */
-  const answer = (replaced: MyProgram | undefined) => {
-    setLeaving(undefined)
-    setTimeout(() => void take(replaced), semanticMotion.exit.duration + 60)
-  }
-
-  const take = async (replaced?: MyProgram) => {
+  const take = async (replaced: MyProgram | undefined) => {
     if (!detail) return
-    setChoosing(true)
     setFailure(undefined)
-    try {
-      await flow.choose({
-        program_version_id: detail.program_version_id,
-        timezone: deviceTimezone(),
-        adopt_nutrition: detail.nutrition !== null && adoptNutrition,
-        ...(replaced ? { replaces_assignment_id: replaced.assignment_id } : {}),
-      })
-      askForWeek()
-      router.dismissTo('/train')
-    } catch (cause: unknown) {
-      // The place was taken meanwhile: the question answers it, and Pro does not.
-      const limited = isProgrammeLimit(refusedFeature(cause))
-      const other = limited ? programmeInTheWay(await readMine()) : undefined
-      if (other) {
-        setLeaving(other)
-        return
-      }
-      if (upgrade.handled(cause)) return
-      // Taken meanwhile, from another screen: the footer says so instead of an error.
-      if (cause instanceof ApiError && cause.failure === 'conflict') {
-        setDetail({ ...detail, in_force: true })
-      } else if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
-        setSessionExpired(true)
-        setFailure('expired')
-      } else {
-        setFailure('choose')
-      }
-    } finally {
-      setChoosing(false)
+    await flow.choose({
+      program_version_id: detail.program_version_id,
+      timezone: deviceTimezone(),
+      adopt_nutrition: detail.nutrition !== null && adoptNutrition,
+      ...(replaced ? { replaces_assignment_id: replaced.assignment_id } : {}),
+    })
+    askForWeek()
+    router.dismissTo('/train')
+  }
+
+  const notTaken = (cause: unknown) => {
+    if (upgrade.handled(cause)) return
+    // Taken meanwhile, from another screen: the footer says so instead of an error.
+    if (cause instanceof ApiError && cause.failure === 'conflict') {
+      setDetail((current) => current && { ...current, in_force: true })
+    } else if (cause instanceof ApiError && cause.failure === 'unauthenticated') {
+      setSessionExpired(true)
+      setFailure('expired')
+    } else {
+      setFailure('choose')
     }
   }
+
+  // Her programmes also say whether this one is over, which is what «Repetir» is for.
+  const change = useProgrammeChange({ start: take, failed: notTaken })
+  const { leaving, mine } = change
 
   const nutrition = detail?.nutrition
     ? programNutritionCopy(detail.nutrition, detail.days_per_week, locale, text.training.nutrition)
@@ -473,9 +434,9 @@ export default function ProgramVersion() {
             <Button
               label={over ? words.repeat : words.take}
               icon="check"
-              loading={choosing}
+              loading={change.busy}
               disabled={sessionExpired}
-              onPress={() => void press()}
+              onPress={() => void change.ask()}
             />
           )}
           <Text role="body" size="sm" color="muted" align="center">
@@ -483,11 +444,7 @@ export default function ProgramVersion() {
           </Text>
         </View>
       ) : null}
-      <Sheet
-        visible={leaving !== undefined}
-        onDismiss={() => setLeaving(undefined)}
-        title={text.training.change.title}
-      >
+      <Sheet visible={change.asking} onDismiss={change.cancel} title={text.training.change.title}>
         {leaving && detail ? (
           <ProgrammeChangeBody
             leaving={leaving}
@@ -502,9 +459,9 @@ export default function ProgramVersion() {
               coverUrl: detail.cover_url,
             }}
             room={canFollowBoth(mine ?? [leaving], features)}
-            onChange={() => answer(leaving)}
-            onBoth={() => answer(undefined)}
-            onCancel={() => setLeaving(undefined)}
+            onChange={() => change.answer(leaving)}
+            onBoth={() => change.answer(undefined)}
+            onCancel={change.cancel}
           />
         ) : null}
       </Sheet>

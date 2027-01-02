@@ -29,8 +29,8 @@ import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import type { MyRoutine } from '../client/content'
-import type { MyProgram } from '../client/programs'
-import { removalWarning, routinesNamed } from '../client/library'
+import type { MyProgram, SavedProgram } from '../client/programs'
+import { isFollowed, routinesNamed } from '../client/library'
 import type { EnteringProgramme } from '../client/programme-change'
 import { useText } from '../i18n/use-text'
 import { ActionRow } from './action-row'
@@ -82,7 +82,7 @@ export function ProgramMenuBody({
   onDuplicate,
   onRemove,
 }: {
-  readonly program: MyProgram
+  readonly program: MyProgram | SavedProgram
   readonly onEdit: () => void
   readonly onDuplicate: () => void
   readonly onRemove: () => void
@@ -109,7 +109,7 @@ export function ProgramMenuBody({
       <ActionRow
         icon="remove"
         name={words.removeProgram}
-        detail={words.removeProgramDetail}
+        detail={isFollowed(program) ? words.removeProgramDetail : words.removeSavedDetail}
         danger
         onPress={onRemove}
       />
@@ -118,15 +118,13 @@ export function ProgramMenuBody({
 }
 
 export function ProgramRemovalBody({
-  program,
-  routines,
+  warning,
   removing,
   onConfirm,
   onCancel,
 }: {
-  readonly program: MyProgram
-  /** Las de la persona, para poder decir cuáles se van y cuáles se quedan. */
-  readonly routines: readonly MyRoutine[]
+  /** What goes with it and what stays, already worded. */
+  readonly warning: string
   readonly removing: boolean
   readonly onConfirm: () => void
   readonly onCancel: () => void
@@ -135,7 +133,7 @@ export function ProgramRemovalBody({
   return (
     <View style={styles.actions}>
       <Text role="body" size="md" color="muted">
-        {removalWarning(program, routines, text.training.library)}
+        {warning}
       </Text>
       {/* Rojo con el verbo exacto, y debajo «Cancelar» en gris: la hoja de confirmar
           es la misma en toda la app. */}
@@ -201,7 +199,7 @@ export function ProgrammeChangeBody({
 }
 
 /** A programme's cover in a row, or a glyph for one that has none. */
-function ProgrammePicture({ coverUrl }: { readonly coverUrl: string | null }) {
+export function ProgrammePicture({ coverUrl }: { readonly coverUrl: string | null }) {
   const theme = useTheme()
   if (coverUrl === null) {
     return (

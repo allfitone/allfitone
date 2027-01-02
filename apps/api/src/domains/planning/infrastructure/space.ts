@@ -22,6 +22,7 @@ import type {
   SessionTemplateDraft,
   SessionTemplateVersion,
   StoredMyProgram,
+  StoredSavedProgram,
   ProgramCover,
   StoredMyRoutine,
   WeekPlan,
@@ -202,6 +203,16 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         return rows.map(myProgram)
       }),
 
+    readMySavedPrograms: (input) =>
+      transact(
+        sql,
+        input.personId,
+        input.requestId,
+        (transaction) => transaction<StoredSavedProgram[]>`
+          select * from planning.read_my_saved_programs(${input.personId}::uuid)
+        `,
+      ),
+
     readMyContent: (input) =>
       transact(sql, input.personId, input.requestId, async (transaction) => {
         const [row] = await transaction<{ mine: readonly StoredMyRoutine[] }[]>`
@@ -353,21 +364,14 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
       }),
 
     /**
-     * Answers nothing on purpose. The command is a consequence of publishing, not a
-     * request of its own, and a programme somebody wrote and never took has no agenda
-     * to restate — that is a no-op, not a failure.
+     * Publishing, moving her agenda onto it and starting it are one transaction. In three,
+     * a plan that refused the last one left a programme published that nothing listed
+     * (TECH-429); in one, the refusal leaves the draft exactly as it was.
+     *
+     * **Which of the two happens is decided here and not by the client.** Only the restate
+     * knows whether an agenda was there to move: a client that took the programme after
+     * every publication left an edit with two assignments, the empty one in front.
      */
-    restateMyProgramAssignment: (input) =>
-      command(sql, input.personId, async (transaction) => {
-        const [row] = await transaction<{ assignment: string | null }[]>`
-          select planning.restate_my_program_assignment(
-            ${input.personId}::uuid, ${input.programVersionId}::uuid,
-            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
-          ) as assignment
-        `
-        return row?.assignment ?? null
-      }),
-
     publishMyProgram: (input) =>
       command(sql, input.personId, async (transaction) => {
         const [row] = await transaction<{ version: ProgramVersion }[]>`
@@ -376,7 +380,19 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
             ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
           )
         `
-        return answered(row?.version, 'publish the program')
+        const version = answered(row?.version, 'publish the program')
+        // One key for the three: receipts are per operation, so a retry repeats none of them.
+        const [moved] = await transaction<{ assignment: string | null }[]>`
+          select planning.restate_my_program_assignment(
+            ${input.personId}::uuid, ${version.id}::uuid,
+            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash}
+          ) as assignment
+        `
+        if (input.start && !moved?.assignment) {
+          // A programme of her own has no reference goal to adopt.
+          await take(transaction, { ...input, programVersionId: version.id, adoptNutrition: false })
+        }
+        return version
       }),
 
     setMyProgramCover: (input) =>
@@ -428,19 +444,7 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
 
     selfAssignProgram: (input) =>
       transact(sql, input.personId, '', async (transaction) => {
-        // Named only when something is replaced: a database one migration behind has no such
-        // argument, and taking a programme must keep working against it.
-        const replaces = input.replacesAssignmentId
-          ? transaction`, ${input.replacesAssignmentId}::uuid`
-          : transaction``
-        const [chosen] = await transaction<{ assignment_id: string }[]>`
-          select planning.self_assign_program(
-            ${input.personId}::uuid, ${input.programVersionId}::uuid, ${input.timezone},
-            ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash},
-            ${input.adoptNutrition}${replaces}
-          ) as assignment_id
-        `
-        if (!chosen) throw new Error('PostgreSQL did not assign the program')
+        await take(transaction, input)
 
         // Read back in the same transaction: the answer has to describe the calendar
         // that was just written, and a replay has to describe the one that already was.
@@ -451,6 +455,26 @@ export function createSpacePlanningDatabase(): SpacePlanningDatabase {
         return assignment(row)
       }),
   }
+}
+
+/** Starts a programme from today, in place of another when one is named. */
+async function take(
+  transaction: postgres.TransactionSql,
+  input: Parameters<SpacePlanningDatabase['selfAssignProgram']>[0],
+): Promise<void> {
+  // Named only when something is replaced: a database one migration behind has no such
+  // argument, and taking a programme must keep working against it.
+  const replaces = input.replacesAssignmentId
+    ? transaction`, ${input.replacesAssignmentId}::uuid`
+    : transaction``
+  const [chosen] = await transaction<{ assignment_id: string }[]>`
+    select planning.self_assign_program(
+      ${input.personId}::uuid, ${input.programVersionId}::uuid, ${input.timezone},
+      ${input.idempotencyKey}::uuid, ${input.commandId}::uuid, ${input.requestHash},
+      ${input.adoptNutrition}${replaces}
+    ) as assignment_id
+  `
+  if (!chosen) throw new Error('PostgreSQL did not assign the program')
 }
 
 function myProgram(row: MyProgramRow): StoredMyProgram {

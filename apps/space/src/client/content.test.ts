@@ -20,6 +20,7 @@ import {
   summarizeBaseWeek,
   weeksLabel,
   type ContentTransport,
+  type ProgramPublication,
 } from './content'
 import { textFor } from '../i18n'
 
@@ -38,6 +39,7 @@ function harness(overrides: Partial<ContentTransport> = {}) {
     programId?: string
     withRoutines?: boolean
     versions?: readonly string[]
+    publication?: ProgramPublication
   }[] = []
   let issued = 0
   const command = () => ({
@@ -90,8 +92,8 @@ function harness(overrides: Partial<ContentTransport> = {}) {
       sent.push({ command: headers.idempotencyKey, etag, versions })
       return draft('program-etag-2')
     },
-    publishProgram: async (headers, _id, etag, timezone) => {
-      sent.push({ command: headers.idempotencyKey, etag, timezone })
+    publishProgram: async (headers, _id, etag, timezone, publication) => {
+      sent.push({ command: headers.idempotencyKey, etag, timezone, publication })
       return { id: VERSION_ID } as never
     },
     ...overrides,
@@ -162,7 +164,7 @@ describe('the etag travels from one save to the next', () => {
     await flow.createProgram('Mi programa')
 
     await flow.saveProgramDraft(PROGRAM_ID, content)
-    await flow.publishProgram(PROGRAM_ID, 'America/Bogota')
+    await flow.publishProgram(PROGRAM_ID, 'America/Bogota', { start: true })
 
     expect(sent.at(-1)?.etag).toBe('program-etag-2')
   })
@@ -171,9 +173,31 @@ describe('the etag travels from one save to the next', () => {
     const { flow, sent } = harness()
     await flow.createProgram('Mi programa')
 
-    await flow.publishProgram(PROGRAM_ID, 'America/Bogota')
+    await flow.publishProgram(PROGRAM_ID, 'America/Bogota', { start: true })
 
     expect(sent.at(-1)?.timezone).toBe('America/Bogota')
+  })
+
+  test('T-SPC-UNIT-1075 publishing in place of another is not a retry of publishing beside it', async () => {
+    const tried: { key: string; publication: unknown }[] = []
+    const { flow } = harness({
+      publishProgram: async (headers, _id, _etag, _timezone, publication) => {
+        tried.push({ key: headers.idempotencyKey, publication })
+        throw new Error('refused')
+      },
+    })
+    await flow.createProgram('Mi programa')
+    const publish = (publication: ProgramPublication) =>
+      flow.publishProgram(PROGRAM_ID, 'America/Bogota', publication).catch(() => undefined)
+
+    await publish({ start: true })
+    await publish({ start: true })
+    await publish({ start: true, replaces_assignment_id: 'leaving' })
+
+    const [first, again, instead] = tried
+    expect(again?.key).toBe(first?.key as string)
+    expect(instead?.key).not.toBe(first?.key as string)
+    expect(instead?.publication).toEqual({ start: true, replaces_assignment_id: 'leaving' })
   })
 })
 
@@ -487,7 +511,13 @@ describe('a routine edited while a programme holds it (TECH-423)', () => {
 
     expect(sent).toEqual([
       { command: 'key-1', etag: 'opened-etag', versions: ['push-3', 'pull-1'] },
-      { command: 'key-2', etag: 'program-etag-2', timezone: 'America/Bogota' },
+      {
+        command: 'key-2',
+        etag: 'program-etag-2',
+        timezone: 'America/Bogota',
+        // A routine changed inside a programme she left must not start it again.
+        publication: { start: false },
+      },
     ])
   })
 

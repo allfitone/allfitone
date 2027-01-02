@@ -11,7 +11,8 @@
  * in the week can be recovered.
  *
  * **The order is how close each thing is to training now**: the week, training off any
- * plan, how the week goes, the programme it comes from, her other ones, the catalogue.
+ * plan, how the week goes, the programme it comes from, her other ones, the ones she
+ * wrote and is not following, the catalogue.
  *
  * **Two halves behind one control.** «Rutinas» was a link that opened a new routine — it
  * promised a view and did something else. It is the other half of this screen, with its
@@ -54,14 +55,18 @@ import { createSpaceContentFlow } from '../../src/client/content-transport'
 import { createSpaceProgramFlow } from '../../src/client/programs-transport'
 import { readMuscleTerms } from '../../src/client/exercise-library'
 import type { MuscleTerm, MyRoutine } from '../../src/client/content'
-import type { MyProgram } from '../../src/client/programs'
+import { programLoad } from '../../src/client/content'
+import type { MyProgram, SavedProgram } from '../../src/client/programs'
 import {
   discardWarning,
   emptyReason,
   filteredRoutines,
+  isFollowed,
   programCaption,
+  removalWarning,
   routineCounts,
   routineFigures,
+  savedApart,
   shelfOf,
   whereUsed,
   type RoutineFilter,
@@ -75,7 +80,11 @@ import { DoneLine, NextLine, RestLine, WeekSummary } from '../../src/components/
 import { InProgressBar, SESSION_BAR } from '../../src/components/in-progress-bar'
 import { OfferRow } from '../../src/components/offer-row'
 import { RoutineMark } from '../../src/components/routine-mark'
-import { ProgramMenuBody, ProgramRemovalBody } from '../../src/components/program-sheets'
+import {
+  ProgramMenuBody,
+  ProgrammePicture,
+  ProgramRemovalBody,
+} from '../../src/components/program-sheets'
 import { RetryAlert } from '../../src/components/retry-alert'
 import { useSessionEnded } from '../../src/components/session-ended-frame'
 import { CardLoading, ListLoading, TrainLoading } from '../../src/components/loading-shapes'
@@ -94,8 +103,8 @@ import { useUnits } from '../../src/units/use-units'
  */
 type Sheeted =
   | { kind: 'routine'; routine: MyRoutine }
-  | { kind: 'program'; program: MyProgram }
-  | { kind: 'removing'; program: MyProgram }
+  | { kind: 'program'; program: MyProgram | SavedProgram }
+  | { kind: 'removing'; program: MyProgram | SavedProgram }
   | { kind: 'removingRoutine'; routine: MyRoutine }
 
 type Segment = 'programs' | 'routines'
@@ -134,6 +143,8 @@ export default function Train() {
   // Undefined until read: «nothing yet» and «nothing there» must not look alike (TECH-395).
   const [mine, setMine] = useState<readonly MyProgram[] | undefined>(undefined)
   const [mineFailed, setMineFailed] = useState(false)
+  /** The ones she wrote and does not follow. A failed read says nothing: it is an extra. */
+  const [saved, setSaved] = useState<readonly SavedProgram[]>([])
   const [muscles, setMuscles] = useState<readonly MuscleTerm[] | undefined>(undefined)
   /**
    * Qué está enseñando la única hoja de esta pantalla.
@@ -159,6 +170,10 @@ export default function Train() {
         setMineFailed(false)
       })
       .catch(() => setMineFailed(true))
+    programs
+      .readSavedPrograms()
+      .then((list) => setSaved((held) => keepIfSame(held, list)))
+      .catch(() => undefined)
     // The muscles alone and not the whole library, whose pages cost seconds (TECH-394).
     readMuscleTerms(content)
       .then(setMuscles)
@@ -180,6 +195,7 @@ export default function Train() {
 
   const programmes = mine ?? []
   const { current, startsOn, others } = shelfOf(programmes, plan?.assignment_id, date.iso)
+  const kept = savedApart(saved, programmes)
   const counts = routineCounts(routines ?? [])
   const shown = filteredRoutines(routines ?? [], filter)
   // Until the day answers nothing can say which programme is current: listing them all as
@@ -240,13 +256,15 @@ export default function Train() {
    * La fila se va de la lista al momento porque el servidor ya lo decidió: la asignación
    * termina, y esta pantalla se dibuja de las asignaciones. Lo entrenado no se toca.
    */
-  const remove = (program: MyProgram) => {
+  const remove = (program: MyProgram | SavedProgram) => {
+    const stays = (one: { readonly program_id: string }) => one.program_id !== program.program_id
     setRemoving(true)
     content
-      .removeProgram(program.program_id, true)
+      .removeProgram(program.program_id, isFollowed(program))
       .then(() => {
         setSheet(undefined)
-        setMine((held) => held?.filter((one) => one.program_id !== program.program_id))
+        setMine((held) => held?.filter(stays))
+        setSaved((held) => held.filter(stays))
         refresh()
       })
       .catch(() => setFailure(words.failure.remove))
@@ -260,7 +278,7 @@ export default function Train() {
    * escribe —con autoguardado y con la hoja de «¿guardas esto?» al salir— en vez de
    * editarse. Con el otro camino la X habría preguntado por unos cambios que nadie hizo.
    */
-  const duplicate = (program: MyProgram) => {
+  const duplicate = (program: MyProgram | SavedProgram) => {
     setSheet(undefined)
     content
       .duplicateProgram(program.program_id)
@@ -536,6 +554,53 @@ export default function Train() {
               </View>
             ) : null}
 
+            {placed && kept.length > 0 ? (
+              <View style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <Text role="control" size="lg">
+                    {words.savedPrograms}
+                  </Text>
+                  <Text role="control" size="sm" color="accent">
+                    {String(kept.length)}
+                  </Text>
+                </View>
+                <Text role="body" size="sm" color="muted">
+                  {words.savedNote}
+                </Text>
+                {kept.map((program) => (
+                  <ContentRow
+                    key={program.program_id}
+                    name={program.title}
+                    caption={programLoad(
+                      program.weeks,
+                      { daysPerWeek: program.days_per_week, sessions: null },
+                      text.training.load,
+                    )}
+                    preview={<ProgrammePicture coverUrl={program.cover_url} />}
+                    accessibilityLabel={words.openSaved(program.title)}
+                    // A draft has nothing to take yet, so it opens where it is written.
+                    onPress={() =>
+                      router.push(
+                        program.program_version_id === null
+                          ? `/programs/new?programId=${program.program_id}`
+                          : `/programs/${program.program_version_id}`,
+                      )
+                    }
+                    {...(program.program_version_id === null
+                      ? { note: words.savedDraft, noteTone: 'quiet' as const }
+                      : {
+                          trailing: {
+                            kind: 'action' as const,
+                            icon: 'more' as const,
+                            accessibilityLabel: words.more(program.title),
+                            onPress: () => setSheet({ kind: 'program', program }),
+                          },
+                        })}
+                  />
+                ))}
+              </View>
+            ) : null}
+
             {/* Always with a programme, and not only when there is none: taking another is
                 something people do with six already taken. Without one it is drawn above. */}
             {programme === 'assigned' ? (
@@ -693,8 +758,7 @@ export default function Train() {
 
         {sheet?.kind === 'removing' ? (
           <ProgramRemovalBody
-            program={sheet.program}
-            routines={routines ?? []}
+            warning={removalWarning(sheet.program, routines ?? [], libraryWords)}
             removing={removing}
             onConfirm={() => remove(sheet.program)}
             onCancel={() => setSheet({ kind: 'program', program: sheet.program })}

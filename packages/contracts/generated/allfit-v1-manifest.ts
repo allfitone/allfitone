@@ -1815,6 +1815,14 @@ export const allfitV1ContractManifest = {
     },
     {
       method: 'GET',
+      path: '/space/v1/programs/saved',
+      operationId: 'listMySavedPrograms',
+      allfitOperation: 'OP-PLN-038',
+      responses: ['200', '401', '403', '503'],
+      security: ['bearerAuth'],
+    },
+    {
+      method: 'GET',
       path: '/space/v1/programs/unpublished',
       operationId: 'readMyUnpublishedProgram',
       allfitOperation: 'OP-PLN-030',
