@@ -1633,13 +1633,15 @@ describe('what is said between two sets (OP-ITL-030, OP-ITL-031)', () => {
         return { replayed: kept.length > 1 }
       },
     })
-    const body = { tips: [lowered, record] }
+    const aim: SessionTip = { ...record, kind: 'aim', after_set: 0 }
+    const improved: SessionTip = { ...record, kind: 'improved', achieved_reps: 11 }
+    const body = { tips: [lowered, record, aim, improved] }
     assertMatchesContract('SessionTipList', body)
     const first = await send(app, 'PUT', PATH, json, body)
     expect([first.status, first.headers.get('idempotent-replay')]).toEqual([204, null])
     const second = await send(app, 'PUT', PATH, json, body)
     expect([second.status, second.headers.get('idempotent-replay')]).toEqual([204, 'true'])
-    expect(kept[0]).toEqual({ personId: PERSON, executionId: EXECUTION, tips: [lowered, record] })
+    expect(kept[0]).toEqual({ personId: PERSON, executionId: EXECUTION, tips: body.tips })
     expect((await send(app, 'PUT', PATH, json, { tips: [] })).status).toBe(204)
   })
 
@@ -1660,6 +1662,8 @@ describe('what is said between two sets (OP-ITL-030, OP-ITL-031)', () => {
       { ...lowered, kind: 'raise' },
       { ...lowered, kind: 'hold' },
       { ...lowered, kind: 'hold', suggested_load_value: null },
+      { ...lowered, kind: 'aim' },
+      { ...lowered, kind: 'improved', answer: null },
       { ...lowered, target_reps: 0 },
       { ...lowered, achieved_reps: -1 },
       { ...lowered, answer: 'maybe' },

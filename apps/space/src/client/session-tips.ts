@@ -1,6 +1,10 @@
 /**
- * What the assistant says between two sets (HU-SP-136, TECH-448): one sentence at most per
- * rest, and nothing when the set went as asked.
+ * What the assistant says before the first set and between two (HU-SP-136, TECH-448): one
+ * sentence at most per rest, and nothing when the set went as asked.
+ *
+ * **What to beat is said before the set, never after it.** After one there is only a load to
+ * change or the good news that it went better than last time. Saying then how close it was
+ * read as a reproach, and whoever did improve heard nothing (reported on 2027-01-02).
  *
  * **It is a rule and it runs here.** It has to arrive inside the rest and with no signal,
  * so no model and no request stand between the tick and the advice. What the phone cannot
@@ -54,8 +58,10 @@ export interface RestTaken {
 export interface Advice {
   readonly tip: SessionTip
   readonly exercise: string
-  /** `record`: the repetitions that beat it. `start`: those of last time. */
+  /** `start` and `aim`: the repetitions of last time. */
   readonly reps?: number
+  /** `improved`: what there was over last time. */
+  readonly more?: { readonly load: number } | { readonly reps: number }
   readonly restSeconds?: number
 }
 
@@ -84,14 +90,22 @@ export function adviceAfterSet(
     return undefined
   }
   const load = loadOf(set)
-  const next = nextWorking(exercise)
-  if (load === undefined || !next || !sameAsk(set, next, load)) return undefined
-
   const reps = typedReps(set.reps)
-  if (!(reps > 0)) return undefined
+  if (load === undefined || !(reps > 0)) return undefined
   const about = { exercise, load, reps, target: set.targetReps, reading }
+  return forNextSet(about, set, rest) ?? improved(about, set)
+}
+
+/** The load of the next set, when it asks the same as the one just done. */
+function forNextSet(
+  about: About,
+  set: WorkingSet,
+  rest: RestTaken | undefined,
+): Advice | undefined {
+  const next = nextWorking(about.exercise)
+  if (!next || !sameAsk(set, next, about.load)) return undefined
   const hard = (set.rpe ?? 0) >= HARD
-  const short = set.targetReps === undefined ? 0 : set.targetReps - reps
+  const short = set.targetReps === undefined ? 0 : set.targetReps - (about.reps ?? 0)
 
   if (short >= REPS_OFF) {
     return cutShort(rest) && !saidBefore(about, 'rest')
@@ -104,7 +118,21 @@ export function adviceAfterSet(
   }
   if (hard) return undefined
   const heavier = short <= -REPS_OFF ? raised(about, set) : undefined
-  return heavier === undefined ? nearRecord(about) : advice(about, 'raise', heavier)
+  return heavier === undefined ? undefined : advice(about, 'raise', heavier)
+}
+
+/** More than the set of last time beside it: the same load more times, or more of it no fewer. */
+function improved(about: About, set: WorkingSet): Advice | undefined {
+  const { exercise, reading, load, reps = 0 } = about
+  const before = lastTimeBeside(set, exercise, reading)
+  if (!before || heldBack(exercise, reading)) return undefined
+  const heavier = tidy(load - before.load)
+  const further = reps - before.reps
+  if (heavier < 0 || further < 0 || (heavier === 0 && further === 0)) return undefined
+  return {
+    ...advice(about, 'improved', null),
+    more: heavier > 0 ? { load: heavier } : { reps: further },
+  }
 }
 
 /** As an exercise opens, before its first set. */
@@ -113,7 +141,7 @@ export function adviceAtStart(
   now: number,
   reading: Reading,
 ): Advice | undefined {
-  const { context, unit, said } = reading
+  const { context, said } = reading
   const { movementId } = exercise
   if (!context.enabled || !movementId || exercise.sets.some((set) => set.done)) return undefined
   if (said.some((tip) => tip.movement_id === movementId)) return undefined
@@ -121,7 +149,17 @@ export function adviceAtStart(
   const next = nextWorking(exercise)
   if (!last || !next) return undefined
   if (now - Date.parse(last.last_trained_at) > DAYS_FRESH * 86_400_000) return undefined
+  return heavierStart(exercise, next, last, reading) ?? oneMore(exercise, next, reading)
+}
 
+/** A jump over a load made in every set of last time. */
+function heavierStart(
+  exercise: WorkingExercise,
+  next: WorkingSet,
+  last: LastLift,
+  reading: Reading,
+): Advice | undefined {
+  const { unit } = reading
   const [first, ...others] = last.last_sets
   if (!first || others.length === 0 || first.load_unit_code !== unit) return undefined
   const alike = others.every(
@@ -144,6 +182,23 @@ export function adviceAtStart(
   }
   const heavier = raised(about, next)
   return heavier === undefined ? undefined : { ...advice(about, 'start', heavier), reps }
+}
+
+/** With no jump to suggest, one repetition over the set of last time beside the first one. */
+function oneMore(
+  exercise: WorkingExercise,
+  next: WorkingSet,
+  reading: Reading,
+): Advice | undefined {
+  const before = lastTimeBeside(next, exercise, reading)
+  if (!before || heldBack(exercise, reading) || !sameLoad(next, before.load)) return undefined
+  const asked = next.targetReps
+  const goal = before.reps + 1
+  // That far under the routine the set would be answered with «baja»; over it is the coach's call.
+  if (asked !== undefined && asked - goal >= REPS_OFF) return undefined
+  if (asked !== undefined && reading.context.managed && goal > asked) return undefined
+  const about = { exercise, load: before.load, reps: undefined, target: asked, reading }
+  return { ...advice(about, 'aim', null), reps: before.reps }
 }
 
 /** Adds what was just said, over an unanswered one of the same moment. */
@@ -212,13 +267,18 @@ export interface TipWords {
 
 export function tipWords(advised: Advice, text: Dictionary, locale: Locale): TipWords {
   const words = text.assistant.tips
-  const { tip, reps = 0, restSeconds = 0 } = advised
+  const { tip, reps = 0, restSeconds = 0, more = { reps: 0 } } = advised
   const unit = tip.load_unit_code
   const mass = (value: number) => massLabel(kilogramsFrom(value, unit), unit, locale)
   const load = mass(tip.load_value)
   if (tip.kind === 'hold') return { title: words.hold(load) }
   if (tip.kind === 'rest') return { title: words.rest(words.restOf(restSeconds), load) }
-  if (tip.kind === 'record') return { title: words.record(reps, load) }
+  if (tip.kind === 'aim') return { title: words.aim(load, reps) }
+  if (tip.kind === 'improved') {
+    return {
+      title: 'load' in more ? words.improvedLoad(mass(more.load)) : words.improvedReps(more.reps),
+    }
+  }
 
   const suggested = mass(tip.suggested_load_value ?? tip.load_value)
   const answers = { use: words.use(suggested), keep: words.keep(load) }
@@ -253,6 +313,8 @@ export function createTipsSender(
     return queue
   }
 }
+
+type LastLift = SessionTipContext['movements'][number]
 
 interface About {
   readonly exercise: WorkingExercise
@@ -299,17 +361,23 @@ function raised(about: About, set: WorkingSet): number | undefined {
   return reading.context.managed && asked !== null && next > asked ? undefined : next
 }
 
-function nearRecord(about: About): Advice | undefined {
-  const { reading, load, reps = 0, exercise } = about
-  if (heldBack(exercise, reading) || saidBefore(about, 'record')) return undefined
-  const history = reading.context.movements.find((one) => one.movement_id === exercise.movementId)
-  const kilograms = Math.round(kilogramsFrom(load, reading.unit) * 100) / 100
-  const best = history?.best_sets.find((one) => Math.abs(one.load_kg - kilograms) < 0.05)
-  if (!best || reps < best.reps - 1) return undefined
-  const beaten = exercise.sets.some(
-    (set) => set.done && loadOf(set) === load && typedReps(set.reps) > best.reps,
+/**
+ * The set of last time her row shows, if the server counts it as work in this unit: the
+ * column also shows a warmup, and the other unit's loads rounded.
+ */
+function lastTimeBeside(
+  set: WorkingSet,
+  exercise: WorkingExercise,
+  { context, unit }: Reading,
+): { readonly load: number; readonly reps: number } | undefined {
+  const load = typedLoad(set.previousLoad ?? '')
+  const reps = set.previousReps
+  if (load === null || reps === undefined) return undefined
+  const last = context.movements.find((one) => one.movement_id === exercise.movementId)
+  const counted = last?.last_sets.some(
+    (one) => one.load_unit_code === unit && one.load_value === load && one.reps === reps,
   )
-  return beaten ? undefined : { ...advice(about, 'record', null), reps: best.reps + 1 }
+  return counted ? { load, reps } : undefined
 }
 
 function nextWorking(exercise: WorkingExercise): WorkingSet | undefined {

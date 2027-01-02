@@ -447,6 +447,8 @@ export const SESSION_TIP_KINDS: readonly SessionTipKind[] = [
   'lower',
   'rest',
   'record',
+  'aim',
+  'improved',
 ]
 export const SESSION_TIPS_AT_MOST = 100
 
