@@ -88,15 +88,9 @@ export interface SpacePlanningService {
     programVersionId: string
     requestId: string
   }): Promise<ProgramDetail | null>
-  chooseProgram(input: {
-    personId: string
-    programVersionId: string
-    timezone: string
-    adoptNutrition: boolean
-    idempotencyKey: string
-    commandId: string
-    requestHash: Buffer
-  }): Promise<ProgramAssignment>
+  chooseProgram(
+    input: Parameters<SpacePlanningDatabase['selfAssignProgram']>[0],
+  ): Promise<ProgramAssignment>
 }
 
 export function createSpacePlanningService(

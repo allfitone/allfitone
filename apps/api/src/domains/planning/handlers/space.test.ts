@@ -184,6 +184,7 @@ const weekPlan: WeekPlan = {
   program_title: 'Torso y pierna',
   program_week: 2,
   week_starts_on: '2026-08-31',
+  finished: false,
   sessions: [
     {
       planned_session_id: SESSION_ID,
@@ -245,6 +246,7 @@ const myProgram: MyProgram = {
   sessions_done: 1,
   sessions_planned: 40,
   managed_by: null,
+  finished: false,
 }
 
 const myRoutine: MyRoutine = {
@@ -1122,6 +1124,41 @@ describe('POST /space/v1/assignments', () => {
     })
     expect(response.status).toBe(400)
   })
+
+  test('T-PLN-API-194 passes the programme this one takes the place of, and only when named', async () => {
+    const seen: unknown[] = []
+    const app = harness({
+      service: {
+        chooseProgram: async (input) => {
+          seen.push('replacesAssignmentId' in input ? input.replacesAssignmentId : 'not named')
+          return assignment
+        },
+      },
+    })
+    const send = (body: unknown) =>
+      app.request('/space/v1/assignments', {
+        method: 'POST',
+        headers: commanded,
+        body: JSON.stringify(body),
+      })
+    const choice = { program_version_id: VERSION_ID, timezone: 'America/Bogota' }
+
+    expect((await send({ ...choice, replaces_assignment_id: ASSIGNMENT_ID })).status).toBe(200)
+    expect((await send(choice)).status).toBe(200)
+    expect(seen).toEqual([ASSIGNMENT_ID, 'not named'])
+  })
+
+  test.each([['not-a-uuid'], [null], [7], ['']])(
+    'T-PLN-API-195 refuses to replace %p, which names no programme',
+    async (replaces) => {
+      const response = await choose({
+        program_version_id: VERSION_ID,
+        timezone: 'America/Bogota',
+        replaces_assignment_id: replaces,
+      })
+      expect(response.status).toBe(400)
+    },
+  )
 
   test('T-PLN-API-056 refuses a blank timezone', async () => {
     const response = await choose({ program_version_id: VERSION_ID, timezone: '   ' })

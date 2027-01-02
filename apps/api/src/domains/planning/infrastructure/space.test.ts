@@ -51,6 +51,13 @@ function answering(rows: readonly unknown[]): ReturnType<typeof postgres> {
   return client as unknown as ReturnType<typeof postgres>
 }
 
+const followed = {
+  assignment_id: week.assignment_id,
+  program_version_id: week.program_version_id,
+  title: 'Torso y pierna',
+  starts_on: new Date('2026-08-31T00:00:00Z'),
+}
+
 const stored = {
   program_version_id: '019d0000-0000-7000-8000-000000000006',
   title: 'Torso y pierna',
@@ -98,6 +105,66 @@ describe('The week plan as the database answers it', () => {
     const moved = { ...session, scheduled_on: '2026-09-04' }
     await setDatabase(answering([{ ...week, sessions: [moved], next_session: null }]))
     expect((await read())?.sessions[0]?.scheduled_on).toBe('2026-09-04')
+  })
+})
+
+describe('A programme that is over, as the database answers it', () => {
+  const mine = () =>
+    createSpacePlanningDatabase().readMyPrograms({
+      personId: PERSON_ID,
+      requestId: '019d0000-0000-7000-8000-000000000903',
+    })
+
+  test('T-PLN-UNIT-20 a database one migration behind never says one is over', async () => {
+    await setDatabase(answering([{ ...week, sessions: [] }]))
+    expect((await read())?.finished).toBe(false)
+
+    await setDatabase(answering([followed]))
+    expect((await mine())[0]?.finished).toBe(false)
+  })
+
+  test('T-PLN-UNIT-21 and what it does say travels, in the week and in the list', async () => {
+    await setDatabase(answering([{ ...week, finished: true, sessions: [] }]))
+    expect((await read())?.finished).toBe(true)
+
+    await setDatabase(answering([{ ...followed, finished: true }]))
+    expect((await mine())[0]?.finished).toBe(true)
+  })
+})
+
+describe('Taking a programme', () => {
+  /** The values of every piece of SQL sent: what a statement does not name is in none. */
+  const sent = async (replaces: { replacesAssignmentId?: string }) => {
+    const values: unknown[] = []
+    const client = Object.assign(
+      (_text: TemplateStringsArray, ...pieces: unknown[]) => {
+        values.push(...pieces)
+        return Promise.resolve([{ ...followed, duration_weeks: 8 }])
+      },
+      {
+        begin: (operation: (transaction: unknown) => Promise<unknown>) => operation(client),
+        end: () => Promise.resolve(),
+      },
+    )
+    await setDatabase(client as unknown as ReturnType<typeof postgres>)
+    await createSpacePlanningDatabase().selfAssignProgram({
+      personId: PERSON_ID,
+      programVersionId: stored.program_version_id,
+      timezone: 'America/Bogota',
+      adoptNutrition: false,
+      idempotencyKey: 'f3c1f2f0-0000-4000-8000-000000000001',
+      commandId: '019d0000-0000-7000-8000-000000000904',
+      requestHash: Buffer.from('hash'),
+      ...replaces,
+    })
+    return values
+  }
+
+  test('T-PLN-UNIT-22 names what it replaces only when there is one, so an older database still takes it', async () => {
+    const leaving = '019d0000-0000-7000-8000-000000000012'
+    expect(await sent({ replacesAssignmentId: leaving })).toContain(leaving)
+    // One argument more, even null, is a function an older database does not have.
+    expect((await sent({})).filter((value) => value === undefined || value === null)).toEqual([])
   })
 })
 

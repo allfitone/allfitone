@@ -33,6 +33,7 @@ function plan(sessions: WeekPlan['sessions']): WeekPlan {
     program_title: 'Torso y pierna',
     program_week: 2,
     week_starts_on: '2026-08-31',
+    finished: false,
     sessions,
     next_session: null,
   }
@@ -392,6 +393,7 @@ describe('readMyPrograms', () => {
     starts_on: '2026-09-14',
     sessions_done: 0,
     sessions_planned: 24,
+    finished: false,
   }
 
   function withPrograms(coverKey: string | null) {

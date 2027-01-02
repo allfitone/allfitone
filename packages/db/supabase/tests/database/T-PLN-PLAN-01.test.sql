@@ -4,12 +4,13 @@
 -- On the free plan: Allfit's free selection and one programme of one's own at a time,
 -- three routines of one's own, no duplicating. The copies a programme brings with it are
 -- not the person's routines and never count. With every function open, all of it works.
+-- Changing one programme for another is not one more, and one that is over takes no place.
 --
 -- Written before the migration and watched failing.
 
 begin;
 
-select plan(14);
+select plan(20);
 
 insert into identity.people (id, given_name, family_name, status)
 values ('019ef800-0000-7000-8000-000000000001', 'Quien', 'Planifica', 'active');
@@ -240,6 +241,61 @@ select throws_ok(
      gen_random_uuid(), extensions.uuid_generate_v7(), extensions.gen_random_bytes(32)) $$,
   'P0002', null,
   'T-PLN-PLAN-14 only one''s own routines are duplicated'
+);
+
+-- ---------------------------------------------------------------------------
+-- Changing one for another, and what is over (TECH-428)
+-- ---------------------------------------------------------------------------
+
+-- Back on the free plan while following two: what somebody already had is not taken away.
+select pg_temp.free_plan('{"active_personal_programs":{"enabled":true,"limit_value":1}}');
+create function pg_temp.following() returns text[] language sql as $fn$
+  select array_agg(mine.title order by mine.title)
+  from planning.read_my_programs('019ef800-0000-7000-8000-000000000001') as mine where not mine.finished
+$fn$;
+
+create function pg_temp.change(p_version uuid, p_leaving uuid) returns text language sql as $fn$
+  select pg_temp.refusal(format($$ select planning.self_assign_program('019ef800-0000-7000-8000-000000000001',
+    %L, 'America/Bogota', gen_random_uuid(), extensions.uuid_generate_v7(),
+    extensions.gen_random_bytes(32), false, %L) $$, p_version, p_leaving))
+$fn$;
+select assignment_id as basic_id
+from planning.read_my_programs('019ef800-0000-7000-8000-000000000001') where title = 'Básico' \gset
+
+select is(
+  pg_temp.change('019ef800-0000-7000-8000-0000000000d3', :'basic_id'::uuid),
+  'allowed',
+  'T-PLN-PLAN-15 changing one programme for another asks nothing of the limit'
+);
+select is(pg_temp.following(), array['Avanzado', 'Ligero'],
+  'T-PLN-PLAN-16 and leaves as many as there were');
+select is(
+  pg_temp.refusal($$ select pg_temp.take('019ef800-0000-7000-8000-0000000000d1') $$),
+  'AF402:active_personal_programs',
+  'T-PLN-PLAN-17 while one more is still refused'
+);
+
+select is(
+  pg_temp.change('019ef800-0000-7000-8000-0000000000d1', :'basic_id'::uuid),
+  'AF402:active_personal_programs',
+  'T-PLN-PLAN-19 nor does naming one that already left make room'
+);
+
+select assignment_id as light_id
+from planning.read_my_programs('019ef800-0000-7000-8000-000000000001') where title = 'Ligero' \gset
+update planning.planned_sessions set status = 'completed' where assignment_id = :'light_id'::uuid;
+select is(
+  pg_temp.change('019ef800-0000-7000-8000-0000000000d1', :'light_id'::uuid),
+  'AF402:active_personal_programs',
+  'T-PLN-PLAN-20 or one that is over, while another still runs'
+);
+
+update planning.planned_sessions set status = 'completed'
+where person_id = '019ef800-0000-7000-8000-000000000001';
+select is(
+  pg_temp.refusal($$ select pg_temp.take('019ef800-0000-7000-8000-0000000000d1') $$),
+  'allowed',
+  'T-PLN-PLAN-18 and a programme that is over takes no place'
 );
 
 select * from finish();

@@ -3878,6 +3878,10 @@ export interface paths {
      *     A personal assignment has no manager. `OP-PLN-011` says so in as many words — no origin relationship, no management period — and no organization sees it unless a grant names it explicitly.
      *
      *     **A programme already in force is refused with 409**, rather than given a second copy and a second calendar of the same sessions. The detail says so beforehand with `in_force`.
+     *
+     *     **A programme that is over can be taken again.** It starts over on the same copy, from today, and what was trained the first time stays in the history.
+     *
+     *     **`replaces_assignment_id` changes one programme for another in a single step**, and asks nothing of the plan's limit: there are as many as before. Without it, a programme beyond the limit answers `plan-limit-reached` with `active_personal_programs`. A programme that is not hers, or that a gym manages, is refused with 403 and nothing changes.
      */
     post: operations['selfAssignSpaceProgram']
     delete?: never
@@ -9573,7 +9577,10 @@ export interface components {
       sessions: components['schemas']['SpaceWeekRoutine'][]
       /** @description The first session of this programme after today, which is what Inicio names on a rest day, after today's session is done, and before a programme has started. It may fall in a later week than `sessions` covers. Null when the programme asks for nothing more. */
       next_session: components['schemas']['SpaceNextSession'] | null
+      finished: components['schemas']['SpaceProgramFinished']
     }
+    /** @description Whether the programme is over: it has an end, and neither this week nor a later one keeps a session to train. A free week in the middle is not over, and a programme without an end never is. A finished programme takes no place in the plan's limit and can be taken again. */
+    SpaceProgramFinished: boolean
     /** @description What the programme in force asks for next, after today. */
     SpaceNextSession: {
       /** @description The planned session, when it is already on the calendar. Null for a programme without an end past the week in progress: its weeks are planted one at a time, so the session is known by its composition and not planned yet. */
@@ -9849,6 +9856,7 @@ export interface components {
       routine_cover: components['schemas']['RoutineCover'] | null
       sessions_done: number
       sessions_planned: number
+      finished: components['schemas']['SpaceProgramFinished']
       /** @description The organization that gave it and manages it, by its display name. Null for a programme she took herself. A managed programme is never editable here. */
       managed_by: string | null
     }
@@ -9945,6 +9953,8 @@ export interface components {
        * @default false
        */
       adopt_nutrition: boolean
+      /** @description The programme of her own this one takes the place of, by its assignment. Both happen in the same transaction or neither does. What she trained stays in her history; the sessions she did not train leave her calendar. A gym's programme cannot be replaced from here. */
+      replaces_assignment_id?: components['schemas']['UuidV7']
       /** @description An IANA zone. The start date is **not** sent: it is always today in this zone, and a client-supplied date could backdate a plan into a history that never happened. */
       timezone: string
     }

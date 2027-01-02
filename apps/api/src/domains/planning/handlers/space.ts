@@ -651,29 +651,48 @@ async function readJson(c: Context): Promise<unknown> {
   }
 }
 
-const CHOICE_KEYS = new Set(['program_version_id', 'timezone', 'adopt_nutrition'])
+const CHOICE_KEYS = new Set([
+  'program_version_id',
+  'timezone',
+  'adopt_nutrition',
+  'replaces_assignment_id',
+])
+
+/** What the body says; who asks and the command itself come from elsewhere. */
+type ProgramChoice = Pick<
+  Parameters<SpacePlanningService['chooseProgram']>[0],
+  'programVersionId' | 'timezone' | 'adoptNutrition' | 'replacesAssignmentId'
+>
 
 /** The keys the contract names and no other: an extra one is something we do not honour. */
-function readChoice(
-  body: unknown,
-): { programVersionId: string; timezone: string; adoptNutrition: boolean } | undefined {
+function readChoice(body: unknown): ProgramChoice | undefined {
   if (typeof body !== 'object' || body === null) return undefined
   if (Object.keys(body).some((key) => !CHOICE_KEYS.has(key))) return undefined
   const {
     program_version_id: version,
     timezone,
     adopt_nutrition: adopt,
+    replaces_assignment_id: replaces,
   } = body as {
     program_version_id: unknown
     timezone: unknown
     adopt_nutrition?: unknown
+    replaces_assignment_id?: unknown
   }
   if (adopt !== undefined && typeof adopt !== 'boolean') return undefined
   if (typeof version !== 'string' || !UUID_V7.test(version)) return undefined
   if (typeof timezone !== 'string') return undefined
   const trimmed = timezone.trim()
   if (trimmed === '' || trimmed.length > MAX_TIMEZONE) return undefined
-  return { programVersionId: version, timezone: trimmed, adoptNutrition: adopt === true }
+  if (replaces !== undefined && (typeof replaces !== 'string' || !UUID_V7.test(replaces))) {
+    return undefined
+  }
+  return {
+    programVersionId: version,
+    timezone: trimmed,
+    adoptNutrition: adopt === true,
+    ...(replaces === undefined ? {} : { replacesAssignmentId: replaces }),
+  }
 }
 
 /**
