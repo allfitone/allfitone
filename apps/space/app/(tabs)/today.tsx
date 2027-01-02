@@ -33,7 +33,7 @@ import { noteForHome } from '../../src/client/assistant-said'
 import { contentAboveDock } from '../../src/client/dock'
 import { mondayOf } from '../../src/client/history'
 import { foodWeek, homeFood } from '../../src/client/home-food'
-import { homeLine, sessionCount } from '../../src/client/home-line'
+import { finishedLine, homeLine, sessionCount } from '../../src/client/home-line'
 import { routineOfVersion } from '../../src/client/library'
 import { plusDays, utcDay } from '../../src/client/local-day'
 import { eatenFor, type DailySummary, type GoalTarget } from '../../src/client/nutrition'
@@ -243,6 +243,16 @@ export default function Home() {
                 />
               ) : trainingLoading ? (
                 <LineLoading label={words.loading} />
+              ) : null}
+              {/* The session that closed the programme keeps its own line, and this is news. */}
+              {plan?.finished && day.kind === 'done' ? (
+                <TrainingLine
+                  line={finishedLine(plan.program_title, locale)}
+                  coverUrl={null}
+                  starting={false}
+                  onOpen={openTraining}
+                  onAct={openTraining}
+                />
               ) : null}
               {food ? (
                 <FoodLine

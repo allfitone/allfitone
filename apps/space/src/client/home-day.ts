@@ -28,6 +28,10 @@
  * and a server one release behind does not answer it: that reads as nothing to name,
  * never as an error.
  *
+ * **A programme that is over is not a free week** (TECH-428). Both ask for nothing, and
+ * read alike they left somebody who finished eight weeks with «Semana libre» for ever. The
+ * server says which one it is; what she trained today still comes first.
+ *
  * **The week lights the days she trained.** A session closed on Tuesday lights Tuesday
  * whatever day the plan had put it on; the plan's days are drawn as an outline.
  */
@@ -61,6 +65,8 @@ export type HomeDay =
   | { readonly kind: 'rest'; readonly next: NextSession | null }
   /** The programme asks for nothing this week and names nothing ahead. */
   | { readonly kind: 'free' }
+  /** The programme is over: nothing of it is left to train. */
+  | { readonly kind: 'finished' }
 
 export interface HomeDayInput {
   readonly programme: Programme
@@ -106,6 +112,7 @@ export function homeDay(input: HomeDayInput): HomeDay {
 
   const [latest] = trained
   if (latest) return { kind: 'done', trained: latest, card: null, next }
+  if (input.plan.finished) return { kind: 'finished' }
   // Today's session was closed on another day, and the week's card says so.
   if (todays.length > 0) return { kind: 'session' }
 

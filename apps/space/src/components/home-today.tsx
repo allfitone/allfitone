@@ -40,6 +40,7 @@ const GLYPH: Record<HomeLine['mark'], IconName> = {
   free: 'freestyle',
   rest: 'rest',
   choose: 'checklist',
+  finished: 'record',
 }
 
 /** The card of today: its lines, with a hairline between them. */
@@ -139,7 +140,8 @@ function Mark({
   readonly coverUrl: string | null
 }) {
   const theme = useTheme()
-  const chooses = mark === 'choose'
+  // The two that ask her for the next step wear the accent.
+  const chooses = mark === 'choose' || mark === 'finished'
   return (
     <View
       style={[

@@ -44,6 +44,7 @@ function plan(sessions: WeekRoutine[]): WeekPlan {
     program_title: 'Torso y pierna',
     program_week: 2,
     week_starts_on: '2026-08-31',
+    finished: false,
     sessions,
     next_session: null,
   }

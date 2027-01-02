@@ -10,21 +10,28 @@
  * **Eliminar pregunta; editar y duplicar no.** Duplicar no quita nada y editar se
  * deshace saliendo; eliminar se lleva el programa de la agenda y, con él, las rutinas que
  * sólo él usaba. Lo que se lleva se dice antes, con nombre, y no después.
+ *
+ * Taking a programme while another of her own is running is asked here too (TECH-428):
+ * the one that leaves above the one that enters, and «Llevar los dos» when her plan
+ * has room. It never sells Pro: she came to change, and changing needs no plan.
  */
 
 import { Badge } from '@allfitone/react-native/badge'
 import { Button } from '@allfitone/react-native/button'
+import { ContentGroup, ContentRow } from '@allfitone/react-native/content-row'
 import { FoundationIcon } from '@allfitone/react-native/icons'
 import { Note } from '@allfitone/react-native/note'
 import { Text } from '@allfitone/react-native/text'
 import { TextField } from '@allfitone/react-native/text-field'
 import { useTheme } from '@allfitone/react-native/theme'
+import { Image } from 'expo-image'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import type { MyRoutine } from '../client/content'
 import type { MyProgram } from '../client/programs'
 import { removalWarning, routinesNamed } from '../client/library'
+import type { EnteringProgramme } from '../client/programme-change'
 import { useText } from '../i18n/use-text'
 import { ActionRow } from './action-row'
 import { OfferRow } from './offer-row'
@@ -142,6 +149,66 @@ export function ProgramRemovalBody({
       <Button label={text.common.cancel} variant="secondary" onPress={onCancel} />
     </View>
   )
+}
+
+/** The one she follows leaves and the one on screen enters, in one step. */
+export function ProgrammeChangeBody({
+  leaving,
+  entering,
+  room,
+  onChange,
+  onBoth,
+  onCancel,
+}: {
+  readonly leaving: MyProgram
+  readonly entering: EnteringProgramme
+  /** Her plan lets her follow both, so she is asked and not told. */
+  readonly room: boolean
+  readonly onChange: () => void
+  readonly onBoth: () => void
+  readonly onCancel: () => void
+}) {
+  const text = useText()
+  const words = text.training.change
+  return (
+    <View style={styles.actions}>
+      <ContentGroup>
+        <ContentRow
+          name={leaving.title}
+          caption={words.progress(
+            leaving.sessions_done,
+            leaving.weeks === null ? null : leaving.sessions_planned,
+          )}
+          tag={words.leaves}
+          tagTone="neutral"
+          preview={<ProgrammePicture coverUrl={leaving.cover_url} />}
+        />
+        <ContentRow
+          name={entering.title}
+          caption={entering.caption}
+          tag={words.enters}
+          preview={<ProgrammePicture coverUrl={entering.coverUrl} />}
+        />
+      </ContentGroup>
+      <Text role="body" size="sm" color="secondary">
+        {words.kept}
+      </Text>
+      <Button label={words.confirm} onPress={onChange} />
+      {room ? <Button label={words.both} variant="secondary" onPress={onBoth} /> : null}
+      <Button label={text.common.cancel} variant="secondary" onPress={onCancel} />
+    </View>
+  )
+}
+
+/** A programme's cover in a row, or a glyph for one that has none. */
+function ProgrammePicture({ coverUrl }: { readonly coverUrl: string | null }) {
+  const theme = useTheme()
+  if (coverUrl === null) {
+    return (
+      <FoundationIcon name="checklist" size="sm" color={theme.color.icon.secondary} decorative />
+    )
+  }
+  return <Image source={coverUrl} style={styles.picture} contentFit="cover" contentPosition="top" />
 }
 
 /**
@@ -316,6 +383,7 @@ export function DayRoutinesBody({
 
 const styles = StyleSheet.create({
   actions: { gap: 12 },
+  picture: { width: '100%', height: '100%' },
   first: { gap: 12 },
   context: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // La lista se desplaza y el botón de abajo no: el tope la deja alta sin empujarlo

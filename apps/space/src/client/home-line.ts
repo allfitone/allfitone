@@ -29,7 +29,7 @@ export type HomeLineAction =
 
 export interface HomeLine {
   /** What its picture is: a photograph of the routine or the programme, or a glyph. */
-  readonly mark: 'routine' | 'programme' | 'free' | 'rest' | 'choose'
+  readonly mark: 'routine' | 'programme' | 'free' | 'rest' | 'choose' | 'finished'
   /** The routine whose picture it wears, by version; null when it is not a routine's. */
   readonly version: string | null
   /** The picture the session itself brought, used when the routine's is not at hand. */
@@ -101,6 +101,8 @@ export function homeLine(input: HomeLineInput, locale: Locale): HomeLine | undef
       }
     case 'free':
       return { ...PLAIN, mark: 'rest', title: words.freeWeek, caption: words.freeWeekNote }
+    case 'finished':
+      return finishedLine(input.programTitle ?? '', locale)
     case 'rest':
       return {
         ...PLAIN,
@@ -114,6 +116,17 @@ export function homeLine(input: HomeLineInput, locale: Locale): HomeLine | undef
       return doneLine(day.trained, day.card, cards, locale)
     case 'session':
       return sessionLine(cards, todayIso, locale)
+  }
+}
+
+/** The programme is over, said with the way on; it stands beside a session done today too. */
+export function finishedLine(programTitle: string, locale: Locale): HomeLine {
+  const words = textFor(locale).training.today.finished
+  return {
+    ...PLAIN,
+    mark: 'finished',
+    title: words.line(programTitle),
+    caption: words.lineNext,
   }
 }
 

@@ -18,7 +18,8 @@
  * filters and its fact: which programmes use each routine (`OP-PLN-025`).
  *
  * **The programme in course is always drawn**, also in a week it asks nothing of or before
- * it starts: it says which day it begins, or that this week is free, and leads to it.
+ * it starts: it says which day it begins, or that this week is free, and leads to it. One
+ * that is over goes to the top, with the ways on, and is not drawn twice (TECH-428).
  *
  * **Without a programme the first half is the choice of one**, with the other two ways
  * to train beside it: writing her own, and training off any plan.
@@ -68,6 +69,7 @@ import {
 import { takeWeekAsked } from '../../src/client/train-visit'
 import { ActionRow } from '../../src/components/action-row'
 import { RecentPlanChange } from '../../src/components/assistant-in-place'
+import { FinishedProgramme } from '../../src/components/finished-programme'
 import { FirstProgramme } from '../../src/components/first-programme'
 import { DoneLine, NextLine, RestLine, WeekSummary } from '../../src/components/home-day'
 import { InProgressBar, SESSION_BAR } from '../../src/components/in-progress-bar'
@@ -184,6 +186,7 @@ export default function Train() {
   // «otros» was a guess.
   const placed = programme === 'none' || plan !== undefined
   const readFailed = training.failure !== undefined || mineFailed
+  const finished = plan?.finished ? current : undefined
 
   // A session done today is drawn on the card of the week it closed, when it closed one.
   const done = day.kind === 'done' ? day : undefined
@@ -384,6 +387,15 @@ export default function Train() {
               <RecentPlanChange assignmentIds={mine.map((one) => one.assignment_id)} />
             ) : null}
 
+            {finished ? (
+              <FinishedProgramme
+                program={finished}
+                onRepeat={() => router.push(`/programs/${finished.program_version_id}`)}
+                onChooseAnother={() => router.push('/programs')}
+                onMenu={() => setSheet({ kind: 'program', program: finished })}
+              />
+            ) : null}
+
             {day.kind === 'rest' ? <RestLine next={next} /> : null}
             {done && done.card === null ? (
               <DoneLine
@@ -439,7 +451,7 @@ export default function Train() {
               <WeekSummary week={today.week} days={week} />
             ) : null}
 
-            {current ? (
+            {current && !finished ? (
               <CurrentProgram
                 program={current}
                 coverUrl={current.cover_url}
@@ -483,6 +495,9 @@ export default function Train() {
                     key={program.assignment_id}
                     name={program.title}
                     caption={programCaption(program, libraryWords)}
+                    {...(program.finished
+                      ? { note: homeWords.finished.caption, noteTone: 'quiet' as const }
+                      : {})}
                     preview={
                       program.cover_url === null ? (
                         <FoundationIcon

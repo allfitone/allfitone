@@ -137,6 +137,20 @@ export const training: Dictionary['training'] = {
     takeNote: 'It goes on your schedule and you start it from Training.',
     goTrain: 'Go to Training',
     takenNote: "You're already on this program. You'll find it in Training.",
+    repeat: 'Repeat this program',
+    repeatNote: 'You already finished it. It starts again from week 1.',
+  },
+  change: {
+    title: 'Change program?',
+    leaves: 'Out',
+    enters: 'In',
+    progress: (done, planned) =>
+      planned === null
+        ? `${String(done)} ${done === 1 ? 'session' : 'sessions'} done`
+        : `${String(done)} of ${String(planned)} sessions`,
+    kept: 'What you already trained stays in your history.',
+    confirm: 'Change program',
+    both: 'Follow both',
   },
   programs: {
     title: 'Allfit One programs',
@@ -180,6 +194,18 @@ export const training: Dictionary['training'] = {
     },
     freeWeek: 'Free week',
     freeWeekNote: 'Your program asks for nothing this week.',
+    finished: {
+      line: (title) => `You finished ${title}`,
+      lineNext: 'Repeat it or choose another',
+      badge: 'Program finished',
+      all: (count) =>
+        count === 1 ? 'You completed the session' : `You completed all ${String(count)} sessions`,
+      some: (done, planned) => `${String(done)} of ${String(planned)} sessions`,
+      chooseAnother: 'Choose another',
+      repeat: 'Repeat',
+      repeatNamed: (title) => `Repeat ${title}`,
+      caption: 'Finished',
+    },
     chooseProgram: 'Choose your program',
     chooseFits: 'The ones that fit what you told us',
     seeLess: 'See less',
