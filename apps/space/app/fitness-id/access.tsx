@@ -198,6 +198,7 @@ export function AccessScreen({ sources }: { readonly sources: AccessSources }) {
                   iconShape="round"
                   name={line.name}
                   caption={line.what}
+                  {...(line.detail ? { note: line.detail, noteTone: 'quiet' as const } : {})}
                   value={line.time}
                   valueTone="muted"
                   valueFace="data"

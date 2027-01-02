@@ -132,9 +132,11 @@ export const fitnessId: Dictionary['fitnessId'] = {
     team: 'Allfit One team',
     byTeam: (what) => `Allfit One team: ${inSentence(what)}`,
     tried: (what) => `Tried to open ${inSentence(what)}`,
+    read: (what) => `Read ${inSentence(what)}`,
     purposes: {
-      assistant_for_person: 'To help you',
-      assistant_for_professional: 'To help your coach',
+      assistant_for_person: (_gym) => 'To help you',
+      assistant_for_professional: (gym) =>
+        gym ? `To help your coach at ${gym}` : 'To help your coach',
     },
     canOpen: 'Who can open it',
     since: (day, month, year) => `Since ${month} ${String(day)}, ${String(year)}`,

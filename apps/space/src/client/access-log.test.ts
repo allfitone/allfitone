@@ -26,7 +26,9 @@ function event(overrides: Partial<AccessEvent> = {}): AccessEvent {
 const said = (events: readonly AccessEvent[], words = text) =>
   accessDays(events, NOW, ZONE, words).map((day) => [
     day.title,
-    ...day.lines.map((line) => `${line.name} | ${line.what} | ${line.time}`),
+    ...day.lines.map((line) =>
+      [line.name, line.what, line.detail, line.time].filter(Boolean).join(' | '),
+    ),
   ])
 
 describe('who has opened her data', () => {
@@ -74,15 +76,21 @@ describe('who has opened her data', () => {
     ])
   })
 
-  test('T-SPC-UNIT-1095 Spot says what it read it for', () => {
+  test('T-SPC-UNIT-1095 Spot says what it read, what for and for which gym (HU-SP-128)', () => {
     const spot = { kind: 'assistant' as const, display_name: null }
     expect(
       said([
         event({ actor: spot, purpose: 'assistant_for_professional' }),
         event({ actor: spot, purpose: 'assistant_for_person', organization: null }),
+        event({ actor: spot, purpose: 'assistant_for_person', result: 'denied' }),
       ]),
     ).toEqual([
-      ['Ayer', 'Spot | Para ayudar a tu coach | 18:42', 'Spot | Para ayudarte a ti | 18:42'],
+      [
+        'Ayer',
+        'Spot | Para ayudar a tu coach de Allfit Gym | Leyó tu historial previo | 18:42',
+        'Spot | Para ayudarte a ti | Leyó tu historial previo | 18:42',
+        'Spot | Para ayudarte a ti | Intentó abrir tu historial previo | 18:42',
+      ],
     ])
   })
 

@@ -27,6 +27,8 @@ export interface AccessLine {
   readonly kind: AccessEvent['actor']['kind']
   readonly name: string
   readonly what: string
+  /** Only for Spot, whose line leads with what it read for: then, what it read. */
+  readonly detail: string | undefined
   readonly time: string
 }
 
@@ -49,16 +51,24 @@ function actorSaid({ actor, organization }: AccessEvent, text: AccessText): stri
 }
 
 /** What the line says they did, with everything they opened in that minute. */
-function whatSaid(events: readonly AccessEvent[], text: AccessText): string {
+function whatSaid(
+  events: readonly AccessEvent[],
+  text: AccessText,
+): Pick<AccessLine, 'what' | 'detail'> {
   const words = text.fitnessId.access
   const [event] = events
-  if (!event) return ''
+  if (!event) return { what: '', detail: undefined }
   const opened = text.fitnessId.list([
     ...new Set(events.map((one) => scopeSaid(one.scope_code, text))),
   ])
-  if (event.result === 'denied') return words.tried(opened)
-  if (event.purpose) return words.purposes[event.purpose]
-  return event.actor.kind === 'allfit_team' ? words.byTeam(opened) : opened
+  const said = event.result === 'denied' ? words.tried(opened) : undefined
+  // HU-SP-128: what Spot read, what for and, for a professional, of which gym.
+  if (event.purpose) {
+    const purpose = words.purposes[event.purpose](event.organization?.display_name)
+    return { what: purpose, detail: said ?? words.read(opened) }
+  }
+  const what = said ?? (event.actor.kind === 'allfit_team' ? words.byTeam(opened) : opened)
+  return { what, detail: undefined }
 }
 
 function dayTitle(day: string, today: string, text: AccessText): string {
@@ -108,7 +118,7 @@ export function accessDays(
           key: `${day}|${key}`,
           kind: event.actor.kind,
           name: actorSaid(event, text),
-          what: whatSaid(visit, text),
+          ...whatSaid(visit, text),
           time: clockOf(event.occurred_at, timeZone),
         },
       ]

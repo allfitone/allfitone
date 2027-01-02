@@ -143,9 +143,11 @@ export const fitnessId = {
     team: 'Equipo de Allfit One',
     byTeam: (what: string) => `Equipo de Allfit One: ${inSentence(what)}`,
     tried: (what: string) => `Intentó abrir ${inSentence(what)}`,
+    read: (what: string) => `Leyó ${inSentence(what)}`,
     purposes: {
-      assistant_for_person: 'Para ayudarte a ti',
-      assistant_for_professional: 'Para ayudar a tu coach',
+      assistant_for_person: (_gym: string | undefined) => 'Para ayudarte a ti',
+      assistant_for_professional: (gym: string | undefined) =>
+        gym ? `Para ayudar a tu coach de ${gym}` : 'Para ayudar a tu coach',
     },
     canOpen: 'Quién puede abrirlo',
     since: (day: number, month: string, year: number) =>
