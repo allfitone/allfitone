@@ -359,7 +359,7 @@ export const assistant = {
     },
     unreadable: 'No pude leer los cambios de tu plan. Revisa tu conexión e inténtalo otra vez.',
   },
-  /** What is said between two sets: short, because it is read mid-rest. */
+  /** What is said before the first set and between two: short, because it is read mid-rest. */
   tips: {
     raise: (spare: number, load: string) =>
       `Te sobraron ${String(spare)}. Sube a ${load} en la próxima.`,
@@ -372,8 +372,13 @@ export const assistant = {
         : seconds % 60 === 0
           ? `los ${String(seconds / 60)} minutos`
           : `los ${String(seconds)} segundos`,
-    record: (reps: number, load: string) =>
-      `Con ${String(reps)} repeticiones superas tu mejor serie en ${load}.`,
+    aim: (load: string, reps: number) =>
+      `La última vez hiciste ${load} × ${String(reps)}. Hoy busca ${String(reps + 1)}.`,
+    improvedReps: (more: number) =>
+      more === 1
+        ? '¡Mejoraste! Una repetición más que la última vez.'
+        : `¡Mejoraste! ${String(more)} repeticiones más que la última vez.`,
+    improvedLoad: (more: string) => `¡Mejoraste! ${more} más que la última vez.`,
     start: (load: string, reps: number, suggested: string) =>
       `La última vez hiciste ${load} × ${String(reps)} en todas. Hoy prueba ${suggested}.`,
     use: (load: string) => `Usar ${load}`,

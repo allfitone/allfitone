@@ -533,8 +533,13 @@ export default function Session() {
       movements: catalogue.movements,
       said,
     })
+    const repeated = tips.current.some(
+      (tip) =>
+        tip.movement_id === movementId && tip.after_set === at && tip.kind === next?.tip.kind,
+    )
     tips.current = next ? withTip(said, next.tip) : said
-    setAdvised(next)
+    // Saying how hard it felt works it out again: what she already read stays read.
+    setAdvised((shown) => (repeated && !shown ? undefined : next))
   }
 
   const opened = exercises.find((exercise) => keyOf(exercise) === openKey)

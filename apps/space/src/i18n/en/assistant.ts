@@ -351,7 +351,13 @@ export const assistant: Dictionary['assistant'] = {
         : seconds % 60 === 0
           ? `the full ${String(seconds / 60)} minutes`
           : `the full ${String(seconds)} seconds`,
-    record: (reps: number, load: string) => `${String(reps)} reps beat your best set at ${load}.`,
+    aim: (load: string, reps: number) =>
+      `Last time you did ${load} × ${String(reps)}. Go for ${String(reps + 1)} today.`,
+    improvedReps: (more: number) =>
+      more === 1
+        ? 'You improved! One more rep than last time.'
+        : `You improved! ${String(more)} more reps than last time.`,
+    improvedLoad: (more: string) => `You improved! ${more} more than last time.`,
     start: (load: string, reps: number, suggested: string) =>
       `Last time you did ${load} × ${String(reps)} on every set. Try ${suggested} today.`,
     use: (load: string) => `Use ${load}`,

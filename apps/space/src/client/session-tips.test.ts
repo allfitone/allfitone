@@ -67,16 +67,6 @@ const after = (
 ) => adviceAfterSet(exercise, 1, rest, read)
 const said = (advised: Advice | undefined) =>
   advised ? tipWords(advised, textFor('es'), 'es').title : null
-const best = (load_kg: number, reps: number): Partial<SessionTipContext> => ({
-  movements: [
-    {
-      movement_id: PRESS,
-      last_trained_at: '2026-12-20T15:00:00Z',
-      last_sets: [],
-      best_sets: [{ load_kg, reps }],
-    },
-  ],
-})
 const last = (loads: readonly [number, number][], over = {}): Partial<SessionTipContext> => ({
   movements: [
     {
@@ -87,6 +77,32 @@ const last = (loads: readonly [number, number][], over = {}): Partial<SessionTip
       ...over,
     },
   ],
+})
+/** What the partner who reported it had done: 20 kg × 10, 8 and 7 (2027-01-02). */
+const lifted: SessionTipContext['movements'][number] = {
+  movement_id: PRESS,
+  last_trained_at: '2026-12-20T15:00:00Z',
+  last_sets: [10, 8, 7].map((reps) => ({ load_value: 20, load_unit_code: 'kg', reps })),
+  best_sets: [],
+}
+const light: Partial<SessionTipContext> = { movements: [lifted] }
+/** Sets that ask nothing, with that last time beside each. */
+const free = (order: number, over: Partial<WorkingSet> = {}): WorkingSet =>
+  row(order, {
+    load: '',
+    reps: '',
+    targetReps: undefined,
+    previousLoad: '20',
+    previousReps: [10, 8, 7][order - 1],
+    ...over,
+  })
+const opening = (over: Partial<WorkingSet> = {}): WorkingExercise => ({
+  ...press(),
+  sets: [free(1, over), free(2, over), free(3, over)],
+})
+const beside = (over: Partial<WorkingSet> = {}): WorkingExercise => ({
+  ...press(),
+  sets: [free(1, { load: '20', done: true, ...over }), free(2), free(3)],
 })
 const answered = (kind: SessionTip['kind'], answer: SessionTip['answer']): SessionTip => ({
   movement_id: PRESS,
@@ -100,7 +116,7 @@ const answered = (kind: SessionTip['kind'], answer: SessionTip['answer']): Sessi
   answer,
 })
 
-describe('the six things said between two sets', () => {
+describe('what is said between two sets', () => {
   test('T-SPC-UNIT-1018 with repetitions to spare, one jump up', () => {
     const advised = after(press({ reps: '10' }))
     expect(said(advised)).toBe('Te sobraron 2. Sube a 62,5 kg en la próxima.')
@@ -143,20 +159,93 @@ describe('the six things said between two sets', () => {
     expect(after(press(), reading(), { planned: 120, taken: 45 })).toBeUndefined()
   })
 
-  test('T-SPC-UNIT-1022 one repetition from a best set, once and not when it is already beaten', () => {
-    expect(said(after(press(), reading({}, best(60, 8))))).toBe(
-      'Con 9 repeticiones superas tu mejor serie en 60 kg.',
-    )
-    expect(after(press(), reading({}, best(60, 9)))?.reps).toBe(10)
-    expect(after(press(), reading({}, best(60, 10)))).toBeUndefined()
-    expect(after(press(), reading({}, best(55, 8)))).toBeUndefined()
-    expect(after(press({ reps: '9' }), reading({}, best(60, 8)))).toBeUndefined()
-    expect(
-      after(press(), reading({ said: [answered('record', null)] }, best(60, 8))),
-    ).toBeUndefined()
-    // A set that asks nothing still has a best to beat.
-    const free = { targetReps: undefined }
-    expect(after(press(free, free), reading({}, best(60, 8)))?.tip.kind).toBe('record')
+  test('T-SPC-UNIT-1022 more than the last time beside it is said, and less or the same is not', () => {
+    // Last time: 20 kg × 10, 8 and 7, a load with no jump to suggest.
+    const did = (reps: string, load = '20', over: Partial<WorkingSet> = {}) =>
+      after(beside({ reps, load, ...over }), reading({}, light))
+    expect(said(did('11'))).toBe('¡Mejoraste! Una repetición más que la última vez.')
+    expect(said(did('12'))).toBe('¡Mejoraste! 2 repeticiones más que la última vez.')
+    expect(said(did('10', '22.5'))).toBe('¡Mejoraste! 2,5 kg más que la última vez.')
+    expect(did('11')?.tip).toEqual({
+      ...answered('improved', null),
+      load_value: 20,
+      target_reps: null,
+      achieved_reps: 11,
+    })
+    for (const same of [did('10'), did('9'), did('8'), did('9', '22.5'), did('12', '17.5')]) {
+      expect(same).toBeUndefined()
+    }
+    // Hard or not, and on the last set too, which has no other after it.
+    expect(did('11', '20', { rpe: 10 })?.tip.kind).toBe('improved')
+    const only = beside({ reps: '11' })
+    const alone = { ...only, sets: only.sets.slice(0, 1) }
+    expect(after(alone, reading({}, light))?.tip.kind).toBe('improved')
+  })
+
+  test('T-SPC-UNIT-1115 how close a best set was is no longer said after the set', () => {
+    const near = { ...light, movements: [{ ...lifted, best_sets: [{ load_kg: 20, reps: 10 }] }] }
+    for (const reps of ['9', '10']) {
+      expect(after(beside({ reps }), reading({}, near))).toBeUndefined()
+    }
+  })
+
+  test('T-SPC-UNIT-1116 a load to change comes before the good news', () => {
+    const heavy = last([
+      [60, 8],
+      [60, 8],
+    ])
+    const was = { previousLoad: '60', previousReps: 8 }
+    expect(after(press({ reps: '10', ...was }), reading({}, heavy))?.tip.kind).toBe('raise')
+    expect(after(press({ reps: '9', ...was }), reading({}, heavy))?.tip.kind).toBe('improved')
+    expect(after(press({ reps: '9', rpe: 9, ...was }), reading({}, heavy))?.tip.kind).toBe('hold')
+    // Short of the routine and over last time: the routine's set comes first.
+    const short = { reps: '6', previousLoad: '60', previousReps: 5 }
+    expect(after(press(short), reading({}, last([[60, 5]])))?.tip.kind).toBe('lower')
+  })
+
+  test('T-SPC-UNIT-1117 as an exercise starts with no jump to suggest, one repetition more', () => {
+    const start = (over: Partial<WorkingSet> = {}, about = light, more = {}) =>
+      adviceAtStart(opening(over), NOW, reading(more, about))
+    expect(said(start())).toBe('La última vez hiciste 20 kg × 10. Hoy busca 11.')
+    expect(start()?.tip).toEqual({
+      ...answered('aim', null),
+      after_set: 0,
+      load_value: 20,
+      target_reps: null,
+      achieved_reps: null,
+    })
+    expect(start({ load: '20' })?.tip.kind).toBe('aim')
+    // Another load today, a long time without it, or already said.
+    expect(start({ load: '25' })).toBeUndefined()
+    const old = { movements: [{ ...lifted, last_trained_at: '2026-12-01T15:00:00Z' }] }
+    expect(start({}, old)).toBeUndefined()
+    expect(start({}, light, { said: [answered('aim', null)] })).toBeUndefined()
+    // Where a jump is suggested, only the jump.
+    const made = last([
+      [60, 8],
+      [60, 8],
+    ])
+    const was = { previousLoad: '60', previousReps: 8, load: '', targetReps: 8 }
+    expect(start(was, made)?.tip.kind).toBe('start')
+  })
+
+  test('T-SPC-UNIT-1118 it aims only where the routine lets it', () => {
+    const start = (targetReps: number, managed = false) =>
+      adviceAtStart(opening({ targetReps }), NOW, reading({}, { ...light, managed }))?.reps
+    // Two short of the routine would be told to lower the load: there it says nothing.
+    expect([start(13), start(12), start(11), start(10)]).toEqual([undefined, 10, 10, 10])
+    expect([start(11, true), start(10, true)]).toEqual([10, undefined])
+  })
+
+  test('T-SPC-UNIT-1119 it compares with a set she can see and that was work', () => {
+    const at = (over: Partial<WorkingSet>, more = {}) => [
+      adviceAtStart(opening(over), NOW, reading(more, light)),
+      after(beside({ reps: '20', ...over }), reading(more, light)),
+    ]
+    // No last time yet, a warmup beside it, and a last time in the other unit.
+    expect(at({ previousLoad: undefined, previousReps: undefined })).toEqual([undefined, undefined])
+    expect(at({ previousLoad: '10', previousReps: 15 })).toEqual([undefined, undefined])
+    expect(at({}, { unit: 'lb' })).toEqual([undefined, undefined])
   })
 
   test('T-SPC-UNIT-1023 as an exercise starts, one jump over what was made in every set', () => {
@@ -215,7 +304,9 @@ describe('when it does not raise, and when it says nothing', () => {
     expect(after(spare, reading({}, { hold_everything: true }))).toBeUndefined()
     const uncurated = reading({ movements: [] }, { held_muscles: ['calves'] })
     expect(after(spare, uncurated)).toBeUndefined()
-    expect(after(press(), reading({}, { ...best(60, 8), hold_everything: true }))).toBeUndefined()
+    const sore = reading({}, { ...light, held_muscles: ['triceps'] })
+    expect(adviceAtStart(opening(), NOW, sore)).toBeUndefined()
+    expect(after(beside({ reps: '11' }), sore)).toBeUndefined()
     const lower = after(press({ reps: '6' }), reading({}, { hold_everything: true }))
     expect(lower?.tip.kind).toBe('lower')
   })
